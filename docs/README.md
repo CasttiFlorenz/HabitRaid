@@ -1,0 +1,9 @@
+# 项目文档
+
+- [项目概况与仓库目录](project/OVERVIEW.md)
+- [技术选型与设计边界](project/TECHNOLOGY.md)
+- [开发环境、构建与安卓预览](setup/DEVELOPMENT.md)
+- [Issue、PR、分支与提交规范](contributing/CONTRIBUTING.md)
+- [开发日志与记录模板](logs/DEV_LOG.md)
+
+课程设计基线使用工作区中的 SRS、作业 2 设计文档和作业 3 说明。开发日志记录实际实现与基线的差异，供作业 3 的设计变更和评估整理使用。

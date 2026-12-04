@@ -1,0 +1,54 @@
+package com.habitraid.app.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.habitraid.app.data.ApiFailure
+import com.habitraid.app.data.ServerRepository
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONException
+
+data class AccountState(
+    val busy: Boolean = false,
+    val email: String? = null,
+    val message: String? = null
+)
+
+class HomeViewModel : ViewModel() {
+    private val repository = ServerRepository()
+    private val mutableState = MutableStateFlow(AccountState())
+    val state = mutableState.asStateFlow()
+
+    fun submit(email: String, password: String, register: Boolean) {
+        if (mutableState.value.busy) return
+        mutableState.value = AccountState(busy = true)
+        viewModelScope.launch {
+            mutableState.value = try {
+                if (register) {
+                    repository.register(email, password)
+                    AccountState(message = "注册成功，请登录")
+                } else {
+                    AccountState(email = repository.login(email, password))
+                }
+            } catch (error: ApiFailure) {
+                AccountState(message = when (error.status) {
+                    400 -> "请输入有效邮箱和 8 至 128 位密码"
+                    401 -> "邮箱或密码错误"
+                    409 -> "该邮箱已注册"
+                    429 -> "尝试过于频繁，请稍后重试"
+                    else -> "服务暂时不可用"
+                })
+            } catch (_: IOException) {
+                AccountState(message = "无法连接服务，请检查本机容器")
+            } catch (_: JSONException) {
+                AccountState(message = "服务返回了无效数据")
+            }
+        }
+    }
+
+    fun signOut() {
+        mutableState.value = AccountState()
+    }
+}

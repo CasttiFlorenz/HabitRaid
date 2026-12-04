@@ -1,0 +1,78 @@
+using HabitRaid.Api.Modules.Identity;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using HabitRaid.Api.Modules;
+using HabitRaid.Api.Persistence;
+using HabitRaid.Api.Realtime;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Npgsql;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddProblemDetails();
+var checks = builder.Services.AddHealthChecks();
+builder.Services.AddSignalR();
+builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+builder.Services.AddAuthorization();
+builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("identity", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+    });
+});
+
+var database = builder.Configuration.GetSection("Database");
+var databaseHost = database["Host"];
+if (!string.IsNullOrWhiteSpace(databaseHost))
+{
+    var connection = new NpgsqlConnectionStringBuilder
+    {
+        Host = databaseHost,
+        Database = database["Name"] ?? "habitraid",
+        Username = database["User"] ?? "habitraid",
+        Password = database["Password"],
+        Timeout = 5
+    };
+    builder.Services.AddDbContextFactory<HabitRaidDbContext>(
+        options => options.UseNpgsql(connection.ConnectionString));
+    checks.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);
+}
+else
+{
+    checks.AddCheck("postgres",
+        () => HealthCheckResult.Degraded("PostgreSQL is not configured."), tags: ["ready"]);
+}
+
+var app = builder.Build();
+app.UseExceptionHandler();
+app.UseRateLimiter();
+if (!string.IsNullOrWhiteSpace(databaseHost))
+{
+    if (database.GetValue<bool>("MigrateOnStartup"))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<HabitRaidDbContext>>();
+        await using var db = await factory.CreateDbContextAsync();
+        await db.Database.MigrateAsync();
+    }
+
+    app.MapIdentityEndpoints();
+}
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResultStatusCodes =
+    {
+        [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable
+    }
+});
+app.MapGet("/api/v1/modules", () => ModuleCatalog.Names);
+app.MapHub<RaidHub>("/hubs/raid");
+app.Run();
