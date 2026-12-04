@@ -1,0 +1,7 @@
+**
+!server/
+!server/HabitRaid.Api/
+!server/HabitRaid.Api/**
+**/bin/
+**/obj/
+**/appsettings.Local.json
