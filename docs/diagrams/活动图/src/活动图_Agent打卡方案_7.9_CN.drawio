@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.9 Agent-Assisted Check-in Plan Generation and Confirmation" id="RS-kkXNTQmW3BPhQs3na">
+    <mxGraphModel dx="2002" dy="1460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-1" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="User" vertex="1">
+          <mxGeometry height="1800" width="460" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-2" parent="JMs2UHBCzG2L8fQx_a7O-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Start" vertex="1">
+          <mxGeometry height="42" width="80" x="170" y="65" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-3" parent="JMs2UHBCzG2L8fQx_a7O-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Request a Recommended Check-in Plan When Creating or Editing a Habit" vertex="1">
+          <mxGeometry height="62" width="270" x="75" y="145" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-4" parent="JMs2UHBCzG2L8fQx_a7O-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Provide More Information or Choose a Standard Template or Manual Setup" vertex="1">
+          <mxGeometry height="65" width="200" x="205" y="575" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-5" parent="JMs2UHBCzG2L8fQx_a7O-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Switch to Other Setup Methods" vertex="1">
+          <mxGeometry height="42" width="135" x="237.5" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-6" parent="JMs2UHBCzG2L8fQx_a7O-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Choose Retry, Standard Template, or Manual Setup" vertex="1">
+          <mxGeometry height="62" width="145" x="260" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-7" parent="JMs2UHBCzG2L8fQx_a7O-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Switch to Alternative Flow" vertex="1">
+          <mxGeometry height="42" width="125" x="270" y="1120" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-8" parent="JMs2UHBCzG2L8fQx_a7O-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="View Recommended Method, Completion Conditions, Rationale, and Configuration Changes" vertex="1">
+          <mxGeometry height="68" width="235" x="10" y="1020" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-9" parent="JMs2UHBCzG2L8fQx_a7O-1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="How Should the Draft Be Handled?" vertex="1">
+          <mxGeometry height="76" width="130" x="62.5" y="1130" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-10" parent="JMs2UHBCzG2L8fQx_a7O-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="审阅修订版草案并再次Confirm" vertex="1">
+          <mxGeometry height="60" width="160" x="250" y="1480" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-11" parent="JMs2UHBCzG2L8fQx_a7O-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" value="Continue with the Existing Plan or Use Manual Setup" vertex="1">
+          <mxGeometry height="42" width="200" x="215" y="1360" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-12" parent="JMs2UHBCzG2L8fQx_a7O-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Plan Activated" vertex="1">
+          <mxGeometry height="42" width="110" x="82.5" y="1470" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-13" parent="JMs2UHBCzG2L8fQx_a7O-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Plan Activated" vertex="1">
+          <mxGeometry height="42" width="110" x="260" y="1690" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-14" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-1" source="JMs2UHBCzG2L8fQx_a7O-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-15" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-1" source="JMs2UHBCzG2L8fQx_a7O-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-16" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-1" source="JMs2UHBCzG2L8fQx_a7O-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-17" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-1" source="JMs2UHBCzG2L8fQx_a7O-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-18" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" value="HabitRaid System" vertex="1">
+          <mxGeometry height="1800" width="500" x="460" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-19" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="检查习惯信息、数据格式和User授权" vertex="1">
+          <mxGeometry height="60" width="270" x="115" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-20" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Input and Authorization Valid?" vertex="1">
+          <mxGeometry height="76" width="130" x="185" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-21" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;" value="Filter and Extract Authorized Data Required for the Task" vertex="1">
+          <mxGeometry height="68" width="210" x="275" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-22" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fad9d5;strokeColor=#ae4132;fontSize=13;" value="Prompt for More Information, Adjust Authorization, or Use Manual Setup" vertex="1">
+          <mxGeometry height="65" width="235" x="15" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-23" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Parse the Draft and Validate Check-in Method, Completion Conditions, and Business Rules" vertex="1">
+          <mxGeometry height="68" width="290" x="105" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-24" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="草案Validation Passed?" vertex="1">
+          <mxGeometry height="76" width="130" x="185" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-25" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="保留User输入并提供重试、模板或手动设置入口" vertex="1">
+          <mxGeometry height="70" width="210" x="275" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-26" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Save the Draft and Mark It as Pending Confirmation" vertex="1">
+          <mxGeometry height="60" width="235" x="15" y="910" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-27" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="Do Not Apply the Draft and Keep the Existing Plan or Manual Setup Entry" vertex="1">
+          <mxGeometry height="68" width="215" x="270" y="1250" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-28" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="将Confirm的草案保存为正式打卡方案" vertex="1">
+          <mxGeometry height="60" width="220" x="15" y="1260" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-29" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="校验修订内容并保存新的待Confirm草案" vertex="1">
+          <mxGeometry height="65" width="225" x="260" y="1360" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-30" parent="JMs2UHBCzG2L8fQx_a7O-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="经User再次Confirm后保存正式方案" vertex="1">
+          <mxGeometry height="60" width="225" x="260" y="1580" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-31" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-18" source="JMs2UHBCzG2L8fQx_a7O-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-32" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-18" source="JMs2UHBCzG2L8fQx_a7O-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-21" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-33" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-18" source="JMs2UHBCzG2L8fQx_a7O-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-22" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-34" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-18" source="JMs2UHBCzG2L8fQx_a7O-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-35" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-18" source="JMs2UHBCzG2L8fQx_a7O-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-25" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-36" edge="1" parent="JMs2UHBCzG2L8fQx_a7O-18" source="JMs2UHBCzG2L8fQx_a7O-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-26" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-37" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F3E5F5;swimlaneFillColor=#FFFFFF;strokeColor=#8E44AD;fontStyle=1;fontSize=16;html=1;" value="Agent Service" vertex="1">
+          <mxGeometry height="1800" width="420" x="960" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-38" parent="JMs2UHBCzG2L8fQx_a7O-37" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#8E44AD;fontSize=13;" value="分析习惯目标和User偏好，生成结构化方案草案" vertex="1">
+          <mxGeometry height="68" width="270" x="75" y="575" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-39" parent="JMs2UHBCzG2L8fQx_a7O-37" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#8E44AD;fontSize=13;" value="根据User反馈生成修订版草案" vertex="1">
+          <mxGeometry height="60" width="240" x="90" y="1250" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-40" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-41" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="592" y="638" />
+              <mxPoint x="345" y="638" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-42" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-38">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="840" y="638" />
+              <mxPoint x="1170" y="638" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-43" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-38" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-23">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1170" y="740" />
+              <mxPoint x="710" y="740" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-44" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-45" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-46" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0;exitY=0.5;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" target="JMs2UHBCzG2L8fQx_a7O-28" value="Confirm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="80" y="1248" />
+              <mxPoint x="80" y="1320" />
+              <mxPoint x="585" y="1320" />
+            </Array>
+            <mxPoint x="585" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-47" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-39" value="Modify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-48" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;entryX=0.5;entryY=0;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="JMs2UHBCzG2L8fQx_a7O-27" value="Reject">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="230" y="1250" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-49" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-39" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="JMs2UHBCzG2L8fQx_a7O-29">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-50" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-27" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="355" y="1440" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-51" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="JMs2UHBCzG2L8fQx_a7O-12">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="585" y="1510" />
+              <mxPoint x="178" y="1510" />
+              <mxPoint x="178" y="1550" />
+            </Array>
+            <mxPoint x="160" y="1550" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-52" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-29" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-53" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="JMs2UHBCzG2L8fQx_a7O-30" value="再次Confirm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JMs2UHBCzG2L8fQx_a7O-54" edge="1" parent="1" source="JMs2UHBCzG2L8fQx_a7O-30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="JMs2UHBCzG2L8fQx_a7O-13">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="355.0000000000002" y="1765" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+

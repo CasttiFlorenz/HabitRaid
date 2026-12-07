@@ -1,0 +1,105 @@
+<mxfile host="app.diagrams.net" modified="2026-10-20T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="habitraid-7-2" name="7.2 习惯创建与删除">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="7.2 习惯创建与删除" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1000" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="lane-user" value="用户" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="500" height="1760" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-system" value="HabitRaid 系统" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="540" y="80" width="500" height="1760" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u-start" value="开始" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="210" y="70" width="80" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-open" value="进入习惯管理页面" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="145" y="145" width="210" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-operation" value="选择操作" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="190" y="230" width="120" height="76" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u-create-input" value="填写习惯名称、目标、执行频率、提醒方式和可见范围" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="125" y="350" width="250" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-create-check" value="校验必填项、数据格式与规则约束" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="125" y="460" width="250" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-create-valid" value="习惯信息有效？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="190" y="555" width="120" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-create-error" value="提示错误原因和待修改字段" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="125" y="675" width="250" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-create-revise" value="修改习惯信息并重新提交" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="125" y="770" width="250" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-create-save" value="保存习惯并更新习惯列表" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="125" y="865" width="250" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-create-result" value="查看习惯创建结果" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="145" y="960" width="210" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-create-end" value="创建流程结束" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="195" y="1045" width="110" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u-delete-select" value="选择需要删除的习惯" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="145" y="1135" width="210" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-delete-confirm" value="确认删除？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="190" y="1220" width="120" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-delete-check" value="校验用户身份、习惯归属与当前状态" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="125" y="1335" width="250" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-delete-allowed" value="允许删除？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="190" y="1430" width="120" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-delete" value="删除习惯并更新习惯列表" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="35" y="1550" width="205" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-delete-reject" value="拒绝删除并说明原因" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="275" y="1550" width="190" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-delete-result" value="查看删除结果" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="145" y="1645" width="210" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-delete-end" value="删除流程结束" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="195" y="1720" width="110" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e01" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-start" target="u-open"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e02" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-open" target="u-operation"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e03" value="创建习惯" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-operation" target="u-create-input"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e04" value="删除习惯" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="lane-user" source="u-operation" target="u-delete-select"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="e05" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-create-input" target="s-create-check"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e06" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-create-check" target="s-create-valid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e07" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-create-valid" target="s-create-error"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e08" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="lane-system" source="s-create-valid" target="s-create-save"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e09" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-create-error" target="u-create-revise"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="重新提交" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-create-revise" target="s-create-save"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-create-save" target="u-create-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-create-result" target="u-create-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-delete-select" target="u-delete-confirm"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e14" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="lane-user" source="u-delete-confirm" target="u-delete-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e15" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-delete-confirm" target="s-delete-check"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-delete-check" target="s-delete-allowed"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e17" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-delete-allowed" target="s-delete"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e18" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-delete-allowed" target="s-delete-reject"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e19" value="删除成功" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.35;entryY=0;" edge="1" parent="1" source="s-delete" target="u-delete-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e20" value="删除失败" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.65;entryY=0;" edge="1" parent="1" source="s-delete-reject" target="u-delete-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-delete-result" target="u-delete-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

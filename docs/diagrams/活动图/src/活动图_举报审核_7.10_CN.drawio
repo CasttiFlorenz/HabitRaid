@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.10 User Report Review and Handling" id="E7xbl0iAAzSsiuthGcee">
+    <mxGraphModel dx="2002" dy="1460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-2" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="举报User" vertex="1">
+          <mxGeometry height="1400" width="420" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-3" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Start" vertex="1">
+          <mxGeometry height="42" width="80" x="170" y="65" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-4" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="选择需要举报的User" vertex="1">
+          <mxGeometry height="50" width="210" x="105" y="145" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-5" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Enter the Report Reason and Upload Evidence Screenshots if Needed" vertex="1">
+          <mxGeometry height="60" width="260" x="80" y="235" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-6" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D9EAF7;strokeColor=#3D85C6;fontStyle=1;fontSize=13;" value="Submit Report" vertex="1">
+          <mxGeometry height="50" width="170" x="125" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-7" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="查看提示并Modify举报信息" vertex="1">
+          <mxGeometry height="55" width="190" x="215" y="745" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-8" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" value="Submission Incomplete" vertex="1">
+          <mxGeometry height="42" width="120" x="250" y="840" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-9" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="View the Report Handling Status" vertex="1">
+          <mxGeometry height="58" width="225" x="15" y="1190" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-10" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="View the Unsubstantiated Report and Handling Status" vertex="1">
+          <mxGeometry height="60" width="150" x="255" y="1190" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-11" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Handling Completed" vertex="1">
+          <mxGeometry height="42" width="105" x="75" y="1290" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-12" parent="Qtn3Vb53VaYeJIOHCwKs-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Handling Completed" vertex="1">
+          <mxGeometry height="42" width="105" x="277.5" y="1290" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-13" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-2" source="Qtn3Vb53VaYeJIOHCwKs-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-14" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-2" source="Qtn3Vb53VaYeJIOHCwKs-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-15" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-2" source="Qtn3Vb53VaYeJIOHCwKs-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-16" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-2" source="Qtn3Vb53VaYeJIOHCwKs-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-17" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-2" source="Qtn3Vb53VaYeJIOHCwKs-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-18" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-2" source="Qtn3Vb53VaYeJIOHCwKs-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-19" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#fad9d5;swimlaneFillColor=#FFFFFF;strokeColor=#ae4132;fontStyle=1;fontSize=16;html=1;" value="HabitRaid System" vertex="1">
+          <mxGeometry height="1400" width="500" x="460" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-20" parent="Qtn3Vb53VaYeJIOHCwKs-19" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Validate Report Information and Attachment Format" vertex="1">
+          <mxGeometry height="55" width="230" x="135" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-21" parent="Qtn3Vb53VaYeJIOHCwKs-19" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Report Materials Valid?" vertex="1">
+          <mxGeometry height="76" width="130" x="185" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-22" parent="Qtn3Vb53VaYeJIOHCwKs-19" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;" value="Create a Report Record and Restrict Evidence Access" vertex="1">
+          <mxGeometry height="60" width="210" x="275" y="645" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-23" parent="Qtn3Vb53VaYeJIOHCwKs-19" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fad9d5;strokeColor=#ae4132;fontSize=13;" value="Reject提交并提示需要Modify的内容" vertex="1">
+          <mxGeometry height="60" width="235" x="15" y="645" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-24" parent="Qtn3Vb53VaYeJIOHCwKs-19" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Execute the Measure and Record a Complete Audit Log" vertex="1">
+          <mxGeometry height="62" width="235" x="15" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-25" parent="Qtn3Vb53VaYeJIOHCwKs-19" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Update Report Status and Record the Dismissal Reason and Audit Information" vertex="1">
+          <mxGeometry height="68" width="215" x="270" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-26" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-19" source="Qtn3Vb53VaYeJIOHCwKs-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-27" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-19" source="Qtn3Vb53VaYeJIOHCwKs-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="Qtn3Vb53VaYeJIOHCwKs-22" value="Yes">
+          <mxGeometry relative="1" x="0.0016" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-28" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-19" source="Qtn3Vb53VaYeJIOHCwKs-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="Qtn3Vb53VaYeJIOHCwKs-23" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-29" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#FCE4D6;swimlaneFillColor=#FFFFFF;strokeColor=#C65911;fontStyle=1;fontSize=16;html=1;" value="平台Administrator" vertex="1">
+          <mxGeometry height="1400" width="420" x="960" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-30" parent="Qtn3Vb53VaYeJIOHCwKs-29" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4D6;strokeColor=#C65911;fontSize=13;" value="View Pending Reports and Authorized Evidence" vertex="1">
+          <mxGeometry height="62" width="270" x="75" y="745" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-31" parent="Qtn3Vb53VaYeJIOHCwKs-29" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Is the Report Substantiated?" vertex="1">
+          <mxGeometry height="76" width="130" x="145" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-32" parent="Qtn3Vb53VaYeJIOHCwKs-29" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4D6;strokeColor=#C65911;fontSize=13;" value="Choose a Warning, Ban, or Other Appropriate Measure" vertex="1">
+          <mxGeometry height="65" width="235" x="15" y="970" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-33" parent="Qtn3Vb53VaYeJIOHCwKs-29" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C65911;fontSize=13;" value="Dismiss the Report and Enter the Reason" vertex="1">
+          <mxGeometry height="65" width="135" x="270" y="970" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-34" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-29" source="Qtn3Vb53VaYeJIOHCwKs-30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-31">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-35" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-29" source="Qtn3Vb53VaYeJIOHCwKs-31" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="Qtn3Vb53VaYeJIOHCwKs-32" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-36" edge="1" parent="Qtn3Vb53VaYeJIOHCwKs-29" source="Qtn3Vb53VaYeJIOHCwKs-31" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="Qtn3Vb53VaYeJIOHCwKs-33" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-37" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-38" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="Qtn3Vb53VaYeJIOHCwKs-7">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="590" y="785" />
+              <mxPoint x="590" y="810" />
+              <mxPoint x="350" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-39" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="Qtn3Vb53VaYeJIOHCwKs-30">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-40" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-32" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-41" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-33" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-25">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1298" y="1150" />
+              <mxPoint x="838" y="1150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-42" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="Qtn3Vb53VaYeJIOHCwKs-43" edge="1" parent="1" source="Qtn3Vb53VaYeJIOHCwKs-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="Qtn3Vb53VaYeJIOHCwKs-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+

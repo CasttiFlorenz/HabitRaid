@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.2 Habit Creation and Deletion" id="ysmdLtUUrzKWPY7PM5Vq">
+    <mxGraphModel dx="1201" dy="876" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-1" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="User" vertex="1">
+          <mxGeometry height="1760" width="500" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-2" parent="NL6mCC2zyVzCYSAGPQG0-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Start" vertex="1">
+          <mxGeometry height="42" width="80" x="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-3" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Open Habit Management" vertex="1">
+          <mxGeometry height="50" width="210" x="145" y="145" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-4" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Select an Operation" vertex="1">
+          <mxGeometry height="76" width="120" x="190" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-5" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Enter Habit Name, Goal, Frequency, Reminder Method, Check-in Method, and Visibility" vertex="1">
+          <mxGeometry height="68" width="250" x="125" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-6" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Edit Habit Information and Resubmit" vertex="1">
+          <mxGeometry height="55" width="250" x="125" y="770" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-7" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="View Habit Creation Result" vertex="1">
+          <mxGeometry height="50" width="210" x="145" y="960" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-8" parent="NL6mCC2zyVzCYSAGPQG0-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="创建流程End" vertex="1">
+          <mxGeometry height="45" width="110" x="195" y="1045" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-9" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Select the Habit to Delete" vertex="1">
+          <mxGeometry height="50" width="210" x="145" y="1135" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-10" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Confirm Deletion?" vertex="1">
+          <mxGeometry height="76" width="120" x="190" y="1220" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-11" parent="NL6mCC2zyVzCYSAGPQG0-1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=13;" value="View Deletion Result" vertex="1">
+          <mxGeometry height="50" width="210" x="145" y="1645" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-12" parent="NL6mCC2zyVzCYSAGPQG0-1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="删除流程End" vertex="1">
+          <mxGeometry height="40" width="110" x="195" y="1720" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-13" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-14" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-15" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="NL6mCC2zyVzCYSAGPQG0-5" value="创建习惯">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-16" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="NL6mCC2zyVzCYSAGPQG0-9" value="删除习惯">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="268" />
+              <mxPoint x="400" y="1160" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-17" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-18" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-19" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" target="NL6mCC2zyVzCYSAGPQG0-12" value="No">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="130" y="1258" />
+              <mxPoint x="130" y="1740" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-20" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-1" source="NL6mCC2zyVzCYSAGPQG0-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-21" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" value="HabitRaid System" vertex="1">
+          <mxGeometry height="1760" width="500" x="540" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-22" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Validate Required Fields, Data Format, and Rules" vertex="1">
+          <mxGeometry height="58" width="250" x="125" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-23" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="习惯Information Valid?" vertex="1">
+          <mxGeometry height="76" width="120" x="190" y="555" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-24" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="Show Error Reasons and Fields to Modify" vertex="1">
+          <mxGeometry height="55" width="250" x="125" y="675" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-25" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Save Habit and Update Habit List" vertex="1">
+          <mxGeometry height="55" width="250" x="125" y="865" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-26" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="校验User身份、习惯归属与当前状态" vertex="1">
+          <mxGeometry height="58" width="250" x="125" y="1335" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-27" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Deletion Allowed?" vertex="1">
+          <mxGeometry height="76" width="120" x="190" y="1430" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-28" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Delete Habit and Update Habit List" vertex="1">
+          <mxGeometry height="55" width="205" x="35" y="1550" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-29" parent="NL6mCC2zyVzCYSAGPQG0-21" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="Reject Deletion and Explain the Reason" vertex="1">
+          <mxGeometry height="55" width="190" x="275" y="1550" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-30" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-21" source="NL6mCC2zyVzCYSAGPQG0-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-31" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-21" source="NL6mCC2zyVzCYSAGPQG0-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-24" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-32" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-21" source="NL6mCC2zyVzCYSAGPQG0-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="NL6mCC2zyVzCYSAGPQG0-25" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-33" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-21" source="NL6mCC2zyVzCYSAGPQG0-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-27">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-34" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-21" source="NL6mCC2zyVzCYSAGPQG0-27" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="NL6mCC2zyVzCYSAGPQG0-28" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-35" edge="1" parent="NL6mCC2zyVzCYSAGPQG0-21" source="NL6mCC2zyVzCYSAGPQG0-27" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="NL6mCC2zyVzCYSAGPQG0-29" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-36" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-37" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-38" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-25" value="重新提交">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-39" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-40" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-26" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-41" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-28" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.35;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-11" value="Deletion Successful">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="677" y="1700" />
+              <mxPoint x="259" y="1700" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="NL6mCC2zyVzCYSAGPQG0-42" edge="1" parent="1" source="NL6mCC2zyVzCYSAGPQG0-29" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.65;entryY=0;" target="NL6mCC2zyVzCYSAGPQG0-11" value="Deletion Failed">
+          <mxGeometry relative="1" x="0.0025" y="10" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="910" y="1710" />
+              <mxPoint x="321" y="1710" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+
