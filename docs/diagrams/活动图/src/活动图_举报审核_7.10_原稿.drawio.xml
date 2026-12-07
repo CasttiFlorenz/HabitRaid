@@ -1,0 +1,68 @@
+<mxfile host="app.diagrams.net" modified="2026-10-20T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="habitraid-7-10" name="7.10 用户举报审核与处置">
+    <mxGraphModel dx="1500" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1654" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="7.10 用户举报审核与处置" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1340" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="lane-user" value="举报用户" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="420" height="1400" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-system" value="HabitRaid 系统" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="80" width="500" height="1400" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-admin" value="平台管理员" style="swimlane;horizontal=1;startSize=42;fillColor=#FCE4D6;swimlaneFillColor=#FFFFFF;strokeColor=#C65911;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="960" y="80" width="420" height="1400" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u-start" value="开始" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="170" y="65" width="80" height="42" as="geometry"/></mxCell>
+        <mxCell id="u-select" value="选择需要举报的用户" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="105" y="145" width="210" height="50" as="geometry"/></mxCell>
+        <mxCell id="u-input" value="填写举报理由并按需上传证据截图" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="80" y="235" width="260" height="60" as="geometry"/></mxCell>
+        <mxCell id="u-submit" value="提交举报" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D9EAF7;strokeColor=#3D85C6;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="125" y="335" width="170" height="50" as="geometry"/></mxCell>
+
+        <mxCell id="s-check" value="校验举报信息和附件格式" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system"><mxGeometry x="135" y="430" width="230" height="55" as="geometry"/></mxCell>
+        <mxCell id="s-valid" value="举报材料有效？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-system"><mxGeometry x="185" y="525" width="130" height="76" as="geometry"/></mxCell>
+        <mxCell id="s-invalid" value="拒绝提交并提示需要修改的内容" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-system"><mxGeometry x="275" y="645" width="210" height="60" as="geometry"/></mxCell>
+        <mxCell id="u-invalid" value="查看提示并修改举报信息" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="215" y="745" width="190" height="55" as="geometry"/></mxCell>
+        <mxCell id="u-invalid-end" value="提交未完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="250" y="840" width="120" height="42" as="geometry"/></mxCell>
+
+        <mxCell id="s-create" value="生成举报记录并限制证据访问范围" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system"><mxGeometry x="15" y="645" width="235" height="60" as="geometry"/></mxCell>
+        <mxCell id="a-review" value="查看待处理举报和获授权的证据材料" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4D6;strokeColor=#C65911;fontSize=13;" vertex="1" parent="lane-admin"><mxGeometry x="75" y="745" width="270" height="62" as="geometry"/></mxCell>
+        <mxCell id="a-decision" value="举报是否成立？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-admin"><mxGeometry x="145" y="850" width="130" height="76" as="geometry"/></mxCell>
+        <mxCell id="a-action" value="选择警告、封禁或其他适当处理措施" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4D6;strokeColor=#C65911;fontSize=13;" vertex="1" parent="lane-admin"><mxGeometry x="15" y="970" width="235" height="65" as="geometry"/></mxCell>
+        <mxCell id="a-dismiss" value="驳回举报并填写处理理由" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#C65911;fontSize=13;" vertex="1" parent="lane-admin"><mxGeometry x="270" y="970" width="135" height="65" as="geometry"/></mxCell>
+
+        <mxCell id="s-enforce" value="执行处理措施并记录完整审计日志" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system"><mxGeometry x="15" y="1080" width="235" height="62" as="geometry"/></mxCell>
+        <mxCell id="s-dismiss" value="更新举报状态并记录驳回原因和审计信息" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system"><mxGeometry x="270" y="1080" width="215" height="68" as="geometry"/></mxCell>
+        <mxCell id="u-founded-result" value="查看举报已处理的状态反馈" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="15" y="1190" width="225" height="58" as="geometry"/></mxCell>
+        <mxCell id="u-dismiss-result" value="查看举报未成立及处理状态" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="255" y="1190" width="150" height="60" as="geometry"/></mxCell>
+        <mxCell id="u-founded-end" value="处理完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="75" y="1290" width="105" height="42" as="geometry"/></mxCell>
+        <mxCell id="u-dismiss-end" value="处理完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user"><mxGeometry x="280" y="1290" width="105" height="42" as="geometry"/></mxCell>
+
+        <mxCell id="e01" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-start" target="u-select"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e02" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-select" target="u-input"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e03" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-input" target="u-submit"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e04" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-submit" target="s-check"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e05" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-check" target="s-valid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e06" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-valid" target="s-invalid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e07" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-valid" target="s-create"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e08" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-invalid" target="u-invalid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e09" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-invalid" target="u-invalid-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-create" target="a-review"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-admin" source="a-review" target="a-decision"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-admin" source="a-decision" target="a-action"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e13" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-admin" source="a-decision" target="a-dismiss"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="a-action" target="s-enforce"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="a-dismiss" target="s-dismiss"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-enforce" target="u-founded-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-dismiss" target="u-dismiss-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-founded-result" target="u-founded-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-dismiss-result" target="u-dismiss-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

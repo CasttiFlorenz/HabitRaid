@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.7 副本成员行动提交" id="zbhBf6XZw-qkjr9A7IP0">
+    <mxGraphModel dx="1413" dy="1031" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="OTJori-l8nnwubhNzV-b-2" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="小队成员" vertex="1">
+          <mxGeometry height="1100" width="500" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-3" parent="OTJori-l8nnwubhNzV-b-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="开始" vertex="1">
+          <mxGeometry height="42" width="80" x="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-4" parent="OTJori-l8nnwubhNzV-b-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="进入进行中的协作副本" vertex="1">
+          <mxGeometry height="50" width="230" x="135" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-5" parent="OTJori-l8nnwubhNzV-b-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="查看 Boss 状态、可用行动和行动点余额" vertex="1">
+          <mxGeometry height="60" width="270" x="115" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-6" parent="OTJori-l8nnwubhNzV-b-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="选择攻击或技能" vertex="1">
+          <mxGeometry height="50" width="190" x="155" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-7" parent="OTJori-l8nnwubhNzV-b-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D9EAF7;strokeColor=#3D85C6;fontStyle=1;fontSize=13;" value="提交成员行动" vertex="1">
+          <mxGeometry height="50" width="190" x="155" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-8" parent="OTJori-l8nnwubhNzV-b-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="查看行动结果、剩余行动点和最新副本进度" vertex="1">
+          <mxGeometry height="68" width="245" x="10" y="865" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-9" parent="OTJori-l8nnwubhNzV-b-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="查看行动点余额不足、无权限或副本已结束等原因" vertex="1">
+          <mxGeometry height="68" width="210" x="275" y="865" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-10" parent="OTJori-l8nnwubhNzV-b-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="行动完成" vertex="1">
+          <mxGeometry height="42" width="110" x="77.5" y="975" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-11" parent="OTJori-l8nnwubhNzV-b-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" value="行动未执行" vertex="1">
+          <mxGeometry height="42" width="120" x="320" y="975" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-12" edge="1" parent="OTJori-l8nnwubhNzV-b-2" source="OTJori-l8nnwubhNzV-b-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-13" edge="1" parent="OTJori-l8nnwubhNzV-b-2" source="OTJori-l8nnwubhNzV-b-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-14" edge="1" parent="OTJori-l8nnwubhNzV-b-2" source="OTJori-l8nnwubhNzV-b-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-15" edge="1" parent="OTJori-l8nnwubhNzV-b-2" source="OTJori-l8nnwubhNzV-b-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-16" edge="1" parent="OTJori-l8nnwubhNzV-b-2" source="OTJori-l8nnwubhNzV-b-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-17" edge="1" parent="OTJori-l8nnwubhNzV-b-2" source="OTJori-l8nnwubhNzV-b-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-18" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" value="HabitRaid 系统" vertex="1">
+          <mxGeometry height="1100" width="500" x="540" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-19" parent="OTJori-l8nnwubhNzV-b-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="校验成员身份、副本状态、行动类型、行动点余额和截止时间" vertex="1">
+          <mxGeometry height="70" width="310" x="95" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-20" parent="OTJori-l8nnwubhNzV-b-18" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="允许执行行动？" vertex="1">
+          <mxGeometry height="76" width="120" x="190" y="635" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-21" parent="OTJori-l8nnwubhNzV-b-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="扣除行动点，记录成员贡献并更新 Boss 状态和副本进度" vertex="1">
+          <mxGeometry height="72" width="245" x="10" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-22" parent="OTJori-l8nnwubhNzV-b-18" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="拒绝行动并说明失败原因" vertex="1">
+          <mxGeometry height="60" width="210" x="275" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-23" edge="1" parent="OTJori-l8nnwubhNzV-b-18" source="OTJori-l8nnwubhNzV-b-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-24" edge="1" parent="OTJori-l8nnwubhNzV-b-18" source="OTJori-l8nnwubhNzV-b-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="OTJori-l8nnwubhNzV-b-21" value="是">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-25" edge="1" parent="OTJori-l8nnwubhNzV-b-18" source="OTJori-l8nnwubhNzV-b-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="OTJori-l8nnwubhNzV-b-22" value="否">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-26" edge="1" parent="1" source="OTJori-l8nnwubhNzV-b-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-27" edge="1" parent="1" source="OTJori-l8nnwubhNzV-b-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="673" y="920" />
+              <mxPoint x="173" y="920" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="OTJori-l8nnwubhNzV-b-28" edge="1" parent="1" source="OTJori-l8nnwubhNzV-b-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="OTJori-l8nnwubhNzV-b-9">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="920" y="930" />
+              <mxPoint x="420" y="930" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

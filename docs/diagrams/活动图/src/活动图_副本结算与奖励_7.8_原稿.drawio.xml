@@ -1,0 +1,95 @@
+<mxfile host="app.diagrams.net" modified="2026-10-20T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="habitraid-7-8" name="7.8 副本结束与奖励结算">
+    <mxGraphModel dx="1500" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1654" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="7.8 副本结束与奖励结算" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1300" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="lane-captain" value="队长" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="400" height="1320" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-member" value="小队成员" style="swimlane;horizontal=1;startSize=42;fillColor=#E2F0D9;swimlaneFillColor=#FFFFFF;strokeColor=#70AD47;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="440" y="80" width="400" height="1320" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-system" value="HabitRaid 系统" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="840" y="80" width="500" height="1320" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="c-start" value="人工结束入口" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="135" y="70" width="130" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-end-request" value="队长发起结束副本请求" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="85" y="155" width="230" height="55" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-start" value="自动结束入口" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="185" y="70" width="130" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-monitor" value="检测截止时间和 Boss 状态" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="135" y="155" width="230" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-end-condition" value="确认副本结束条件或队长操作权限" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="115" y="285" width="270" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-stop" value="停止接收普通成员行动并将副本设为结算中" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="105" y="390" width="290" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-result" value="汇总 Boss 状态、最终结果和成员贡献" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="115" y="495" width="270" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-calculate" value="根据副本类型、Boss 等级、成员贡献和队长身份计算奖励" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="95" y="600" width="310" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-settle" value="奖励结算成功？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="185" y="715" width="130" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-award" value="发放奖励并更新成员余额、进度和副本状态" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="15" y="840" width="245" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-pending" value="保留待处理状态并等待安全重试" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="280" y="840" width="205" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-publish" value="发布副本结算结果" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="25" y="955" width="225" height="55" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="c-pending" value="查看结算待处理提示" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="175" y="955" width="210" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-result" value="查看副本结果和队长奖励" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="20" y="1060" width="230" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="m-result" value="查看个人贡献、所得奖励和最新余额" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-member">
+          <mxGeometry x="85" y="1160" width="230" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-pending-end" value="等待重试" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="230" y="1060" width="110" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="m-end" value="结算完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-member">
+          <mxGeometry x="150" y="1260" width="110" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e01" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-captain" source="c-start" target="c-end-request"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e02" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-start" target="s-monitor"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e03" value="队长操作" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.35;entryY=0;" edge="1" parent="1" source="c-end-request" target="s-end-condition"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e04" value="自动触发" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.65;entryY=0;" edge="1" parent="lane-system" source="s-monitor" target="s-end-condition"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e05" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-end-condition" target="s-stop"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e06" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-stop" target="s-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e07" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-result" target="s-calculate"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e08" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-calculate" target="s-settle"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e09" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-settle" target="s-award"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-settle" target="s-pending"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-award" target="s-publish"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-pending" target="c-pending"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-publish" target="c-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-publish" target="m-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-captain" source="c-pending" target="c-pending-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-member" source="m-result" target="m-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

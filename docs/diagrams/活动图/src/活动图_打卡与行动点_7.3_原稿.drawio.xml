@@ -1,0 +1,74 @@
+<mxfile host="app.diagrams.net" modified="2026-10-20T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="habitraid-7-3" name="7.3 习惯打卡与行动点发放">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="1654" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="7.3 习惯打卡与行动点发放" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1000" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="lane-user" value="用户" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="500" height="1100" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-system" value="HabitRaid 系统" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="540" y="80" width="500" height="1100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u-start" value="开始" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="210" y="70" width="80" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-select" value="选择需要打卡的习惯" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="140" y="150" width="220" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-start-checkin" value="开始打卡" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D9EAF7;strokeColor=#3D85C6;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="165" y="240" width="170" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-record" value="记录打卡状态" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="155" y="330" width="190" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-finish" value="完成并提交打卡" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="145" y="420" width="210" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-check" value="检查打卡记录与完成情况" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="125" y="510" width="250" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-qualified" value="达到打卡要求？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="190" y="605" width="120" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-fail" value="记录未完成并说明原因" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="285" y="730" width="195" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-points" value="保存打卡记录并计算、发放行动点" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="20" y="730" width="235" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-fail-result" value="查看未完成提示" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="285" y="830" width="195" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-success-result" value="查看打卡结果和行动点余额" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="20" y="830" width="235" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-fail-end" value="流程结束" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="340" y="930" width="90" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-success-end" value="打卡完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="90" y="930" width="100" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e01" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-start" target="u-select"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e02" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-select" target="u-start-checkin"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e03" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-start-checkin" target="s-record"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e04" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-record" target="u-finish"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e05" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-finish" target="s-check"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e06" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-check" target="s-qualified"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e07" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-qualified" target="s-points"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e08" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-qualified" target="s-fail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e09" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-points" target="u-success-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-fail" target="u-fail-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-success-result" target="u-success-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-fail-result" target="u-fail-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

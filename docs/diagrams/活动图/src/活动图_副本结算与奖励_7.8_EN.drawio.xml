@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.8 Raid Completion and Reward Settlement" id="3zWFEFEbq1nlMD9Kcebs">
+    <mxGraphModel dx="2002" dy="1460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cA89CCBog1KvbPHTss68-2" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="Squad Captain" vertex="1">
+          <mxGeometry height="1320" width="400" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-3" parent="cA89CCBog1KvbPHTss68-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Manual Completion Entry" vertex="1">
+          <mxGeometry height="42" width="130" x="135" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-4" parent="cA89CCBog1KvbPHTss68-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Captain Requests Raid Completion" vertex="1">
+          <mxGeometry height="55" width="230" x="85" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-5" parent="cA89CCBog1KvbPHTss68-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="View Settlement Pending Notice" vertex="1">
+          <mxGeometry height="55" width="210" x="175" y="955" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-6" parent="cA89CCBog1KvbPHTss68-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="View Raid Result and Captain Reward" vertex="1">
+          <mxGeometry height="50" width="210" x="10" y="1060" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-7" parent="cA89CCBog1KvbPHTss68-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" value="Waiting for Retry" vertex="1">
+          <mxGeometry height="30" width="90" x="235" y="1060" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-8" edge="1" parent="cA89CCBog1KvbPHTss68-2" source="cA89CCBog1KvbPHTss68-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-9" edge="1" parent="cA89CCBog1KvbPHTss68-2" source="cA89CCBog1KvbPHTss68-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-10" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#E2F0D9;swimlaneFillColor=#FFFFFF;strokeColor=#70AD47;fontStyle=1;fontSize=16;html=1;" value="Squad Member" vertex="1">
+          <mxGeometry height="1320" width="400" x="440" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-11" parent="cA89CCBog1KvbPHTss68-10" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="View Personal Contribution, Rewards, and Updated Balance" vertex="1">
+          <mxGeometry height="62" width="230" x="85" y="1160" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-12" parent="cA89CCBog1KvbPHTss68-10" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Settlement Completed" vertex="1">
+          <mxGeometry height="42" width="110" x="150" y="1260" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-13" edge="1" parent="cA89CCBog1KvbPHTss68-10" source="cA89CCBog1KvbPHTss68-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-14" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" value="HabitRaid System" vertex="1">
+          <mxGeometry height="1320" width="500" x="840" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-15" parent="cA89CCBog1KvbPHTss68-14" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Automatic Completion Entry" vertex="1">
+          <mxGeometry height="42" width="130" x="185" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-16" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Monitor Deadline and Boss Status" vertex="1">
+          <mxGeometry height="55" width="230" x="135" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-17" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Confirm Completion Conditions or Captain Permission" vertex="1">
+          <mxGeometry height="60" width="270" x="115" y="285" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-18" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Stop Accepting Regular Member Actions and Set the Raid to Settlement" vertex="1">
+          <mxGeometry height="62" width="290" x="105" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-19" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Summarize Boss Status, Final Result, and Member Contributions" vertex="1">
+          <mxGeometry height="60" width="270" x="115" y="495" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-20" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Calculate Rewards Based on Raid Type, Boss Level, Member Contributions, and Captain Status" vertex="1">
+          <mxGeometry height="70" width="310" x="95" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-21" parent="cA89CCBog1KvbPHTss68-14" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Reward Settlement Successful?" vertex="1">
+          <mxGeometry height="76" width="130" x="185" y="715" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-22" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Award Rewards and Update Member Balances, Progress, and Raid Status" vertex="1">
+          <mxGeometry height="68" width="245" x="15" y="840" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-23" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="Keep Pending Status and Wait for a Safe Retry" vertex="1">
+          <mxGeometry height="62" width="205" x="280" y="840" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-24" parent="cA89CCBog1KvbPHTss68-14" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="Publish Raid Settlement Results" vertex="1">
+          <mxGeometry height="55" width="225" x="25" y="955" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-25" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-26" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="cA89CCBog1KvbPHTss68-17" value="Automatic Trigger">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-27" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-28" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-19">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-29" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-30" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-31" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="cA89CCBog1KvbPHTss68-22" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-32" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="cA89CCBog1KvbPHTss68-23" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-33" edge="1" parent="cA89CCBog1KvbPHTss68-14" source="cA89CCBog1KvbPHTss68-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-24">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-34" edge="1" parent="1" source="cA89CCBog1KvbPHTss68-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="cA89CCBog1KvbPHTss68-17" value="Captain Action">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-35" edge="1" parent="1" source="cA89CCBog1KvbPHTss68-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-36" edge="1" parent="1" source="cA89CCBog1KvbPHTss68-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="cA89CCBog1KvbPHTss68-37" edge="1" parent="1" source="cA89CCBog1KvbPHTss68-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="cA89CCBog1KvbPHTss68-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+

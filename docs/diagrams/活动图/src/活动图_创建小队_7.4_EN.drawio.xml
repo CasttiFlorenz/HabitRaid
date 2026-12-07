@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.4 Squad Creation" id="P7MLRGEhKC38EfCk2zPf">
+    <mxGraphModel dx="1413" dy="1031" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-2" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="Squad Captain" vertex="1">
+          <mxGeometry height="1000" width="500" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-3" parent="XyjqITv6tSCwFTnPLwlf-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Start" vertex="1">
+          <mxGeometry height="42" width="80" x="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-4" parent="XyjqITv6tSCwFTnPLwlf-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Select Create Squad" vertex="1">
+          <mxGeometry height="50" width="180" x="160" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-5" parent="XyjqITv6tSCwFTnPLwlf-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Enter Squad Name, Description, Visibility, and Member Limit" vertex="1">
+          <mxGeometry height="62" width="270" x="115" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-6" parent="XyjqITv6tSCwFTnPLwlf-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D9EAF7;strokeColor=#3D85C6;fontStyle=1;fontSize=13;" value="Submit Creation Request" vertex="1">
+          <mxGeometry height="50" width="190" x="155" y="345" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-7" parent="XyjqITv6tSCwFTnPLwlf-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="Open Squad Home and View Squad Information" vertex="1">
+          <mxGeometry height="58" width="225" x="20" y="775" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-8" parent="XyjqITv6tSCwFTnPLwlf-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="View Notice and Edit Squad Information" vertex="1">
+          <mxGeometry height="58" width="210" x="275" y="775" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-9" parent="XyjqITv6tSCwFTnPLwlf-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Creation Completed" vertex="1">
+          <mxGeometry height="42" width="105" x="80" y="875" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-10" parent="XyjqITv6tSCwFTnPLwlf-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" value="Process Ends" vertex="1">
+          <mxGeometry height="42" width="90" x="335" y="875" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-11" edge="1" parent="XyjqITv6tSCwFTnPLwlf-2" source="XyjqITv6tSCwFTnPLwlf-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-12" edge="1" parent="XyjqITv6tSCwFTnPLwlf-2" source="XyjqITv6tSCwFTnPLwlf-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-13" edge="1" parent="XyjqITv6tSCwFTnPLwlf-2" source="XyjqITv6tSCwFTnPLwlf-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-14" edge="1" parent="XyjqITv6tSCwFTnPLwlf-2" source="XyjqITv6tSCwFTnPLwlf-7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-9">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-15" edge="1" parent="XyjqITv6tSCwFTnPLwlf-2" source="XyjqITv6tSCwFTnPLwlf-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-10">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-16" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" value="HabitRaid System" vertex="1">
+          <mxGeometry height="1000" width="500" x="540" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-17" parent="XyjqITv6tSCwFTnPLwlf-16" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Validate Input Format, Name Availability, and Creation Permission" vertex="1">
+          <mxGeometry height="60" width="270" x="115" y="445" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-18" parent="XyjqITv6tSCwFTnPLwlf-16" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Validation Passed?" vertex="1">
+          <mxGeometry height="76" width="120" x="190" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-19" parent="XyjqITv6tSCwFTnPLwlf-16" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Create Squad and Set the Creator as Captain" vertex="1">
+          <mxGeometry height="60" width="225" x="20" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-20" parent="XyjqITv6tSCwFTnPLwlf-16" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="Reject Creation and Explain Required Changes" vertex="1">
+          <mxGeometry height="60" width="215" x="270" y="670" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-21" edge="1" parent="XyjqITv6tSCwFTnPLwlf-16" source="XyjqITv6tSCwFTnPLwlf-17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-22" edge="1" parent="XyjqITv6tSCwFTnPLwlf-16" source="XyjqITv6tSCwFTnPLwlf-18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-19" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-23" edge="1" parent="XyjqITv6tSCwFTnPLwlf-16" source="XyjqITv6tSCwFTnPLwlf-18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-20" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-24" edge="1" parent="1" source="XyjqITv6tSCwFTnPLwlf-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-17">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-25" edge="1" parent="1" source="XyjqITv6tSCwFTnPLwlf-19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="XyjqITv6tSCwFTnPLwlf-26" edge="1" parent="1" source="XyjqITv6tSCwFTnPLwlf-20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="XyjqITv6tSCwFTnPLwlf-8">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="918" y="840" />
+              <mxPoint x="420" y="840" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+

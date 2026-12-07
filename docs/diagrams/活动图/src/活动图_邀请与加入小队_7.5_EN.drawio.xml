@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron">
+  <diagram name="7.5 Squad Invitation and Member Joining" id="zaCPFY3Yp5FqklASS_k9">
+    <mxGraphModel dx="2002" dy="1460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="f-csvas4NrxiKPEVF8AN-2" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" value="Squad Captain" vertex="1">
+          <mxGeometry height="1320" width="420" x="40" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-3" parent="f-csvas4NrxiKPEVF8AN-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Start" vertex="1">
+          <mxGeometry height="42" width="80" x="170" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-4" parent="f-csvas4NrxiKPEVF8AN-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Request a Squad Invitation Code or Link" vertex="1">
+          <mxGeometry height="58" width="250" x="85" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-5" parent="f-csvas4NrxiKPEVF8AN-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" value="Send the Invitation Code or Link to the User" vertex="1">
+          <mxGeometry height="58" width="250" x="85" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-6" parent="f-csvas4NrxiKPEVF8AN-2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="View the Updated Member List" vertex="1">
+          <mxGeometry height="55" width="230" x="95" y="1160" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-7" parent="f-csvas4NrxiKPEVF8AN-2" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Joining Completed" vertex="1">
+          <mxGeometry height="42" width="110" x="155" y="1250" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-8" edge="1" parent="f-csvas4NrxiKPEVF8AN-2" source="f-csvas4NrxiKPEVF8AN-3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-9" edge="1" parent="f-csvas4NrxiKPEVF8AN-2" source="f-csvas4NrxiKPEVF8AN-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-10" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#E2F0D9;swimlaneFillColor=#FFFFFF;strokeColor=#70AD47;fontStyle=1;fontSize=16;html=1;" value="User" vertex="1">
+          <mxGeometry height="1320" width="420" x="460" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-11" parent="f-csvas4NrxiKPEVF8AN-10" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#70AD47;fontSize=13;" value="Open the Invitation Link or Enter the Invitation Code" vertex="1">
+          <mxGeometry height="55" width="240" x="90" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-12" parent="f-csvas4NrxiKPEVF8AN-10" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="Submit Squad Join Request" vertex="1">
+          <mxGeometry height="50" width="200" x="110" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-13" parent="f-csvas4NrxiKPEVF8AN-10" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" value="View Join Confirmation and Open the Squad Page" vertex="1">
+          <mxGeometry height="60" width="230" x="20" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-14" parent="f-csvas4NrxiKPEVF8AN-10" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="View Reasons Such as Expired Invitation, Full Squad, or Duplicate Joining" vertex="1">
+          <mxGeometry height="68" width="145" x="260" y="980" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-15" parent="f-csvas4NrxiKPEVF8AN-10" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" value="Joining Completed" vertex="1">
+          <mxGeometry height="42" width="110" x="80" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-16" parent="f-csvas4NrxiKPEVF8AN-10" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" value="Joining Failed" vertex="1">
+          <mxGeometry height="42" width="95" x="285" y="1080" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-17" edge="1" parent="f-csvas4NrxiKPEVF8AN-10" source="f-csvas4NrxiKPEVF8AN-11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-18" edge="1" parent="f-csvas4NrxiKPEVF8AN-10" source="f-csvas4NrxiKPEVF8AN-13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-19" edge="1" parent="f-csvas4NrxiKPEVF8AN-10" source="f-csvas4NrxiKPEVF8AN-14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-20" parent="1" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" value="HabitRaid System" vertex="1">
+          <mxGeometry height="1320" width="420" x="880" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-21" parent="f-csvas4NrxiKPEVF8AN-20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Generate a Valid Invitation Code or Link" vertex="1">
+          <mxGeometry height="55" width="240" x="90" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-22" parent="f-csvas4NrxiKPEVF8AN-20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" value="Validate Invitation, Squad Status, Member Capacity, and Duplicate Joining" vertex="1">
+          <mxGeometry height="68" width="280" x="70" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-23" parent="f-csvas4NrxiKPEVF8AN-20" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" value="Join Conditions Met?" vertex="1">
+          <mxGeometry height="76" width="120" x="150" y="750" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-24" parent="f-csvas4NrxiKPEVF8AN-20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Establish Membership and Update the Squad Member List" vertex="1">
+          <mxGeometry height="60" width="230" x="15" y="875" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-25" parent="f-csvas4NrxiKPEVF8AN-20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" value="Reject Joining and Explain the Reason" vertex="1">
+          <mxGeometry height="60" width="145" x="260" y="875" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-26" parent="f-csvas4NrxiKPEVF8AN-20" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" value="Sync New Member Information to the Captain" vertex="1">
+          <mxGeometry height="55" width="230" x="15" y="1065" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-27" edge="1" parent="f-csvas4NrxiKPEVF8AN-20" source="f-csvas4NrxiKPEVF8AN-22" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-28" edge="1" parent="f-csvas4NrxiKPEVF8AN-20" source="f-csvas4NrxiKPEVF8AN-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="f-csvas4NrxiKPEVF8AN-24" value="Yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-29" edge="1" parent="f-csvas4NrxiKPEVF8AN-20" source="f-csvas4NrxiKPEVF8AN-23" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;" target="f-csvas4NrxiKPEVF8AN-25" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-30" edge="1" parent="f-csvas4NrxiKPEVF8AN-20" source="f-csvas4NrxiKPEVF8AN-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-26">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-31" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-32" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-33" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-11">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-34" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-35" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-24" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-36" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-25" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-14">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="f-csvas4NrxiKPEVF8AN-37" edge="1" parent="1" source="f-csvas4NrxiKPEVF8AN-26" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="f-csvas4NrxiKPEVF8AN-6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
+

@@ -1,0 +1,95 @@
+<mxfile host="app.diagrams.net" modified="2026-10-20T00:00:00.000Z" agent="Codex" version="24.7.17" type="device">
+  <diagram id="habitraid-7-5" name="7.5 小队邀请与成员加入">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1654" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="7.5 小队邀请与成员加入" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1260" height="40" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="lane-captain" value="队长" style="swimlane;horizontal=1;startSize=42;fillColor=#EAF3FF;swimlaneFillColor=#FFFFFF;strokeColor=#5B9BD5;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="420" height="1320" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-user" value="用户" style="swimlane;horizontal=1;startSize=42;fillColor=#E2F0D9;swimlaneFillColor=#FFFFFF;strokeColor=#70AD47;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="80" width="420" height="1320" as="geometry"/>
+        </mxCell>
+        <mxCell id="lane-system" value="HabitRaid 系统" style="swimlane;horizontal=1;startSize=42;fillColor=#F2F2F2;swimlaneFillColor=#FFFFFF;strokeColor=#666666;fontStyle=1;fontSize=16;html=1;" vertex="1" parent="1">
+          <mxGeometry x="880" y="80" width="420" height="1320" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="c-start" value="开始" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="170" y="70" width="80" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-generate" value="请求生成小队邀请码或邀请链接" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="85" y="150" width="250" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-create-invite" value="生成有效的邀请码或邀请链接" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="90" y="250" width="240" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-share" value="将邀请码或邀请链接发送给用户" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5B9BD5;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="85" y="350" width="250" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-open" value="打开邀请链接或输入邀请码" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="90" y="450" width="240" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-submit" value="提交加入小队请求" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="110" y="545" width="200" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="s-check" value="校验邀请有效性、小队状态、成员容量和重复加入情况" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="70" y="640" width="280" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-valid" value="符合加入条件？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="150" y="750" width="120" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-join" value="建立成员关系并更新小队成员列表" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="15" y="875" width="230" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-reject" value="拒绝加入并说明失败原因" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="260" y="875" width="145" height="60" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u-success" value="查看加入成功信息并进入小队页面" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="20" y="980" width="230" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-fail" value="查看邀请码失效、小队已满或重复加入等原因" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE8E6;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="260" y="980" width="145" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="s-sync" value="向队长同步新成员信息" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontSize=13;" vertex="1" parent="lane-system">
+          <mxGeometry x="15" y="1065" width="230" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-success-end" value="加入完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="85" y="1090" width="110" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-update" value="查看更新后的成员列表" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#70AD47;fontStyle=1;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="95" y="1160" width="230" height="55" as="geometry"/>
+        </mxCell>
+        <mxCell id="u-fail-end" value="加入失败" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F4CCCC;strokeColor=#CC0000;fontSize=13;" vertex="1" parent="lane-user">
+          <mxGeometry x="285" y="1110" width="95" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="c-success-end" value="加入完成" style="ellipse;whiteSpace=wrap;html=1;fillColor=#D9EAD3;strokeColor=#6AA84F;fontSize=13;" vertex="1" parent="lane-captain">
+          <mxGeometry x="155" y="1250" width="110" height="42" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e01" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-captain" source="c-start" target="c-generate"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e02" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c-generate" target="s-create-invite"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e03" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-create-invite" target="c-share"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e04" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c-share" target="u-open"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e05" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-open" target="u-submit"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e06" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="u-submit" target="s-check"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e07" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-check" target="s-valid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e08" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-valid" target="s-join"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e09" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;fontSize=12;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-valid" target="s-reject"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-join" target="u-success"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-reject" target="u-fail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-system" source="s-join" target="s-sync"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-success" target="u-success-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12c" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s-sync" target="c-update"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-user" source="u-fail" target="u-fail-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="lane-captain" source="c-update" target="c-success-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

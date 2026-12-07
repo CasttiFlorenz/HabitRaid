@@ -63,6 +63,7 @@ HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有�
 │   ├── start-dev.ps1                     # Windows 本地开发启动入口
 │   └── test-account.py                   # 注册、登录与账号鉴权集成测试
 ├── docs/
+│   ├── diagrams/                       # 分类设计图、可编辑源文件与文档图号索引
 │   ├── README.md                         # 文档索引
 │   ├── SRS.docx                          # 软件需求规格说明书
 │   ├── Design.docx                       # 系统设计文档
@@ -101,3 +102,5 @@ API 提供存活探针、PostgreSQL 就绪探针、模块清单和空的 Raid Hu
 后续按 SRS 和作业 2 设计推进。打卡发点、副本扣点和奖励结算应分别保持事务一致性，重复请求通过 requestId 去重，副本启动时锁定参与名单及规则版本。Agent 输入限定为授权字段，用户可在模型不可用时手动配置。
 
 **主题标签** `android` `jetpack-compose` `aspnet-core` `postgresql` `signalr` `habit-tracker`
+
+[浏览设计图册](docs/diagrams/README.md)
