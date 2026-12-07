@@ -2,7 +2,11 @@
 
 - [项目概况与仓库目录](project/OVERVIEW.md)
 - [技术选型与设计边界](project/TECHNOLOGY.md)
+- [工程规约：架构、命名、API 与数据库](standards/README.md)
+- [作业 3 两周推进规划书](project/ASSIGNMENT_3_PLAN.md)
 - [开发环境、构建与安卓预览](setup/DEVELOPMENT.md)
+
+
 - [Issue、PR、分支与提交规范](contributing/CONTRIBUTING.md)
 - [开发日志与记录模板](logs/DEV_LOG.md)
 

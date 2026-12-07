@@ -62,8 +62,6 @@ Compose 将 PostgreSQL 数据保存在命名卷，数据库仅在容器网络内
 
 `.tooling/`、`.env`、本机 SDK 路径、编辑器配置、签名文件及构建输出都由 `.gitignore` 排除。
 
-
-
 ## 本机已配置的工具路径
 
 当前 Windows 工作区复用已有的 Git、.NET SDK、JDK 21、Docker Desktop 和 Android Platform-Tools。补充安装的 Android SDK 和 Gradle 缓存位于仓库的 `.tooling/`，忽略的 `android/local.properties` 已指向本机 SDK。

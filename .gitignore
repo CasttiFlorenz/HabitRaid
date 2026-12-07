@@ -18,3 +18,4 @@ appsettings.Local.json
 *.pem
 artifacts/
 TestResults/
+/docs/project/2026-12-07-ISSUES.md

@@ -18,6 +18,7 @@ HabitRaid/
 │   ├── project/                 项目概况与技术选型
 │   ├── setup/                   环境、构建和运行教程
 │   ├── contributing/            团队协作规范
+│   ├── standards/               架构、命名、API 和数据库规约
 │   └── logs/                    开发日志与设计变更
 ├── .github/                     Issue 和 PR 模板
 ├── compose.yaml                 API、PostgreSQL 和 Nginx 的开发编排
