@@ -26,6 +26,12 @@
 
 新增 [工程规约](../standards/README.md)，统一后续开发的分层、命名、HTTP 契约及数据库迁移约定。F02 的请求响应作为待实现契约供前后端联调。沿用现有账户表和认证路由，本次只更新文档。
 
+## 2026-12-07 Android 调试打包
+
+[PR #2](https://github.com/CasttiFlorenz/HabitRaid/pull/2) 展开 README 目录，并针对间歇性的 `:app:packageDebug` 失败调整构建配置。默认 512 MiB 堆下，本地干净构建期间老年代采样占用约 99.9%。将 Gradle 堆上限提高至 2 GiB，并在 CI 启用异常堆栈。此前失败日志只有打包器外层异常，具体触发条件仍待确认。
+
+本地使用 JDK 21 清理后重新构建，39 个构建任务实际执行，生成的调试 APK 通过 v2 签名校验。Android 单元测试任务显示 `NO-SOURCE`。
+
 ## 新记录模板
 
 ```markdown
