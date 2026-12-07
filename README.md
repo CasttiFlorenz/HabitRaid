@@ -35,7 +35,11 @@ HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有�
 │   ├── Program.cs                        # 服务注册、中间件与路由入口
 │   ├── Modules/
 │   │   ├── ModuleCatalog.cs              # 业务模块清单
-│   │   ├── Identity/                     # Account 实体与注册、登录、本人资料端点
+│   │   ├── Identity/                     # 账号模块
+│   │   │   ├── Presentation/             # HTTP 接口、鉴权响应
+│   │   │   ├── Application/              # 注册与登录用例、仓储接口
+│   │   │   ├── Domain/                   # Account 实体
+│   │   │   └── Infrastructure/           # EF Core 账号仓储
 │   │   ├── Habits/                       # 习惯与打卡方案
 │   │   ├── CheckIns/                     # 打卡记录与证据
 │   │   ├── Rewards/                      # 行动点与奖励

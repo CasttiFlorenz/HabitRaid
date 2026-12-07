@@ -1,4 +1,4 @@
-using HabitRaid.Api.Modules.Identity;
+using HabitRaid.Api.Modules.Identity.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Persistence;
