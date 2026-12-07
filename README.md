@@ -7,17 +7,81 @@
 
 HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有效打卡获得行动点，在七日副本中使用行动点攻击 Boss 或支援队友。Agent 提供打卡方案草稿，用户确认后才能保存为正式方案。
 
-## 目录
+## 仓库目录
 
-| 路径 | 职责 |
-| --- | --- |
-| `android/` | Compose 应用、ViewModel／StateFlow 和 Retrofit 数据访问 |
-| `server/HabitRaid.Api/` | ASP.NET Core 模块化单体、REST 和 SignalR |
-| `scripts/` | Windows 开发启动脚本与账号接口集成测试 |
-| `docs/` | 需求与设计、迭代计划、工程规约、环境教程和开发日志 |
-| `.github/` | Issue、PR 模板及 GitHub Actions 工作流 |
-| `deploy/`、`compose.yaml` | API 镜像、Nginx 反向代理和 PostgreSQL 开发服务 |
-| [开发环境与构建](docs/setup/DEVELOPMENT.md) | 工具版本、依赖、运行和验证步骤 |
+```text
+.
+├── .github/
+│   ├── workflows/ci.yml                  # API 与 PostgreSQL 集成测试、Android 单测任务与 APK 构建
+│   ├── ISSUE_TEMPLATE/                   # bug.md 报缺陷，work-item.md 派开发任务
+│   └── pull_request_template.md          # PR 的验收证据、设计差异与复测记录
+├── android/                              # Kotlin / Jetpack Compose 客户端
+│   ├── app/
+│   │   ├── build.gradle.kts              # 应用依赖、SDK 版本与编译选项
+│   │   └── src/
+│   │       ├── debug/AndroidManifest.xml # 调试版网络访问配置
+│   │       └── main/
+│   │           ├── AndroidManifest.xml   # 应用权限与启动 Activity
+│   │           └── java/com/habitraid/app/
+│   │               ├── MainActivity.kt           # 应用入口与 Compose 界面
+│   │               ├── ui/HomeViewModel.kt       # 首页与登录界面状态
+│   │               └── data/ServerRepository.kt  # Retrofit 接口与账号数据访问
+│   ├── gradle/wrapper/                   # 固定 Gradle 发行版本与校验值
+│   ├── gradlew                           # Linux、macOS 与 CI 的 Gradle 入口
+│   ├── gradlew.bat                       # Windows 的 Gradle 入口
+│   ├── gradle.properties                 # Android 工程构建属性
+│   └── settings.gradle.kts               # 模块声明与依赖仓库
+├── server/HabitRaid.Api/                 # ASP.NET Core 后端
+│   ├── Program.cs                        # 服务注册、中间件与路由入口
+│   ├── Modules/
+│   │   ├── ModuleCatalog.cs              # 业务模块清单
+│   │   ├── Identity/                     # Account 实体与注册、登录、本人资料端点
+│   │   ├── Habits/                       # 习惯与打卡方案
+│   │   ├── CheckIns/                     # 打卡记录与证据
+│   │   ├── Rewards/                      # 行动点与奖励
+│   │   ├── Squads/                       # 小队与成员
+│   │   ├── Raids/                       # 副本与战斗
+│   │   ├── Agent/                       # 打卡方案建议与草稿
+│   │   ├── Notifications/               # 通知
+│   │   └── Administration/              # 管理功能
+│   ├── Persistence/
+│   │   ├── HabitRaidDbContext.cs         # EF Core 实体映射与约束
+│   │   ├── CreateAccounts.cs             # 创建 PostgreSQL 账号表的首个迁移
+│   │   └── DatabaseHealthCheck.cs        # 数据库就绪检查
+│   ├── Realtime/RaidHub.cs               # SignalR 副本实时通信入口
+│   ├── Properties/launchSettings.json    # 本地启动配置
+│   ├── appsettings.json                  # 服务默认配置
+│   └── HabitRaid.Api.csproj              # .NET 项目与 NuGet 依赖
+├── deploy/
+│   ├── Dockerfile                        # 构建 API 容器镜像
+│   └── nginx.conf                        # 开发环境反向代理
+├── scripts/
+│   ├── start-dev.ps1                     # Windows 本地开发启动入口
+│   └── test-account.py                   # 注册、登录与账号鉴权集成测试
+├── docs/
+│   ├── README.md                         # 文档索引
+│   ├── SRS.docx                          # 软件需求规格说明书
+│   ├── Design.docx                       # 系统设计文档
+│   ├── project/
+│   │   ├── OVERVIEW.md                   # 项目概况与实现状态
+│   │   ├── TECHNOLOGY.md                 # 技术选型及设计边界
+│   │   └── ASSIGNMENT_3_PLAN.md          # 两周迭代计划、验收与缺陷处理流程
+│   ├── standards/
+│   │   ├── README.md                     # 工程规约索引
+│   │   ├── ARCHITECTURE.md               # 模块分层、代码职责与命名
+│   │   ├── API.md                        # HTTP 路由、请求响应与错误约定
+│   │   └── DATABASE.md                   # 数据库范式、约束、事务与迁移
+│   ├── setup/DEVELOPMENT.md              # 环境搭建、构建命令与安卓预览
+│   ├── contributing/CONTRIBUTING.md      # Issue、分支、提交与 PR 规范
+│   └── logs/DEV_LOG.md                   # 开发日志与设计变更理由
+├── .env.example                          # Compose 本地环境变量示例
+├── .dockerignore                         # Docker 构建上下文排除项
+├── .gitattributes                        # Git 文件处理规则
+├── .gitignore                            # 本地环境、临时文件与构建产物排除项
+├── compose.yaml                          # API、PostgreSQL 与 Nginx 服务编排
+├── HabitRaid.slnx                        # .NET 解决方案入口
+└── README.md                             # 仓库首页
+```
 
 ## 文档与协作
 
