@@ -1,4 +1,7 @@
-using HabitRaid.Api.Modules.Identity;
+using HabitRaid.Api.Modules.Identity.Presentation;
+using HabitRaid.Api.Modules.Identity.Application;
+using HabitRaid.Api.Modules.Identity.Infrastructure;
+using HabitRaid.Api.Modules.Identity.Domain;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -39,6 +42,8 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
         Password = database["Password"],
         Timeout = 5
     };
+    builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+    builder.Services.AddScoped<IdentityService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(
         options => options.UseNpgsql(connection.ConnectionString));
     checks.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);

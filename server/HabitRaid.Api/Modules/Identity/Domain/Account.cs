@@ -1,4 +1,5 @@
-namespace HabitRaid.Api.Modules.Identity;
+
+namespace HabitRaid.Api.Modules.Identity.Domain;
 
 public sealed class Account
 {

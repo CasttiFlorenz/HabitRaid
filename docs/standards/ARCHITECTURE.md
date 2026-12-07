@@ -28,3 +28,7 @@ Compose 页面渲染 UI 状态并上报用户操作；ViewModel 使用 StateFlow
 | 同一概念跨层 | 沿用模块已有词汇，在边界做大小写转换 | C# 属性 `AccountId` → JSON `accountId` → Kotlin 属性 `accountId` |
 
 业务名沿用设计与已有映射，例如账户在当前代码中是 Account。新代码避免为同一概念另造 User、Member 等别名；小队成员关系则有独立业务含义。
+
+## 账号模块分层
+
+Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编排注册和登录，只通过 IAccountRepository 查询或保存账号。Domain 的 Account 独立于 HTTP 与 EF Core。Infrastructure 实现数据库查询并处理邮箱唯一约束冲突。Program.cs 负责装配，共用的上下文与迁移仍在 Persistence。后续模块沿用此依赖方向，多实体写操作由用例统一控制提交边界。
