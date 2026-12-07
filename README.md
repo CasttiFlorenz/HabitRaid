@@ -24,7 +24,7 @@ HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有�
 - **准备开发环境**：安装依赖、启动 API 与 PostgreSQL、构建 APK 并用模拟器预览。[开发环境与构建](docs/setup/DEVELOPMENT.md)
 - **领取任务**：按用户功能安排迭代，每条 Issue 指定一位负责人和一个可验证的结果。[两周推进计划](docs/project/ASSIGNMENT_3_PLAN.md)
 - **实现功能**：模块分层、代码命名、HTTP 契约和数据库迁移统一参照[工程规约](docs/standards/README.md)。
-- **提交变更**：从 Issue 开分支，在 PR 附验证结果与设计差异，经组员审核后合并。[贡献指南](docs/contributing/CONTRIBUTING.md) · [开发日志](docs/logs/DEV_LOG.md)
+- **提交变更**：从 Issue 开分支，在 PR 附验证结果与设计差异，解决评审意见并完成验收后合并。[贡献指南](docs/contributing/CONTRIBUTING.md) · [开发日志](docs/logs/DEV_LOG.md)
 
 ## 当前进度
 
