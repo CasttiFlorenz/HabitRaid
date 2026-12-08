@@ -33,4 +33,5 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.room:room-runtime:2.7.1")
     implementation("androidx.datastore:datastore-preferences:1.1.4")
+    testImplementation("junit:junit:4.13.2")
 }
