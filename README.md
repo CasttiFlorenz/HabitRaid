@@ -51,6 +51,9 @@ HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有�
 │   ├── Persistence/
 │   │   ├── HabitRaidDbContext.cs         # EF Core 实体映射与约束
 │   │   ├── CreateAccounts.cs             # 创建 PostgreSQL 账号表的首个迁移
+│   │   ├── ConstrainAccounts.cs          # 旧账号邮箱规范化与约束
+│   │   ├── AddLoginSessions.cs           # 登录状态表
+│   │   ├── CreateHabitsAndPlans.cs       # 习惯和正式方案表
 │   │   └── DatabaseHealthCheck.cs        # 数据库就绪检查
 │   ├── Realtime/RaidHub.cs               # SignalR 副本实时通信入口
 │   ├── Properties/launchSettings.json    # 本地启动配置
@@ -61,7 +64,8 @@ HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有�
 │   └── nginx.conf                        # 开发环境反向代理
 ├── scripts/
 │   ├── start-dev.ps1                     # Windows 本地开发启动入口
-│   └── test-account.py                   # 注册、登录与账号鉴权集成测试
+│   ├── test-account.py                   # 注册、登录与账号鉴权集成测试
+│   └── test-data-model.py                # 空库和旧库迁移及数据约束集成测试
 ├── docs/
 │   ├── diagrams/                       # 分类设计图、可编辑源文件与文档图号索引
 │   ├── README.md                         # 文档索引
@@ -97,7 +101,7 @@ HabitRaid 是一个 Android 习惯管理与小队协作项目。用户通过有�
 
 ## 当前进度
 
-API 提供存活探针、PostgreSQL 就绪探针、模块清单和空的 Raid Hub。Android 调试版支持邮箱注册、登录和退出，并通过受保护的接口获取当前账户。后端业务目录覆盖账户、习惯、打卡、Agent、小队、副本、奖励、通知和管理。其余业务接口、业务实体及迁移、私有证据存储、真实模型调用和副本同步仍待实现。
+API 提供存活探针、PostgreSQL 就绪探针、模块清单和空的 Raid Hub。Android 调试版支持邮箱注册、登录和退出，并通过受保护的接口获取当前账户。后端已建立账号、登录状态、习惯和正式打卡方案的数据模型及迁移。登录状态与令牌的联动、习惯业务接口、其余业务实体及迁移、私有证据存储、真实模型调用和副本同步仍待实现。
 
 后续按 SRS 和作业 2 设计推进。打卡发点、副本扣点和奖励结算应分别保持事务一致性，重复请求通过 requestId 去重，副本启动时锁定参与名单及规则版本。Agent 输入限定为授权字段，用户可在模型不可用时手动配置。
 
