@@ -70,7 +70,7 @@ def wait_for_api():
             with urlopen(f"{BASE_URL}/health/ready", timeout=2) as response:
                 if response.status == 200:
                     return
-        except (HTTPError, URLError, TimeoutError):
+        except (HTTPError, URLError, OSError):
             pass
         time.sleep(2)
     raise TimeoutError("API migrations did not finish within three minutes")
