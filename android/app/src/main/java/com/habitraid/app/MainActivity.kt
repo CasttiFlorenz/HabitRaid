@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitraid.app.ui.HomeViewModel
 import com.habitraid.app.ui.RegistrationRules
+import com.habitraid.app.ui.HabitNameRules
 
 class MainActivity : ComponentActivity() {
     private val model: HomeViewModel by viewModels()
@@ -29,6 +30,9 @@ class MainActivity : ComponentActivity() {
             var password by remember { mutableStateOf("") }
             var confirmation by remember { mutableStateOf("") }
             var registering by remember { mutableStateOf(false) }
+            var creatingHabit by remember { mutableStateOf(false) }
+            var habitName by remember { mutableStateOf("") }
+            var previewName by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(state.registrationSucceeded) {
                 if (state.registrationSucceeded) {
                     registering = false
@@ -46,8 +50,41 @@ class MainActivity : ComponentActivity() {
                         Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
                         val signedInEmail = state.email
                         if (signedInEmail != null) {
-                            Text("已登录 $signedInEmail")
-                            Button(onClick = model::signOut) { Text("退出登录") }
+                            if (creatingHabit) {
+                                Text("创建习惯", style = MaterialTheme.typography.titleLarge)
+                                TextButton(onClick = { creatingHabit = false; previewName = null }) {
+                                    Text("返回首页")
+                                }
+                                OutlinedTextField(
+                                    value = habitName,
+                                    onValueChange = { habitName = it; previewName = null },
+                                    label = { Text("习惯名称") },
+                                    supportingText = { Text("请输入 2–30 个字符；首尾空格不计入名称") },
+                                    isError = habitName.isNotEmpty() && !HabitNameRules.isValid(habitName),
+                                    singleLine = true
+                                )
+                                Text("初始打卡方式：确认完成")
+                                Button(
+                                    enabled = HabitNameRules.isValid(habitName),
+                                    onClick = { previewName = HabitNameRules.normalize(habitName) }
+                                ) { Text("下一步") }
+                                previewName?.let { name ->
+                                    Text("方案预览", style = MaterialTheme.typography.titleMedium)
+                                    Text("习惯：$name")
+                                    Text("打卡方式：确认完成")
+                                }
+                            } else {
+                                Text("已登录 $signedInEmail")
+                                Button(onClick = { habitName = ""; previewName = null; creatingHabit = true }) {
+                                    Text("创建习惯")
+                                }
+                                Button(onClick = {
+                                    creatingHabit = false
+                                    habitName = ""
+                                    previewName = null
+                                    model.signOut()
+                                }) { Text("退出登录") }
+                            }
                         } else {
                             if (registering) {
                                 Text("创建账号", style = MaterialTheme.typography.titleLarge)
