@@ -88,7 +88,7 @@ docker compose exec db psql -U habitraid -d habitraid
 
 在 psql 中执行 `\dt` 查看表，或执行 `SELECT "Id", "Email" FROM "Accounts";` 查看账户。密码只以哈希形式保存。
 
-Android 模拟器启动调试版后，输入邮箱和至少 8 位密码，点击注册，再用同一邮箱登录。API 提供 POST /api/v1/auth/register、POST /api/v1/auth/login 和受保护的 GET /api/v1/auth/me。登录返回短期 Bearer 令牌，客户端用它读取账户资料后丢弃，仅保留内存中的登录界面状态。容器重建后需重新登录，账户仍保存在数据库中。此开发配置使用本机 HTTP。
+Android 模拟器启动调试版后，从登录页进入注册表单，输入邮箱和同时含字母、数字的至少 8 位密码；注册成功后返回登录页。API 提供 POST /api/v1/auth/register、POST /api/v1/auth/login 和受保护的 GET /api/v1/auth/me。登录返回短期 Bearer 令牌，客户端只在本次应用运行期间的内存中保留它，以便再次读取本人资料；应用冷启动或容器重建后需重新登录，账户仍保存在数据库中。此开发配置使用本机 HTTP。
 
 ## Windows 一键启动与 Android 预览
 
