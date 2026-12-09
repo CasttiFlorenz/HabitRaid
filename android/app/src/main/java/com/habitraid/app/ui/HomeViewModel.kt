@@ -43,7 +43,7 @@ class HomeViewModel(
             } catch (error: ApiFailure) {
                 AccountState(message = when (error.status) {
                     400 -> "请输入有效邮箱和 8 至 128 位密码"
-                    401 -> "邮箱或密码错误"
+                    401 -> if (register) "注册失败，请检查输入" else "邮箱或密码错误，请修改后重试"
                     409 -> "该邮箱已注册"
                     429 -> "尝试过于频繁，请稍后重试"
                     else -> "服务暂时不可用"

@@ -68,9 +68,26 @@ class HomeViewModelTest {
         assertEquals(1, repository.profileTokens.size)
     }
 
+    @Test fun wrongPasswordStaysOnLoginAndCorrectedPasswordOpensOwnHome() {
+        val repository = FakeAuthRepository().apply { loginError = ApiFailure(401) }
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+
+        model.submit("a@example.com", "wrong-password", register = false)
+        assertEquals(null, model.state.value.email)
+        assertEquals("邮箱或密码错误，请修改后重试", model.state.value.message)
+        assertFalse(model.state.value.busy)
+
+        repository.loginError = null
+        model.submit("a@example.com", "correct-password", register = false)
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals(null, model.state.value.message)
+        assertEquals(2, repository.loginCalls)
+    }
+
     private class FakeAuthRepository : AuthRepository {
         var registrationError: ApiFailure? = null
         var profileError: ApiFailure? = null
+        var loginError: ApiFailure? = null
         var loginCalls = 0
         val profileTokens = mutableListOf<String>()
 
@@ -80,6 +97,7 @@ class HomeViewModelTest {
 
         override suspend fun login(email: String, password: String): AuthSession {
             loginCalls++
+            loginError?.let { throw it }
             return AuthSession(email, "test-token")
         }
 

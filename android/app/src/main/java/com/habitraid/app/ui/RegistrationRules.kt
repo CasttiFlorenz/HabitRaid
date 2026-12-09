@@ -11,7 +11,8 @@ object RegistrationRules {
             !email.any(Char::isWhitespace)
     }
 
-    fun validPassword(value: String): Boolean = value.length in 8..128
+    fun validPassword(value: String): Boolean =
+        value.length in 8..128 && value.any(Char::isLetter) && value.any(Char::isDigit)
 
     fun canSubmit(email: String, password: String, confirmation: String): Boolean =
         validEmail(email) && validPassword(password) && password == confirmation

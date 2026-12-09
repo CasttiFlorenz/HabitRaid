@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                                 visualTransformation = PasswordVisualTransformation(),
                                 isError = registering && password.isNotEmpty() && !RegistrationRules.validPassword(password),
-                                supportingText = if (registering) {{ Text("密码须为 8 至 128 个字符") }} else null
+                                supportingText = if (registering) {{ Text("密码须为 8 至 128 个字符，并包含字母和数字") }} else null
                             )
                             if (registering) {
                                 OutlinedTextField(
