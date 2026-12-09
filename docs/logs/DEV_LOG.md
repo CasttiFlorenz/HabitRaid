@@ -49,3 +49,10 @@
 Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编排注册和登录，只通过 IAccountRepository 查询或保存账号。Domain 的 Account 独立于 HTTP 与 EF Core。Infrastructure 实现数据库查询并处理邮箱唯一约束冲突。Program.cs 负责装配，共用的上下文与迁移仍在 Persistence。后续模块沿用此依赖方向，多实体写操作由用例统一控制提交边界。
 
 如果实现修改了图中的设计，负责人须在开发日志中写明图名和章节、原设计、实际改动、原因及影响，并关联 Issue/PR；同步更新受影响的图或标明待更新位置。
+
+## 2026-12-09 Android 注册入口与登录引导
+
+- **关联** Issue #32；本地分支 `feat/32-registration-flow`，未推送或创建 PR。
+- **更新** 登录页的注册入口改为独立注册表单，加入邮箱、密码和确认密码提示。注册失败时保留输入供修改重试；成功后返回登录表单并保留邮箱。补充注册状态及输入规则单元测试。
+- **设计变更与理由** 注册不再复用登录按钮直接提交，避免误操作，并让成功与失败反馈对应清晰的后续操作。账户接口及后端契约未变。
+- **验证** 本地执行 `:app:testDebugUnitTest :app:assembleDebug --offline`，4 项单元测试通过，APK 构建成功；模拟器端完整交互待手动确认。

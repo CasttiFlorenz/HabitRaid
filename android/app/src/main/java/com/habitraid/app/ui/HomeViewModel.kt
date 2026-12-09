@@ -3,32 +3,37 @@ package com.habitraid.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitraid.app.data.ApiFailure
+import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.ServerRepository
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.json.JSONException
 
 data class AccountState(
     val busy: Boolean = false,
     val email: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val registrationSucceeded: Boolean = false
 )
 
-class HomeViewModel : ViewModel() {
-    private val repository = ServerRepository()
+class HomeViewModel(
+    private val repository: AuthRepository = ServerRepository(),
+    private val testScope: CoroutineScope? = null
+) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
 
     fun submit(email: String, password: String, register: Boolean) {
         if (mutableState.value.busy) return
         mutableState.value = AccountState(busy = true)
-        viewModelScope.launch {
+        (testScope ?: viewModelScope).launch {
             mutableState.value = try {
                 if (register) {
                     repository.register(email, password)
-                    AccountState(message = "注册成功，请登录")
+                    AccountState(message = "注册成功，请登录", registrationSucceeded = true)
                 } else {
                     AccountState(email = repository.login(email, password))
                 }
@@ -50,5 +55,11 @@ class HomeViewModel : ViewModel() {
 
     fun signOut() {
         mutableState.value = AccountState()
+    }
+
+    fun clearMessage() {
+        if (!mutableState.value.busy) {
+            mutableState.value = mutableState.value.copy(message = null, registrationSucceeded = false)
+        }
     }
 }
