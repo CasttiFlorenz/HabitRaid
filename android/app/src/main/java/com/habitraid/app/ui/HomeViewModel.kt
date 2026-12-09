@@ -25,6 +25,7 @@ class HomeViewModel(
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
+    private var sessionToken: String? = null
 
     fun submit(email: String, password: String, register: Boolean) {
         if (mutableState.value.busy) return
@@ -35,7 +36,9 @@ class HomeViewModel(
                     repository.register(email, password)
                     AccountState(message = "注册成功，请登录", registrationSucceeded = true)
                 } else {
-                    AccountState(email = repository.login(email, password))
+                    val session = repository.login(email, password)
+                    sessionToken = session.accessToken
+                    AccountState(email = session.email)
                 }
             } catch (error: ApiFailure) {
                 AccountState(message = when (error.status) {
@@ -54,7 +57,31 @@ class HomeViewModel(
     }
 
     fun signOut() {
+        sessionToken = null
         mutableState.value = AccountState()
+    }
+
+    fun refreshProfile() {
+        val token = sessionToken ?: return
+        if (mutableState.value.busy) return
+        mutableState.value = mutableState.value.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val email = repository.currentAccount(token)
+                if (sessionToken == token) mutableState.value = AccountState(email = email)
+            } catch (error: ApiFailure) {
+                if (sessionToken == token) {
+                    if (error.status == 401) {
+                        signOut()
+                        mutableState.value = AccountState(message = "登录已失效，请重新登录")
+                    } else mutableState.value = mutableState.value.copy(busy = false, message = "读取资料失败，请重试")
+                }
+            } catch (_: IOException) {
+                if (sessionToken == token) mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
+            } catch (_: JSONException) {
+                if (sessionToken == token) mutableState.value = mutableState.value.copy(busy = false, message = "服务返回了无效数据")
+            }
+        }
     }
 
     fun clearMessage() {

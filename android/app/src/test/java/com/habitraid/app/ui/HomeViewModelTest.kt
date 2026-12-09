@@ -2,6 +2,7 @@ package com.habitraid.app.ui
 
 import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.AuthRepository
+import com.habitraid.app.data.AuthSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -39,13 +40,53 @@ class HomeViewModelTest {
         assertTrue(model.state.value.registrationSucceeded)
     }
 
+    @Test fun profileCanBeReadAgainWithoutPassword() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+
+        model.submit("a@example.com", "password123", register = false)
+        model.refreshProfile()
+        model.refreshProfile()
+
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals(1, repository.loginCalls)
+        assertEquals(listOf("test-token", "test-token"), repository.profileTokens)
+        assertFalse(model.state.value.busy)
+    }
+
+    @Test fun expiredSessionReturnsToLogin() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+        model.submit("a@example.com", "password123", register = false)
+        repository.profileError = ApiFailure(401)
+
+        model.refreshProfile()
+
+        assertEquals(null, model.state.value.email)
+        assertEquals("登录已失效，请重新登录", model.state.value.message)
+        model.refreshProfile()
+        assertEquals(1, repository.profileTokens.size)
+    }
+
     private class FakeAuthRepository : AuthRepository {
         var registrationError: ApiFailure? = null
+        var profileError: ApiFailure? = null
+        var loginCalls = 0
+        val profileTokens = mutableListOf<String>()
 
         override suspend fun register(email: String, password: String) {
             registrationError?.let { throw it }
         }
 
-        override suspend fun login(email: String, password: String): String = email
+        override suspend fun login(email: String, password: String): AuthSession {
+            loginCalls++
+            return AuthSession(email, "test-token")
+        }
+
+        override suspend fun currentAccount(accessToken: String): String {
+            profileTokens += accessToken
+            profileError?.let { throw it }
+            return "a@example.com"
+        }
     }
 }

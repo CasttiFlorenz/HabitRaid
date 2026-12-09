@@ -75,6 +75,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 Text("已登录 $signedInEmail")
+                                Button(enabled = !state.busy, onClick = model::refreshProfile) {
+                                    Text("查看本人资料")
+                                }
+                                if (state.busy) CircularProgressIndicator()
+                                state.message?.let { Text(it) }
                                 Button(onClick = { habitName = ""; previewName = null; creatingHabit = true }) {
                                     Text("创建习惯")
                                 }
