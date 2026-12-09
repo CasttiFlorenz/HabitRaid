@@ -67,7 +67,7 @@ Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编
 
 ## 2026-12-09 应用运行期登录身份
 
-- **关联** Issue #36；本地分支 `feat/36-in-app-session`，未推送。
+- **关联** Issue #36；与 #32、#44 一起保存在 `feat/32-44-android-forms`，本次更新未推送。
 - **更新** 登录后在运行期保留访问凭据，首页可再次请求本人资料，无需重新输入密码。登录失效时清除当前身份并返回登录状态。
 - **设计变更与理由** 沿用现有登录和本人资料接口，仅在 ViewModel 内保存本次运行所需凭据；冷启动恢复不在本任务范围。
 - **验证** `:app:testDebugUnitTest :app:assembleDebug --offline` 通过；新增重复读取本人资料及身份失效测试。模拟器交互待手动确认。
