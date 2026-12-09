@@ -24,22 +24,32 @@ interface HabitRaidApi {
 }
 
 class ApiFailure(val status: Int) : Exception()
+data class AuthSession(val email: String, val accessToken: String)
 
-class ServerRepository {
+interface AuthRepository {
+    suspend fun register(email: String, password: String)
+    suspend fun login(email: String, password: String): AuthSession
+    suspend fun currentAccount(accessToken: String): String
+}
+
+class ServerRepository : AuthRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
         .create(HabitRaidApi::class.java)
 
-    suspend fun register(email: String, password: String) {
+    override suspend fun register(email: String, password: String) {
         read(api.register(credentials(email, password)))
     }
 
-    suspend fun login(email: String, password: String): String {
+    override suspend fun login(email: String, password: String): AuthSession {
         val token = JSONObject(read(api.login(credentials(email, password))))
             .getString("accessToken")
-        return JSONObject(read(api.currentAccount("Bearer $token"))).getString("email")
+        return AuthSession(currentAccount(token), token)
     }
+
+    override suspend fun currentAccount(accessToken: String): String =
+        JSONObject(read(api.currentAccount("Bearer $accessToken"))).getString("email")
 
     private fun credentials(email: String, password: String): RequestBody =
         JSONObject().put("email", email.trim()).put("password", password)

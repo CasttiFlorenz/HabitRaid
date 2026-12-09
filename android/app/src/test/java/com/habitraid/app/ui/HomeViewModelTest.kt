@@ -1,0 +1,110 @@
+package com.habitraid.app.ui
+
+import com.habitraid.app.data.ApiFailure
+import com.habitraid.app.data.AuthRepository
+import com.habitraid.app.data.AuthSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeViewModelTest {
+    @Test fun successfulRegistrationReturnsToLoginFlow() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+
+        model.submit("new@example.com", "password123", register = true)
+        assertTrue(model.state.value.registrationSucceeded)
+        assertEquals("注册成功，请登录", model.state.value.message)
+        assertEquals(null, model.state.value.email)
+
+        model.submit("new@example.com", "password123", register = false)
+        assertEquals("new@example.com", model.state.value.email)
+        assertFalse(model.state.value.registrationSucceeded)
+    }
+
+    @Test fun duplicateEmailLeavesRegistrationAvailableForRetry() {
+        val repository = FakeAuthRepository().apply { registrationError = ApiFailure(409) }
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+
+        model.submit("used@example.com", "password123", register = true)
+        assertEquals("该邮箱已注册", model.state.value.message)
+        assertFalse(model.state.value.busy)
+        assertFalse(model.state.value.registrationSucceeded)
+        assertEquals(null, model.state.value.email)
+
+        repository.registrationError = null
+        model.submit("new@example.com", "password123", register = true)
+        assertTrue(model.state.value.registrationSucceeded)
+    }
+
+    @Test fun profileCanBeReadAgainWithoutPassword() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+
+        model.submit("a@example.com", "password123", register = false)
+        model.refreshProfile()
+        model.refreshProfile()
+
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals(1, repository.loginCalls)
+        assertEquals(listOf("test-token", "test-token"), repository.profileTokens)
+        assertFalse(model.state.value.busy)
+    }
+
+    @Test fun expiredSessionReturnsToLogin() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+        model.submit("a@example.com", "password123", register = false)
+        repository.profileError = ApiFailure(401)
+
+        model.refreshProfile()
+
+        assertEquals(null, model.state.value.email)
+        assertEquals("登录已失效，请重新登录", model.state.value.message)
+        model.refreshProfile()
+        assertEquals(1, repository.profileTokens.size)
+    }
+
+    @Test fun wrongPasswordStaysOnLoginAndCorrectedPasswordOpensOwnHome() {
+        val repository = FakeAuthRepository().apply { loginError = ApiFailure(401) }
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+
+        model.submit("a@example.com", "wrong-password", register = false)
+        assertEquals(null, model.state.value.email)
+        assertEquals("邮箱或密码错误，请修改后重试", model.state.value.message)
+        assertFalse(model.state.value.busy)
+
+        repository.loginError = null
+        model.submit("a@example.com", "correct-password", register = false)
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals(null, model.state.value.message)
+        assertEquals(2, repository.loginCalls)
+    }
+
+    private class FakeAuthRepository : AuthRepository {
+        var registrationError: ApiFailure? = null
+        var profileError: ApiFailure? = null
+        var loginError: ApiFailure? = null
+        var loginCalls = 0
+        val profileTokens = mutableListOf<String>()
+
+        override suspend fun register(email: String, password: String) {
+            registrationError?.let { throw it }
+        }
+
+        override suspend fun login(email: String, password: String): AuthSession {
+            loginCalls++
+            loginError?.let { throw it }
+            return AuthSession(email, "test-token")
+        }
+
+        override suspend fun currentAccount(accessToken: String): String {
+            profileTokens += accessToken
+            profileError?.let { throw it }
+            return "a@example.com"
+        }
+    }
+}
