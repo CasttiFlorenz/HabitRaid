@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../HabitRaid.Api/Modules/Habits/Application/HabitConfiguration.cs" Link="HabitConfiguration.cs" />
     <Compile Include="../HabitRaid.Api/Modules/Habits/Application/HabitService.cs" Link="HabitService.cs" />
     <Compile Include="../HabitRaid.Api/Modules/Habits/Domain/*.cs" LinkBase="Domain" />
   </ItemGroup>

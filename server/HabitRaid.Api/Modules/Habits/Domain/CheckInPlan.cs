@@ -9,5 +9,8 @@ public sealed class CheckInPlan
     public required string Method { get; init; }
     public int? TargetCount { get; init; }
     public int? TargetDurationSeconds { get; init; }
+    public string? TargetUnit { get; init; }
+    public string? EvidenceType { get; init; }
+    public int? EvidenceMaxBytes { get; init; }
     public DateTime CreatedAtUtc { get; init; }
 }
