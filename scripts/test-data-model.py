@@ -20,13 +20,14 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = f"habitraid-data-model-test-{uuid4().hex[:8]}"
-BASE_URL = "http://127.0.0.1:8080"
+BASE_URL = None
 ENV = {**os.environ, "POSTGRES_PASSWORD": "data-model-test-only"}
 
 
 def compose(*args, check=True, input_text=None):
     return subprocess.run(
-        ["docker", "compose", "--project-name", PROJECT, *args],
+        ["docker", "compose", "--project-name", PROJECT,
+         "-f", "compose.yaml", "-f", "compose.data-model-test.yaml", *args],
         cwd=ROOT,
         env=ENV,
         input=input_text,
@@ -34,6 +35,18 @@ def compose(*args, check=True, input_text=None):
         capture_output=True,
         check=check,
     )
+
+
+def start_api(*args):
+    global BASE_URL
+    compose("up", "-d", *args, "db", "api")
+    address = compose("port", "api", "8080").stdout.strip()
+    if not address.startswith("127.0.0.1:"):
+        raise AssertionError(f"Expected loopback API port, got {address!r}")
+    port = int(address.rsplit(":", 1)[1])
+    if not 1 <= port <= 65535:
+        raise AssertionError(f"Invalid API port: {port}")
+    BASE_URL = f"http://127.0.0.1:{port}"
 
 
 def sql(statement, expected_error=None):
@@ -113,7 +126,7 @@ def assert_schema():
 
 def test_empty_database():
     print("empty database: migrating and checking account, session, habit and plan constraints")
-    compose("up", "-d", "--build")
+    start_api("--build")
     wait_for_api()
     assert_schema()
 
@@ -229,7 +242,7 @@ def test_legacy_account_upgrade():
         f'INSERT INTO "Accounts" ("Id", "Email", "PasswordHash") VALUES '
         f"('{account_id}', '{email}', '{password_hash(password)}');"
     )
-    compose("up", "-d", "api", "proxy")
+    start_api()
     wait_for_api()
     assert_schema()
     assert sql(f'SELECT "Id" FROM "Accounts" WHERE "Email" = \'{email}\';') == account_id

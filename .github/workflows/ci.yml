@@ -52,5 +52,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Test empty and existing account databases
-        run: python3 scripts/test-data-model.py
+      - name: Test two concurrent empty and existing account databases
+        run: |
+          python3 scripts/test-data-model.py & first=$!
+          python3 scripts/test-data-model.py & second=$!
+          first_status=0
+          second_status=0
+          wait "$first" || first_status=$?
+          wait "$second" || second_status=$?
+          test "$first_status" -eq 0 && test "$second_status" -eq 0

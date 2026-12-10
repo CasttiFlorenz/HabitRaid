@@ -78,7 +78,7 @@ $env:NUGET_PACKAGES = "$PWD/.tooling/nuget/packages"
 
 ## 账户数据库与登录
 
-数据库集成测试使用独立 Compose 项目与测试卷，覆盖空库建表、已有账号库升级、旧账号登录、外键和方案版本约束。在仓库根目录运行 `python scripts/test-data-model.py`；脚本结束后会删除测试容器和测试卷。
+数据库集成测试使用独立 Compose 项目、测试卷和 Docker 自动分配的本机 API 端口，支持并行运行。覆盖空库建表、已有账号库升级、旧账号登录、外键和方案版本约束。在仓库根目录运行 `python scripts/test-data-model.py`；脚本结束后会删除测试容器和测试卷。
 
 PostgreSQL 运行在 Compose 的 db 服务，数据库名为 habitraid。数据位于 Docker 命名卷 habitraid_postgres-data。普通 docker compose down 保留数据，带 -v 会删除该卷。启动时 API 等待数据库接受连接，再执行账户表迁移。
 
