@@ -18,6 +18,8 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+builder.Services.AddHttpClient<ResendRegistrationSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<RegistrationCodeService>();
 var checks = builder.Services.AddHealthChecks();
 builder.Services.AddSignalR();
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();

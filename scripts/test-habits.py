@@ -1,22 +1,15 @@
+import json
 import os
-import sys
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
-
 from pathlib import Path
-import importlib.util
-
-sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("accounts", Path(__file__).with_name("test-account.py"))
-accounts = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(accounts)
-
+from runpy import run_path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-import json
+from uuid import uuid4
 
 
 BASE = os.environ.get("HABITRAID_TEST_URL", "http://127.0.0.1:8080")
+accounts = run_path(str(Path(__file__).with_name("test-account.py")))
 
 
 def habits(status, token=None, payload=None):
@@ -34,9 +27,10 @@ def habits(status, token=None, payload=None):
 
 
 def create_account():
-    data = {"email": f"habits-{uuid4().hex}@example.test", "password": "Valid1234"}
-    accounts.call("register", 201, data)
-    return accounts.call("login", 200, data)["accessToken"]
+    data = {"email": f"habits-{uuid4().hex}@example.test", "password": "Valid1234", "code": "042731"}
+    accounts["seed_code"](data["email"], data["code"])
+    accounts["call"]("register", 201, data)
+    return accounts["call"]("login", 200, data)["accessToken"]
 
 
 if __name__ == "__main__":

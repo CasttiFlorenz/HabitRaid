@@ -16,7 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      COMPOSE_PROJECT_NAME: habitraid-api-test
       POSTGRES_PASSWORD: ci-only-ephemeral
+      RESEND_API_KEY: ci-only-placeholder-not-a-resend-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

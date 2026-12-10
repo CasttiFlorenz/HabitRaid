@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from runpy import run_path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -21,7 +22,8 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = f"habitraid-data-model-test-{uuid4().hex[:8]}"
 BASE_URL = None
-ENV = {**os.environ, "POSTGRES_PASSWORD": "data-model-test-only"}
+ENV = {**os.environ, "POSTGRES_PASSWORD": "data-model-test-only", "RESEND_API_KEY": "data-model-test-only"}
+seed_code = run_path(str(Path(__file__).with_name("test-account.py")))["seed_code"]
 
 
 def compose(*args, check=True, input_text=None):
@@ -112,9 +114,9 @@ def assert_schema():
     tables = sql(
         "SELECT count(*) FROM information_schema.tables "
         "WHERE table_schema = 'public' AND table_name IN "
-        "('Accounts', 'LoginSessions', 'Habits', 'CheckInPlans');"
+        "('Accounts', 'LoginSessions', 'Habits', 'CheckInPlans', 'RegistrationCodes');"
     )
-    assert tables == "4", f"Expected four data tables, found {tables}"
+    assert tables == "5", f"Expected five data tables, found {tables}"
     constraints = sql(
         "SELECT count(*) FROM pg_constraint WHERE conname IN "
         "('FK_LoginSessions_Accounts_AccountId', "
@@ -130,8 +132,10 @@ def test_empty_database():
     wait_for_api()
     assert_schema()
 
-    first = {"email": f"first-{uuid4().hex}@example.test", "password": "ValidPass123"}
-    second = {"email": f"second-{uuid4().hex}@example.test", "password": "ValidPass456"}
+    first = {"email": f"first-{uuid4().hex}@example.test", "password": "ValidPass123", "code": "042731"}
+    second = {"email": f"second-{uuid4().hex}@example.test", "password": "ValidPass456", "code": "042731"}
+    for account in (first, second):
+        seed_code(account["email"], account["code"], write_sql=sql, key=ENV["RESEND_API_KEY"])
     first_id = api("register", 201, first)["id"]
     second_id = api("register", 201, second)["id"]
     api("register", 409, first)

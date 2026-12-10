@@ -15,28 +15,45 @@ class HomeViewModelTest {
         val repository = FakeAuthRepository()
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
 
-        model.submit("new@example.com", "password123", register = true)
+        model.register("new@example.com", "password123", "012345")
         assertTrue(model.state.value.registrationSucceeded)
         assertEquals("注册成功，请登录", model.state.value.message)
         assertEquals(null, model.state.value.email)
 
-        model.submit("new@example.com", "password123", register = false)
+        model.login("new@example.com", "password123")
         assertEquals("new@example.com", model.state.value.email)
         assertFalse(model.state.value.registrationSucceeded)
+    }
+
+    @Test fun invalidCodeKeepsRecipientAndAllowsRegistrationRetry() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+        model.sendRegistrationCode("new@example.com")
+        assertEquals("new@example.com", model.state.value.codeSentTo)
+        repository.registrationError = ApiFailure(400, "invalid_registration_code")
+
+        model.register("new@example.com", "password123", "012345")
+        assertFalse(model.state.value.registrationSucceeded)
+        assertEquals("验证码无效或已过期", model.state.value.message)
+        assertEquals("new@example.com", model.state.value.codeSentTo)
+
+        repository.registrationError = null
+        model.register("new@example.com", "password123", "012345")
+        assertTrue(model.state.value.registrationSucceeded)
     }
 
     @Test fun duplicateEmailLeavesRegistrationAvailableForRetry() {
         val repository = FakeAuthRepository().apply { registrationError = ApiFailure(409) }
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
 
-        model.submit("used@example.com", "password123", register = true)
+        model.register("used@example.com", "password123", "012345")
         assertEquals("该邮箱已注册", model.state.value.message)
         assertFalse(model.state.value.busy)
         assertFalse(model.state.value.registrationSucceeded)
         assertEquals(null, model.state.value.email)
 
         repository.registrationError = null
-        model.submit("new@example.com", "password123", register = true)
+        model.register("new@example.com", "password123", "012345")
         assertTrue(model.state.value.registrationSucceeded)
     }
 
@@ -44,7 +61,7 @@ class HomeViewModelTest {
         val repository = FakeAuthRepository()
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
 
-        model.submit("a@example.com", "password123", register = false)
+        model.login("a@example.com", "password123")
         model.refreshProfile()
         model.refreshProfile()
 
@@ -57,7 +74,7 @@ class HomeViewModelTest {
     @Test fun expiredSessionReturnsToLogin() {
         val repository = FakeAuthRepository()
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
-        model.submit("a@example.com", "password123", register = false)
+        model.login("a@example.com", "password123")
         repository.profileError = ApiFailure(401)
 
         model.refreshProfile()
@@ -72,13 +89,13 @@ class HomeViewModelTest {
         val repository = FakeAuthRepository().apply { loginError = ApiFailure(401) }
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
 
-        model.submit("a@example.com", "wrong-password", register = false)
+        model.login("a@example.com", "wrong-password")
         assertEquals(null, model.state.value.email)
         assertEquals("邮箱或密码错误，请修改后重试", model.state.value.message)
         assertFalse(model.state.value.busy)
 
         repository.loginError = null
-        model.submit("a@example.com", "correct-password", register = false)
+        model.login("a@example.com", "correct-password")
         assertEquals("a@example.com", model.state.value.email)
         assertEquals(null, model.state.value.message)
         assertEquals(2, repository.loginCalls)
@@ -91,7 +108,10 @@ class HomeViewModelTest {
         var loginCalls = 0
         val profileTokens = mutableListOf<String>()
 
-        override suspend fun register(email: String, password: String) {
+        override suspend fun sendRegistrationCode(email: String) {}
+
+        override suspend fun register(email: String, password: String, code: String) {
+            assertEquals("012345", code)
             registrationError?.let { throw it }
         }
 

@@ -20,6 +20,8 @@ services:
       Database__Host: db
       Database__MigrateOnStartup: 'true'
       Database__Password: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      Resend__ApiKey: ${RESEND_API_KEY:-}
+      Resend__From: ${RESEND_FROM:-}
     build:
       context: .
       dockerfile: deploy/Dockerfile

@@ -6,6 +6,15 @@
 
 JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 UTC ISO 8601 字符串。明确字段是否必填、是否允许 null。请求和响应用独立 DTO，只暴露该用例所需的字段。后端从认证上下文读取本人账号，在数据库查询中限制归属。密码哈希和令牌不得出现在业务响应、日志或测试截图中；登录成功响应只向调用方交付所需凭据。
 
+## F01 邮箱验证码注册（#31）
+
+| 操作 | 请求体 | 成功响应 | 失败响应 |
+| --- | --- | --- | --- |
+| `POST /api/v1/auth/registration-codes` | `{"email":"reader@example.com"}` | `204`，无正文。前端开始 60 秒重发倒计时。 | 邮箱无效为 `400 invalid_email`；发码过于频繁为 `429`；发信服务不可用为 `503`。 |
+| `POST /api/v1/auth/register` | `{"email":"reader@example.com","password":"DemoPass123","code":"042731"}`（示例数据） | `201`，含账号 UUID 字符串 `id` 和规范化的 `email`。注册后调用登录接口获取令牌。 | 输入不合规为 `400 invalid_registration`，验证码无效为 `400 invalid_registration_code`，邮箱已注册为 `409`。 |
+
+`code` 使用六位数字字符串，保留前导零。验证码有效期 10 分钟，重新发码成功后使用最新一封。新账号密码为 8–128 个字符，至少包含一个字母和一个数字。带业务错误码的响应使用 `errorCode` 和 `message`，重复邮箱响应只有 `message`；`429` 和 `503` 可以没有正文。
+
 ## F03 习惯创建与列表（#42、#43）
 
 两个接口都需要 `Authorization: Bearer <accessToken>`。账号归属从凭据读取。列表按创建时间、ID 升序排列。
