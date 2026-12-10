@@ -1,6 +1,7 @@
 """Exercise the account API against a disposable local Compose database."""
 
 import json
+import os
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -11,7 +12,8 @@ def call(path, expected, payload=None, token=None):
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = json.dumps(payload).encode() if payload is not None else None
-    request = Request(f"http://127.0.0.1:8080/api/v1/auth/{path}", data, headers)
+    base = os.environ.get("HABITRAID_TEST_URL", "http://127.0.0.1:8080")
+    request = Request(f"{base}/api/v1/auth/{path}", data, headers)
     try:
         response = urlopen(request, timeout=10)
     except HTTPError as error:

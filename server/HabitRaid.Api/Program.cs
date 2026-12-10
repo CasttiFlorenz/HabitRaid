@@ -1,3 +1,6 @@
+using HabitRaid.Api.Modules.Habits.Application;
+using HabitRaid.Api.Modules.Habits.Infrastructure;
+using HabitRaid.Api.Modules.Habits.Presentation;
 using HabitRaid.Api.Modules.Identity.Presentation;
 using HabitRaid.Api.Modules.Identity.Application;
 using HabitRaid.Api.Modules.Identity.Infrastructure;
@@ -44,6 +47,8 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     };
     builder.Services.AddScoped<IAccountRepository, AccountRepository>();
     builder.Services.AddScoped<IdentityService>();
+    builder.Services.AddScoped<IHabitRepository, HabitRepository>();
+    builder.Services.AddScoped<HabitService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(
         options => options.UseNpgsql(connection.ConnectionString));
     checks.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);
@@ -57,6 +62,8 @@ else
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 if (!string.IsNullOrWhiteSpace(databaseHost))
 {
     if (database.GetValue<bool>("MigrateOnStartup"))
@@ -68,6 +75,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     }
 
     app.MapIdentityEndpoints();
+    app.MapHabitEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

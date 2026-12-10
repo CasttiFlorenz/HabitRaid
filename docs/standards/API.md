@@ -6,16 +6,35 @@
 
 JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 UTC ISO 8601 字符串。明确字段是否必填、是否允许 null。请求和响应用独立 DTO，只暴露该用例所需的字段。后端从认证上下文读取本人账号，在数据库查询中限制归属。密码哈希和令牌不得出现在业务响应、日志或测试截图中；登录成功响应只向调用方交付所需凭据。
 
-## F02 前后端联调约定（待实现）
+## F03 习惯创建与列表（#42、#43）
 
-| 操作 | 请求 | 成功响应 |
-| --- | --- | --- |
-| 创建本人习惯 | `POST /api/v1/habits`，JSON 如下。name 去除首尾空白后必须非空。当天默认生成手动确认方案。 | 201，返回含 id、name 的习惯对象。 |
-| 查询本人列表 | `GET /api/v1/habits`，无需提交账号编号。 | 200，返回习惯对象数组；无数据时返回 `[]`。 |
+两个接口都需要 `Authorization: Bearer <accessToken>`。账号归属从凭据读取。列表按创建时间、ID 升序排列。
+
+| 请求 | 成功响应 |
+| --- | --- |
+| `POST /api/v1/habits` | `201`，返回下方习惯对象。一次提交同时保存习惯和第 1 版手动确认方案。同账号同一 UUID、同一规范化名称重试仍返回 `201` 和同一个对象。 |
+| `GET /api/v1/habits` | `200`，响应体为习惯对象数组，例如 `[{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每天读书"}]`。没有习惯时返回 `[]`。 |
+
+创建请求示例。名称去除首尾空白后须为 2–30 个 Unicode 字符，`requestId` 须为非空 UUID。
 
 ```json
 {"name":"每天读书","requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}
 ```
+
+创建响应示例。两字段都是 JSON 字符串，`id` 是习惯 UUID，`name` 是规范化后的名称。
+
+```json
+{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每天读书"}
+```
+
+| 失败场景 | 状态及响应 |
+| --- | --- |
+| 名称不合规 | `400`，`{"errorCode":"invalid_habit_name","message":"Habit name must contain 2–30 characters."}` |
+| 缺少 requestId 或使用全零 UUID | `400`，`{"errorCode":"invalid_request_id","message":"Provide a non-empty requestId UUID."}` |
+| JSON 或 UUID 格式无法解析 | `400`，先按状态码处理 |
+| 缺少或持有无效凭据 | `401`，响应体为空 |
+| 同一请求编号提交不同名称 | `409`，`{"errorCode":"habit_request_conflict","message":"This requestId was used with a different name."}` |
+| 保存或数据库异常 | `5xx`，保留输入，同一次操作复用请求编号重试 |
 
 客户端为一次业务写入生成 requestId，同次写入超时重试复用它，用户发起另一笔写入时生成新值。涉及方案版本的修改另传 expectedVersion。服务端对相同身份、操作、requestId 和内容的重试返回原业务结果；同一标识被用于不同内容时返回 409。身份模块已有请求格式继续兼容。
 
