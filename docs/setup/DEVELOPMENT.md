@@ -76,21 +76,75 @@ $env:NUGET_PACKAGES = "$PWD/.tooling/nuget/packages"
 ```
 
 
-## 账户数据库与登录
+## 账号与习惯联调
 
-数据库集成测试使用独立 Compose 项目、测试卷和 Docker 自动分配的本机 API 端口，支持并行运行。覆盖空库建表、已有账号库升级、旧账号登录、外键和方案版本约束。在仓库根目录运行 `python scripts/test-data-model.py`；脚本结束后会删除测试容器和测试卷。
+本机调用地址为 `http://127.0.0.1:8080`，Android 模拟器使用 `http://10.0.2.2:8080`。请求字段、响应、鉴权和失败处理见 [HTTP API 契约](../standards/API.md)。
 
-PostgreSQL 运行在 Compose 的 db 服务，数据库名为 habitraid。数据位于 Docker 命名卷 habitraid_postgres-data。普通 docker compose down 保留数据，带 -v 会删除该卷。启动时 API 等待数据库接受连接，再执行账户表迁移。
+PostgreSQL 运行在 Compose 的 `db` 服务，数据库名为 `habitraid`。日常开发数据位于 `habitraid_postgres-data` 卷。普通 `docker compose down` 保留该卷，带 `-v` 会删除它。API 启动时应用缺少的 EF Core 迁移。
 
-数据库查看命令：
+在仓库根目录可执行下列命令进入 psql。执行 `\dt` 查看表清单。
 
 ```powershell
 docker compose exec db psql -U habitraid -d habitraid
 ```
 
-在 psql 中执行 `\dt` 查看表，或执行 `SELECT "Id", "Email" FROM "Accounts";` 查看账户。密码只以哈希形式保存。
+### 手动验证退出与重新登录
 
-Android 模拟器启动调试版后，从登录页进入注册表单，输入邮箱和同时含字母、数字的至少 8 位密码；注册成功后返回登录页。API 提供 POST /api/v1/auth/register、POST /api/v1/auth/login 和受保护的 GET /api/v1/auth/me。登录返回短期 Bearer 令牌，客户端只在本次应用运行期间的内存中保留它，以便再次读取本人资料；应用冷启动或容器重建后需重新登录，账户仍保存在数据库中。此开发配置使用本机 HTTP。
+先启动当前分支的 API。使用已有测试账号，或在 Android 注册页向自己可访问的邮箱发码并注册。真实发码使用本机 `.env` 配置的 `RESEND_API_KEY` 和 `RESEND_FROM`。在 PowerShell 7 执行下面的验证步骤，令牌保存在当前终端变量中。
+
+```powershell
+$api = 'http://127.0.0.1:8080/api/v1'
+$loginBody = @{
+    email = Read-Host '测试账号邮箱'
+    password = Read-Host '测试账号密码' -MaskInput
+} | ConvertTo-Json -Compress
+
+$login = Invoke-RestMethod "$api/auth/login" -Method Post -ContentType 'application/json' -Body $loginBody
+$auth = @{ Authorization = "Bearer $($login.accessToken)" }
+(Invoke-WebRequest "$api/auth/me" -Headers $auth).StatusCode                         # 200
+(Invoke-WebRequest "$api/auth/logout" -Method Post -Headers $auth).StatusCode        # 204
+(Invoke-WebRequest "$api/auth/me" -Headers $auth -SkipHttpErrorCheck).StatusCode     # 401
+
+$login = Invoke-RestMethod "$api/auth/login" -Method Post -ContentType 'application/json' -Body $loginBody
+$auth = @{ Authorization = "Bearer $($login.accessToken)" }
+(Invoke-WebRequest "$api/auth/me" -Headers $auth).StatusCode                         # 200
+Invoke-RestMethod "$api/habits" -Headers $auth
+Remove-Variable loginBody,login,auth
+```
+
+### 自动化验收
+
+| Issue | 用例与执行命令 | 断言 |
+| --- | --- | --- |
+| #31 | `dotnet run --project server/HabitRaid.Identity.Tests` 与 `python scripts/test-account.py` | 注册输入、合法注册、重复邮箱、验证码错误、过期与并发消费。 |
+| #35、#48 | 同上 | 正确及错误登录、会话归属、退出后旧令牌失效、其他会话保留、重新登录后身份可用。 |
+| #42 | `dotnet run --project server/HabitRaid.Habits.Tests` 与 `python scripts/test-habits.py` | 名称校验、初始方案、请求重放与并发幂等。 |
+| #43 | `python scripts/test-habits.py` | 空列表、账号隔离、退出后查询被拒绝、重新登录后原数据仍在。 |
+| 数据迁移 | `python scripts/test-data-model.py` | 空库建表、旧账号升级与登录、外键和方案版本约束。脚本管理自己的测试容器和卷。 |
+
+单元测试使用内存替身。两个 API 集成脚本需要测试 API 和隔离 PostgreSQL，验证码由脚本直接写入测试库。在新开的 PowerShell 终端，从仓库根目录运行下面的命令。
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = "habitraid-api-test-$(Get-Random)"
+$env:POSTGRES_PASSWORD = 'local-integration-test-only'
+$env:RESEND_API_KEY = 'local-test-key'
+$composeFiles = @('-f', 'compose.yaml', '-f', 'compose.data-model-test.yaml')
+try {
+    docker compose @composeFiles up -d --build api
+    if ($LASTEXITCODE -ne 0) { throw '测试服务启动失败' }
+    $env:HABITRAID_TEST_URL = "http://$(docker compose @composeFiles port api 8080)"
+    curl.exe --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 "$env:HABITRAID_TEST_URL/health/ready"
+    if ($LASTEXITCODE -ne 0) { throw '测试 API 未就绪' }
+    python scripts/test-account.py
+    if ($LASTEXITCODE -ne 0) { throw '账号 API 测试失败' }
+    python scripts/test-habits.py
+    if ($LASTEXITCODE -ne 0) { throw '习惯 API 测试失败' }
+} finally {
+    docker compose @composeFiles down -v
+}
+```
+
+测试结束后关闭该终端。CI 在独立容器中运行同一套测试，实际开发记录见 [开发日志](../logs/DEV_LOG.md)。
 
 ## Windows 一键启动与 Android 预览
 

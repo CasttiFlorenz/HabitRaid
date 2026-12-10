@@ -11,8 +11,6 @@ internal sealed class AccountRepository(HabitRaidDbContext db) : IAccountReposit
     public Task<Account?> FindAsync(string email, CancellationToken ct) =>
         db.Accounts.SingleOrDefaultAsync(account => account.Email == email, ct);
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
-
     public async Task<bool> TryCreateAsync(Account account, CancellationToken ct)
     {
         db.Accounts.Add(account);

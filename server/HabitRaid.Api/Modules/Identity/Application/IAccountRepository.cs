@@ -6,5 +6,4 @@ internal interface IAccountRepository
 {
     Task<Account?> FindAsync(string email, CancellationToken ct);
     Task<bool> TryCreateAsync(Account account, CancellationToken ct);
-    Task SaveAsync(CancellationToken ct);
 }

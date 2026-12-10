@@ -12,13 +12,13 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
-def call(path, expected, payload=None, token=None):
+def call(path, expected, payload=None, token=None, *, method=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     data = json.dumps(payload).encode() if payload is not None else None
     base = os.environ.get("HABITRAID_TEST_URL", "http://127.0.0.1:8080")
-    request = Request(f"{base}/api/v1/auth/{path}", data, headers)
+    request = Request(f"{base}/api/v1/auth/{path}", data, headers, method=method)
     try:
         response = urlopen(request, timeout=10)
     except HTTPError as error:
@@ -32,12 +32,13 @@ def call(path, expected, payload=None, token=None):
 
 def test_db_sql(statement):
     project = os.environ.get("COMPOSE_PROJECT_NAME", "habitraid-api-test")
-    subprocess.run(
+    result = subprocess.run(
         ["docker", "compose", "--project-name", project, "exec", "-T", "db", "psql",
-         "-X", "-v", "ON_ERROR_STOP=1", "-U", "habitraid", "-d", "habitraid"],
+         "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-U", "habitraid", "-d", "habitraid"],
         cwd=Path(__file__).resolve().parents[1], input=statement,
         text=True, check=True, capture_output=True,
     )
+    return result.stdout.strip()
 
 
 def seed_code(email, code="042731", age_minutes=0, *, write_sql=test_db_sql, key=None):
@@ -53,6 +54,13 @@ def seed_code(email, code="042731", age_minutes=0, *, write_sql=test_db_sql, key
         ON CONFLICT ("Email") DO UPDATE SET "Id" = EXCLUDED."Id", "Digest" = EXCLUDED."Digest",
         "IssuedAt" = EXCLUDED."IssuedAt", "AttemptsLeft" = EXCLUDED."AttemptsLeft";'''
     write_sql(sql)
+
+
+def active_session_ids(account_id):
+    return test_db_sql(
+        f'SELECT "Id" FROM "LoginSessions" WHERE "AccountId" = \'{account_id}\' '
+        'AND "EndedAtUtc" IS NULL ORDER BY "Id";'
+    ).splitlines()
 
 
 def main():
@@ -82,9 +90,27 @@ def main():
     call("register", 409, account)
     call("login", 401, {**account, "password": "incorrect-password"})
     call("me", 401)
+    call("me", 401, token="invalid-token")
+    call("logout", 401, method="POST")
     token = call("login", 200, account)["accessToken"]
-    if call("me", 200, token=token)["email"] != account["email"]:
+    profile = call("me", 200, token=token)
+    if profile["email"] != account["email"]:
         raise AssertionError("Authenticated profile does not match the registered account")
+    account_id = profile["id"]
+    first = active_session_ids(account_id)
+    if len(first) != 1:
+        raise AssertionError("Expected only the successful login to persist a session")
+    next_token = call("login", 200, account)["accessToken"]
+    if len(set(active_session_ids(account_id)) - set(first)) != 1:
+        raise AssertionError("Each successful login should open a new session")
+    call("logout", 204, token=token, method="POST")
+    if first[0] in active_session_ids(account_id):
+        raise AssertionError("Logout did not persist the session end")
+    call("me", 401, token=token)
+    call("logout", 401, token=token, method="POST")
+    assert call("me", 200, token=next_token) == profile
+    relogin = call("login", 200, account)["accessToken"]
+    assert call("me", 200, token=relogin) == profile
 
 
 if __name__ == "__main__":

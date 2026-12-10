@@ -12,6 +12,7 @@ internal static class IdentityEndpoints
         auth.MapPost("/registration-codes", SendRegistrationCode).RequireRateLimiting("identity");
         auth.MapPost("/register", Register).RequireRateLimiting("identity");
         auth.MapPost("/login", Login).RequireRateLimiting("identity");
+        auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         auth.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new AccountResponse(user.FindFirstValue(ClaimTypes.NameIdentifier), user.FindFirstValue(ClaimTypes.Email)))).RequireAuthorization();
     }
 
@@ -39,16 +40,29 @@ internal static class IdentityEndpoints
         return Results.BadRequest(new { errorCode = "invalid_registration", message = "Enter a valid email and an 8–128 character password containing letters and digits." });
     }
 
-    private static async Task<IResult> Login(Credentials input, IdentityService service, CancellationToken ct)
+    private static async Task<IResult> Login(Credentials input, LoginService service, CancellationToken ct)
     {
-        var account = await service.AuthenticateAsync(input.Email, input.Password, ct);
-        if (account is null)
+        var login = await service.SignInAsync(input.Email, input.Password, ct);
+        if (login is null)
             return Results.Unauthorized();
 
         var identity = new ClaimsIdentity(
-            [new(ClaimTypes.NameIdentifier, account.Id.ToString()), new(ClaimTypes.Email, account.Email)],
+            [
+                new(ClaimTypes.NameIdentifier, login.Account.Id.ToString()),
+                new(ClaimTypes.Email, login.Account.Email),
+                new(ActiveLoginSessionRequirement.SessionIdClaim, login.SessionId.ToString())
+            ],
             BearerTokenDefaults.AuthenticationScheme);
         return Results.SignIn(new ClaimsPrincipal(identity));
+    }
+
+    private static async Task<IResult> LogoutAsync(ClaimsPrincipal user, LoginService service, CancellationToken ct)
+    {
+        if (ActiveLoginSessionRequirement.ReadSession(user) is not { } session)
+            return Results.Unauthorized();
+
+        await service.SignOutAsync(session.SessionId, session.AccountId, ct);
+        return Results.NoContent();
     }
 
     internal sealed record AccountResponse(string? Id, string? Email);
