@@ -1,6 +1,7 @@
 package com.habitraid.app
 
 import android.os.Bundle
+import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -28,14 +29,29 @@ class MainActivity : ComponentActivity() {
             val state by model.state.collectAsStateWithLifecycle()
             var email by remember { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
+            var code by remember { mutableStateOf("") }
+            var secondsLeft by remember { mutableIntStateOf(0) }
             var confirmation by remember { mutableStateOf("") }
             var registering by remember { mutableStateOf(false) }
             var creatingHabit by remember { mutableStateOf(false) }
             var habitName by remember { mutableStateOf("") }
             var previewName by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(email, state.codeSentTo, state.codeSentAtMillis) {
+                if (!email.trim().equals(state.codeSentTo, ignoreCase = true)) {
+                    secondsLeft = 0
+                    return@LaunchedEffect
+                }
+                val expiresAt = state.codeSentAtMillis + 60_000
+                do {
+                    val remaining = expiresAt - System.nanoTime() / 1_000_000
+                    secondsLeft = ((remaining + 999) / 1000).coerceAtLeast(0).toInt()
+                    if (secondsLeft > 0) delay(1_000)
+                } while (secondsLeft > 0)
+            }
             LaunchedEffect(state.registrationSucceeded) {
                 if (state.registrationSucceeded) {
                     registering = false
+                    code = ""
                     password = ""
                     confirmation = ""
                 }
@@ -95,7 +111,7 @@ class MainActivity : ComponentActivity() {
                                 Text("创建账号", style = MaterialTheme.typography.titleLarge)
                             }
                             OutlinedTextField(
-                                value = email, onValueChange = { email = it },
+                                value = email, enabled = !state.busy, onValueChange = { email = it; code = "" },
                                 label = { Text("邮箱") }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                                 isError = registering && email.isNotEmpty() && !RegistrationRules.validEmail(email),
@@ -120,19 +136,30 @@ class MainActivity : ComponentActivity() {
                                         { Text("两次输入的密码不一致") }
                                     } else null
                                 )
+                                OutlinedTextField(
+                                    value = code, onValueChange = { code = normalizeRegistrationCode(it) },
+                                    label = { Text("验证码") }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                )
+                                TextButton(
+                                    enabled = !state.busy && RegistrationRules.validEmail(email) && secondsLeft == 0,
+                                    onClick = { model.sendRegistrationCode(email) }
+                                ) { Text(if (secondsLeft > 0) "${secondsLeft} 秒后重发" else "发送验证码") }
                                 Button(
-                                    enabled = !state.busy && RegistrationRules.canSubmit(email, password, confirmation),
-                                    onClick = { model.submit(email, password, register = true) }
+                                    enabled = !state.busy && code.length == 6 &&
+                                        RegistrationRules.canSubmit(email, password, confirmation),
+                                    onClick = { model.register(email, password, code) }
                                 ) { Text("注册") }
                                 TextButton(enabled = !state.busy, onClick = {
                                     registering = false
+                                    code = ""
                                     confirmation = ""
                                     model.clearMessage()
                                 }) { Text("返回登录") }
                             } else {
                                 Button(
                                     enabled = !state.busy && email.isNotBlank() && password.isNotEmpty(),
-                                    onClick = { model.submit(email, password, register = false) }
+                                    onClick = { model.login(email, password) }
                                 ) { Text("登录") }
                                 TextButton(enabled = !state.busy, onClick = {
                                     registering = true

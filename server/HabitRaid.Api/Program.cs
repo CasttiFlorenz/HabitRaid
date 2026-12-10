@@ -1,8 +1,13 @@
+using HabitRaid.Api.Modules.Habits.Application;
+using HabitRaid.Api.Modules.Habits.Infrastructure;
+using HabitRaid.Api.Modules.Habits.Presentation;
 using HabitRaid.Api.Modules.Identity.Presentation;
 using HabitRaid.Api.Modules.Identity.Application;
 using HabitRaid.Api.Modules.Identity.Infrastructure;
 using HabitRaid.Api.Modules.Identity.Domain;
 using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using HabitRaid.Api.Modules;
@@ -15,10 +20,19 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+builder.Services.AddHttpClient<ResendRegistrationSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<RegistrationCodeService>();
 var checks = builder.Services.AddHealthChecks();
 builder.Services.AddSignalR();
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.DefaultPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .AddRequirements(new ActiveLoginSessionRequirement())
+        .Build();
+});
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveLoginSessionResultHandler>();
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -43,7 +57,13 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
         Timeout = 5
     };
     builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+    builder.Services.AddScoped<IRegistrationStore, RegistrationStore>();
+    builder.Services.AddScoped<ILoginSessionRepository, LoginSessionRepository>();
+    builder.Services.AddScoped<IAuthorizationHandler, ActiveLoginSessionHandler>();
     builder.Services.AddScoped<IdentityService>();
+    builder.Services.AddScoped<LoginService>();
+    builder.Services.AddScoped<IHabitRepository, HabitRepository>();
+    builder.Services.AddScoped<HabitService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(
         options => options.UseNpgsql(connection.ConnectionString));
     checks.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);
@@ -57,6 +77,8 @@ else
 var app = builder.Build();
 app.UseExceptionHandler();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 if (!string.IsNullOrWhiteSpace(databaseHost))
 {
     if (database.GetValue<bool>("MigrateOnStartup"))
@@ -68,6 +90,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     }
 
     app.MapIdentityEndpoints();
+    app.MapHabitEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

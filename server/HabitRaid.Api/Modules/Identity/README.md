@@ -4,4 +4,4 @@
 
 ## 账号模块分层
 
-Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编排注册和登录，只通过 IAccountRepository 查询或保存账号。Domain 的 Account 独立于 HTTP 与 EF Core。Infrastructure 实现数据库查询并处理邮箱唯一约束冲突。Program.cs 负责装配，共用的上下文与迁移仍在 Persistence。后续模块沿用此依赖方向，多实体写操作由用例统一控制提交边界。
+Presentation 承接 HTTP、Bearer 响应和会话授权。Application 的 IdentityService 校验注册输入，LoginService 校验登录密码、创建会话及结束当前会话。Infrastructure 的仓储查询账号、事务内消费验证码并保存账号，以及按账号和会话编号查询和更新会话。Program.cs 负责装配，共用的上下文与迁移在 Persistence。接口、数据表和兼容性见 [HTTP API 契约](../../../../docs/standards/API.md)与 [PostgreSQL 规约](../../../../docs/standards/DATABASE.md)。

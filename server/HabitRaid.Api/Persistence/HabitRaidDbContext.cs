@@ -12,8 +12,12 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<CheckInPlan> CheckInPlans => Set<CheckInPlan>();
 
+    internal DbSet<RegistrationCode> RegistrationCodes => Set<RegistrationCode>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.Entity<RegistrationCode>().HasKey(code => code.Email);
+        model.Entity<RegistrationCode>().Property(code => code.Email).HasMaxLength(254);
         model.Entity<Account>().HasIndex(account => account.Email).IsUnique();
         model.Entity<Account>().Property(account => account.Email).HasMaxLength(254);
 
