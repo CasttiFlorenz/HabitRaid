@@ -24,109 +24,37 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 
 登录成功后，服务端创建一条 `LoginSessions` 记录，再签发关联到该会话的令牌。本人资料和习惯接口都校验令牌与活跃会话。升级前签发的令牌需要重新登录获取。客户端收到 `401` 时清除本地凭据并回到登录流程。
 
-## F03 创建与读取本人习惯（#42、#43、#59）
+## F03 习惯创建与列表（#42、#43）
 
-这些接口需要 `Authorization: Bearer <accessToken>`。后端从令牌确定账号归属。
+两个接口都需要 `Authorization: Bearer <accessToken>`。账号归属从凭据读取。列表按创建时间、ID 升序排列。
 
 | 请求 | 成功响应 |
 | --- | --- |
-| `POST /api/v1/habits` | `201`，`Location` 指向习惯详情。响应包含习惯资料、日程和首版打卡方案。三份记录在同一事务内写入。 |
-| `GET /api/v1/habits/{habitId}` | `200`，返回本人习惯详情，字段同创建响应。 |
-| `GET /api/v1/habits` | `200`，沿用 `[{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"跑步"}]` 列表结构，按创建时间和 ID 排序。无记录返回 `[]`。 |
+| `POST /api/v1/habits` | `201`，返回下方习惯对象。一次提交同时保存习惯和第 1 版手动确认方案。同账号同一 UUID、同一规范化名称重试仍返回 `201` 和同一个对象。 |
+| `GET /api/v1/habits` | `200`，响应体为习惯对象数组，例如 `[{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每天读书"}]`。没有习惯时返回 `[]`。 |
 
-### 创建请求
-
-下面的配置表示每周一、三、五跑步 30 分钟，在上海时区的晚上 8 点提醒。
+创建请求示例。名称去除首尾空白后须为 2–30 个 Unicode 字符，`requestId` 须为非空 UUID。
 
 ```json
-{
-  "name": "跑步",
-  "requestId": "df7c51ab-67e7-4ce6-8db9-669e1340c111",
-  "goal": "提高耐力",
-  "visibility": "Private",
-  "schedule": {
-    "type": "Weekly",
-    "weekdays": [1, 3, 5],
-    "timeZone": "Asia/Shanghai",
-    "reminderTime": "20:00:00"
-  },
-  "checkInPlan": {
-    "method": "Timed",
-    "targetDurationSeconds": 1800
-  }
-}
+{"name":"每天读书","requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}
 ```
 
-- `name` 去除首尾空白后须为 2–30 个 Unicode 字符。可选的 `goal` 去除首尾空白，空白目标按未填处理。可见性取 `Private`、`Summary`、`Detailed`，省略时用 `Private`。
-- `requestId` 为非空 UUID。同账号同 UUID、同一规范化配置重试时返回同一创建结果。用该 UUID 提交另一份合法配置会返回 `409`。
-- `schedule` 和 `checkInPlan` 都是必填对象。调用方需要明确提交它们。手动确认也要提交 `{"method":"ManualConfirmation"}`。
-
-| `schedule.type` | 必填字段 | 含义 |
-| --- | --- | --- |
-| `Weekly` | `weekdays`、`timeZone` | 一周内的有效日期，从周一 `1` 到周日 `7`，至少一天且不能重复。 |
-| `Cycle` | `startDate`、`cycleLengthDays`、`cycleDays`、`timeZone` | 起始日期使用 `YYYY-MM-DD`，周期长度为正整数。周期内第 1 天是 `startDate`，各有效天编号须落在周期内且不能重复。 |
-
-两类日程都使用 IANA 时区名和可选的本地 `reminderTime`（`HH:mm:ss`）。只提交所选频率类型适用的字段。日期列表在保存前按升序排列。
-
-| `checkInPlan.method` | 对应配置 |
-| --- | --- |
-| `ManualConfirmation` | 提交方式即可。 |
-| `Timed` | `targetDurationSeconds` 为正整数。 |
-| `Count` | `targetCount` 为正整数，`targetUnit` 去除首尾空白后为 1–40 个字符，例如「页」。 |
-| `Evidence` | `evidenceType` 为 `Image` 或 `Text`，`evidenceMaxBytes` 为大于零的整数。 |
-
-方案必须有且只有该方式要求的非空设置。日程激活、提醒投递和实际打卡走后续用例。
-
-### 响应和兼容性
-
-详情包含 `id`、`name`、`goal`、`visibility`、`status`、`createdAtUtc`、`schedule` 和 `checkInPlan`。日程含规范化输入、`version` 与 `effectiveFromUtc`，首版方案含规范化输入、`id` 与 `version`。此次创建写入两个第 1 版。示例响应如下。
+创建响应示例。两字段都是 JSON 字符串，`id` 是习惯 UUID，`name` 是规范化后的名称。
 
 ```json
-{
-  "id": "a8f2a567-acab-45ca-b886-eac4de999101",
-  "name": "跑步",
-  "goal": "提高耐力",
-  "visibility": "Private",
-  "status": "Active",
-  "createdAtUtc": "2026-12-10T10:00:00Z",
-  "schedule": {
-    "version": 1,
-    "type": "Weekly",
-    "weekdays": [1, 3, 5],
-    "startDate": null,
-    "cycleLengthDays": null,
-    "cycleDays": null,
-    "timeZone": "Asia/Shanghai",
-    "reminderTime": "20:00:00",
-    "effectiveFromUtc": "2026-12-10T10:00:00Z"
-  },
-  "checkInPlan": {
-    "id": "d491b0b5-fb58-4a6f-a962-6f9d964fd101",
-    "version": 1,
-    "method": "Timed",
-    "targetDurationSeconds": 1800,
-    "targetCount": null,
-    "targetUnit": null,
-    "evidenceType": null,
-    "evidenceMaxBytes": null
-  }
-}
+{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每天读书"}
 ```
-
-旧习惯保留已有名称、账号归属及方案，详情中的 `schedule` 为空，`visibility` 为 `Private`。Android 创建接口接线（#45）使用新的请求体，列表接线（#46）继续使用原有响应。
 
 | 失败场景 | 状态及响应 |
 | --- | --- |
-| 名称或请求编号无效 | `400 invalid_habit_name` 或 `400 invalid_request_id` |
-| 目标或可见性无效 | `400 invalid_habit_settings` |
-| 日程或打卡方案不合规 | `400 invalid_habit_schedule` 或 `400 invalid_check_in_plan` |
-| JSON、日期或 UUID 无法解析 | `400`，先按状态码处理 |
-| 缺少有效凭据 | `401` |
-| 习惯不存在或属于其他账号 | `404` |
-| 同一请求编号提交不同配置 | `409 habit_request_conflict` |
-| 保存失败 | `5xx`，整个创建事务回滚。重试复用同一请求编号。 |
+| 名称不合规 | `400`，`{"errorCode":"invalid_habit_name","message":"Habit name must contain 2–30 characters."}` |
+| 缺少 requestId 或使用全零 UUID | `400`，`{"errorCode":"invalid_request_id","message":"Provide a non-empty requestId UUID."}` |
+| JSON 或 UUID 格式无法解析 | `400`，先按状态码处理 |
+| 缺少或持有无效凭据 | `401`，响应体为空 |
+| 同一请求编号提交不同名称 | `409`，`{"errorCode":"habit_request_conflict","message":"This requestId was used with a different name."}` |
+| 保存或数据库异常 | `5xx`，保留输入，同一次操作复用请求编号重试 |
 
-业务错误返回 `errorCode` 和 `message`。示例为 `{"errorCode":"invalid_check_in_plan","message":"Provide a check-in method and its required settings."}`。
+客户端为一次业务写入生成 requestId，同次写入超时重试复用它，用户发起另一笔写入时生成新值。涉及方案版本的修改另传 expectedVersion。服务端对相同身份、操作、requestId 和内容的重试返回原业务结果；同一标识被用于不同内容时返回 409。
 
 ## F04 退出当前登录身份（#48）
 
