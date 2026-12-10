@@ -17,5 +17,7 @@ class HabitNameRulesTest {
         assertTrue(HabitNameRules.isValid("AB"))
         assertTrue(HabitNameRules.isValid("A".repeat(30)))
         assertEquals("每天读书", HabitNameRules.normalize("  每天读书  "))
+        assertTrue(HabitNameRules.isValid("😀".repeat(30)))
+        assertFalse(HabitNameRules.isValid("😀".repeat(31)))
     }
 }

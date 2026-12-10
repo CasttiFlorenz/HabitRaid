@@ -3,6 +3,7 @@ package com.habitraid.app.ui
 import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -11,6 +12,38 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeViewModelTest {
+    @Test fun logoutClearsCurrentAccountAndReturnsToLoginState() {
+        val repository = FakeAuthRepository()
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+        model.login("a@example.com", "password123")
+
+        model.signOut()
+
+        assertEquals(1, repository.logoutCalls)
+        assertEquals(null, model.state.value.email)
+        assertEquals("已退出登录", model.state.value.message)
+        assertFalse(model.state.value.busy)
+        model.refreshProfile()
+        assertTrue(repository.profileTokens.isEmpty())
+        assertEquals(null, HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined)).state.value.email)
+    }
+
+    @Test fun expiredLogoutAlsoClearsAccountButNetworkFailureCanRetry() {
+        val repository = FakeAuthRepository().apply { logoutError = IOException("offline") }
+        val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
+        model.login("a@example.com", "password123")
+
+        model.signOut()
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals("无法确认退出，请检查网络后重试", model.state.value.message)
+
+        repository.logoutError = ApiFailure(401)
+        model.signOut()
+        assertEquals(2, repository.logoutCalls)
+        assertEquals(null, model.state.value.email)
+        assertEquals("已退出登录", model.state.value.message)
+    }
+
     @Test fun successfulRegistrationReturnsToLoginFlow() {
         val repository = FakeAuthRepository()
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))
@@ -105,6 +138,8 @@ class HomeViewModelTest {
         var registrationError: ApiFailure? = null
         var profileError: ApiFailure? = null
         var loginError: ApiFailure? = null
+        var logoutError: Exception? = null
+        var logoutCalls = 0
         var loginCalls = 0
         val profileTokens = mutableListOf<String>()
 
@@ -125,6 +160,10 @@ class HomeViewModelTest {
             profileTokens += accessToken
             profileError?.let { throw it }
             return "a@example.com"
+        }
+        override suspend fun logout(accessToken: String) {
+            logoutCalls++
+            logoutError?.let { throw it }
         }
     }
 }
