@@ -91,12 +91,12 @@ def wait_for_api():
     raise TimeoutError("API migrations did not finish within three minutes")
 
 
-def api(path, expected, payload=None, token=None):
+def api(path, expected, payload=None, token=None, *, group="auth"):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(
-        f"{BASE_URL}/api/v1/auth/{path}",
+        f"{BASE_URL}/api/v1/{group}/{path}",
         data=json.dumps(payload).encode() if payload is not None else None,
         headers=headers,
     )
@@ -114,16 +114,17 @@ def assert_schema():
     tables = sql(
         "SELECT count(*) FROM information_schema.tables "
         "WHERE table_schema = 'public' AND table_name IN "
-        "('Accounts', 'LoginSessions', 'Habits', 'CheckInPlans', 'RegistrationCodes');"
+        "('Accounts', 'LoginSessions', 'Habits', 'HabitSchedules', 'CheckInPlans', 'RegistrationCodes');"
     )
-    assert tables == "5", f"Expected five data tables, found {tables}"
+    assert tables == "6", f"Expected six data tables, found {tables}"
     constraints = sql(
         "SELECT count(*) FROM pg_constraint WHERE conname IN "
         "('FK_LoginSessions_Accounts_AccountId', "
         "'FK_Habits_Accounts_AccountId', "
+        "'FK_HabitSchedules_Habits_HabitId', "
         "'FK_CheckInPlans_Habits_HabitId');"
     )
-    assert constraints == "3", f"Expected three ownership FKs, found {constraints}"
+    assert constraints == "4", f"Expected four ownership FKs, found {constraints}"
 
 
 def test_empty_database():
@@ -226,10 +227,13 @@ def password_hash(password):
 
 
 def test_legacy_account_upgrade():
-    print("legacy database: seeding original schema and checking migration + login")
+    print("legacy database: checking account and habit preservation during upgrade")
     compose("up", "-d", "db")
     wait_for_database()
     account_id = str(uuid4())
+    habit_id = str(uuid4())
+    plan_id = str(uuid4())
+    timer_plan_id = str(uuid4())
     email = f"legacy-{uuid4().hex}@example.test"
     password = "LegacyPass123"
     sql(
@@ -246,12 +250,43 @@ def test_legacy_account_upgrade():
         f'INSERT INTO "Accounts" ("Id", "Email", "PasswordHash") VALUES '
         f"('{account_id}', '{email}', '{password_hash(password)}');"
     )
+    # Schema created by the original Habits/CheckInPlans migration before #59.
+    sql(f'''
+        CREATE TABLE "Habits" (
+            "Id" uuid PRIMARY KEY, "AccountId" uuid NOT NULL,
+            "Name" text NOT NULL, "Status" varchar(24) NOT NULL DEFAULT 'Active',
+            "CreatedAtUtc" timestamptz NOT NULL,
+            CONSTRAINT "FK_Habits_Accounts_AccountId" FOREIGN KEY ("AccountId")
+                REFERENCES "Accounts" ("Id") ON DELETE RESTRICT
+        );
+        CREATE INDEX "IX_Habits_AccountId" ON "Habits" ("AccountId");
+        CREATE TABLE "CheckInPlans" (
+            "Id" uuid PRIMARY KEY, "HabitId" uuid NOT NULL, "Version" integer NOT NULL,
+            "Method" varchar(40) NOT NULL, "TargetCount" integer, "TargetDurationSeconds" integer,
+            "CreatedAtUtc" timestamptz NOT NULL,
+            CONSTRAINT "FK_CheckInPlans_Habits_HabitId" FOREIGN KEY ("HabitId")
+                REFERENCES "Habits" ("Id") ON DELETE RESTRICT
+        );
+        CREATE UNIQUE INDEX "IX_CheckInPlans_HabitId_Version" ON "CheckInPlans" ("HabitId", "Version");
+        INSERT INTO "Habits" ("Id", "AccountId", "Name", "CreatedAtUtc")
+            VALUES ('{habit_id}', '{account_id}', 'Original habit', now());
+        INSERT INTO "CheckInPlans" ("Id", "HabitId", "Version", "Method", "CreatedAtUtc")
+            VALUES ('{plan_id}', '{habit_id}', 1, 'ManualConfirmation', now());
+        INSERT INTO "CheckInPlans" ("Id", "HabitId", "Version", "Method", "TargetDurationSeconds", "CreatedAtUtc")
+            VALUES ('{timer_plan_id}', '{habit_id}', 2, 'Timer', 600, now());
+        INSERT INTO "__EFMigrationsHistory" VALUES ('20261208000300_CreateHabitsAndPlans', '10.0.0');
+    ''')
     start_api()
     wait_for_api()
     assert_schema()
     assert sql(f'SELECT "Id" FROM "Accounts" WHERE "Email" = \'{email}\';') == account_id
     token = api("login", 200, {"email": email, "password": password})["accessToken"]
     assert api("me", 200, token=token)["id"] == account_id
+    habit = api(habit_id, 200, token=token, group="habits")
+    assert habit["name"] == "Original habit" and habit["visibility"] == "Private"
+    assert habit["schedule"] is None and habit["goal"] is None
+    assert habit["checkInPlan"]["id"] == plan_id and habit["checkInPlan"]["method"] == "ManualConfirmation"
+    assert sql(f'SELECT "Method" FROM "CheckInPlans" WHERE "Id" = \'{timer_plan_id}\';') == "Timer"
     session_id = str(uuid4())
     sql(
         'INSERT INTO "LoginSessions" ("Id", "AccountId", "StartedAtUtc") '
@@ -259,17 +294,11 @@ def test_legacy_account_upgrade():
     )
     sql(f'UPDATE "LoginSessions" SET "EndedAtUtc" = now() WHERE "Id" = \'{session_id}\';')
     assert sql(f'SELECT count(*) FROM "Accounts" WHERE "Id" = \'{account_id}\';') == "1"
-    habit_id = str(uuid4())
     sql(
-        'INSERT INTO "Habits" ("Id", "AccountId", "Name", "CreatedAtUtc") '
-        f"VALUES ('{habit_id}', '{account_id}', 'Preserved owner', now());"
+        f'UPDATE "CheckInPlans" SET "Method" = \'Timed\' WHERE "Id" = \'{plan_id}\';',
+        expected_error="CK_CheckInPlans_Configuration",
     )
-    sql(
-        'INSERT INTO "CheckInPlans" '
-        '("Id", "HabitId", "Version", "Method", "CreatedAtUtc") '
-        f"VALUES ('{uuid4()}', '{habit_id}', 1, 'ManualConfirmation', now());"
-    )
-    assert sql(f'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = \'{habit_id}\';') == "1"
+    assert sql(f'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = \'{habit_id}\';') == "2"
     print("legacy database: passed")
 
 
