@@ -2,6 +2,12 @@
 
 按日期倒序追加。一次 Issue 有多个独立更新时可以分别记录，以 Issue 或 PR 编号串联。以下初始记录根据已有文件和历史验证整理。
 
+## 2026-12-10 阻止旧账号列表覆盖新账号页面
+
+- **关联** Issue #50；基于最新 `main` 的 `24cdae0`，依赖已合入的 #46 与 #49。
+- **设计** 沿用列表请求的版本号及会话令牌校验：退出与登录都使旧请求版本失效并清空列表。A 的请求即使在 B 登录后返回，也不能修改 B 的列表或页面状态；本次补齐跨账号乱序响应的回归测试。
+- **验证** `android/app/src/test/java/com/habitraid/app/ui/HabitListTest.kt` 中 `delayedAccountAResponseCannotOverwriteAccountBList` 使用模拟认证与习惯仓库，先挂起 A 的列表响应，退出 A 并登录 B，确认列表清空；随后先返回 B 的习惯，再返回 A 的习惯，最终页面仍只显示 B 的数据。`cd android` 后运行 `gradlew.bat :app:testDebugUnitTest :app:assembleDebug --offline --no-daemon` 通过；单独运行 `gradlew.bat :app:testDebugUnitTest --tests com.habitraid.app.ui.HabitListTest --offline --no-daemon` 也通过。CI 的 Android job 执行 `:app:testDebugUnitTest :app:assembleDebug`，会包含此用例。
+
 ## 2026-12-10 Android 退出当前登录身份
 
 - **关联** Issue #49；依赖主线已合入的 #48 服务端退出接口。
