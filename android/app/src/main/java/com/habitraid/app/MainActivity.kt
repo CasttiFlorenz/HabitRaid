@@ -56,6 +56,12 @@ class MainActivity : ComponentActivity() {
                     model.clearHabitForm()
                 }
             }
+            LaunchedEffect(state.message) {
+                if (state.message == "习惯已保存") {
+                    delay(3_000)
+                    model.clearMessage()
+                }
+            }
             LaunchedEffect(state.email, creatingHabit) {
                 if (state.email != null && !creatingHabit) model.refreshHabits()
             }
@@ -94,6 +100,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(enabled = !habitForm.saving, onClick = {
                                     creatingHabit = false
                                     model.clearHabitForm()
+                                    model.clearMessage()
                                 }) {
                                     Text("返回首页")
                                 }
@@ -140,7 +147,11 @@ class MainActivity : ComponentActivity() {
                                 habitList.items.forEach { habit ->
                                     Text(habit.name)
                                 }
-                                Button(onClick = { model.clearHabitForm(); creatingHabit = true }) {
+                                Button(onClick = {
+                                    model.clearMessage()
+                                    model.clearHabitForm()
+                                    creatingHabit = true
+                                }) {
                                     Text("创建习惯")
                                 }
                                 Button(enabled = !state.busy, onClick = {
