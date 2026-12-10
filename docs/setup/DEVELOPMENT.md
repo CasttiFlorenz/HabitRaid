@@ -11,7 +11,7 @@
 | Android SDK | Platform 35、Build-Tools 35.0.0、Platform-Tools |
 | Docker Desktop / Compose | 以 Linux 容器运行 PostgreSQL、API 和 Nginx |
 
-Android 暂以 API 26 为最低版本。Gradle 会解析 Kotlin 2.1.20、Compose BOM、Lifecycle、Retrofit、OkHttp、Room 和 DataStore。后端使用 .NET 共享框架和 EF Core／Npgsql 10.0.0。账户表通过 EF Core 迁移创建。证据存储将在业务实现阶段接入。
+Android 暂以 API 26 为最低版本。Gradle 会解析 Kotlin 2.1.20、Compose BOM、Lifecycle、Retrofit、OkHttp、Room 和 DataStore。后端使用 .NET 共享框架和 EF Core／Npgsql 10.0.0。账号、登录状态、习惯和打卡方案表通过 EF Core 迁移创建。证据存储将在业务实现阶段接入。
 
 ## 本机 API
 
@@ -77,6 +77,8 @@ $env:NUGET_PACKAGES = "$PWD/.tooling/nuget/packages"
 
 
 ## 账户数据库与登录
+
+数据库集成测试使用独立 Compose 项目与测试卷，覆盖空库建表、已有账号库升级、旧账号登录、外键和方案版本约束。在仓库根目录运行 `python scripts/test-data-model.py`；脚本结束后会删除测试容器和测试卷。
 
 PostgreSQL 运行在 Compose 的 db 服务，数据库名为 habitraid。数据位于 Docker 命名卷 habitraid_postgres-data。普通 docker compose down 保留数据，带 -v 会删除该卷。启动时 API 等待数据库接受连接，再执行账户表迁移。
 
