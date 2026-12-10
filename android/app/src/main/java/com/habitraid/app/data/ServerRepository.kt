@@ -5,12 +5,14 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import org.json.JSONObject
+import org.json.JSONArray
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import java.util.UUID
 
 interface HabitRaidApi {
     @POST("api/v1/auth/registration-codes")
@@ -24,6 +26,15 @@ interface HabitRaidApi {
 
     @GET("api/v1/auth/me")
     suspend fun currentAccount(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @POST("api/v1/auth/logout")
+    suspend fun logout(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @POST("api/v1/habits")
+    suspend fun createHabit(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/habits")
+    suspend fun listHabits(@Header("Authorization") token: String): Response<ResponseBody>
 }
 
 class ApiFailure(val status: Int, val errorCode: String? = null) : Exception()
@@ -34,9 +45,17 @@ interface AuthRepository {
     suspend fun register(email: String, password: String, code: String)
     suspend fun login(email: String, password: String): AuthSession
     suspend fun currentAccount(accessToken: String): String
+    suspend fun logout(accessToken: String)
 }
 
-class ServerRepository : AuthRepository {
+interface HabitRepository {
+    suspend fun createHabit(accessToken: String, name: String, requestId: UUID)
+    suspend fun listHabits(accessToken: String): List<HabitSummary>
+}
+
+data class HabitSummary(val id: String, val name: String)
+
+class ServerRepository : AuthRepository, HabitRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
@@ -59,6 +78,23 @@ class ServerRepository : AuthRepository {
 
     override suspend fun currentAccount(accessToken: String): String =
         JSONObject(read(api.currentAccount("Bearer $accessToken"))).getString("email")
+
+    override suspend fun logout(accessToken: String) {
+        read(api.logout("Bearer $accessToken"))
+    }
+
+    override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) {
+        read(api.createHabit("Bearer $accessToken", body(JSONObject()
+            .put("name", name).put("requestId", requestId.toString()))))
+    }
+
+    override suspend fun listHabits(accessToken: String): List<HabitSummary> {
+        val response = JSONArray(read(api.listHabits("Bearer $accessToken")))
+        return (0 until response.length()).map { index ->
+            val habit = response.getJSONObject(index)
+            HabitSummary(habit.getString("id"), habit.getString("name"))
+        }
+    }
 
     private fun credentials(email: String, password: String): RequestBody =
         body(JSONObject().put("email", email.trim()).put("password", password))

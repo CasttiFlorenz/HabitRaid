@@ -4,6 +4,7 @@ import android.os.Bundle
 import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +28,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
+            val habitForm by model.habitForm.collectAsStateWithLifecycle()
+            val habitList by model.habitList.collectAsStateWithLifecycle()
             var email by remember { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
@@ -34,8 +37,28 @@ class MainActivity : ComponentActivity() {
             var confirmation by remember { mutableStateOf("") }
             var registering by remember { mutableStateOf(false) }
             var creatingHabit by remember { mutableStateOf(false) }
-            var habitName by remember { mutableStateOf("") }
-            var previewName by remember { mutableStateOf<String?>(null) }
+            var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(state.email) {
+                if (previousSignedInEmail != null && state.email == null) {
+                    email = ""
+                    password = ""
+                    code = ""
+                    confirmation = ""
+                    registering = false
+                    creatingHabit = false
+                }
+                previousSignedInEmail = state.email
+            }
+            BackHandler(enabled = state.email == null && !registering) { finish() }
+            LaunchedEffect(habitForm.saved) {
+                if (habitForm.saved) {
+                    creatingHabit = false
+                    model.clearHabitForm()
+                }
+            }
+            LaunchedEffect(state.email, creatingHabit) {
+                if (state.email != null && !creatingHabit) model.refreshHabits()
+            }
             LaunchedEffect(email, state.codeSentTo, state.codeSentAtMillis) {
                 if (!email.trim().equals(state.codeSentTo, ignoreCase = true)) {
                     secondsLeft = 0
@@ -68,26 +91,35 @@ class MainActivity : ComponentActivity() {
                         if (signedInEmail != null) {
                             if (creatingHabit) {
                                 Text("创建习惯", style = MaterialTheme.typography.titleLarge)
-                                TextButton(onClick = { creatingHabit = false; previewName = null }) {
+                                TextButton(enabled = !habitForm.saving, onClick = {
+                                    creatingHabit = false
+                                    model.clearHabitForm()
+                                }) {
                                     Text("返回首页")
                                 }
                                 OutlinedTextField(
-                                    value = habitName,
-                                    onValueChange = { habitName = it; previewName = null },
+                                    value = habitForm.name,
+                                    onValueChange = model::updateHabitName,
+                                    enabled = !habitForm.saving,
                                     label = { Text("习惯名称") },
                                     supportingText = { Text("请输入 2–30 个字符；首尾空格不计入名称") },
-                                    isError = habitName.isNotEmpty() && !HabitNameRules.isValid(habitName),
+                                    isError = habitForm.name.isNotEmpty() && !HabitNameRules.isValid(habitForm.name),
                                     singleLine = true
                                 )
                                 Text("初始打卡方式：确认完成")
                                 Button(
-                                    enabled = HabitNameRules.isValid(habitName),
-                                    onClick = { previewName = HabitNameRules.normalize(habitName) }
+                                    enabled = !habitForm.saving && HabitNameRules.isValid(habitForm.name),
+                                    onClick = model::previewHabit
                                 ) { Text("下一步") }
-                                previewName?.let { name ->
+                                habitForm.previewName?.let { name ->
                                     Text("方案预览", style = MaterialTheme.typography.titleMedium)
                                     Text("习惯：$name")
                                     Text("打卡方式：确认完成")
+                                    Button(enabled = !habitForm.saving, onClick = model::saveHabit) {
+                                        Text(if (habitForm.saving) "保存中" else "保存习惯")
+                                    }
+                                    if (habitForm.saving) CircularProgressIndicator()
+                                    habitForm.message?.let { Text(it) }
                                 }
                             } else {
                                 Text("已登录 $signedInEmail")
@@ -96,13 +128,23 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
-                                Button(onClick = { habitName = ""; previewName = null; creatingHabit = true }) {
+                                Text("我的习惯", style = MaterialTheme.typography.titleLarge)
+                                Button(enabled = !habitList.loading, onClick = model::refreshHabits) {
+                                    Text("刷新习惯")
+                                }
+                                if (habitList.loading) CircularProgressIndicator()
+                                habitList.message?.let { Text(it) }
+                                if (!habitList.loading && habitList.items.isEmpty() && habitList.message == null) {
+                                    Text("还没有习惯")
+                                }
+                                habitList.items.forEach { habit ->
+                                    Text(habit.name)
+                                }
+                                Button(onClick = { model.clearHabitForm(); creatingHabit = true }) {
                                     Text("创建习惯")
                                 }
-                                Button(onClick = {
+                                Button(enabled = !state.busy, onClick = {
                                     creatingHabit = false
-                                    habitName = ""
-                                    previewName = null
                                     model.signOut()
                                 }) { Text("退出登录") }
                             }
