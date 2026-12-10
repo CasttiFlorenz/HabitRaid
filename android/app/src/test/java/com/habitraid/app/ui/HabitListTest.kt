@@ -2,6 +2,7 @@ package com.habitraid.app.ui
 
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
+import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
 import java.util.UUID
@@ -42,6 +43,20 @@ class HabitListTest {
         assertEquals(listOf("新习惯"), model.habitList.value.items.map { it.name })
     }
 
+    @Test fun expiredListSessionClearsAccountAndHabitState() {
+        val habits = FakeHabits()
+        val model = model(habits)
+        habits.failure = ApiFailure(401)
+
+        model.refreshHabits()
+
+        assertEquals(null, model.state.value.email)
+        assertEquals("登录已失效，请重新登录", model.state.value.message)
+        assertEquals(emptyList<HabitSummary>(), model.habitList.value.items)
+        model.refreshHabits()
+        assertEquals(1, habits.calls)
+    }
+
     private fun model(habits: HabitRepository) =
         HomeViewModel(FakeAuth(), CoroutineScope(Dispatchers.Unconfined), habits).also {
             it.login("a@example.com", "password123")
@@ -58,9 +73,11 @@ class HabitListTest {
     private class FakeHabits : HabitRepository {
         val results = ArrayDeque<CompletableDeferred<List<HabitSummary>>>()
         var calls = 0
+        var failure: ApiFailure? = null
         override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) = Unit
         override suspend fun listHabits(accessToken: String): List<HabitSummary> {
             calls++
+            failure?.let { throw it }
             return results.removeFirst().await()
         }
     }

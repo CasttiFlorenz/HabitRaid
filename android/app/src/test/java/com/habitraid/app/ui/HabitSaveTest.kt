@@ -2,6 +2,7 @@ package com.habitraid.app.ui
 
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
+import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
 import java.io.IOException
@@ -59,6 +60,20 @@ class HabitSaveTest {
         assertNotEquals(habits.calls[1].third, habits.calls[2].third)
     }
 
+    @Test fun expiredSaveSessionReturnsToLoginAndClearsForm() {
+        val habits = FakeHabits().apply { apiFailure = ApiFailure(401) }
+        val model = model(habits)
+        model.updateHabitName("每天读书")
+        model.previewHabit()
+
+        model.saveHabit()
+
+        assertEquals(null, model.state.value.email)
+        assertEquals("登录已失效，请重新登录", model.state.value.message)
+        assertEquals("", model.habitForm.value.name)
+        assertFalse(model.habitForm.value.saving)
+    }
+
     private fun model(habits: HabitRepository): HomeViewModel =
         HomeViewModel(FakeAuth(), CoroutineScope(Dispatchers.Unconfined), habits).also {
             it.login("a@example.com", "password123")
@@ -75,10 +90,12 @@ class HabitSaveTest {
     private class FakeHabits : HabitRepository {
         val calls = mutableListOf<Triple<String, String, UUID>>()
         var failure: IOException? = null
+        var apiFailure: ApiFailure? = null
         var pending: CompletableDeferred<Unit>? = null
         override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) {
             calls += Triple(accessToken, name, requestId)
             pending?.await()
+            apiFailure?.let { throw it }
             failure?.let { throw it }
         }
         override suspend fun listHabits(accessToken: String): List<HabitSummary> = emptyList()

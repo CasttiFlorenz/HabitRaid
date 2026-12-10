@@ -63,11 +63,12 @@ class HomeViewModel(
                 if (sessionToken == token && listRequestVersion == version)
                     mutableHabitList.value = HabitListState(items = items)
             } catch (error: ApiFailure) {
-                if (sessionToken == token && listRequestVersion == version)
-                    mutableHabitList.value = mutableHabitList.value.copy(
-                        loading = false,
-                        message = if (error.status == 401) "登录已失效，请重新登录" else "习惯加载失败，请重试"
+                if (sessionToken == token && listRequestVersion == version) {
+                    if (error.status == 401) clearSession("登录已失效，请重新登录")
+                    else mutableHabitList.value = mutableHabitList.value.copy(
+                        loading = false, message = "习惯加载失败，请重试"
                     )
+                }
             } catch (_: IOException) {
                 if (sessionToken == token && listRequestVersion == version)
                     mutableHabitList.value = mutableHabitList.value.copy(loading = false, message = "无法连接服务，请重试")
@@ -110,13 +111,14 @@ class HomeViewModel(
                     mutableState.value = mutableState.value.copy(message = "习惯已保存")
                 }
             } catch (error: ApiFailure) {
-                if (habitRequestId == requestId && sessionToken == token)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = when (error.status) {
+                if (habitRequestId == requestId && sessionToken == token) {
+                    if (error.status == 401) clearSession("登录已失效，请重新登录")
+                    else mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = when (error.status) {
                         400 -> "习惯名称无效，请修改后重试"
-                        401 -> "登录已失效，请重新登录"
                         409 -> "保存请求冲突，请修改名称后重试"
                         else -> "保存失败，请重试"
                     })
+                }
             } catch (_: IOException) {
                 if (habitRequestId == requestId && sessionToken == token)
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = "无法连接服务，请重试")
