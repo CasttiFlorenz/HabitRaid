@@ -27,10 +27,7 @@
 | `Accounts` | `20261130000100_CreateAccounts` | 注册与登录共用账号记录。邮箱去除首尾空白并转小写，`IX_Accounts_Email` 保证唯一。 |
 | `RegistrationCodes` | `20261207000100_CreateRegistrationCodes` | 邮箱为主键，每个邮箱保留一条挑战记录。保存验证码摘要、签发时间和剩余次数。有效验证码的消费与创建账号同事务。 |
 | `LoginSessions` | `20261208000200_AddLoginSessions` | 登录成功后存入会话 UUID、外键 `AccountId` 和 `StartedAtUtc`。`EndedAtUtc` 为空且令牌仍有效时才可访问受保护接口。退出按令牌中的会话 UUID 和账号 UUID 更新当前行的 `EndedAtUtc`，且只更新仍活跃的会话。 |
-| `Habits` | `20261208000300_CreateHabitsAndPlans`、`20261210000100_ConfigureHabitCreation` | `AccountId` 外键连接账号。新增目标、可见性和创建请求摘要。创建 ID 由账号和请求 UUID 派生，主键防重复写入，摘要用于核对重试的完整配置。 |
-| `HabitSchedules` | `20261210000100_ConfigureHabitCreation` | `HabitId + Version` 为主键。保存每周或循环频率、时区、提醒和生效时间。数据库检查频率类型与日期字段组合。 |
-| `CheckInPlans` | `20261208000300_CreateHabitsAndPlans`、`20261210000100_ConfigureHabitCreation` | `HabitId` 外键连接习惯，同一习惯下方案版本唯一。新增计数单位及证据类型和大小上限。数据库按打卡方式约束需要的字段。 |
+| `Habits` | `20261208000300_CreateHabitsAndPlans` | `AccountId` 外键连接账号，列表按此列过滤。创建 ID 由账号和请求 UUID 派生，主键约束防止同次请求重复写入。 |
+| `CheckInPlans` | `20261208000300_CreateHabitsAndPlans` | `HabitId` 外键连接习惯，组合唯一索引限制同一习惯的方案版本。创建习惯时同事务插入第 1 版 `ManualConfirmation`，计时和计数目标都为空。 |
 
 登录和退出沿用已合入的会话主键、账号外键和结束时间列。退出后保留账号、习惯、打卡方案及会话记录。API 启动时应用缺少的迁移；更新 API 镜像时保留原 PostgreSQL 数据卷，已有账号可以重新登录。
-
-#59 的创建操作一次提交习惯、首版日程及首版方案。升级保留原来的习惯和打卡方案，旧习惯补默认私有可见性，频率保持未配置。方案配置约束在新写入及修改时执行，升级时保留历史原值。早期测试数据使用的计时方式 `Timer` 仍能读取，创建接口使用 `Timed`。降级会删除所有新增日程和配置字段，仅在备份或隔离测试库进行。
