@@ -120,7 +120,8 @@ Remove-Variable loginBody,login,auth
 | #35、#48 | 同上 | 正确及错误登录、会话归属、退出后旧令牌失效、其他会话保留、重新登录后身份可用。 |
 | #42 | `dotnet run --project server/HabitRaid.Habits.Tests` 与 `python scripts/test-habits.py` | 名称校验、初始方案、请求重放与并发幂等。 |
 | #43 | `python scripts/test-habits.py` | 空列表、账号隔离、退出后查询被拒绝、重新登录后原数据仍在。 |
-| 数据迁移 | `python scripts/test-data-model.py` | 空库建表、旧账号升级与登录、外键和方案版本约束。脚本管理自己的测试容器和卷。 |
+| #59 | `dotnet run --project server/HabitRaid.Habits.Tests` 与 `python scripts/test-habits.py` | 四种打卡方式、两类频率、配置验证、详情隔离、并发重试和三表原子回滚。 |
+| 数据迁移 | `python scripts/test-data-model.py` | 空库建表、旧账号与习惯升级、旧方案保留、外键和配置约束。脚本管理自己的测试容器和卷。 |
 
 单元测试使用内存替身。两个 API 集成脚本需要测试 API 和隔离 PostgreSQL，验证码由脚本直接写入测试库。在新开的 PowerShell 终端，从仓库根目录运行下面的命令。
 
