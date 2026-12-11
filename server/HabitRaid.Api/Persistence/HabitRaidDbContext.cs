@@ -28,6 +28,8 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
             session.Property(value => value.Id).ValueGeneratedNever();
             session.Property(value => value.StartedAtUtc).HasColumnType("timestamp with time zone");
             session.Property(value => value.EndedAtUtc).HasColumnType("timestamp with time zone");
+            session.Property(value => value.RefreshTokenHash).HasMaxLength(64);
+            session.Property(value => value.RefreshRotatedAtUtc).HasColumnType("timestamp with time zone");
             session.HasOne<Account>().WithMany().HasForeignKey(value => value.AccountId)
                 .OnDelete(DeleteBehavior.Restrict);
             session.HasIndex(value => value.AccountId);

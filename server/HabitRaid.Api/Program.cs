@@ -20,6 +20,7 @@ using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient<ResendRegistrationSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddScoped<RegistrationCodeService>();
 var checks = builder.Services.AddHealthChecks();
@@ -38,6 +39,11 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddFixedWindowLimiter("identity", limiter =>
+    {
+        limiter.PermitLimit = 60;
+        limiter.Window = TimeSpan.FromMinutes(1);
+    });
+    options.AddFixedWindowLimiter("identity-refresh", limiter =>
     {
         limiter.PermitLimit = 60;
         limiter.Window = TimeSpan.FromMinutes(1);

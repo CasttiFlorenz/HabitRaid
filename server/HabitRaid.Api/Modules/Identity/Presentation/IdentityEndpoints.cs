@@ -1,6 +1,8 @@
 using HabitRaid.Api.Modules.Identity.Application;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.Extensions.Options;
 
 namespace HabitRaid.Api.Modules.Identity.Presentation;
 
@@ -12,6 +14,7 @@ internal static class IdentityEndpoints
         auth.MapPost("/registration-codes", SendRegistrationCode).RequireRateLimiting("identity");
         auth.MapPost("/register", Register).RequireRateLimiting("identity");
         auth.MapPost("/login", Login).RequireRateLimiting("identity");
+        auth.MapPost("/refresh", Refresh).RequireRateLimiting("identity-refresh");
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         auth.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new AccountResponse(user.FindFirstValue(ClaimTypes.NameIdentifier), user.FindFirstValue(ClaimTypes.Email)))).RequireAuthorization();
     }
@@ -40,21 +43,64 @@ internal static class IdentityEndpoints
         return Results.BadRequest(new { errorCode = "invalid_registration", message = "Enter a valid email and an 8–128 character password containing letters and digits." });
     }
 
-    private static async Task<IResult> Login(Credentials input, LoginService service, CancellationToken ct)
+    private static async Task<IResult> Login(Credentials input, LoginService service, HttpContext context,
+        IOptionsMonitor<BearerTokenOptions> options, TimeProvider clock, CancellationToken ct)
     {
         var login = await service.SignInAsync(input.Email, input.Password, ct);
         if (login is null)
             return Results.Unauthorized();
 
+        return IssueTokens(login, context, options, clock);
+    }
+
+    private static async Task<IResult> Refresh(RefreshRequest input, LoginService service, HttpContext context,
+        IOptionsMonitor<BearerTokenOptions> options, TimeProvider clock, CancellationToken ct)
+    {
+        if (input.RequestId is not { } requestId || requestId == Guid.Empty)
+            return Results.BadRequest(new { errorCode = "invalid_request_id", message = "Provide a non-empty requestId UUID." });
+
+        var login = await service.RefreshAsync(input.RefreshToken, requestId, ct);
+        if (login is null)
+            return Results.Json(new { errorCode = "invalid_refresh_token", message = "Sign in again." }, statusCode: 401);
+
+        return IssueTokens(login, context, options, clock);
+    }
+
+    private static IResult IssueTokens(LoginResult login, HttpContext context,
+        IOptionsMonitor<BearerTokenOptions> options, TimeProvider clock)
+    {
+        // AuthenticationProperties serializes ticket timestamps at whole-second precision.
+        var now = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds());
+        var sessionExpiry = new DateTimeOffset(login.SessionExpiresAtUtc);
+        var expiry = AccessExpiresAt(now, sessionExpiry);
+        if (expiry <= now)
+            return Results.Unauthorized();
+
+        const string scheme = BearerTokenDefaults.AuthenticationScheme;
         var identity = new ClaimsIdentity(
             [
                 new(ClaimTypes.NameIdentifier, login.Account.Id.ToString()),
                 new(ClaimTypes.Email, login.Account.Email),
                 new(ActiveLoginSessionRequirement.SessionIdClaim, login.SessionId.ToString())
             ],
-            BearerTokenDefaults.AuthenticationScheme);
-        return Results.SignIn(new ClaimsPrincipal(identity));
+            scheme);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity),
+            new AuthenticationProperties { IssuedUtc = now, ExpiresUtc = expiry }, scheme);
+        var accessToken = options.Get(scheme).BearerTokenProtector.Protect(ticket);
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new
+        {
+            tokenType = "Bearer",
+            accessToken,
+            expiresIn = (long)(expiry - now).TotalSeconds,
+            accessExpiresAt = expiry.UtcDateTime,
+            sessionExpiresAt = sessionExpiry.UtcDateTime,
+            refreshToken = login.RefreshToken
+        });
     }
+
+    internal static DateTimeOffset AccessExpiresAt(DateTimeOffset now, DateTimeOffset sessionExpiry) =>
+        now + LoginService.AccessLifetime < sessionExpiry ? now + LoginService.AccessLifetime : sessionExpiry;
 
     private static async Task<IResult> LogoutAsync(ClaimsPrincipal user, LoginService service, CancellationToken ct)
     {
@@ -71,4 +117,5 @@ internal static class IdentityEndpoints
     internal sealed record RegistrationRequest(string? Email, string? Password, string? Code);
 
     internal sealed record Credentials(string? Email, string? Password);
+    internal sealed record RefreshRequest(string? RefreshToken, Guid? RequestId);
 }

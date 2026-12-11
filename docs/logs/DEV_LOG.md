@@ -2,6 +2,21 @@
 
 按日期倒序追加。一次 Issue 有多个独立更新时可以分别记录，以 Issue 或 PR 编号串联。以下初始记录根据已有文件和历史验证整理。
 
+## 2026-12-11 隔离认证续期限流额度
+
+- **关联** Issue #88。
+- **更新** 续期单独使用每实例每分钟 60 次的限流策略。发验证码、注册和登录沿用现有策略及额度。
+- **设计变更与理由** 后台续期高峰与注册、登录流量分别计数。超额仍返回 `429`。
+- **验证** Identity 单元测试及隔离 PostgreSQL 的 `python scripts/test-account.py`、`python scripts/test-account.py --rate-limits` 均通过。限流用例分别用尽两组额度并检查另一组的响应。CI 在账号和习惯联调后执行该用例。
+
+## 2026-12-10 服务端会话续期
+
+- **关联** [Issue #88](https://github.com/CasttiFlorenz/HabitRaid/issues/88)，基于主线 `6772c4d`，供 #89–#91 接入。
+- **更新** 登录与续期签发最长两小时的访问令牌。会话从登录起固定保留 30 天。`POST /api/v1/auth/refresh` 使用条件更新轮换刷新令牌，只存摘要。两分钟内使用同一个请求编号可恢复丢失的轮换响应。退出撤销当前设备会话及其刷新资格。
+- **设计变更与理由** SRS §5.2 FR-ACC-02 的两小时会话调整为两小时访问令牌，以支持设备持久登录。FR-ACC-08 的退出行为继续适用。接口与重试约定见 [HTTP API 契约](../standards/API.md)，增量迁移与兼容性见 [PostgreSQL 规约](../standards/DATABASE.md)。
+- **验证** `dotnet run --project server/HabitRaid.Identity.Tests` 和 `dotnet run --project server/HabitRaid.Habits.Tests` 通过。使用隔离 PostgreSQL 执行 `python scripts/test-account.py`、`python scripts/test-habits.py` 和 `python scripts/test-data-model.py` 中的测试，账号续期、并发、退出、习惯回归，以及空库和旧账号库迁移均通过。联调使用本地生成的 API 程序和缓存的 Docker 运行时。CI 通过既有 API 和数据库任务执行这些用例。
+- **后续** Android 安全存储、启动恢复和自动续期由 #89–#91 实现。
+
 ## 2026-12-10 阻止旧账号列表覆盖新账号页面
 
 - **关联** Issue #50；基于最新 `main` 的 `24cdae0`，依赖已合入的 #46 与 #49。

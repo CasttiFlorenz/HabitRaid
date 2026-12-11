@@ -26,8 +26,10 @@
 | --- | --- | --- |
 | `Accounts` | `20261130000100_CreateAccounts` | 注册与登录共用账号记录。邮箱去除首尾空白并转小写，`IX_Accounts_Email` 保证唯一。 |
 | `RegistrationCodes` | `20261207000100_CreateRegistrationCodes` | 邮箱为主键，每个邮箱保留一条挑战记录。保存验证码摘要、签发时间和剩余次数。有效验证码的消费与创建账号同事务。 |
-| `LoginSessions` | `20261208000200_AddLoginSessions` | 登录成功后存入会话 UUID、外键 `AccountId` 和 `StartedAtUtc`。`EndedAtUtc` 为空且令牌仍有效时才可访问受保护接口。退出按令牌中的会话 UUID 和账号 UUID 更新当前行的 `EndedAtUtc`，且只更新仍活跃的会话。 |
+| `LoginSessions` | `20261208000200_AddLoginSessions`、`20261210000100_AddLoginSessionRefresh` | 保存会话、账号、起止时间及当前刷新令牌的 SHA-256 摘要和最近轮换时间。访问检查要求令牌有效、会话未结束且创建未满 30 天。退出按令牌中的会话和账号标识更新结束时间。 |
 | `Habits` | `20261208000300_CreateHabitsAndPlans` | `AccountId` 外键连接账号，列表按此列过滤。创建 ID 由账号和请求 UUID 派生，主键约束防止同次请求重复写入。 |
 | `CheckInPlans` | `20261208000300_CreateHabitsAndPlans` | `HabitId` 外键连接习惯，组合唯一索引限制同一习惯的方案版本。创建习惯时同事务插入第 1 版 `ManualConfirmation`，计时和计数目标都为空。 |
 
 登录和退出沿用已合入的会话主键、账号外键和结束时间列。退出后保留账号、习惯、打卡方案及会话记录。API 启动时应用缺少的迁移；更新 API 镜像时保留原 PostgreSQL 数据卷，已有账号可以重新登录。
+
+#88 的迁移仅给会话表增加两列可空字段。已有会话原样保留，从下一次登录开始生成新的刷新凭据。回退迁移会移除刷新摘要和轮换时间，回退后重新升级需要重新登录才能续期。
