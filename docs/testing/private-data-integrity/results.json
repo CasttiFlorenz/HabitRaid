@@ -1,0 +1,674 @@
+{
+  "project": "habitraid-integrity-test-9a133989",
+  "started_at": "2026-12-11T06:36:22.253266+00:00",
+  "issues": [
+    51,
+    47
+  ],
+  "status": "passed",
+  "cases": [
+    {
+      "case": "47-success",
+      "before": {
+        "habits": [],
+        "plans": []
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 201
+    },
+    {
+      "case": "51-anonymous-GET-auth/me",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 401
+    },
+    {
+      "case": "51-anonymous-GET-habits",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 401
+    },
+    {
+      "case": "51-anonymous-POST-habits",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 401
+    },
+    {
+      "case": "47-invalid-name",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 400,
+      "input_name": null
+    },
+    {
+      "case": "47-invalid-name",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 400,
+      "input_name": ""
+    },
+    {
+      "case": "47-invalid-name",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 400,
+      "input_name": "  "
+    },
+    {
+      "case": "47-invalid-name",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 400,
+      "input_name": "a"
+    },
+    {
+      "case": "47-invalid-name",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 400,
+      "input_name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "case": "47-invalid-name",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 400,
+      "input_name": "ab\u0000cd"
+    },
+    {
+      "case": "47-plan-write-failure",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "http_status": 500,
+      "plan_insert_attempts": 1
+    },
+    {
+      "case": "47-retry-after-recovery",
+      "before": {
+        "habits": [
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "57271bda-de1e-dc00-88ac-70fae385a29d",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Recover after failure",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:11.178382+00:00"
+          },
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          },
+          {
+            "Id": "a620831d-4233-4af5-ab11-6a666cfa50e3",
+            "HabitId": "57271bda-de1e-dc00-88ac-70fae385a29d",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:11.178382+00:00"
+          }
+        ]
+      },
+      "http_status": 201
+    },
+    {
+      "case": "47-retry-idempotent",
+      "before": {
+        "habits": [
+          {
+            "Id": "57271bda-de1e-dc00-88ac-70fae385a29d",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Recover after failure",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:11.178382+00:00"
+          },
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          },
+          {
+            "Id": "a620831d-4233-4af5-ab11-6a666cfa50e3",
+            "HabitId": "57271bda-de1e-dc00-88ac-70fae385a29d",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:11.178382+00:00"
+          }
+        ]
+      },
+      "after": {
+        "habits": [
+          {
+            "Id": "57271bda-de1e-dc00-88ac-70fae385a29d",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Recover after failure",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:11.178382+00:00"
+          },
+          {
+            "Id": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "AccountId": "f8351da6-7c56-4697-9691-aed4e92fa691",
+            "Name": "Private daily reading",
+            "Status": "Active",
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          }
+        ],
+        "plans": [
+          {
+            "Id": "3fe587e9-3b0e-4021-8133-ca15b5b16f5f",
+            "HabitId": "b4788916-74f2-b300-e202-e7dd9e0a86f5",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:03.560695+00:00"
+          },
+          {
+            "Id": "a620831d-4233-4af5-ab11-6a666cfa50e3",
+            "HabitId": "57271bda-de1e-dc00-88ac-70fae385a29d",
+            "Version": 1,
+            "Method": "ManualConfirmation",
+            "TargetCount": null,
+            "TargetDurationSeconds": null,
+            "CreatedAtUtc": "2026-12-11T06:37:11.178382+00:00"
+          }
+        ]
+      },
+      "http_status": 201
+    }
+  ],
+  "cleanup_exit_code": 0,
+  "finished_at": "2026-12-11T06:37:13.225753+00:00"
+}

@@ -2,6 +2,13 @@
 
 按日期倒序追加。一次 Issue 有多个独立更新时可以分别记录，以 Issue 或 PR 编号串联。以下初始记录根据已有文件和历史验证整理。
 
+## 2026-12-11 未登录访问与创建失败完整性
+
+- **关联** Issue #51、#47。
+- **更新** 新增 `scripts/test-private-data-integrity.py`，使用随机 Compose 项目、独立 PostgreSQL 数据卷和随机回环端口，覆盖匿名资料/列表/创建、成功创建、6 种非法名称、方案插入故障回滚以及恢复后的重试。保存完整行快照及容器日志，结束后清理容器和卷。CI 新增独立任务并始终上传证据。
+- **设计变更与理由** 无。沿用现有授权与一次 `SaveChangesAsync` 的事务边界；只在隔离测试库注入触发器，通过非事务 sequence 证明方案插入故障确实发生。
+- **验证** 2026-12-11 本地运行 `python scripts/test-private-data-integrity.py`，13 项检查全部通过，退出码 0，资源清理退出码 0。详见[验收记录与逐行快照](../testing/private-data-integrity/report.md)。在 `47-51-integration-tests` 的远端基线 `4ce30fc` 上复测通过；远端 Actions 由该分支推送触发。
+
 ## 2026-12-11 隔离认证续期限流额度
 
 - **关联** Issue #88。
