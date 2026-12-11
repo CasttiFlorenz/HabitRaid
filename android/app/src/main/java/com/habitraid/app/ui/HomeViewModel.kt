@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.AuthRepository
+import com.habitraid.app.data.AuthSession
 import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
+import com.habitraid.app.data.SessionStore
+import com.habitraid.app.data.EmptySessionStore
+import com.habitraid.app.data.StoredSession
 import java.util.UUID
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +21,7 @@ import org.json.JSONException
 
 data class AccountState(
     val busy: Boolean = false,
+    val restoring: Boolean = false,
     val email: String? = null,
     val message: String? = null,
     val registrationSucceeded: Boolean = false,
@@ -41,7 +46,9 @@ data class HabitListState(
 class HomeViewModel(
     private val repository: AuthRepository = ServerRepository(),
     private val testScope: CoroutineScope? = null,
-    private val habits: HabitRepository = ServerRepository()
+    private val habits: HabitRepository = ServerRepository(),
+    private val sessionStore: SessionStore = EmptySessionStore,
+    private val nowMillis: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
@@ -52,6 +59,67 @@ class HomeViewModel(
     private var listRequestVersion = 0
     private var habitRequestId: UUID? = null
     private var sessionToken: String? = null
+
+    fun restoreSession() {
+        if (mutableState.value.busy || mutableState.value.restoring || sessionToken != null) return
+        mutableState.value = AccountState(restoring = true)
+        (testScope ?: viewModelScope).launch {
+            val saved = runCatching { sessionStore.read() }.getOrNull()
+            if (saved == null) {
+                mutableState.value = AccountState()
+                return@launch
+            }
+            if (saved.session.sessionExpiresAtMillis <= nowMillis()) {
+                sessionStore.clear()
+                mutableState.value = AccountState()
+                return@launch
+            }
+            try {
+                var active = saved.session
+                if (active.accessExpiresAtMillis <= nowMillis() + 30_000) {
+                    active = refreshSaved(saved)
+                } else {
+                    try {
+                        repository.currentAccount(active.accessToken)
+                    } catch (error: ApiFailure) {
+                        if (error.status != 401) throw error
+                        active = refreshSaved(saved)
+                    }
+                }
+                sessionToken = active.accessToken
+                listRequestVersion++
+                mutableHabitList.value = HabitListState()
+                mutableState.value = AccountState(email = active.email)
+            } catch (error: ApiFailure) {
+                if (error.status == 401) {
+                    sessionStore.clear()
+                    mutableState.value = AccountState()
+                } else mutableState.value = AccountState(message = "恢复登录失败，请重试")
+            } catch (_: IOException) {
+                mutableState.value = AccountState(message = "网络不可用，请重试恢复登录")
+            } catch (_: JSONException) {
+                sessionStore.clear()
+                mutableState.value = AccountState()
+            } catch (_: IllegalArgumentException) {
+                sessionStore.clear()
+                mutableState.value = AccountState()
+            } catch (_: IllegalStateException) {
+                mutableState.value = AccountState(message = "恢复登录失败，请重试")
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                runCatching { sessionStore.clear() }
+                mutableState.value = AccountState()
+            }
+        }
+    }
+
+    private suspend fun refreshSaved(saved: StoredSession): AuthSession {
+        val requestId = saved.pendingRefreshId?.let(UUID::fromString) ?: UUID.randomUUID()
+        sessionStore.write(saved.copy(pendingRefreshId = requestId.toString()))
+        val refreshed = repository.refresh(saved.session.email, saved.session.refreshToken, requestId)
+        sessionStore.write(StoredSession(refreshed))
+        return refreshed
+    }
 
     fun refreshHabits() {
         val token = sessionToken ?: return
@@ -142,10 +210,12 @@ class HomeViewModel(
 
     fun login(email: String, password: String) = runRequest {
         val session = repository.login(email, password)
+        val stored = runCatching { sessionStore.write(StoredSession(session)) }.isSuccess
         listRequestVersion++
         mutableHabitList.value = HabitListState()
         sessionToken = session.accessToken
-        AccountState(email = session.email)
+        AccountState(email = session.email,
+            message = if (stored) null else "登录成功，但本机无法保存登录状态")
     }
 
     private fun runRequest(action: suspend () -> AccountState) {
@@ -198,6 +268,7 @@ class HomeViewModel(
 
     private fun clearSession(message: String? = null) {
         sessionToken = null
+        runCatching { sessionStore.clear() }
         listRequestVersion++
         mutableHabitList.value = HabitListState()
         clearHabitForm()

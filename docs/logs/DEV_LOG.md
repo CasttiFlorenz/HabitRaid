@@ -2,6 +2,11 @@
 
 按日期倒序追加。一次 Issue 有多个独立更新时可以分别记录，以 Issue 或 PR 编号串联。以下初始记录根据已有文件和历史验证整理。
 
+## 2026-12-11 Android 冷启动恢复设备登录状态
+
+- **关联** Issue #89；基于包含 #88 续期接口的最新 `main`（`eb969f3`）。
+- **实现** 登录后保存访问令牌、刷新令牌、到期时间和账号邮箱；使用 Android Keystore AES-GCM 加密后写入本机偏好存储，关闭应用备份。冷启动先显示恢复状态，有效访问令牌验证本人身份后进入首页；访问令牌过期时使用 `POST /api/v1/auth/refresh` 轮换令牌。刷新前持久化请求 UUID，网络失败保留原凭据和编号供重试；会话到期、刷新返回 `401` 或本地密文不可用时清除凭据并进入登录页。退出成功或令牌失效时清除本地凭据。令牌不写入日志。
+- **验证** `android/app/src/test/java/com/habitraid/app/ui/SessionRestoreTest.kt` 使用模拟仓库和存储覆盖首次打开、有效凭据、访问令牌过期、恢复中的加载状态、网络中断后同编号重试、会话到期、本地凭据不可用及刷新拒绝。`cd android` 后执行 `gradlew.bat :app:testDebugUnitTest :app:assembleDebug --offline --no-daemon` 通过，新增用例再次单独运行通过。模拟器杀进程重开及真实 Keystore 存储待手动验收。
 ## 2026-12-11 退出与账号切换验收记录
 
 - **关联** Issue #52。
