@@ -24,6 +24,9 @@ interface HabitRaidApi {
     @POST("api/v1/auth/login")
     suspend fun login(@Body credentials: RequestBody): Response<ResponseBody>
 
+    @POST("api/v1/auth/refresh")
+    suspend fun refresh(@Body request: RequestBody): Response<ResponseBody>
+
     @GET("api/v1/auth/me")
     suspend fun currentAccount(@Header("Authorization") token: String): Response<ResponseBody>
 
@@ -38,12 +41,18 @@ interface HabitRaidApi {
 }
 
 class ApiFailure(val status: Int, val errorCode: String? = null) : Exception()
-data class AuthSession(val email: String, val accessToken: String)
+data class AuthSession(
+    val email: String, val accessToken: String, val refreshToken: String = "",
+    val accessExpiresAtMillis: Long = Long.MAX_VALUE,
+    val sessionExpiresAtMillis: Long = Long.MAX_VALUE
+)
 
 interface AuthRepository {
     suspend fun sendRegistrationCode(email: String)
     suspend fun register(email: String, password: String, code: String)
     suspend fun login(email: String, password: String): AuthSession
+    suspend fun refresh(email: String, refreshToken: String, requestId: UUID): AuthSession =
+        throw UnsupportedOperationException("Refresh is unavailable")
     suspend fun currentAccount(accessToken: String): String
     suspend fun logout(accessToken: String)
 }
@@ -71,10 +80,13 @@ class ServerRepository : AuthRepository, HabitRepository {
     }
 
     override suspend fun login(email: String, password: String): AuthSession {
-        val token = JSONObject(read(api.login(credentials(email, password))))
-            .getString("accessToken")
-        return AuthSession(currentAccount(token), token)
+        val response = JSONObject(read(api.login(credentials(email, password))))
+        return session(currentAccount(response.getString("accessToken")), response)
     }
+
+    override suspend fun refresh(email: String, refreshToken: String, requestId: UUID): AuthSession =
+        session(email, JSONObject(read(api.refresh(body(JSONObject()
+            .put("refreshToken", refreshToken).put("requestId", requestId.toString()))))))
 
     override suspend fun currentAccount(accessToken: String): String =
         JSONObject(read(api.currentAccount("Bearer $accessToken"))).getString("email")
@@ -98,6 +110,12 @@ class ServerRepository : AuthRepository, HabitRepository {
 
     private fun credentials(email: String, password: String): RequestBody =
         body(JSONObject().put("email", email.trim()).put("password", password))
+
+    private fun session(email: String, json: JSONObject): AuthSession = AuthSession(
+        email, json.getString("accessToken"), json.getString("refreshToken"),
+        java.time.Instant.parse(json.getString("accessExpiresAt")).toEpochMilli(),
+        java.time.Instant.parse(json.getString("sessionExpiresAt")).toEpochMilli()
+    )
 
     private fun body(json: JSONObject): RequestBody =
         json.toString().toRequestBody("application/json".toMediaType())

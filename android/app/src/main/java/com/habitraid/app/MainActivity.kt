@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,12 +22,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitraid.app.ui.HomeViewModel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
+import com.habitraid.app.data.KeystoreSessionStore
 
 class MainActivity : ComponentActivity() {
-    private val model: HomeViewModel by viewModels()
+    private val model: HomeViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext)) as T
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        model.restoreSession()
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             val habitForm by model.habitForm.collectAsStateWithLifecycle()
@@ -49,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 }
                 previousSignedInEmail = state.email
             }
-            BackHandler(enabled = state.email == null && !registering) { finish() }
+            BackHandler(enabled = !state.restoring && state.email == null && !registering) { finish() }
             LaunchedEffect(habitForm.saved) {
                 if (habitForm.saved) {
                     creatingHabit = false
@@ -94,7 +104,10 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
                         val signedInEmail = state.email
-                        if (signedInEmail != null) {
+                        if (state.restoring) {
+                            Text("正在恢复登录状态")
+                            CircularProgressIndicator()
+                        } else if (signedInEmail != null) {
                             if (creatingHabit) {
                                 Text("创建习惯", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitForm.saving, onClick = {
@@ -160,6 +173,11 @@ class MainActivity : ComponentActivity() {
                                 }) { Text("退出登录") }
                             }
                         } else {
+                            if (state.message == "网络不可用，请重试恢复登录" ||
+                                state.message == "恢复登录失败，请重试") {
+                                Text(state.message ?: "")
+                                Button(onClick = model::restoreSession) { Text("重试恢复登录") }
+                            }
                             if (registering) {
                                 Text("创建账号", style = MaterialTheme.typography.titleLarge)
                             }
