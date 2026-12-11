@@ -124,6 +124,13 @@ def assert_schema():
         "'FK_CheckInPlans_Habits_HabitId');"
     )
     assert constraints == "3", f"Expected three ownership FKs, found {constraints}"
+    refresh_columns = sql(
+        "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
+        "AND table_name = 'LoginSessions' AND is_nullable = 'YES' AND ("
+        "(column_name = 'RefreshTokenHash' AND character_maximum_length = 64) OR "
+        "(column_name = 'RefreshRotatedAtUtc' AND data_type = 'timestamp with time zone'));"
+    )
+    assert refresh_columns == "2", "Expected both nullable login session refresh columns"
 
 
 def test_empty_database():
