@@ -6,7 +6,7 @@
 - [作业 3 两周推进规划书](project/ASSIGNMENT_3_PLAN.md)
 - [开发环境、构建与安卓预览](setup/DEVELOPMENT.md)
 - [账号与习惯 API 联调和验收](setup/DEVELOPMENT.md#账号与习惯联调)
-- [未登录访问与创建失败完整性验收（#51、#47）](testing/private-data-integrity/report.md)
+- [未登录访问与创建失败完整性验收（#51、#47）](testing/未登录访问与创建失败完整性验收/report.md)
 - [Issue、PR、分支与提交规范](contributing/CONTRIBUTING.md)
 - [开发日志与记录模板](logs/DEV_LOG.md)
 
