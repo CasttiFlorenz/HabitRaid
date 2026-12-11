@@ -22,6 +22,10 @@ services:
       Database__Password: ${POSTGRES_PASSWORD:?copy .env.example to .env}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       Resend__From: ${RESEND_FROM:-}
+      Agent__ApiKey: ${AGENT_API_KEY:-}
+      Agent__Model: ${AGENT_MODEL:-}
+      Agent__BaseUrl: ${AGENT_BASE_URL:-https://api.openai.com/v1}
+      Agent__Protocol: ${AGENT_PROTOCOL:-responses}
     build:
       context: .
       dockerfile: deploy/Dockerfile

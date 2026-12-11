@@ -28,6 +28,8 @@ jobs:
         run: dotnet run --project server/HabitRaid.Habits.Tests
       - name: Unit test registration, login, refresh and logout
         run: dotnet run --project server/HabitRaid.Identity.Tests
+      - name: Test Agent draft validation, persistence and isolation
+        run: dotnet run --project server/HabitRaid.Agent.Tests
       - name: Start API and PostgreSQL
         run: docker compose up -d --build
       - name: Wait for database readiness
@@ -60,6 +62,15 @@ jobs:
           name: private-data-integrity-results
           path: artifacts/private-data-integrity/
           if-no-files-found: error
+
+  agent-draft:
+    name: Agent draft integration (105)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test drafts against disposable PostgreSQL and a fake model
+        run: python3 scripts/test-agent-draft.py
 
   android:
     name: Android build and unit tests

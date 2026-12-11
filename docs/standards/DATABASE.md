@@ -29,6 +29,7 @@
 | `LoginSessions` | `20261208000200_AddLoginSessions`、`20261210000100_AddLoginSessionRefresh` | 保存会话、账号、起止时间及当前刷新令牌的 SHA-256 摘要和最近轮换时间。访问检查要求令牌有效、会话未结束且创建未满 30 天。退出按令牌中的会话和账号标识更新结束时间。 |
 | `Habits` | `20261208000300_CreateHabitsAndPlans` | `AccountId` 外键连接账号，列表按此列过滤。创建 ID 由账号和请求 UUID 派生，主键约束防止同次请求重复写入。 |
 | `CheckInPlans` | `20261208000300_CreateHabitsAndPlans` | `HabitId` 外键连接习惯，组合唯一索引限制同一习惯的方案版本。创建习惯时同事务插入第 1 版 `ManualConfirmation`，计时和计数目标都为空。 |
+| `AgentTasks`、`AgentDrafts` | `20261211000100_AddAgentDrafts` | 任务按账号与请求编号唯一，记录状态与错误；迁移中的可空模型用量列保留为历史列。草稿按习惯版本唯一，并保存结构化候选方案、归属和正式方案基线版本。草稿不属于 `CheckInPlans`，生成时不会改变正式方案。 |
 
 登录和退出沿用已合入的会话主键、账号外键和结束时间列。退出后保留账号、习惯、打卡方案及会话记录。API 启动时应用缺少的迁移；更新 API 镜像时保留原 PostgreSQL 数据卷，已有账号可以重新登录。
 

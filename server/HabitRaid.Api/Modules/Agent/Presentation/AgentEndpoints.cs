@@ -1,0 +1,57 @@
+using System.Security.Claims;
+using HabitRaid.Api.Modules.Agent.Application;
+
+namespace HabitRaid.Api.Modules.Agent.Presentation;
+
+internal static class AgentEndpoints
+{
+    internal static void MapAgentEndpoints(this WebApplication app)
+    {
+        var group = app.MapGroup("/api/v1").RequireAuthorization();
+        group.MapPost("/habits/{habitId:guid}/agent-drafts", Generate).RequireRateLimiting("agent");
+        group.MapGet("/habits/{habitId:guid}/agent-drafts/pending", GetPending);
+        group.MapGet("/agent-drafts/{draftId:guid}", Get);
+    }
+
+    private static async Task<IResult> Generate(Guid habitId, GenerateDraftRequest input,
+        ClaimsPrincipal user, AgentDraftService service, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+            return Results.Unauthorized();
+        var result = await service.GenerateAsync(accountId, habitId, input, ct);
+        if (result.Draft is { } draft)
+            return result.Created ? Results.Created($"/api/v1/agent-drafts/{draft.Id}", draft)
+                : Results.Ok(draft);
+        var error = new { errorCode = result.ErrorCode, message = result.ErrorCode switch
+        {
+            "generation_in_progress" => "建议正在生成，请稍后读取。",
+            "model_timeout" => "建议生成超时，请重试或手动配置方案。",
+            "model_network_forbidden" => "模型平台拒绝当前网络，请检查校园网或学校 VPN。",
+            "model_key_invalid" => "模型平台未接受 API Key，请检查密钥。",
+            "model_forbidden" => "模型平台拒绝访问，请检查密钥、模型权限和网络。",
+            "model_unavailable" => "建议暂不可用，请使用模板或手动配置。",
+            "invalid_output" => "建议不符合规则，请重试或手动配置。",
+            _ => "无法生成建议，请检查输入或稍后重试。"
+        }, fallback = "manual_or_template", requestId = input.RequestId };
+        return Results.Json(error, statusCode: result.Status);
+    }
+
+    private static async Task<IResult> Get(Guid draftId, ClaimsPrincipal user,
+        AgentDraftService service, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+            return Results.Unauthorized();
+        var draft = await service.GetAsync(accountId, draftId, ct);
+        return draft is null ? Results.NotFound() : Results.Ok(draft);
+    }
+
+    private static async Task<IResult> GetPending(Guid habitId, ClaimsPrincipal user,
+        AgentDraftService service, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+            return Results.Unauthorized();
+        var draft = await service.GetPendingAsync(accountId, habitId, ct);
+        return draft is null ? Results.NotFound() : Results.Ok(draft);
+    }
+
+}

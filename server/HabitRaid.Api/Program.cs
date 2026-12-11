@@ -11,12 +11,16 @@ using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using HabitRaid.Api.Modules;
+using HabitRaid.Api.Modules.Agent.Application;
+using HabitRaid.Api.Modules.Agent.Presentation;
 using HabitRaid.Api.Persistence;
 using HabitRaid.Api.Realtime;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
@@ -35,6 +39,9 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveLoginSessionResultHandler>();
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+builder.Services.AddHttpClient<IPlanCandidateProvider, OpenAiPlanCandidateProvider>(client =>
+    client.Timeout = TimeSpan.FromSeconds(8));
+builder.Services.AddScoped<AgentDraftService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -48,6 +55,16 @@ builder.Services.AddRateLimiter(options =>
         limiter.PermitLimit = 60;
         limiter.Window = TimeSpan.FromMinutes(1);
     });
+    options.AddPolicy("agent", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+        context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
 });
 
 var database = builder.Configuration.GetSection("Database");
@@ -82,8 +99,8 @@ else
 
 var app = builder.Build();
 app.UseExceptionHandler();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 if (!string.IsNullOrWhiteSpace(databaseHost))
 {
@@ -97,6 +114,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
 
     app.MapIdentityEndpoints();
     app.MapHabitEndpoints();
+    app.MapAgentEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
