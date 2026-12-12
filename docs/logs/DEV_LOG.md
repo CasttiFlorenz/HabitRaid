@@ -1,5 +1,13 @@
 # 开发日志
 
+## 2026-12-12 打卡方案的每周达标目标
+
+- **关联** Issue #96，前置为 #92，后续由 #97 接入方案配置接口。
+- **更新** 迁移 `20261212104839_AddCheckInPlanWeeklyTargetDays` 为正式方案增加可空的 `WeeklyTargetDays`。目标以不同自然日计数，数据库约束允许 1 到 7，空值表示未配置。
+- **兼容** 新增字段与程序读取逻辑兼容旧方案数据，以及曾应用 #59 的开发库保留的日程和附加字段。
+- **验证命令** 在仓库根目录执行 `dotnet build server/HabitRaid.Api`、`dotnet ef migrations has-pending-model-changes --project server/HabitRaid.Api --context HabitRaidDbContext --no-build` 和 `python scripts/test-data-model.py`。
+- **验证** 后端构建无警告或错误。EF Core 模型快照检查以及 Habits、Identity 和 Agent 测试通过。隔离 PostgreSQL 验证空库、旧账号库、旧习惯库及带 #59 代表性历史结构的库。既有数据和标识保留，未配置方案读取为空，1、3 和 7 可写入并读回，0 和 8 触发数据库约束。
+
 ## 2026-12-12 EF Core 迁移快照与 CI 漂移检测
 
 - **关联** Issue #92，基于主线 `fe7d0f8` 的六份迁移。

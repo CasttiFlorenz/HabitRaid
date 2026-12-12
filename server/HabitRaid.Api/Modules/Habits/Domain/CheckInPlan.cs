@@ -9,5 +9,6 @@ public sealed class CheckInPlan
     public required string Method { get; init; }
     public int? TargetCount { get; init; }
     public int? TargetDurationSeconds { get; init; }
+    public int? WeeklyTargetDays { get; init; }
     public DateTime CreatedAtUtc { get; init; }
 }

@@ -53,7 +53,8 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
 
         model.Entity<CheckInPlan>(plan =>
         {
-            plan.ToTable("CheckInPlans");
+            plan.ToTable("CheckInPlans", table => table.HasCheckConstraint(
+                "CK_CheckInPlans_WeeklyTargetDays", "\"WeeklyTargetDays\" BETWEEN 1 AND 7"));
             plan.HasKey(value => value.Id);
             plan.Property(value => value.Id).ValueGeneratedNever();
             plan.Property(value => value.Method).HasMaxLength(40).IsRequired();
