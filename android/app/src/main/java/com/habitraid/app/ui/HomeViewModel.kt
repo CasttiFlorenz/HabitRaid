@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
 
 data class AccountState(
@@ -59,6 +61,9 @@ class HomeViewModel(
     private var listRequestVersion = 0
     private var habitRequestId: UUID? = null
     private var sessionToken: String? = null
+    private var activeSession: AuthSession? = null
+    private var sessionEpoch = 0L
+    private val refreshMutex = Mutex()
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring || sessionToken != null) return
@@ -86,7 +91,7 @@ class HomeViewModel(
                         active = refreshSaved(saved)
                     }
                 }
-                sessionToken = active.accessToken
+                setActiveSession(active, newEpoch = true)
                 listRequestVersion++
                 mutableHabitList.value = HabitListState()
                 mutableState.value = AccountState(email = active.email)
@@ -121,27 +126,79 @@ class HomeViewModel(
         return refreshed
     }
 
+    /**
+     * Runs a protected request through one refresh gate. Every caller that
+     * observes the same expired token waits for the same refresh and then
+     * retries its original request exactly once with the rotated token.
+     */
+    private suspend fun <T> authenticated(
+        retryOnUnauthorized: Boolean = true,
+        operation: suspend (String) -> T
+    ): T {
+        val initial = ensureFreshSession()
+        return try {
+            operation(initial.accessToken)
+        } catch (error: ApiFailure) {
+            if (error.status != 401 || !retryOnUnauthorized) throw error
+            val refreshed = refreshAfterUnauthorized(initial.accessToken)
+            operation(refreshed.accessToken)
+        }
+    }
+
+    private suspend fun ensureFreshSession(): AuthSession {
+        val current = activeSession ?: throw ApiFailure(401)
+        if (current.accessExpiresAtMillis > nowMillis() + 30_000) return current
+        return refreshAfterUnauthorized(current.accessToken)
+    }
+
+    private suspend fun refreshAfterUnauthorized(failedAccessToken: String): AuthSession =
+        refreshMutex.withLock {
+            val current = activeSession ?: throw ApiFailure(401)
+            // Another request may have completed the rotation while we waited.
+            if (current.accessToken != failedAccessToken &&
+                current.accessExpiresAtMillis > nowMillis() + 30_000) return@withLock current
+
+            val saved = sessionStore.read() ?: StoredSession(current)
+            val requestId = saved.pendingRefreshId?.let(UUID::fromString) ?: UUID.randomUUID()
+            sessionStore.write(saved.copy(pendingRefreshId = requestId.toString()))
+            val refreshed = try {
+                repository.refresh(current.email, current.refreshToken, requestId)
+            } catch (_: UnsupportedOperationException) {
+                throw ApiFailure(401)
+            }
+            sessionStore.write(StoredSession(refreshed))
+            setActiveSession(refreshed)
+            refreshed
+        }
+
+    private fun setActiveSession(session: AuthSession, newEpoch: Boolean = false) {
+        if (newEpoch) sessionEpoch++
+        activeSession = session
+        sessionToken = session.accessToken
+    }
+
     fun refreshHabits() {
-        val token = sessionToken ?: return
+        if (sessionToken == null) return
+        val epoch = sessionEpoch
         val version = ++listRequestVersion
         mutableHabitList.value = mutableHabitList.value.copy(loading = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
-                val items = habits.listHabits(token)
-                if (sessionToken == token && listRequestVersion == version)
+                val items = authenticated { refreshedToken -> habits.listHabits(refreshedToken) }
+                if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
                     mutableHabitList.value = HabitListState(items = items)
             } catch (error: ApiFailure) {
-                if (sessionToken == token && listRequestVersion == version) {
+                if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version) {
                     if (error.status == 401) clearSession("登录已失效，请重新登录")
                     else mutableHabitList.value = mutableHabitList.value.copy(
                         loading = false, message = "习惯加载失败，请重试"
                     )
                 }
             } catch (_: IOException) {
-                if (sessionToken == token && listRequestVersion == version)
+                if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
                     mutableHabitList.value = mutableHabitList.value.copy(loading = false, message = "无法连接服务，请重试")
             } catch (_: JSONException) {
-                if (sessionToken == token && listRequestVersion == version)
+                if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
                     mutableHabitList.value = mutableHabitList.value.copy(loading = false, message = "习惯数据无效")
             }
         }
@@ -166,20 +223,21 @@ class HomeViewModel(
 
     fun saveHabit() {
         val current = mutableHabitForm.value
-        val token = sessionToken ?: return
+        if (sessionToken == null) return
+        val epoch = sessionEpoch
         val name = current.previewName ?: return
         if (current.saving || current.saved || !HabitNameRules.isValid(name)) return
         val requestId = habitRequestId ?: UUID.randomUUID().also { habitRequestId = it }
         mutableHabitForm.value = current.copy(saving = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
-                habits.createHabit(token, name, requestId)
-                if (habitRequestId == requestId && sessionToken == token) {
+                authenticated { refreshedToken -> habits.createHabit(refreshedToken, name, requestId) }
+                if (habitRequestId == requestId && sessionEpoch == epoch && sessionToken != null) {
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true)
                     mutableState.value = mutableState.value.copy(message = "习惯已保存")
                 }
             } catch (error: ApiFailure) {
-                if (habitRequestId == requestId && sessionToken == token) {
+                if (habitRequestId == requestId && sessionEpoch == epoch && sessionToken != null) {
                     if (error.status == 401) clearSession("登录已失效，请重新登录")
                     else mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = when (error.status) {
                         400 -> "习惯名称无效，请修改后重试"
@@ -188,7 +246,7 @@ class HomeViewModel(
                     })
                 }
             } catch (_: IOException) {
-                if (habitRequestId == requestId && sessionToken == token)
+                if (habitRequestId == requestId && sessionEpoch == epoch && sessionToken != null)
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = "无法连接服务，请重试")
             }
         }
@@ -213,7 +271,7 @@ class HomeViewModel(
         val stored = runCatching { sessionStore.write(StoredSession(session)) }.isSuccess
         listRequestVersion++
         mutableHabitList.value = HabitListState()
-        sessionToken = session.accessToken
+        setActiveSession(session, newEpoch = true)
         AccountState(email = session.email,
             message = if (stored) null else "登录成功，但本机无法保存登录状态")
     }
@@ -268,6 +326,8 @@ class HomeViewModel(
 
     private fun clearSession(message: String? = null) {
         sessionToken = null
+        activeSession = null
+        sessionEpoch++
         runCatching { sessionStore.clear() }
         listRequestVersion++
         mutableHabitList.value = HabitListState()
@@ -276,23 +336,27 @@ class HomeViewModel(
     }
 
     fun refreshProfile() {
-        val token = sessionToken ?: return
+        if (sessionToken == null) return
+        val epoch = sessionEpoch
         if (mutableState.value.busy) return
         mutableState.value = mutableState.value.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
-                val email = repository.currentAccount(token)
-                if (sessionToken == token) mutableState.value = AccountState(email = email)
+                val email = authenticated { refreshedToken -> repository.currentAccount(refreshedToken) }
+                if (sessionEpoch == epoch && sessionToken != null)
+                    mutableState.value = AccountState(email = email)
             } catch (error: ApiFailure) {
-                if (sessionToken == token) {
+                if (sessionEpoch == epoch && sessionToken != null) {
                     if (error.status == 401) {
                         clearSession("登录已失效，请重新登录")
                     } else mutableState.value = mutableState.value.copy(busy = false, message = "读取资料失败，请重试")
                 }
             } catch (_: IOException) {
-                if (sessionToken == token) mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
+                if (sessionEpoch == epoch && sessionToken != null)
+                    mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
             } catch (_: JSONException) {
-                if (sessionToken == token) mutableState.value = mutableState.value.copy(busy = false, message = "服务返回了无效数据")
+                if (sessionEpoch == epoch && sessionToken != null)
+                    mutableState.value = mutableState.value.copy(busy = false, message = "服务返回了无效数据")
             }
         }
     }
