@@ -1,10 +1,11 @@
 """Exercise migrations and relational constraints in disposable PostgreSQL databases.
 
-Runs once from an empty database and once from the original Accounts-only schema.
+Exercises empty, Accounts-only, and existing account/habit/plan databases.
 Requires Docker Compose; no test data or volumes are kept after the run.
 """
 
 import base64
+from difflib import unified_diff
 import hashlib
 import json
 import os
@@ -51,9 +52,9 @@ def start_api(*args):
     BASE_URL = f"http://127.0.0.1:{port}"
 
 
-def sql(statement, expected_error=None):
+def sql(statement, expected_error=None, *, database="habitraid"):
     result = compose(
-        "exec", "-T", "db", "psql", "-U", "habitraid", "-d", "habitraid",
+        "exec", "-T", "db", "psql", "-U", "habitraid", "-d", database,
         "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-f", "-",
         check=False,
         input_text=statement,
@@ -110,34 +111,78 @@ def api(path, expected, payload=None, token=None):
         return json.load(response) if expected in (200, 201) else None
 
 
+def ef_script(*args):
+    result = subprocess.run(
+        ["dotnet", "ef", *args, "--project", "server/HabitRaid.Api",
+         "--context", "HabitRaidDbContext", "--no-build"],
+        cwd=ROOT, env=ENV, text=True, capture_output=True,
+    )
+    if result.returncode:
+        raise AssertionError(f"dotnet ef {' '.join(args)} failed:\n{result.stderr or result.stdout}")
+    return result.stdout
+
+
+def schema_metadata(database):
+    return sql("""
+        WITH tables AS (
+            SELECT c.oid, c.relname FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+              AND c.relname <> '__EFMigrationsHistory'
+        ), metadata AS (
+            SELECT json_build_array('table', relname)::text AS entry FROM tables
+            UNION ALL
+            SELECT json_build_array('column', t.relname, a.attname,
+                format_type(a.atttypid, a.atttypmod), a.attnotnull, a.attidentity,
+                a.attgenerated, pg_get_expr(d.adbin, d.adrelid))::text
+            FROM tables t JOIN pg_attribute a ON a.attrelid = t.oid
+            LEFT JOIN pg_attrdef d ON d.adrelid = t.oid AND d.adnum = a.attnum
+            WHERE a.attnum > 0 AND NOT a.attisdropped
+            UNION ALL
+            SELECT json_build_array('constraint', t.relname, c.conname,
+                pg_get_constraintdef(c.oid), c.convalidated)::text
+            FROM tables t JOIN pg_constraint c ON c.conrelid = t.oid
+            UNION ALL
+            SELECT json_build_array('index', t.relname, pg_get_indexdef(i.indexrelid),
+                i.indisvalid)::text
+            FROM tables t JOIN pg_index i ON i.indrelid = t.oid
+        )
+        SELECT entry FROM metadata ORDER BY entry COLLATE "C";
+        """, database=database).splitlines()
+
+
 def assert_schema():
-    tables = sql(
-        "SELECT count(*) FROM information_schema.tables "
-        "WHERE table_schema = 'public' AND table_name IN "
-        "('Accounts', 'LoginSessions', 'Habits', 'CheckInPlans', 'RegistrationCodes');"
-    )
-    assert tables == "5", f"Expected five data tables, found {tables}"
-    constraints = sql(
-        "SELECT count(*) FROM pg_constraint WHERE conname IN "
-        "('FK_LoginSessions_Accounts_AccountId', "
-        "'FK_Habits_Accounts_AccountId', "
-        "'FK_CheckInPlans_Habits_HabitId');"
-    )
-    assert constraints == "3", f"Expected three ownership FKs, found {constraints}"
-    refresh_columns = sql(
-        "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' "
-        "AND table_name = 'LoginSessions' AND is_nullable = 'YES' AND ("
-        "(column_name = 'RefreshTokenHash' AND character_maximum_length = 64) OR "
-        "(column_name = 'RefreshRotatedAtUtc' AND data_type = 'timestamp with time zone'));"
-    )
-    assert refresh_columns == "2", "Expected both nullable login session refresh columns"
+    sql("CREATE DATABASE ef_model_reference;")
+    sql(ef_script("dbcontext", "script"), database="ef_model_reference")
+    reference = schema_metadata("ef_model_reference")
+    compare_schema(reference)
+    return reference
+
+
+def compare_schema(reference):
+    current = schema_metadata("habitraid")
+    if current != reference:
+        diff = unified_diff(reference, current, "EF model", "applied migrations", lineterm="")
+        raise AssertionError("PostgreSQL schema drift:\n" + "\n".join(diff))
+
+
+def assert_missing_column_detected(reference):
+    sql('ALTER TABLE "CheckInPlans" DROP COLUMN "TargetDurationSeconds";')
+    try:
+        compare_schema(reference)
+    except AssertionError as error:
+        if '"TargetDurationSeconds"' not in str(error):
+            raise
+    else:
+        raise AssertionError("Schema comparison accepted a dropped column")
+    print("dropped plan column: drift detected")
 
 
 def test_empty_database():
     print("empty database: migrating and checking account, session, habit and plan constraints")
     start_api("--build")
     wait_for_api()
-    assert_schema()
+    reference = assert_schema()
 
     first = {"email": f"first-{uuid4().hex}@example.test", "password": "ValidPass123", "code": "042731"}
     second = {"email": f"second-{uuid4().hex}@example.test", "password": "ValidPass456", "code": "042731"}
@@ -223,6 +268,7 @@ def test_empty_database():
         expected_error="FK_LoginSessions_Accounts_AccountId",
     )
     print("empty database: passed")
+    assert_missing_column_detected(reference)
 
 
 def password_hash(password):
@@ -280,11 +326,46 @@ def test_legacy_account_upgrade():
     print("legacy database: passed")
 
 
+def test_legacy_habit_upgrade():
+    print("legacy habits: seeding a database at CreateHabitsAndPlans")
+    compose("up", "-d", "db")
+    wait_for_database()
+    sql(ef_script("migrations", "script", "0", "20261208000300_CreateHabitsAndPlans"))
+    account_id, habit_id, plan_id = (str(uuid4()) for _ in range(3))
+    email = f"legacy-habit-{uuid4().hex}@example.test"
+    password = "LegacyPass123"
+    sql(
+        'INSERT INTO "Accounts" ("Id", "Email", "PasswordHash") VALUES '
+        f"('{account_id}', '{email}', '{password_hash(password)}');"
+        'INSERT INTO "Habits" ("Id", "AccountId", "Name", "Status", "CreatedAtUtc") VALUES '
+        f"('{habit_id}', '{account_id}', 'Preserved habit', 'Active', now());"
+        'INSERT INTO "CheckInPlans" '
+        '("Id", "HabitId", "Version", "Method", "TargetCount", "CreatedAtUtc") VALUES '
+        f"('{plan_id}', '{habit_id}', 1, 'ManualConfirmation', 12, now());"
+    )
+    stored_rows = (
+        f'SELECT row_to_json(a)::text FROM "Accounts" a WHERE "Id" = \'{account_id}\';',
+        f'SELECT row_to_json(h)::text FROM "Habits" h WHERE "Id" = \'{habit_id}\';',
+        f'SELECT row_to_json(p)::text FROM "CheckInPlans" p WHERE "Id" = \'{plan_id}\';',
+    )
+    before = tuple(sql(query) for query in stored_rows)
+    assert all(before), "The legacy fixture must contain all three rows"
+    start_api()
+    wait_for_api()
+    assert_schema()
+    assert tuple(sql(query) for query in stored_rows) == before, "Legacy rows changed after migration"
+    token = api("login", 200, {"email": email, "password": password})["accessToken"]
+    assert api("me", 200, token=token)["id"] == account_id
+    print("legacy habits: passed")
+
+
 def main():
     try:
         test_empty_database()
         compose("down", "-v")
         test_legacy_account_upgrade()
+        compose("down", "-v")
+        test_legacy_habit_upgrade()
     finally:
         if sys.exc_info()[0] is not None:
             logs = compose("logs", "--tail=100", check=False)

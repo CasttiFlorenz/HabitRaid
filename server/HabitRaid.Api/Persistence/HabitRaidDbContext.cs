@@ -73,6 +73,9 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
             task.Property(value => value.ErrorCode).HasMaxLength(64);
             task.Property(value => value.CreatedAtUtc).HasColumnType("timestamp with time zone");
             task.Property(value => value.CompletedAtUtc).HasColumnType("timestamp with time zone");
+            task.Property<int?>("InputTokens");
+            task.Property<int?>("OutputTokens");
+            task.Property<decimal?>("CostCny").HasPrecision(10, 6);
             task.HasOne<Account>().WithMany().HasForeignKey(value => value.AccountId).OnDelete(DeleteBehavior.Restrict);
             task.HasOne<Habit>().WithMany().HasForeignKey(value => value.HabitId).OnDelete(DeleteBehavior.Restrict);
             task.HasIndex(value => new { value.AccountId, value.RequestId }).IsUnique();
