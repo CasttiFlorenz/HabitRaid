@@ -37,6 +37,11 @@
 - **关联** Issue #92，基于主线 `fe7d0f8` 的六份迁移。
 - **更新** 建立 EF Core 模型快照。迁移 `20261212102436_EstablishModelBaseline` 补齐 `IX_AgentTasks_HabitId` 索引。CI 检查模型变更是否有对应迁移，并在一次性 PostgreSQL 中核对迁移后的列、键、索引和关键约束。空库及旧库使用同一套迁移执行升级。
 - **验证** 本地 EF CLI 检查通过，模型单独改动后按预期拒绝。使用本地构建产物与缓存 Docker 运行时，PostgreSQL 空库、仅含账号的旧库，以及含账号、习惯和打卡方案的旧库均通过验证。保留了既有标识与数据，注入缺失列后按预期检出。迁移命令及两类故障注入步骤见 [PostgreSQL 与 EF Core 规约](../standards/DATABASE.md)。
+## 2026-12-12 Android 当前设备退出与登录生命周期联调
+
+- **关联** Issue #91；基于 `feat/90-token-refresh-recovery`，前置为 #88、#90。
+- **更新** 退出开始时立即使当前会话世代失效，阻止退出前发起的刷新响应再次写入 Keystore；退出成功或服务端返回 `401` 后清除本机凭据、习惯列表和表单并返回登录页。退出请求遇到网络故障时保留会话，显示失败提示并允许重试；恢复成功退出后不可通过返回导航或冷启动恢复旧会话。
+- **验证** 新增 `SessionLifecycleTest`，覆盖退出与刷新并发、刷新响应失效及退出网络失败重试；`SessionRefreshTest` 继续覆盖自动续期。`cd android` 后执行 `:app:testDebugUnitTest :app:assembleDebug --offline --no-daemon` 通过。同账号另一设备保持登录需使用两个模拟器/设备进行手动联调。
 
 ## 2026-12-12 Android 接入接口自动续期与网络故障恢复
 
