@@ -1,5 +1,6 @@
 using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Modules.Habits.Domain;
+using HabitRaid.Api.Modules.Agent.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Persistence;
@@ -11,6 +12,8 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
     public DbSet<LoginSession> LoginSessions => Set<LoginSession>();
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<CheckInPlan> CheckInPlans => Set<CheckInPlan>();
+    public DbSet<AgentDraft> AgentDrafts => Set<AgentDraft>();
+    public DbSet<AgentTask> AgentTasks => Set<AgentTask>();
 
     internal DbSet<RegistrationCode> RegistrationCodes => Set<RegistrationCode>();
 
@@ -58,6 +61,35 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
             plan.HasOne<Habit>().WithMany().HasForeignKey(value => value.HabitId)
                 .OnDelete(DeleteBehavior.Restrict);
             plan.HasIndex(value => new { value.HabitId, value.Version }).IsUnique();
+        });
+
+        model.Entity<AgentTask>(task =>
+        {
+            task.ToTable("AgentTasks");
+            task.HasKey(value => value.Id);
+            task.Property(value => value.Id).ValueGeneratedNever();
+            task.Property(value => value.InputHash).HasMaxLength(64).IsRequired();
+            task.Property(value => value.Status).HasMaxLength(32).IsRequired();
+            task.Property(value => value.ErrorCode).HasMaxLength(64);
+            task.Property(value => value.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            task.Property(value => value.CompletedAtUtc).HasColumnType("timestamp with time zone");
+            task.HasOne<Account>().WithMany().HasForeignKey(value => value.AccountId).OnDelete(DeleteBehavior.Restrict);
+            task.HasOne<Habit>().WithMany().HasForeignKey(value => value.HabitId).OnDelete(DeleteBehavior.Restrict);
+            task.HasIndex(value => new { value.AccountId, value.RequestId }).IsUnique();
+        });
+
+        model.Entity<AgentDraft>(draft =>
+        {
+            draft.ToTable("AgentDrafts");
+            draft.HasKey(value => value.Id);
+            draft.Property(value => value.Id).ValueGeneratedNever();
+            draft.Property(value => value.Status).HasMaxLength(32).IsRequired();
+            draft.Property(value => value.RecommendationJson).HasColumnType("jsonb").IsRequired();
+            draft.Property(value => value.CreatedAtUtc).HasColumnType("timestamp with time zone");
+            draft.HasOne<Account>().WithMany().HasForeignKey(value => value.AccountId).OnDelete(DeleteBehavior.Restrict);
+            draft.HasOne<Habit>().WithMany().HasForeignKey(value => value.HabitId).OnDelete(DeleteBehavior.Restrict);
+            draft.HasIndex(value => new { value.HabitId, value.Version }).IsUnique();
+            draft.HasIndex(value => new { value.AccountId, value.RequestId }).IsUnique();
         });
     }
 }

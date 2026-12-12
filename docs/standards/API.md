@@ -75,6 +75,12 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 
 验证顺序为登录（`200`）→ 退出（`204`）→ 用原令牌请求 `GET /api/v1/auth/me`（`401`）→ 再登录并用新令牌请求本人资料（`200`）。原令牌访问习惯列表或创建接口也会收到 `401`。新会话仍能看到该账号原有习惯。
 
+## Agent 草稿生成（#105）
+
+受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
+
+`GET /api/v1/agent-drafts/{draftId}` 与 `GET /api/v1/habits/{habitId}/agent-drafts/pending` 按本人身份过滤。重复请求编号和相同输入返回原草稿，不同输入返回 409。生成中返回 202；超时、模型不可用和无效输出返回 503，均带稳定 `errorCode` 和 `fallback: manual_or_template`。没有本人草稿返回 404。客户端保留输入并展示模板或手动配置入口。
+
 ## 失败与兼容性
 
 | 状态 | 适用情况 | 调用方动作 |
