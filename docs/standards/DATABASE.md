@@ -20,6 +20,44 @@
 - 涉及表结构的 Issue 由一位负责人同时提交模型配置与迁移。检查生成的 SQL，特别是列重命名、非空列和级联删除；已有数据需要新必填值时，安排回填再收紧约束。
 - 在空开发库从头应用全部迁移，再在含测试账号的旧版开发库执行升级。记录迁移编号、原账号仍可读取及新关联写入的结果。说明 Down 的适用条件和可能的数据损失。迁移脚本进 Git，开发库卷、连接密码与个人测试数据留在本机。
 
+## EF Core 迁移基线
+
+#92 以主线已有的六份迁移建立模型快照。现有迁移编号及历史表记录继续有效，空库仍按这些迁移顺序建表。
+
+| 迁移编号 | 覆盖范围 |
+| --- | --- |
+| `20261130000100_CreateAccounts` | 账号 |
+| `20261207000100_CreateRegistrationCodes` | 注册验证码 |
+| `20261208000200_AddLoginSessions` | 登录会话 |
+| `20261208000300_CreateHabitsAndPlans` | 习惯与打卡方案 |
+| `20261210000100_AddLoginSessionRefresh` | 会话刷新字段 |
+| `20261211000100_AddAgentDrafts` | Agent 任务与草稿 |
+
+`20261212102436_EstablishModelBaseline` 同时补齐模型中已有的 `IX_AgentTasks_HabitId` 索引。升级只新增该索引，回退只删除该索引。迁移不重建表或改写业务数据。
+
+后续修改持久化模型时，同一提交包含模型变更、增量迁移及更新后的模型快照。模型快照检测模型与迁移基线之间的差异，PostgreSQL 集成测试核对迁移实际创建的列、键、索引和关键约束。旧库升级测试验证已有账号、习惯和方案的标识及数据。
+
+在仓库根目录运行以下命令。
+
+```sh
+dotnet tool restore
+dotnet build server/HabitRaid.Api
+dotnet ef migrations has-pending-model-changes --project server/HabitRaid.Api --context HabitRaidDbContext --no-build
+python server/HabitRaid.Api/Persistence/test-model-drift.py
+python scripts/test-data-model.py
+```
+
+模型故障测试在临时副本中只将账号邮箱最大长度从 254 改为 253，保留快照和迁移内容，验证 EF 的漂移命令以非零状态退出并报告模型差异。集成脚本会在一次性测试库中删除 `CheckInPlans.TargetDurationSeconds`，验证检查能定位该列缺失，再清理测试环境。
+
+创建迁移时，将示例名 `AddExampleColumn` 替换为本次变更的名称。用生成的幂等 SQL 检查增量操作，再通过数据库集成测试验证。
+
+```sh
+dotnet ef migrations add AddExampleColumn --project server/HabitRaid.Api --context HabitRaidDbContext --output-dir Persistence
+dotnet ef migrations script --idempotent --project server/HabitRaid.Api --context HabitRaidDbContext
+```
+
+如需用 EF CLI 直接升级指定开发库，可运行 `dotnet ef database update --project server/HabitRaid.Api --context HabitRaidDbContext --connection "<开发库连接字符串>"`。连接字符串留在本机。
+
 ## 注册、登录与习惯 API
 
 | 表 | 迁移 | API 使用方式 |
