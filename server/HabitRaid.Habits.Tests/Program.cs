@@ -19,6 +19,15 @@ Check(await service.CreateAsync(account, "Read", request, ct) == created, "repla
 Check((await service.CreateAsync(account, "Walk", request, ct)).Status == HabitCreationStatus.Conflict, "changed payload conflicts");
 Check(repository.Rows.Count == 1, "retry creates no extra records");
 Check((await service.ListAsync(Guid.NewGuid(), ct)).Length == 0, "other account sees empty list");
+var count = new SavePlanRequest(Guid.NewGuid(), 1, "count", 3, 10, null, "pages");
+var timed = new SavePlanRequest(Guid.NewGuid(), 2, "timed", 4, null, 600, null);
+Check(count.Validate() is null && timed.Validate() is null, "valid count and timed targets");
+Check((count with { TargetDurationSeconds = 600 }).Validate() == "invalid_count_target", "count rejects duration");
+Check((count with { Unit = " " }).Validate() == "invalid_count_target", "count requires a unit");
+Check((count with { WeeklyTargetDays = 8 }).Validate() == "invalid_weekly_target", "weekly target bounds");
+Check((timed with { TargetDurationSeconds = 59 }).Validate() == "invalid_duration_target", "timer minimum duration");
+Check((timed with { TargetCount = 1 }).Validate() == "invalid_duration_target", "timer rejects count");
+Check((timed with { ExpectedVersion = null }).Validate() == "invalid_expected_version", "expected version required");
 Console.WriteLine("Habit service unit checks passed.");
 
 static void Check(bool condition, string scenario)

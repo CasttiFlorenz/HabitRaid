@@ -9,5 +9,6 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.9" />
     <InternalsVisibleTo Include="HabitRaid.Identity.Tests" />
+    <InternalsVisibleTo Include="HabitRaid.CheckIns.Tests" />
   </ItemGroup>
 </Project>

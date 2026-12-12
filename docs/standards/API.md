@@ -63,6 +63,20 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 
 客户端为一次业务写入生成 requestId，同次写入超时重试复用它，用户发起另一笔写入时生成新值。涉及方案版本的修改另传 expectedVersion。服务端对相同身份、操作、requestId 和内容的重试返回原业务结果；同一标识被用于不同内容时返回 409。
 
+## F06 正式打卡方案（#97）
+
+使用 `Authorization: Bearer <accessToken>` 访问 `/api/v1/habits/{habitId}/check-in-plan`。GET 读取当前生效版本，可用 ISO 8601 时间参数 `atUtc` 查询指定时点有效的版本。只读本人习惯。
+
+PUT 提交新的配置，`requestId` 为非空 UUID，`expectedVersion` 为目前读取的版本，`weeklyTargetDays` 为 1–7。计数方案使用 `method: "count"`，填写 1–100000 的 `targetCount` 和 1–40 字符的 `unit`。计时方案使用 `method: "timed"`，填写以秒为单位的 `targetDurationSeconds`，范围 60–86400。
+
+```json
+{"requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111","expectedVersion":1,"method":"count","weeklyTargetDays":3,"targetCount":10,"unit":"页"}
+```
+
+GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`method`、`weeklyTargetDays`、`targetCount`、`targetDurationSeconds`、`unit` 和 `effectiveAtUtc`。旧的初始化方案可返回 `ManualConfirmation`，周目标为 `null` 时表示未配置。保存生成新版本并立即生效，原版本保留。
+
+配置无效返回 `400`，未登录返回 `401`，习惯或该时点的方案不可见返回 `404 plan_not_found`。相同请求编号与相同配置重试返回原版本，编号重用且配置不同返回 `409 plan_request_conflict`，版本过期返回 `409 plan_version_conflict`。
+
 ## F04 退出当前登录身份（#48）
 
 `POST /api/v1/auth/logout`。发送当前令牌的 `Authorization: Bearer <accessToken>`，请求体为空。成功返回 `204`，当前会话的访问令牌和刷新令牌均失效。同账号的其他会话仍可使用。
@@ -80,6 +94,22 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
 
 `GET /api/v1/agent-drafts/{draftId}` 与 `GET /api/v1/habits/{habitId}/agent-drafts/pending` 按本人身份过滤。重复请求编号和相同输入返回原草稿，不同输入返回 409。生成中返回 202；超时、模型不可用和无效输出返回 503，均带稳定 `errorCode` 和 `fallback: manual_or_template`。没有本人草稿返回 404。客户端保留输入并展示模板或手动配置入口。
+
+## 账号找回密码与注销（#117）
+
+下列路径均以 `/api/v1/auth` 开头。注销状态的账号从 Bearer 会话取出。
+
+| 方法与路径 | 请求 | 成功返回 | 其他返回 |
+| --- | --- | --- | --- |
+| `POST /password-reset-requests` | `{email}` | `202`，空响应。存在账号时异步发送密码重置邮件 | `429` 限流 |
+| `POST /password-resets` | `{token,newPassword}` | `204`，撤销该账号所有会话 | `400 invalid_password_reset`，用于无效、已使用、过期 token 或不符合注册规则的密码。另有 `429` 限流 |
+| `GET /account-deletion` | Bearer | `200`，返回注销状态 | `401` 无效会话 |
+| `POST /account-deletion` | Bearer 与 `{password}` | `200`，返回 30 天截止时间。重复申请返回同一截止时间 | `401` 无效会话或密码，`409` 已到期，`429` 限流 |
+| `POST /account-deletion/cancel` | Bearer 与 `{password}` | `200`，返回取消后的状态。可重试 | `401` 无效会话或密码，`409` 已到期，`429` 限流 |
+
+重置链接中的 token 有效期为 10 分钟，放在 HTTPS 重置页的 fragment 中（`#token=...`）。客户端只将 token 交给密码重置接口。相同邮箱一分钟内最多创建一个重置链接，以最新签发的链接为准。
+
+注销响应包括 `status`（`none`、`pending`、`cancelled`、`due`）、可空的 UTC 时间 `deadlineUtc` 和布尔值 `canCancel`。到期后的 `409` 返回相同结构。注销完成后原会话和账号均失效。
 
 ## 失败与兼容性
 

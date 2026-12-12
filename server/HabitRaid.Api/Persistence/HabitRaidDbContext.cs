@@ -1,11 +1,12 @@
 using HabitRaid.Api.Modules.Identity.Domain;
+using HabitRaid.Api.Modules.Identity.Infrastructure;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Agent.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Persistence;
 
-public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> options)
+public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> options)
     : DbContext(options)
 {
     public DbSet<Account> Accounts => Set<Account>();
@@ -19,6 +20,8 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.ConfigureAccountLifecycle();
+        ConfigureCheckIns(model);
         model.Entity<RegistrationCode>().HasKey(code => code.Email);
         model.Entity<RegistrationCode>().Property(code => code.Email).HasMaxLength(254);
         model.Entity<Account>().HasIndex(account => account.Email).IsUnique();
@@ -58,10 +61,12 @@ public sealed class HabitRaidDbContext(DbContextOptions<HabitRaidDbContext> opti
             plan.HasKey(value => value.Id);
             plan.Property(value => value.Id).ValueGeneratedNever();
             plan.Property(value => value.Method).HasMaxLength(40).IsRequired();
+            plan.Property(value => value.TargetUnit).HasMaxLength(40);
             plan.Property(value => value.CreatedAtUtc).HasColumnType("timestamp with time zone");
             plan.HasOne<Habit>().WithMany().HasForeignKey(value => value.HabitId)
                 .OnDelete(DeleteBehavior.Restrict);
             plan.HasIndex(value => new { value.HabitId, value.Version }).IsUnique();
+            plan.HasIndex(value => new { value.HabitId, value.RequestId }).IsUnique();
         });
 
         model.Entity<AgentTask>(task =>

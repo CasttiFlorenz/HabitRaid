@@ -7,11 +7,18 @@ namespace HabitRaid.Api.Modules.Identity.Infrastructure;
 
 internal sealed class LoginSessionRepository(HabitRaidDbContext db, TimeProvider clock) : ILoginSessionRepository
 {
-    public async Task CreateAsync(LoginSession session, CancellationToken ct)
+    public async Task<bool> TryCreateAsync(LoginSession session, string verifiedPasswordHash, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var account = await AccountLock.AcquireAsync(db, session.AccountId, ct);
+        if (account?.PasswordHash != verifiedPasswordHash)
+            return false;
+
         db.LoginSessions.Add(session);
         // The new session and any password hash upgrade share the same commit.
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return true;
     }
 
     public Task<bool> IsActiveAsync(Guid sessionId, Guid accountId, CancellationToken ct) =>

@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../HabitRaid.Api/Modules/Habits/Application/HabitService.cs" Link="HabitService.cs" />
+    <Compile Include="../HabitRaid.Api/Modules/Habits/Application/PlanConfiguration.cs" Link="PlanConfiguration.cs" />
     <Compile Include="../HabitRaid.Api/Modules/Habits/Domain/*.cs" LinkBase="Domain" />
   </ItemGroup>
 </Project>

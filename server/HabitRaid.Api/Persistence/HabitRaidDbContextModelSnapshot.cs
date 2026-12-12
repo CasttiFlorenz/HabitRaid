@@ -125,6 +125,209 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("AgentTasks", (string)null);
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointAccount", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Balance")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("ActionPointAccounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ActionPointAccounts_Balance", " \"Balance\" >= 0 ");
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CheckInId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTime>("PostedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("CheckInId", "AccountId");
+
+                    b.HasIndex("CheckInId", "Direction")
+                        .IsUnique();
+
+                    b.ToTable("ActionPointLedgerEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ActionPointLedgerEntries_Posting", " \"Direction\" IN ('Credit', 'Debit') AND \"Amount\" > 0 AND \"RuleVersion\" > 0 ");
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.CheckInTimer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("AccumulatedTicks")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PlanVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RunningSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StartRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StateVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HabitId")
+                        .IsUnique()
+                        .HasFilter(" \"Status\" IN ('Running', 'Paused') ");
+
+                    b.HasIndex("HabitId", "AccountId");
+
+                    b.HasIndex("HabitId", "PlanVersion");
+
+                    b.HasIndex("HabitId", "StartRequestId")
+                        .IsUnique();
+
+                    b.ToTable("CheckInTimers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CheckInTimers_State", "\"StateVersion\" > 0 AND \"AccumulatedTicks\" BETWEEN 0 AND 864000000000\nAND ((\"Status\" = 'Running' AND \"RunningSinceUtc\" >= \"StartedAtUtc\" AND \"RunningSinceUtc\" IS NOT NULL)\n  OR (\"Status\" IN ('Paused', 'Completed', 'Expired') AND \"RunningSinceUtc\" IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.DailyCheckIn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AchievedDaysAfterSubmit")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ActualValue")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("BalanceAfterSubmit")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateOnly>("CheckInDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("PlanVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PointsAwarded")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TargetValue")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("TimerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("WeeklyTargetDays")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TimerId")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("HabitId", "AccountId");
+
+                    b.HasIndex("HabitId", "CheckInDate")
+                        .IsUnique()
+                        .HasFilter(" \"Status\" = 'Valid' ");
+
+                    b.HasIndex("HabitId", "PlanVersion");
+
+                    b.HasIndex("TimerId", "HabitId", "PlanVersion");
+
+                    b.ToTable("DailyCheckIns", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
+
+                            t.HasCheckConstraint("CK_DailyCheckIns_Status", " \"Status\" IN ('Valid', 'Withdrawn') ");
+
+                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Habits.Domain.CheckInPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -141,11 +344,18 @@ namespace HabitRaid.Api.Persistence
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("TargetCount")
                         .HasColumnType("integer");
 
                     b.Property<int?>("TargetDurationSeconds")
                         .HasColumnType("integer");
+
+                    b.Property<string>("TargetUnit")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<int>("Version")
                         .HasColumnType("integer");
@@ -154,6 +364,9 @@ namespace HabitRaid.Api.Persistence
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HabitId", "RequestId")
+                        .IsUnique();
 
                     b.HasIndex("HabitId", "Version")
                         .IsUnique();
@@ -216,6 +429,41 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("Accounts");
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.AccountDeletionAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("CompletedOnUtc")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AccountDeletionAudits", (string)null);
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.AccountDeletionRequest", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DeadlineUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("DeadlineUtc")
+                        .HasFilter("\"CancelledAtUtc\" IS NULL");
+
+                    b.ToTable("AccountDeletionRequests", (string)null);
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.LoginSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -242,6 +490,27 @@ namespace HabitRaid.Api.Persistence
                     b.HasIndex("AccountId");
 
                     b.ToTable("LoginSessions", (string)null);
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.PasswordReset", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenDigest")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("TokenDigest")
+                        .IsUnique();
+
+                    b.ToTable("PasswordResets", (string)null);
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.RegistrationCode", b =>
@@ -298,6 +567,71 @@ namespace HabitRaid.Api.Persistence
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointAccount", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointAccount", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointLedgerEntry", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.CheckIns.Domain.DailyCheckIn", null)
+                        .WithMany()
+                        .HasForeignKey("CheckInId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.CheckInTimer", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Habits.Domain.Habit", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Habits.Domain.CheckInPlan", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId", "PlanVersion")
+                        .HasPrincipalKey("HabitId", "Version")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.DailyCheckIn", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Habits.Domain.Habit", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Habits.Domain.CheckInPlan", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId", "PlanVersion")
+                        .HasPrincipalKey("HabitId", "Version")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.CheckIns.Domain.CheckInTimer", null)
+                        .WithMany()
+                        .HasForeignKey("TimerId", "HabitId", "PlanVersion")
+                        .HasPrincipalKey("Id", "HabitId", "PlanVersion")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Habits.Domain.CheckInPlan", b =>
                 {
                     b.HasOne("HabitRaid.Api.Modules.Habits.Domain.Habit", null)
@@ -316,12 +650,30 @@ namespace HabitRaid.Api.Persistence
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.AccountDeletionRequest", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("HabitRaid.Api.Modules.Identity.Domain.AccountDeletionRequest", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.LoginSession", b =>
                 {
                     b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.PasswordReset", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("HabitRaid.Api.Modules.Identity.Domain.PasswordReset", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

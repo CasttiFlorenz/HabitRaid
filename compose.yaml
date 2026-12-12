@@ -22,6 +22,7 @@ services:
       Database__Password: ${POSTGRES_PASSWORD:?copy .env.example to .env}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       Resend__From: ${RESEND_FROM:-}
+      AccountRecovery__ResetLinkBaseUrl: ${ACCOUNT_RECOVERY_RESET_LINK_BASE_URL:-}
       Agent__ApiKey: ${AGENT_API_KEY:-}
       Agent__Model: ${AGENT_MODEL:-}
       Agent__BaseUrl: ${AGENT_BASE_URL:-https://api.openai.com/v1}
