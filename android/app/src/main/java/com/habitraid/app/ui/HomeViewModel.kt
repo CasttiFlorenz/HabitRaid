@@ -63,6 +63,7 @@ class HomeViewModel(
     private var sessionToken: String? = null
     private var activeSession: AuthSession? = null
     private var sessionEpoch = 0L
+    private var logoutInProgress = false
     private val refreshMutex = Mutex()
 
     fun restoreSession() {
@@ -146,6 +147,7 @@ class HomeViewModel(
     }
 
     private suspend fun ensureFreshSession(): AuthSession {
+        if (logoutInProgress) throw ApiFailure(401)
         val current = activeSession ?: throw ApiFailure(401)
         if (current.accessExpiresAtMillis > nowMillis() + 30_000) return current
         return refreshAfterUnauthorized(current.accessToken)
@@ -153,6 +155,7 @@ class HomeViewModel(
 
     private suspend fun refreshAfterUnauthorized(failedAccessToken: String): AuthSession =
         refreshMutex.withLock {
+            if (logoutInProgress) throw ApiFailure(401)
             val current = activeSession ?: throw ApiFailure(401)
             // Another request may have completed the rotation while we waited.
             if (current.accessToken != failedAccessToken &&
@@ -161,11 +164,14 @@ class HomeViewModel(
             val saved = sessionStore.read() ?: StoredSession(current)
             val requestId = saved.pendingRefreshId?.let(UUID::fromString) ?: UUID.randomUUID()
             sessionStore.write(saved.copy(pendingRefreshId = requestId.toString()))
+            val refreshEpoch = sessionEpoch
             val refreshed = try {
                 repository.refresh(current.email, current.refreshToken, requestId)
             } catch (_: UnsupportedOperationException) {
                 throw ApiFailure(401)
             }
+            // Logout invalidates the request while the refresh was in flight.
+            if (logoutInProgress || refreshEpoch != sessionEpoch) throw ApiFailure(401)
             sessionStore.write(StoredSession(refreshed))
             setActiveSession(refreshed)
             refreshed
@@ -307,19 +313,28 @@ class HomeViewModel(
     fun signOut() {
         val token = sessionToken ?: return
         if (mutableState.value.busy) return
+        logoutInProgress = true
+        sessionEpoch++
         mutableState.value = mutableState.value.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
                 repository.logout(token)
-                if (sessionToken == token) clearSession("已退出登录")
+                if (sessionToken != null) clearSession("已退出登录")
             } catch (error: ApiFailure) {
-                if (sessionToken == token) {
+                if (sessionToken != null) {
                     if (error.status == 401) clearSession("已退出登录")
-                    else mutableState.value = mutableState.value.copy(busy = false, message = "退出未完成，请重试")
+                    else {
+                        logoutInProgress = false
+                        sessionEpoch++
+                        mutableState.value = mutableState.value.copy(busy = false, message = "退出未完成，请重试")
+                    }
                 }
             } catch (_: IOException) {
-                if (sessionToken == token)
+                if (sessionToken != null) {
+                    logoutInProgress = false
+                    sessionEpoch++
                     mutableState.value = mutableState.value.copy(busy = false, message = "无法确认退出，请检查网络后重试")
+                }
             }
         }
     }
@@ -327,6 +342,7 @@ class HomeViewModel(
     private fun clearSession(message: String? = null) {
         sessionToken = null
         activeSession = null
+        logoutInProgress = false
         sessionEpoch++
         runCatching { sessionStore.clear() }
         listRequestVersion++
