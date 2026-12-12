@@ -213,16 +213,18 @@ def test_empty_database():
         expected_error="FK_Habits_Accounts_AccountId",
     )
 
+    manual_plan_id = uuid4()
     sql(
         'INSERT INTO "CheckInPlans" '
         '("Id", "HabitId", "Version", "Method", "CreatedAtUtc") '
-        f"VALUES ('{uuid4()}', '{habit_a}', 1, 'ManualConfirmation', now());"
+        f"VALUES ('{manual_plan_id}', '{habit_a}', 1, 'ManualConfirmation', now());"
     )
     assert sql(
         'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '
         f"'{habit_a}' AND \"Version\" = 1 AND \"TargetCount\" IS NULL "
         'AND "TargetDurationSeconds" IS NULL;'
     ) == "1"
+    assert_weekly_target_days(manual_plan_id)
     sql(
         'INSERT INTO "CheckInPlans" '
         '("Id", "HabitId", "Version", "Method", "TargetDurationSeconds", "CreatedAtUtc") '
@@ -326,8 +328,21 @@ def test_legacy_account_upgrade():
     print("legacy database: passed")
 
 
-def test_legacy_habit_upgrade():
-    print("legacy habits: seeding a database at CreateHabitsAndPlans")
+def assert_weekly_target_days(plan_id):
+    where = f'WHERE "Id" = \'{plan_id}\';'
+    assert sql(f'SELECT "WeeklyTargetDays" IS NULL FROM "CheckInPlans" {where}') == "t"
+    update = 'UPDATE "CheckInPlans" SET "WeeklyTargetDays" ='
+    for days in (1, 3, 7):
+        sql(f"{update} {days} {where}")
+        assert sql(f'SELECT "WeeklyTargetDays" FROM "CheckInPlans" {where}') == str(days)
+    for days in (0, 8):
+        sql(f"{update} {days} {where}", expected_error="CK_CheckInPlans_WeeklyTargetDays")
+        assert sql(f'SELECT "WeeklyTargetDays" FROM "CheckInPlans" {where}') == "7"
+
+
+def test_legacy_habit_upgrade(*, with_schedule_residue=False):
+    scenario = "legacy habits with #59 residue" if with_schedule_residue else "legacy habits"
+    print(f"{scenario}: seeding a database at CreateHabitsAndPlans")
     compose("up", "-d", "db")
     wait_for_database()
     sql(ef_script("migrations", "script", "0", "20261208000300_CreateHabitsAndPlans"))
@@ -340,23 +355,43 @@ def test_legacy_habit_upgrade():
         'INSERT INTO "Habits" ("Id", "AccountId", "Name", "Status", "CreatedAtUtc") VALUES '
         f"('{habit_id}', '{account_id}', 'Preserved habit', 'Active', now());"
         'INSERT INTO "CheckInPlans" '
-        '("Id", "HabitId", "Version", "Method", "TargetCount", "CreatedAtUtc") VALUES '
-        f"('{plan_id}', '{habit_id}', 1, 'ManualConfirmation', 12, now());"
+        '("Id", "HabitId", "Version", "Method", "TargetDurationSeconds", "CreatedAtUtc") VALUES '
+        f"('{plan_id}', '{habit_id}', 1, 'Timer', 600, now());"
     )
+    if with_schedule_residue:
+        # Reproduce the parts of the reverted migration touched by this upgrade.
+        sql("""
+            CREATE TABLE "HabitSchedules" (
+                "HabitId" uuid NOT NULL REFERENCES "Habits" ("Id") ON DELETE RESTRICT,
+                "Version" integer NOT NULL,
+                PRIMARY KEY ("HabitId", "Version")
+            );
+            ALTER TABLE "CheckInPlans" ADD COLUMN "TargetUnit" character varying(40);
+            ALTER TABLE "CheckInPlans" ADD CONSTRAINT "CK_CheckInPlans_Configuration" CHECK (
+                "Version" > 0 AND "Method" IN ('Timed', 'Timer') AND "TargetDurationSeconds" > 0
+                AND "TargetCount" IS NULL AND "TargetUnit" IS NULL
+            ) NOT VALID;
+            INSERT INTO "__EFMigrationsHistory" VALUES ('20261210000100_ConfigureHabitCreation', '10.0.0');
+            """)
+        sql(f'INSERT INTO "HabitSchedules" VALUES (\'{habit_id}\', 1);')
     stored_rows = (
         f'SELECT row_to_json(a)::text FROM "Accounts" a WHERE "Id" = \'{account_id}\';',
         f'SELECT row_to_json(h)::text FROM "Habits" h WHERE "Id" = \'{habit_id}\';',
-        f'SELECT row_to_json(p)::text FROM "CheckInPlans" p WHERE "Id" = \'{plan_id}\';',
+        f'SELECT (to_jsonb(p) - \'WeeklyTargetDays\')::text FROM "CheckInPlans" p WHERE "Id" = \'{plan_id}\';',
     )
     before = tuple(sql(query) for query in stored_rows)
     assert all(before), "The legacy fixture must contain all three rows"
     start_api()
     wait_for_api()
-    assert_schema()
+    if with_schedule_residue:
+        assert sql(f'SELECT count(*) FROM "HabitSchedules" WHERE "HabitId" = \'{habit_id}\';') == "1"
+    else:
+        assert_schema()
     assert tuple(sql(query) for query in stored_rows) == before, "Legacy rows changed after migration"
+    assert_weekly_target_days(plan_id)
     token = api("login", 200, {"email": email, "password": password})["accessToken"]
     assert api("me", 200, token=token)["id"] == account_id
-    print("legacy habits: passed")
+    print(f"{scenario}: passed")
 
 
 def main():
@@ -366,6 +401,8 @@ def main():
         test_legacy_account_upgrade()
         compose("down", "-v")
         test_legacy_habit_upgrade()
+        compose("down", "-v")
+        test_legacy_habit_upgrade(with_schedule_residue=True)
     finally:
         if sys.exc_info()[0] is not None:
             logs = compose("logs", "--tail=100", check=False)

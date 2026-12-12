@@ -150,12 +150,18 @@ namespace HabitRaid.Api.Persistence
                     b.Property<int>("Version")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("WeeklyTargetDays")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("HabitId", "Version")
                         .IsUnique();
 
-                    b.ToTable("CheckInPlans", (string)null);
+                    b.ToTable("CheckInPlans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CheckInPlans_WeeklyTargetDays", "\"WeeklyTargetDays\" BETWEEN 1 AND 7");
+                        });
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Habits.Domain.Habit", b =>
