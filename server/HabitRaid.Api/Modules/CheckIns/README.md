@@ -1,3 +1,22 @@
 # CheckIns
 
-打卡、证据授权及行动点入账。
+## 每日打卡、周进度和行动点
+
+接口使用 `/api/v1/habits/{habitId}` 前缀，需要本人会话。先通过正式打卡方案接口保存计数或计时任务，再用生效的 `version` 提交。
+
+| 方法与路径 | 请求 | 成功响应 |
+| --- | --- | --- |
+| `POST /check-ins` | `requestId`、`planVersion`，计数时传 `count` 与 `unit`，计时时只传 `timerId` | 首次记为 `201`，重放为 `200`，两者都返回原提交结果 |
+| `POST /check-in-timers` | `requestId`、`planVersion` | `201` 开始计时，同一请求返回已有会话 |
+| `GET /check-in-timers` | 无 | `200` 查询生效方案的未完成计时会话 |
+| `PATCH /check-in-timers/{timerId}` | `action` 为 `pause` 或 `resume`，并传当前 `stateVersion` | `200` 返回新状态及递增后的版本 |
+
+计数按单次提交的整数数量判断，范围为 1–100,000。单位去除首尾空白并与方案区分大小写匹配。返回的 `completionRatio` 等于实际值除以目标值，例如 12 页相对于 10 页为 1.2。计数不足，或计时的有效秒数不足，返回 `422 check_in_target_not_met`，带回 `actualValue`、`targetValue` 和 `completionRatio`。此时没有打卡记录或行动点变更，计时会话可继续。
+
+服务端计算时间，暂停区间不累计。一个习惯至多有一个可用计时会话，方案换版后可为新版本重新开始。当前规则在 25 小时后关闭会话，累计运行时间最多为 24 小时，留出提交全天目标的窗口。跨午夜的会话按提交时的 UTC 日期计入。计时完成以提交打卡为准，和有效记录、入账一起提交。
+
+每日最多记一次有效达标。当前按 UTC 与周一进行周统计，日期范围为周一含当天到下周一不含当天。提交结果包括 `checkInDate`、`submittedAtUtc`、`planVersion`、`method`、`actualValue`、`targetValue`、`completionRatio`、`week { start, endExclusive, targetDays, achievedDays, targetMet }`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。暂行计分规则版本 1 为有效计数或计时各奖励 1 点。成功请求重放保留原周进度和余额快照，避免重新入账。
+
+访问其他账号的习惯或计时会话返回 `404`。同日已达标、新旧方案版本冲突、计时状态版本过旧、或同一请求编号的输入不同均返回 `409`。合法计时转换与新方案修改共用习惯行锁。账号注销清理、数据库余额增加和打卡入账使用事务保护。
+
+仓库根目录运行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 验证周边界、计数和计时状态。使用隔离 Compose 测试凭据启动 API 与 PostgreSQL 后，运行 `python scripts/test-checkins.py` 验证并发提交、归属、重复请求和发点失败回滚。

@@ -11,6 +11,7 @@ internal static class IdentityEndpoints
     internal static void MapIdentityEndpoints(this WebApplication app)
     {
         var auth = app.MapGroup("/api/v1/auth");
+        auth.MapAccountLifecycle();
         auth.MapPost("/registration-codes", SendRegistrationCode).RequireRateLimiting("identity");
         auth.MapPost("/register", Register).RequireRateLimiting("identity");
         auth.MapPost("/login", Login).RequireRateLimiting("identity");

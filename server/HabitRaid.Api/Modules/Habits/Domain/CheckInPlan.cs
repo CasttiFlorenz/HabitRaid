@@ -10,5 +10,7 @@ public sealed class CheckInPlan
     public int? TargetCount { get; init; }
     public int? TargetDurationSeconds { get; init; }
     public int? WeeklyTargetDays { get; init; }
+    public string? TargetUnit { get; init; }
+    public Guid? RequestId { get; init; }
     public DateTime CreatedAtUtc { get; init; }
 }

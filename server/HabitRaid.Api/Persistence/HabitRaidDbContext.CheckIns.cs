@@ -1,0 +1,98 @@
+using HabitRaid.Api.Modules.CheckIns.Domain;
+using HabitRaid.Api.Modules.Habits.Domain;
+using HabitRaid.Api.Modules.Identity.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace HabitRaid.Api.Persistence;
+
+public sealed partial class HabitRaidDbContext
+{
+    public DbSet<DailyCheckIn> DailyCheckIns => Set<DailyCheckIn>();
+    public DbSet<ActionPointAccount> ActionPointAccounts => Set<ActionPointAccount>();
+    public DbSet<ActionPointLedgerEntry> ActionPointLedgerEntries => Set<ActionPointLedgerEntry>();
+    public DbSet<CheckInTimer> CheckInTimers => Set<CheckInTimer>();
+
+    private static void ConfigureCheckIns(ModelBuilder model)
+    {
+        model.Entity<Habit>().HasAlternateKey(habit => new { habit.Id, habit.AccountId });
+        model.Entity<CheckInPlan>().HasAlternateKey(plan => new { plan.HabitId, plan.Version });
+        model.Entity<DailyCheckIn>(record =>
+        {
+            record.ToTable("DailyCheckIns", table =>
+            {
+                table.HasCheckConstraint("CK_DailyCheckIns_Status", """ "Status" IN ('Valid', 'Withdrawn') """);
+                table.HasCheckConstraint("CK_DailyCheckIns_Measurement", """
+                    "ActualValue" >= "TargetValue" AND "TargetValue" > 0
+                    AND (("Method" = 'Count' AND "Unit" IS NOT NULL AND "TimerId" IS NULL)
+                      OR ("Method" = 'Timer' AND "Unit" IS NULL AND "TimerId" IS NOT NULL))
+                    """);
+                table.HasCheckConstraint("CK_DailyCheckIns_Submission", """
+                    "WeeklyTargetDays" BETWEEN 1 AND 7 AND "AchievedDaysAfterSubmit" BETWEEN 1 AND 7
+                    AND "BalanceAfterSubmit" >= 0 AND "PointsAwarded" > 0 AND "RuleVersion" > 0
+                    """);
+            });
+            record.HasKey(value => value.Id);
+            record.Property(value => value.Id).ValueGeneratedNever();
+            record.Property(value => value.Method).HasMaxLength(40);
+            record.Property(value => value.Status).HasMaxLength(16);
+            record.Property(value => value.Unit).HasMaxLength(40);
+            record.HasAlternateKey(value => new { value.Id, value.AccountId });
+            record.HasOne<Habit>().WithMany().HasForeignKey(value => new { value.HabitId, value.AccountId })
+                .HasPrincipalKey(habit => new { habit.Id, habit.AccountId }).OnDelete(DeleteBehavior.Restrict);
+            record.HasOne<CheckInPlan>().WithMany().HasForeignKey(value => new { value.HabitId, value.PlanVersion })
+                .HasPrincipalKey(plan => new { plan.HabitId, plan.Version }).OnDelete(DeleteBehavior.Restrict);
+            record.HasOne<CheckInTimer>().WithMany()
+                .HasForeignKey(value => new { value.TimerId, value.HabitId, value.PlanVersion })
+                .HasPrincipalKey(timer => new { timer.Id, timer.HabitId, timer.PlanVersion }).OnDelete(DeleteBehavior.Restrict);
+            record.HasIndex(value => new { value.AccountId, value.RequestId }).IsUnique();
+            record.HasIndex(value => new { value.HabitId, value.CheckInDate }).IsUnique()
+                .HasFilter(""" "Status" = 'Valid' """);
+            record.HasIndex(value => value.TimerId).IsUnique();
+        });
+
+        model.Entity<ActionPointAccount>(account =>
+        {
+            account.ToTable("ActionPointAccounts", table =>
+                table.HasCheckConstraint("CK_ActionPointAccounts_Balance", """ "Balance" >= 0 """));
+            account.HasKey(value => value.AccountId);
+            account.HasOne<Account>().WithOne().HasForeignKey<ActionPointAccount>(value => value.AccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<ActionPointLedgerEntry>(entry =>
+        {
+            entry.ToTable("ActionPointLedgerEntries", table =>
+                table.HasCheckConstraint("CK_ActionPointLedgerEntries_Posting",
+                    """ "Direction" IN ('Credit', 'Debit') AND "Amount" > 0 AND "RuleVersion" > 0 """));
+            entry.HasKey(value => value.Id);
+            entry.Property(value => value.Id).ValueGeneratedNever();
+            entry.Property(value => value.Direction).HasMaxLength(8);
+            entry.Property(value => value.Reason).HasMaxLength(40);
+            entry.HasOne<DailyCheckIn>().WithMany().HasForeignKey(value => new { value.CheckInId, value.AccountId })
+                .HasPrincipalKey(record => new { record.Id, record.AccountId }).OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<ActionPointAccount>().WithMany().HasForeignKey(value => value.AccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasIndex(value => new { value.CheckInId, value.Direction }).IsUnique();
+        });
+
+        model.Entity<CheckInTimer>(timer =>
+        {
+            timer.ToTable("CheckInTimers", table =>
+                table.HasCheckConstraint("CK_CheckInTimers_State", """
+                    "StateVersion" > 0 AND "AccumulatedTicks" BETWEEN 0 AND 864000000000
+                    AND (("Status" = 'Running' AND "RunningSinceUtc" >= "StartedAtUtc" AND "RunningSinceUtc" IS NOT NULL)
+                      OR ("Status" IN ('Paused', 'Completed', 'Expired') AND "RunningSinceUtc" IS NULL))
+                    """));
+            timer.HasKey(value => value.Id);
+            timer.Property(value => value.Id).ValueGeneratedNever();
+            timer.Property(value => value.Status).HasConversion<string>().HasMaxLength(16);
+            timer.HasAlternateKey(value => new { value.Id, value.HabitId, value.PlanVersion });
+            timer.HasOne<Habit>().WithMany().HasForeignKey(value => new { value.HabitId, value.AccountId })
+                .HasPrincipalKey(habit => new { habit.Id, habit.AccountId }).OnDelete(DeleteBehavior.Restrict);
+            timer.HasOne<CheckInPlan>().WithMany().HasForeignKey(value => new { value.HabitId, value.PlanVersion })
+                .HasPrincipalKey(plan => new { plan.HabitId, plan.Version }).OnDelete(DeleteBehavior.Restrict);
+            timer.HasIndex(value => new { value.HabitId, value.StartRequestId }).IsUnique();
+            timer.HasIndex(value => value.HabitId).IsUnique().HasFilter(""" "Status" IN ('Running', 'Paused') """);
+        });
+    }
+}

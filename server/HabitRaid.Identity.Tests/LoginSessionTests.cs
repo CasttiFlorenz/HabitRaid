@@ -108,10 +108,10 @@ internal static class LoginSessionTests
         public Task<bool> TryCreateAsync(Account account, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task CreateAsync(LoginSession session, CancellationToken ct)
+        public Task<bool> TryCreateAsync(LoginSession session, string verifiedPasswordHash, CancellationToken ct)
         {
             Sessions.Add(session.Id, session);
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> IsActiveAsync(Guid sessionId, Guid accountId, CancellationToken ct) =>

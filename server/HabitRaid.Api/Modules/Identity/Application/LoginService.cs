@@ -10,7 +10,7 @@ internal sealed record RefreshRotation(Guid SessionId, string CurrentHash, strin
 
 internal interface ILoginSessionRepository
 {
-    Task CreateAsync(LoginSession session, CancellationToken ct);
+    Task<bool> TryCreateAsync(LoginSession session, string verifiedPasswordHash, CancellationToken ct);
     Task<bool> IsActiveAsync(Guid sessionId, Guid accountId, CancellationToken ct);
     Task<LoginSession?> RotateAsync(RefreshRotation rotation, CancellationToken ct);
     Task EndAsync(Guid sessionId, Guid accountId, DateTime endedAtUtc, CancellationToken ct);
@@ -32,7 +32,8 @@ internal sealed class LoginService(
         if (account is null)
             return null;
 
-        var verification = passwords.VerifyHashedPassword(account, account.PasswordHash, password);
+        var verifiedPasswordHash = account.PasswordHash;
+        var verification = passwords.VerifyHashedPassword(account, verifiedPasswordHash, password);
         if (verification == PasswordVerificationResult.Failed)
             return null;
 
@@ -48,7 +49,8 @@ internal sealed class LoginService(
             StartedAtUtc = now,
             RefreshTokenHash = Hash(secret)
         };
-        await sessions.CreateAsync(session, ct);
+        if (!await sessions.TryCreateAsync(session, verifiedPasswordHash, ct))
+            return null;
         return new(new(account.Id, account.Email), session.Id, FormatToken(session.Id, secret),
             session.StartedAtUtc + SessionLifetime);
     }

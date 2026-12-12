@@ -1,6 +1,8 @@
 using HabitRaid.Api.Modules.Habits.Application;
 using HabitRaid.Api.Modules.Habits.Infrastructure;
 using HabitRaid.Api.Modules.Habits.Presentation;
+using HabitRaid.Api.Modules.CheckIns.Application;
+using HabitRaid.Api.Modules.CheckIns.Presentation;
 using HabitRaid.Api.Modules.Identity.Presentation;
 using HabitRaid.Api.Modules.Identity.Application;
 using HabitRaid.Api.Modules.Identity.Infrastructure;
@@ -84,9 +86,12 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<ILoginSessionRepository, LoginSessionRepository>();
     builder.Services.AddScoped<IAuthorizationHandler, ActiveLoginSessionHandler>();
     builder.Services.AddScoped<IdentityService>();
+    builder.Services.AddAccountLifecycle();
     builder.Services.AddScoped<LoginService>();
     builder.Services.AddScoped<IHabitRepository, HabitRepository>();
     builder.Services.AddScoped<HabitService>();
+    builder.Services.AddScoped<CheckInService>();
+    builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(
         options => options.UseNpgsql(connection.ConnectionString));
     checks.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);
@@ -114,6 +119,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
 
     app.MapIdentityEndpoints();
     app.MapHabitEndpoints();
+    app.MapCheckInEndpoints();
     app.MapAgentEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
