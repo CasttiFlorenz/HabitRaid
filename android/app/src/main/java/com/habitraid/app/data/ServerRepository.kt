@@ -33,6 +33,21 @@ interface HabitRaidApi {
     @POST("api/v1/auth/logout")
     suspend fun logout(@Header("Authorization") token: String): Response<ResponseBody>
 
+    @POST("api/v1/auth/password-reset-requests")
+    suspend fun requestPasswordReset(@Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/auth/password-resets")
+    suspend fun resetPassword(@Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/auth/account-deletion")
+    suspend fun accountDeletionStatus(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @POST("api/v1/auth/account-deletion")
+    suspend fun requestAccountDeletion(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/auth/account-deletion/cancel")
+    suspend fun cancelAccountDeletion(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
     @POST("api/v1/habits")
     suspend fun createHabit(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
 
@@ -47,6 +62,8 @@ data class AuthSession(
     val sessionExpiresAtMillis: Long = Long.MAX_VALUE
 )
 
+data class AccountDeletionStatus(val status: String, val deadlineUtc: String?, val canCancel: Boolean)
+
 interface AuthRepository {
     suspend fun sendRegistrationCode(email: String)
     suspend fun register(email: String, password: String, code: String)
@@ -55,6 +72,14 @@ interface AuthRepository {
         throw UnsupportedOperationException("Refresh is unavailable")
     suspend fun currentAccount(accessToken: String): String
     suspend fun logout(accessToken: String)
+    suspend fun requestPasswordReset(email: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
+    suspend fun resetPassword(token: String, newPassword: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
+    suspend fun accountDeletionStatus(accessToken: String): AccountDeletionStatus =
+        throw UnsupportedOperationException("Account deletion is unavailable")
+    suspend fun requestAccountDeletion(accessToken: String, password: String): AccountDeletionStatus =
+        throw UnsupportedOperationException("Account deletion is unavailable")
+    suspend fun cancelAccountDeletion(accessToken: String, password: String): AccountDeletionStatus =
+        throw UnsupportedOperationException("Account deletion is unavailable")
 }
 
 interface HabitRepository {
@@ -95,6 +120,23 @@ class ServerRepository : AuthRepository, HabitRepository {
         read(api.logout("Bearer $accessToken"))
     }
 
+    override suspend fun requestPasswordReset(email: String) {
+        read(api.requestPasswordReset(body(JSONObject().put("email", email.trim()))))
+    }
+
+    override suspend fun resetPassword(token: String, newPassword: String) {
+        read(api.resetPassword(body(JSONObject().put("token", token).put("newPassword", newPassword))))
+    }
+
+    override suspend fun accountDeletionStatus(accessToken: String): AccountDeletionStatus =
+        deletionStatus(read(api.accountDeletionStatus("Bearer $accessToken")))
+
+    override suspend fun requestAccountDeletion(accessToken: String, password: String): AccountDeletionStatus =
+        deletionStatus(read(api.requestAccountDeletion("Bearer $accessToken", body(JSONObject().put("password", password)))))
+
+    override suspend fun cancelAccountDeletion(accessToken: String, password: String): AccountDeletionStatus =
+        deletionStatus(read(api.cancelAccountDeletion("Bearer $accessToken", body(JSONObject().put("password", password)))))
+
     override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) {
         read(api.createHabit("Bearer $accessToken", body(JSONObject()
             .put("name", name).put("requestId", requestId.toString()))))
@@ -119,6 +161,15 @@ class ServerRepository : AuthRepository, HabitRepository {
 
     private fun body(json: JSONObject): RequestBody =
         json.toString().toRequestBody("application/json".toMediaType())
+
+    private fun deletionStatus(text: String): AccountDeletionStatus {
+        val json = JSONObject(text)
+        return AccountDeletionStatus(
+            json.optString("status", "none"),
+            json.optString("deadlineUtc").takeIf { it.isNotBlank() && it != "null" },
+            json.optBoolean("canCancel", false)
+        )
+    }
 
     private fun read(response: Response<ResponseBody>): String {
         if (!response.isSuccessful) {
