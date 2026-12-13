@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
             var secondsLeft by remember { mutableIntStateOf(0) }
             var confirmation by remember { mutableStateOf("") }
             var registering by remember { mutableStateOf(false) }
+            var recovering by remember { mutableStateOf(false) }
+            var deletionView by remember { mutableStateOf(false) }
+            var resetToken by remember { mutableStateOf(intent?.data?.fragment?.removePrefix("token=") ?: "") }
             var creatingHabit by remember { mutableStateOf(false) }
             var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(state.email) {
@@ -55,11 +58,13 @@ class MainActivity : ComponentActivity() {
                     code = ""
                     confirmation = ""
                     registering = false
+                    recovering = false
+                    deletionView = false
                     creatingHabit = false
                 }
                 previousSignedInEmail = state.email
             }
-            BackHandler(enabled = !state.restoring && state.email == null && !registering) { finish() }
+            BackHandler(enabled = !state.restoring && state.email == null && !registering && !recovering) { finish() }
             LaunchedEffect(habitForm.saved) {
                 if (habitForm.saved) {
                     creatingHabit = false
@@ -90,6 +95,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(state.registrationSucceeded) {
                 if (state.registrationSucceeded) {
                     registering = false
+                    recovering = false
                     code = ""
                     password = ""
                     confirmation = ""
@@ -108,7 +114,39 @@ class MainActivity : ComponentActivity() {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
                         } else if (signedInEmail != null) {
-                            if (creatingHabit) {
+                            if (deletionView) {
+                                Text("账号注销", style = MaterialTheme.typography.titleLarge)
+                                TextButton(enabled = !state.busy, onClick = {
+                                    deletionView = false
+                                    model.clearMessage()
+                                }) { Text("返回首页") }
+                                if (state.deletionStatus == null) {
+                                    Button(enabled = !state.busy, onClick = model::loadDeletionStatus) { Text("查询注销状态") }
+                                } else {
+                                    val deletion = state.deletionStatus!!
+                                    Text("当前状态：${deletion.status}")
+                                    deletion.deadlineUtc?.let { Text("截止时间（UTC）：$it") }
+                                    Text("可取消：${if (deletion.canCancel) "是" else "否"}")
+                                    var deletionPassword by remember { mutableStateOf("") }
+                                    OutlinedTextField(
+                                        value = deletionPassword, onValueChange = { deletionPassword = it },
+                                        label = { Text("当前密码（用于身份确认）") }, singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                                    )
+                                    Button(
+                                        enabled = !state.busy && deletionPassword.isNotEmpty() && deletion.status == "none",
+                                        onClick = { model.requestAccountDeletion(deletionPassword) }
+                                    ) { Text("申请注销（30天后执行）") }
+                                    Button(
+                                        enabled = !state.busy && deletionPassword.isNotEmpty() && deletion.canCancel,
+                                        onClick = { model.cancelAccountDeletion(deletionPassword) }
+                                    ) { Text("取消注销申请") }
+                                    Button(enabled = !state.busy, onClick = model::loadDeletionStatus) { Text("刷新状态") }
+                                }
+                                state.busy.let { if (it) CircularProgressIndicator() }
+                                state.message?.let { Text(it) }
+                            } else if (creatingHabit) {
                                 Text("创建习惯", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitForm.saving, onClick = {
                                     creatingHabit = false
@@ -168,10 +206,46 @@ class MainActivity : ComponentActivity() {
                                     Text("创建习惯")
                                 }
                                 Button(enabled = !state.busy, onClick = {
+                                    deletionView = true
+                                    model.clearMessage()
+                                    model.loadDeletionStatus()
+                                }) { Text("账号注销") }
+                                Button(enabled = !state.busy, onClick = {
                                     creatingHabit = false
                                     model.signOut()
                                 }) { Text("退出登录") }
                             }
+                        } else if (recovering) {
+                            Text("找回密码", style = MaterialTheme.typography.titleLarge)
+                            Text("输入注册邮箱后提交；无论邮箱是否存在，页面都会显示统一提示。")
+                            OutlinedTextField(
+                                value = email, enabled = !state.busy, onValueChange = { email = it },
+                                label = { Text("邮箱") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
+                            )
+                            Button(enabled = !state.busy && email.isNotBlank(), onClick = { model.requestPasswordReset(email) }) {
+                                Text("发送重置链接")
+                            }
+                            OutlinedTextField(
+                                value = resetToken, enabled = !state.busy, onValueChange = { resetToken = it },
+                                label = { Text("重置链接中的 token") }, singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = password, enabled = !state.busy, onValueChange = { password = it },
+                                label = { Text("新密码") }, singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                            )
+                            Button(enabled = !state.busy && resetToken.isNotBlank() && RegistrationRules.validPassword(password),
+                                onClick = { model.resetPassword(resetToken, password) }) { Text("确认重置密码") }
+                            TextButton(enabled = !state.busy, onClick = {
+                                recovering = false
+                                password = ""
+                                resetToken = ""
+                                model.clearMessage()
+                            }) { Text("返回登录") }
+                            if (state.busy) CircularProgressIndicator()
+                            state.message?.let { Text(it) }
                         } else {
                             if (state.message == "网络不可用，请重试恢复登录" ||
                                 state.message == "恢复登录失败，请重试") {
@@ -237,6 +311,11 @@ class MainActivity : ComponentActivity() {
                                     password = ""
                                     model.clearMessage()
                                 }) { Text("没有账号？注册") }
+                                TextButton(enabled = !state.busy, onClick = {
+                                    recovering = true
+                                    password = ""
+                                    model.clearMessage()
+                                }) { Text("忘记密码？") }
                             }
                             if (state.busy) CircularProgressIndicator()
                             state.message?.let { Text(it) }

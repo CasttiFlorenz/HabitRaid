@@ -16,6 +16,7 @@
 - **找回密码** 接受请求后由后台发送重置邮件。链接有效期 10 分钟，成功重置时原子消费 token、更新密码并撤销全部会话。Compose 配置 `ACCOUNT_RECOVERY_RESET_LINK_BASE_URL` 应指向 HTTPS 重置页。
 - **账号注销** 可申请、查询并在 30 天内取消。后台事务清理到期账号的私有数据，失败后重试。审计保留随机事件编号和 UTC 日期。
 - **验证** Identity 测试和 EF Core 快照检查通过。隔离 PostgreSQL 与假 Resend 验证了重置过期、并发消费、两设备会话撤销、注销权限和取消。人为阻断账号删除后，旧数据和审计保持一致，解除阻断后自动重试并删除习惯、方案、打卡、计时和行动点记录。复跑命令为 `dotnet run --project server/HabitRaid.Identity.Tests` 和 `python scripts/test-account-recovery.py`。
+- **Android 衔接** 增加找回密码入口、统一提示、token 重置密码页面，以及注销状态查询、30 天注销申请和取消申请页面；注销操作要求当前密码，并在会话失效时清理本地登录状态。
 
 ## 2026-12-12 正式打卡方案配置和版本查询
 

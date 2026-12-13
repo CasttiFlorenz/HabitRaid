@@ -8,6 +8,7 @@ import com.habitraid.app.data.AuthSession
 import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
+import com.habitraid.app.data.AccountDeletionStatus
 import com.habitraid.app.data.SessionStore
 import com.habitraid.app.data.EmptySessionStore
 import com.habitraid.app.data.StoredSession
@@ -28,7 +29,8 @@ data class AccountState(
     val message: String? = null,
     val registrationSucceeded: Boolean = false,
     val codeSentTo: String? = null,
-    val codeSentAtMillis: Long = 0
+    val codeSentAtMillis: Long = 0,
+    val deletionStatus: AccountDeletionStatus? = null
 )
 
 data class HabitFormState(
@@ -270,6 +272,65 @@ class HomeViewModel(
     fun register(email: String, password: String, code: String) = runRequest {
         repository.register(email, password, code)
         AccountState(message = "注册成功，请登录", registrationSucceeded = true)
+    }
+
+    fun requestPasswordReset(email: String) = runRequest {
+        repository.requestPasswordReset(email)
+        AccountState(message = "如果邮箱已注册，重置链接已发送，请查收邮件")
+    }
+
+    fun resetPassword(token: String, newPassword: String) = runRequest {
+        repository.resetPassword(token.trim(), newPassword)
+        AccountState(message = "密码已重置，请使用新密码登录", registrationSucceeded = true)
+    }
+
+    fun loadDeletionStatus() {
+        if (sessionToken == null || mutableState.value.busy) return
+        mutableState.value = mutableState.value.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val status = authenticated { token -> repository.accountDeletionStatus(token) }
+                mutableState.value = mutableState.value.copy(busy = false, deletionStatus = status)
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableState.value = mutableState.value.copy(busy = false, message = deletionMessage(error))
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
+            }
+        }
+    }
+
+    fun requestAccountDeletion(password: String) = updateDeletion { token ->
+        repository.requestAccountDeletion(token, password)
+    }
+
+    fun cancelAccountDeletion(password: String) = updateDeletion { token ->
+        repository.cancelAccountDeletion(token, password)
+    }
+
+    private fun updateDeletion(action: suspend (String) -> AccountDeletionStatus) {
+        if (sessionToken == null || mutableState.value.busy) return
+        val epoch = sessionEpoch
+        mutableState.value = mutableState.value.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val status = authenticated(retryOnUnauthorized = false, operation = action)
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableState.value = mutableState.value.copy(busy = false, deletionStatus = status)
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableState.value = mutableState.value.copy(busy = false, message = deletionMessage(error))
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
+            }
+        }
+    }
+
+    private fun deletionMessage(error: ApiFailure): String = when (error.status) {
+        401 -> "密码错误或登录已失效"
+        409 -> "当前账号状态不允许此操作"
+        429 -> "操作过于频繁，请稍后重试"
+        else -> "账号操作失败，请重试"
     }
 
     fun login(email: String, password: String) = runRequest {
