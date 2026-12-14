@@ -20,3 +20,9 @@
 访问其他账号的习惯或计时会话返回 `404`。同日已达标、新旧方案版本冲突、计时状态版本过旧、或同一请求编号的输入不同均返回 `409`。合法计时转换与新方案修改共用习惯行锁。账号注销清理、数据库余额增加和打卡入账使用事务保护。
 
 仓库根目录运行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 验证周边界、计数和计时状态。使用隔离 Compose 测试凭据启动 API 与 PostgreSQL 后，运行 `python scripts/test-checkins.py` 验证并发提交、归属、重复请求和发点失败回滚。
+
+## 本人打卡详情、历史和行动点查询（#103）
+
+新增 `GET /api/v1/check-ins/{id}`、`GET /api/v1/check-ins`、`GET /api/v1/action-points/balance` 和 `GET /api/v1/action-points/ledger`。详情与历史返回 `{ checkIn, plan }`，方案按记录版本关联；当前余额独立读取，历史保留提交时快照。分页查询用可重复读事务保证单次总数与列表一致，按时间和 UUID 倒序；权限在 SQL 账号过滤中落实。
+
+详细字段、分页与错误约定见[API 契约](../../../../docs/standards/API.md#f06-打卡历史与行动点查询103)。从根目录运行 `python scripts/test-checkin-queries.py`，自动建立并清理隔离 PostgreSQL 与 API，检查真实响应与数据库字段一致性，报告保存在 `artifacts/checkin-queries/`。

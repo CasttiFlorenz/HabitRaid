@@ -53,6 +53,22 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  checkin-queries:
+    name: Check-in history and points queries (103)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare authenticated queries with isolated PostgreSQL
+        run: python3 scripts/test-checkin-queries.py
+      - name: Upload query comparison evidence and container logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkin-query-results
+          path: artifacts/checkin-queries/
+          if-no-files-found: error
+
   private-data-integrity:
     name: Anonymous access and creation rollback (51, 47)
     runs-on: ubuntu-latest

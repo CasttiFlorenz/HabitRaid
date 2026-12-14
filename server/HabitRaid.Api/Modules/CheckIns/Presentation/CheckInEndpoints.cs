@@ -3,10 +3,11 @@ using HabitRaid.Api.Modules.CheckIns.Application;
 
 namespace HabitRaid.Api.Modules.CheckIns.Presentation;
 
-internal static class CheckInEndpoints
+internal static partial class CheckInEndpoints
 {
     internal static void MapCheckInEndpoints(this WebApplication app)
     {
+        app.MapCheckInQueries();
         var habit = app.MapGroup("/api/v1/habits/{habitId:guid}").RequireAuthorization();
         habit.MapPost("/check-ins", SubmitAsync);
         habit.MapPost("/check-in-timers", StartTimerAsync);

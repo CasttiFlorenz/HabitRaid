@@ -111,6 +111,29 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 注销响应包括 `status`（`none`、`pending`、`cancelled`、`due`）、可空的 UTC 时间 `deadlineUtc` 和布尔值 `canCancel`。到期后的 `409` 返回相同结构。注销完成后原会话和账号均失效。
 
+## F06 打卡历史与行动点查询（#103）
+
+以下 GET 接口均要求有效 Bearer 与活跃设备会话，账号由服务端从凭据取得，不接受账号编号选择其他人的数据。未登录、无效凭据、退出或会话过期均返回 `401`。
+
+| 路径 | 成功响应 |
+| --- | --- |
+| `/api/v1/check-ins/{checkInId}` | `200 { checkIn, plan }`；不存在或属于他人统一返回 `404 check_in_not_found`。 |
+| `/api/v1/check-ins?page=1&pageSize=20&habitId=<可选UUID>` | `200 { items, page, pageSize, totalCount, hasMore }`；每项与详情结构相同。指定不存在或他人的习惯返回 `404 habit_not_found`。 |
+| `/api/v1/action-points/balance` | `200 { "balance": 5 }`，返回当前余额；尚未入账的账号返回 0。 |
+| `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`；每项含 `id`、`checkInId`、`direction`、正整数 `amount`、`ruleVersion`、`reason`、`postedAtUtc`。`direction` 为 `Credit` 或 `Debit`，用方向解释金额，不再对 amount 加符号。 |
+
+`checkIn` 保持打卡提交响应的字段：`id`、`habitId`、`planVersion`、`checkInDate`、`submittedAtUtc`、`status`、`method`、`actualValue`、`targetValue`、`unit`、`timerId`、`completionRatio`、`week`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。`week` 含 `start`、`endExclusive`、`targetDays`、`achievedDays` 和 `targetMet`；其中周进度和 `actionPointBalance` 是提交时快照。`status` 返回记录当前状态（`Valid` 或 `Withdrawn`），历史列表保留两种状态。
+
+`plan` 根据记录的 `habitId + planVersion` 关联保存时的正式方案，含 `id`、`habitId`、`version`、`method`、`weeklyTargetDays`、`targetCount`、`targetDurationSeconds`、`unit` 和 `effectiveAtUtc`。方法使用数据库记录值 `Count` / `Timer`。计数方案的时长字段为 null，计时方案的次数和单位为 null；`timerId` 在计数记录中为 null。修改方案后旧记录仍展示原目标、单位、周目标及生效时间。时间点为 UTC，日期遵循现有 UTC 归属规则。
+
+分页从 1 开始，默认 `page=1`、`pageSize=20`，大小允许 1–100；页码须为正整数且 `(page-1)*pageSize` 不得超过 32 位有符号整数上限。违反范围返回 `400 invalid_pagination`；非整数、无效 UUID 等参数绑定错误为 `400`。空结果和超出末页均返回 `items: []`、真实 `totalCount` 和 `hasMore: false`。
+
+历史按 `submittedAtUtc DESC, id DESC` 排序，流水按 `postedAtUtc DESC, id DESC` 排序。每次分页请求用同一 PostgreSQL 可重复读事务取得总数和列表；不同请求之间新增记录可能使 offset 页偏移，调用方刷新时从第一页重载。响应不暴露账号标识、请求幂等标识或认证凭据。
+
+失败响应示例：`{"errorCode":"check_in_not_found","actualValue":null,"targetValue":null,"completionRatio":null}`（HTTP 404）。查询校验沿用 CheckIns 模块错误结构。
+
+成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
+
 ## 失败与兼容性
 
 | 状态 | 适用情况 | 调用方动作 |
