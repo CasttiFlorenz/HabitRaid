@@ -7,20 +7,48 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.habitraid.app.data.SquadInfo
 
 @Composable
 fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
-    BackHandler { model.closeSquads() }
-    Text("小队资料", style = MaterialTheme.typography.titleLarge)
+    BackHandler { if (state.selected != null) model.closeSquadDetail() else model.closeSquads() }
+    Text("小队大厅", style = MaterialTheme.typography.titleLarge)
     Row {
-        TextButton(enabled = !state.busy, onClick = model::closeSquads) { Text("返回首页") }
-        TextButton(enabled = !state.busy, onClick = { model.loadSquads(state.page.page) }) { Text("刷新") }
+        TextButton(enabled = !state.busy, onClick = { if (state.selected != null) model.closeSquadDetail() else model.closeSquads() }) {
+            Text(if (state.selected != null) "返回大厅" else "返回首页")
+        }
+        TextButton(enabled = !state.busy, onClick = { if (state.selected != null) model.openSquad(state.selected.id) else model.loadSquads(state.page.page) }) { Text("刷新") }
     }
     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     state.message?.let { Text(it) }
+    if (state.selected != null) {
+        SquadDetail(state, model)
+        SquadDisbandDialog(state, model)
+        return
+    }
+    Text("创建或加入小队", style = MaterialTheme.typography.titleMedium)
+    CreateSquadForm(state.busy, model::createSquad)
+    OutlinedTextField(value = state.joinCode, onValueChange = model::updateJoinCode,
+        enabled = !state.busy, singleLine = true, label = { Text("邀请码") }, modifier = Modifier.fillMaxWidth())
+    Button(enabled = !state.busy && state.joinCode.isNotBlank(), onClick = model::previewSquadInvitation) { Text("预览小队") }
+    state.preview?.let { preview ->
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(preview.name, style = MaterialTheme.typography.titleMedium)
+                Text(preview.description.ifEmpty { "暂无简介" })
+                Text("${preview.memberCount} / ${preview.memberLimit} 人 · ${if (preview.visibility == "public") "公开" else "私密"}")
+                Text("邀请码有效期至 ${preview.expiresAtUtc}")
+                Button(enabled = !state.busy && preview.memberCount < preview.memberLimit,
+                    onClick = model::joinSquad) { Text("确认加入") }
+                TextButton(onClick = { model.updateJoinCode("") }) { Text("取消，返回大厅") }
+            }
+        }
+    }
+    Text("我的小队", style = MaterialTheme.typography.titleMedium)
     if (state.page.items.isEmpty() && !state.busy && state.message == null) Text("本页没有活跃小队")
     state.page.items.forEach { team ->
         key(team.id) {
@@ -29,6 +57,7 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
                     Text(team.name, style = MaterialTheme.typography.titleMedium)
                     Text("${team.memberCount} / ${team.memberLimit} 人 · " +
                         if (team.visibility == "public") "公开" else "私密")
+                    Button(enabled = !state.busy, onClick = { model.openSquad(team.id) }) { Text("查看成员与邀请") }
                     if (team.canEdit) {
                         SquadForm(team, state.busy, model::saveSquad)
                     } else {
@@ -51,6 +80,11 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
                 onClick = { model.loadSquads(state.page.page + 1) }) { Text("下一页") }
         }
     }
+    SquadDisbandDialog(state, model)
+}
+
+@Composable
+private fun SquadDisbandDialog(state: SquadPanelState, model: HomeViewModel) {
     state.page.items.find { it.id == state.confirmId && it.canDisband }?.let { team ->
         AlertDialog(
             onDismissRequest = { model.askDisband(null) },
@@ -64,6 +98,72 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
             dismissButton = { TextButton(onClick = { model.askDisband(null) }) { Text("取消") } }
         )
     }
+}
+
+@Composable
+private fun CreateSquadForm(busy: Boolean, create: (SquadCreationInput) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var limit by remember { mutableStateOf("2") }
+    var public by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    TextButton(enabled = !busy, onClick = { expanded = !expanded }) { Text(if (expanded) "收起建队表单" else "创建小队") }
+    if (!expanded) return
+    OutlinedTextField(name, { name = it }, label = { Text("队名（2–30 字）") },
+        enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(description, { description = it }, label = { Text("简介（最多 300 字）") },
+        enabled = !busy, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(limit, { limit = it }, label = { Text("人数上限（2–50）") },
+        enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth())
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = public, onCheckedChange = { public = it }, enabled = !busy)
+        Spacer(Modifier.width(8.dp))
+        Text("公开小队资料")
+    }
+    val input = SquadCreationInput(name.trim(), description.trim(), if (public) "public" else "private", limit.toIntOrNull() ?: 0)
+    Button(enabled = !busy && input.valid(), onClick = { create(input) }) { Text("确认创建") }
+}
+
+@Composable
+private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
+    val team = state.selected ?: return
+    val clipboard = LocalClipboardManager.current
+    Text(team.name, style = MaterialTheme.typography.titleMedium)
+    Text(team.description.ifEmpty { "暂无简介" })
+    Text("${team.memberCount} / ${team.memberLimit} 人 · ${if (team.visibility == "public") "公开" else "私密"}")
+    Text("队长与成员", style = MaterialTheme.typography.titleMedium)
+    state.members.items.forEach { member ->
+        Text("${if (member.role == "Leader") "队长" else "成员"} · ${member.nickname?.ifBlank { null } ?: "未设置昵称"}${if (member.isMe) "（我）" else ""}")
+    }
+    if (state.members.page > 1 || state.members.hasMore) Row {
+        TextButton(enabled = !state.busy && state.members.page > 1,
+            onClick = { model.loadSquadMembers(state.members.page - 1) }) { Text("上一页成员") }
+        TextButton(enabled = !state.busy && state.members.hasMore,
+            onClick = { model.loadSquadMembers(state.members.page + 1) }) { Text("下一页成员") }
+    }
+    if (team.myRole == "Leader") {
+        Text("邀请成员", style = MaterialTheme.typography.titleMedium)
+        val invite = state.invitation
+        if (invite?.status?.equals("active", ignoreCase = true) == true && !invite.code.isNullOrBlank()) {
+            Text("邀请码：${invite.code}")
+            Text("有效期至 ${invite.expiresAtUtc.orEmpty()}")
+            Row {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(invite.code)) }) { Text("复制邀请码") }
+                TextButton(enabled = !state.busy, onClick = model::revokeSquadInvitation) { Text("撤销邀请码") }
+            }
+        } else {
+            Text("暂无有效邀请码")
+        }
+        Button(enabled = !state.busy, onClick = model::createSquadInvitation) { Text("生成邀请码") }
+    }
+    if (team.canEdit) SquadForm(team, state.busy, model::saveSquad)
+    if (team.canDisband) {
+        TextButton(enabled = !state.busy, onClick = { model.askDisband(team.id) }) {
+            Text("解散小队", color = MaterialTheme.colorScheme.error)
+        }
+    }
+    Text("副本入口将在对应功能开放后显示")
 }
 
 @Composable
