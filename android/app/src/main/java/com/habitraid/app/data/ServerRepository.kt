@@ -14,6 +14,7 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PATCH
 import retrofit2.http.PUT
+import retrofit2.http.DELETE
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.UUID
@@ -24,6 +25,30 @@ interface HabitRaidApi {
 
     @GET("api/v1/squads/{id}")
     suspend fun squad(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @POST("api/v1/squads")
+    suspend fun createSquad(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/squads/{id}/members")
+    suspend fun squadMembers(@Header("Authorization") token: String, @Path("id") id: String,
+        @Query("page") page: Int): Response<ResponseBody>
+
+    @GET("api/v1/squads/{id}/invitations/current")
+    suspend fun currentInvitation(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @POST("api/v1/squads/{id}/invitations")
+    suspend fun createInvitation(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/squads/{id}/invitations/{invitationId}/revoke")
+    suspend fun revokeInvitation(@Header("Authorization") token: String, @Path("id") id: String,
+        @Path("invitationId") invitationId: String): Response<ResponseBody>
+
+    @POST("api/v1/squad-invitations/preview")
+    suspend fun previewInvitation(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/squad-invitations/join")
+    suspend fun joinSquad(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
 
     @PUT("api/v1/squads/{id}")
     suspend fun updateSquad(@Header("Authorization") token: String, @Path("id") id: String,
@@ -74,6 +99,26 @@ interface HabitRaidApi {
 
     @GET("api/v1/habits")
     suspend fun listHabits(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/habits/archived")
+    suspend fun archivedHabits(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}")
+    suspend fun habitDetail(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PATCH("api/v1/habits/{id}")
+    suspend fun updateHabit(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/archive")
+    suspend fun archiveHabit(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/restore")
+    suspend fun restoreHabit(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @DELETE("api/v1/habits/{id}")
+    suspend fun deleteHabit(@Header("Authorization") token: String, @Path("id") id: String,
+        @Query("confirm") confirm: Boolean = true): Response<ResponseBody>
 
     @GET("api/v1/habits/{id}/check-in-plan")
     suspend fun getPlan(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
@@ -165,9 +210,17 @@ interface HabitRepository {
         return null
     }
     suspend fun listHabits(accessToken: String): List<HabitSummary>
+    suspend fun archivedHabits(accessToken: String): List<HabitSummary> = emptyList()
+    suspend fun habitDetail(accessToken: String, id: String): HabitSummary =
+        listHabits(accessToken).first { it.id == id }
+    suspend fun updateHabit(accessToken: String, id: String, name: String, visibility: String): HabitSummary =
+        throw UnsupportedOperationException()
+    suspend fun setHabitArchived(accessToken: String, id: String, archived: Boolean): HabitSummary =
+        throw UnsupportedOperationException()
+    suspend fun deleteHabit(accessToken: String, id: String) { throw UnsupportedOperationException() }
 }
 
-data class HabitSummary(val id: String, val name: String)
+data class HabitSummary(val id: String, val name: String, val status: String = "Active", val visibility: String = "private")
 data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
 data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean)
 data class CheckInPlanSnapshot(val version: Int, val method: String, val weeklyTargetDays: Int?,
@@ -307,6 +360,29 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         }
     }
 
+    override suspend fun archivedHabits(accessToken: String): List<HabitSummary> {
+        val response = JSONArray(read(api.archivedHabits("Bearer $accessToken")))
+        return (0 until response.length()).map { index ->
+            val habit = response.getJSONObject(index)
+            HabitSummary(habit.getString("id"), habit.getString("name"), "Archived")
+        }
+    }
+
+    override suspend fun habitDetail(accessToken: String, id: String): HabitSummary =
+        JSONObject(read(api.habitDetail("Bearer $accessToken", id))).habitSummary()
+
+    override suspend fun updateHabit(accessToken: String, id: String, name: String, visibility: String): HabitSummary =
+        JSONObject(read(api.updateHabit("Bearer $accessToken", id, body(JSONObject()
+            .put("name", name.trim()).put("visibility", visibility))))).habitSummary()
+
+    override suspend fun setHabitArchived(accessToken: String, id: String, archived: Boolean): HabitSummary =
+        JSONObject(read(if (archived) api.archiveHabit("Bearer $accessToken", id)
+            else api.restoreHabit("Bearer $accessToken", id))).habitSummary()
+
+    override suspend fun deleteHabit(accessToken: String, id: String) {
+        read(api.deleteHabit("Bearer $accessToken", id))
+    }
+
     override suspend fun getPlan(token: String, habitId: String): CheckInPlan = JSONObject(read(api.getPlan("Bearer $token", habitId))).plan()
 
     override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
@@ -377,6 +453,46 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
     override suspend fun squad(token: String, id: String): SquadInfo =
         JSONObject(read(api.squad("Bearer $token", id))).squadInfo()
 
+    override suspend fun createSquad(token: String, name: String, description: String,
+        visibility: String, memberLimit: Int, requestId: UUID): SquadInfo =
+        JSONObject(read(api.createSquad("Bearer $token", body(JSONObject()
+            .put("name", name.trim()).put("description", description.trim())
+            .put("visibility", visibility).put("memberLimit", memberLimit)
+            .put("requestId", requestId.toString()))))).squadInfo()
+
+    override suspend fun members(token: String, id: String, page: Int): SquadMembersPage {
+        val result = JSONObject(read(api.squadMembers("Bearer $token", id, page)))
+        val items = result.getJSONArray("items")
+        return SquadMembersPage(List(items.length()) { index ->
+            val member = items.getJSONObject(index)
+            SquadMember(member.getString("membershipId"), member.getString("role"),
+                member.optString("nickname").takeUnless { member.isNull("nickname") },
+                member.optString("avatar").takeUnless { member.isNull("avatar") },
+                member.getBoolean("isMe"))
+        }, result.getInt("page"), result.getBoolean("hasMore"))
+    }
+
+    override suspend fun currentInvitation(token: String, id: String): SquadInvitation =
+        JSONObject(read(api.currentInvitation("Bearer $token", id))).invitation()
+
+    override suspend fun createInvitation(token: String, id: String, requestId: UUID): SquadInvitation =
+        JSONObject(read(api.createInvitation("Bearer $token", id,
+            body(JSONObject().put("requestId", requestId.toString()))))).invitation()
+
+    override suspend fun revokeInvitation(token: String, id: String, invitationId: String): SquadInvitation =
+        JSONObject(read(api.revokeInvitation("Bearer $token", id, invitationId))).invitation()
+
+    override suspend fun previewInvitation(token: String, code: String): SquadInvitationPreview {
+        val json = JSONObject(read(api.previewInvitation("Bearer $token", body(JSONObject().put("code", code.trim())))))
+        return SquadInvitationPreview(json.getString("squadId"), json.getString("name"),
+            json.getString("description"), json.getString("visibility"), json.getInt("memberCount"),
+            json.getInt("memberLimit"), json.getString("expiresAtUtc"))
+    }
+
+    override suspend fun joinSquad(token: String, code: String, requestId: UUID): String =
+        JSONObject(read(api.joinSquad("Bearer $token", body(JSONObject()
+            .put("code", code.trim()).put("requestId", requestId.toString()))))).getString("squadId")
+
     override suspend fun updateSquad(token: String, changes: SquadInfo) {
         val update = JSONObject().put("name", changes.name.trim()).put("description", changes.description.trim())
             .put("memberLimit", changes.memberLimit).put("visibility", changes.visibility)
@@ -421,6 +537,11 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 }
 
 private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
+private fun JSONObject.habitSummary() = HabitSummary(getString("id"), getString("name"),
+    optString("status", "Active"), optString("visibility", "private").lowercase())
+private fun JSONObject.invitation() = SquadInvitation(getString("id"),
+    if (isNull("code")) null else optString("code"), getString("status"),
+    if (isNull("expiresAtUtc")) null else optString("expiresAtUtc"))
 private fun JSONObject.checkIn(): CheckInRecord {
     val value = optJSONObject("checkIn") ?: this
     val historicalPlan = optJSONObject("plan")

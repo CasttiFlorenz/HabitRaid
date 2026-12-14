@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
             var creatingHabit by remember { mutableStateOf(false) }
             var editingHabitPlan by remember { mutableStateOf(false) }
             var showingHistory by remember { mutableStateOf(false) }
+            var confirmingHabitDelete by remember { mutableStateOf(false) }
             var agentPreferences by remember { mutableStateOf("") }
             var habitAgentPreferences by remember { mutableStateOf("") }
             var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 editingHabitPlan = false
                 showingHistory = false
                 habitAgentPreferences = ""
+                confirmingHabitDelete = false
             }
             LaunchedEffect(email, state.codeSentTo, state.codeSentAtMillis) {
                 if (!email.trim().equals(state.codeSentTo, ignoreCase = true)) {
@@ -143,10 +145,43 @@ class MainActivity : ComponentActivity() {
                             if (detailHabit != null) {
                                 Text("习惯：${detailHabit.name}", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("返回首页") }
+                                Text("状态：${if (detailHabit.status == "Archived") "已归档" else "活跃"}")
+                                var editedHabitName by remember(detailHabit.name) { mutableStateOf(detailHabit.name) }
+                                var editedVisibility by remember(detailHabit.visibility) { mutableStateOf(detailHabit.visibility) }
+                                OutlinedTextField(value = editedHabitName, onValueChange = { editedHabitName = it },
+                                    label = { Text("习惯名称") }, enabled = !habitDetail.busy, singleLine = true)
+                                Text("可见性")
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    listOf("private" to "仅自己", "summary" to "摘要", "detail" to "详情").forEach { (value, label) ->
+                                        FilterChip(selected = editedVisibility == value, onClick = { editedVisibility = value },
+                                            label = { Text(label) }, enabled = !habitDetail.busy)
+                                    }
+                                }
+                                Button(enabled = !habitDetail.busy && HabitNameRules.isValid(editedHabitName) &&
+                                    (editedHabitName.trim() != detailHabit.name || editedVisibility != detailHabit.visibility),
+                                    onClick = { model.updateHabit(editedHabitName, editedVisibility) }) { Text("保存习惯资料") }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (detailHabit.status == "Archived")
+                                        Button(enabled = !habitDetail.busy, onClick = { model.setHabitArchived(false) }) { Text("恢复习惯") }
+                                    else OutlinedButton(enabled = !habitDetail.busy, onClick = { model.setHabitArchived(true) }) { Text("归档习惯") }
+                                    TextButton(enabled = !habitDetail.busy, onClick = { confirmingHabitDelete = true }) {
+                                        Text("删除习惯", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                                if (habitDetail.showArchiveSuggestion) TextButton(onClick = { model.setHabitArchived(true) }) {
+                                    Text("归档并保留历史")
+                                }
+                                if (confirmingHabitDelete) AlertDialog(onDismissRequest = { confirmingHabitDelete = false },
+                                    title = { Text("确认删除习惯？") },
+                                    text = { Text("只有没有打卡历史的习惯可以删除。已有历史时请归档，以保留记录。") },
+                                    confirmButton = { TextButton(onClick = { confirmingHabitDelete = false; model.deleteHabit() }) { Text("确认删除") } },
+                                    dismissButton = { TextButton(onClick = { confirmingHabitDelete = false }) { Text("取消") } })
                                 if (showingHistory) {
                                     Text("打卡历史", style = MaterialTheme.typography.titleMedium)
                                     TextButton(onClick = { showingHistory = false }) { Text("返回打卡") }
                                     Button(enabled = !habitDetail.busy, onClick = { model.loadHistory() }) { Text("刷新历史") }
+                                } else if (detailHabit.status == "Archived") {
+                                    Text("已归档习惯不能打卡或修改方案；仍可查看历史")
                                 } else habitDetail.plan?.let { plan ->
                                     if (editingHabitPlan || plan.weeklyTargetDays == null) {
                                         Text("编辑习惯方案", style = MaterialTheme.typography.titleMedium)
@@ -396,7 +431,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 state.showcase?.let { ProfileDecorations(it) }
                                 Button(enabled = !state.busy, onClick = { model.loadSquads() }) {
-                                    Text("小队资料")
+                                    Text("小队大厅")
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
@@ -411,6 +446,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 habitList.items.forEach { habit ->
                                     TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
+                                }
+                                if (habitList.archived.isNotEmpty()) {
+                                    Text("已归档习惯", style = MaterialTheme.typography.titleMedium)
+                                    habitList.archived.forEach { habit ->
+                                        TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
+                                    }
                                 }
                                 Button(onClick = {
                                     model.clearMessage()
