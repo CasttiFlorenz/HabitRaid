@@ -45,6 +45,12 @@ python scripts/test-habit-limits-reminders.py --api-image habitraid-limits-verif
 python scripts/test-habit-management.py --api-image habitraid-limits-verified:local
 ```
 
-本地模型回归使用同一镜像、EF 10.0.9 生成的模型及旧版 SQL，执行原数据模型脚本全部断言；CI 使用标准构建和原脚本。[ci.yml](../../../.github/workflows/ci.yml) 新增 `habit-limits-reminders`，上传运行时生成的 `artifacts/habit-limits-reminders/results.json`、数据库核对结果和容器日志。远端结果待推送后产生。
+本地模型回归使用同一镜像、EF 10.0.9 生成的模型及旧版 SQL，执行原数据模型脚本全部断言；CI 使用标准构建和原脚本。[ci.yml](../../../.github/workflows/ci.yml) 新增 `habit-limits-reminders`，上传运行时生成的 `artifacts/habit-limits-reminders/results.json`、数据库核对结果和容器日志。远端结果以本分支最新提交的 Checks 为准。
 
 本轮验证提醒配置及关闭状态的后端持久化；Android 的通知权限、调度、取消和应用重开后的恢复由 Android 部分验收。
+
+## 3. CI 兼容性修复与复测
+
+首次 CI 的 [API integration](https://github.com/CasttiFlorenz/HabitRaid/actions/runs/49287187034/job/151644865999) 在 Agent 测试的 SQLite 建表阶段失败：`SQLite Error 1: near "~": syntax error`。提醒约束使用 PostgreSQL 正则语法，原配置未区分数据库提供程序。现与既有资料约束一致，仅在 PostgreSQL 模型注册该约束；生产约束、迁移及模型快照保持不变。
+
+修复后 API CI 使用的 Habits、CheckIns、Identity、Agent 四套单元测试全部通过，EF 无待迁移变更。2026-12-14 21:21:51–21:23:43（Asia/Shanghai），项目 `habitraid-limit-test-6b33a7b7` 重跑本项 14 组集成检查全部通过，数据库约束校验仍有效，资源清理退出码 0。
