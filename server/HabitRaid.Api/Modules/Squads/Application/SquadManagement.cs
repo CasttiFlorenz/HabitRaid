@@ -18,6 +18,14 @@ internal sealed record SquadSettings(string? Name, string? Description, string? 
 
 internal sealed record DisbandRequest(bool Confirmed, int ExpectedVersion);
 internal sealed record SquadChange(SquadView? View, string? Error);
+internal sealed record MembershipRequest(Guid MembershipId);
+
+internal enum MembershipAction
+{
+    Leave,
+    Remove,
+    TransferLeadership
+}
 
 internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries queries, TimeProvider clock)
 {
@@ -25,9 +33,7 @@ internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries querie
         SquadSettings? settings, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var squad = (await db.Squads.FromSqlInterpolated($"""
-            SELECT * FROM "Squads" WHERE "Id" = {squadId} FOR UPDATE
-            """).ToListAsync(ct)).SingleOrDefault();
+        var squad = await LockSquadAsync(squadId, ct);
         if (squad is null) return new(null, "squad_not_found");
 
         var current = db.SquadMemberships.Where(m => m.SquadId == squadId && m.EndedAtUtc == null);
@@ -54,6 +60,61 @@ internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries querie
         var result = await queries.FindAsync(accountId, squadId, ct);
         await tx.CommitAsync(ct);
         return new(result, null);
+    }
+
+    public async Task<string?> ChangeMembershipAsync(Guid accountId, Guid squadId, Guid membershipId,
+        MembershipAction action, CancellationToken ct)
+    {
+        if (membershipId == Guid.Empty) return "invalid_membership_id";
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var squad = await LockSquadAsync(squadId, ct);
+        if (squad?.Status != "Active") return "squad_not_found";
+
+        var current = db.SquadMemberships.Where(m => m.SquadId == squadId && m.EndedAtUtc == null);
+        var actor = await current.SingleOrDefaultAsync(m => m.AccountId == accountId, ct);
+        if (actor is null) return "squad_not_found";
+
+        if (action == MembershipAction.Leave)
+        {
+            if (actor.Id != membershipId) return "membership_not_found";
+            if (actor.Role == "Leader") return "leader_must_transfer";
+            EndMembership(actor, "Left");
+        }
+        else
+        {
+            if (actor.Role != "Leader") return "leader_required";
+            var target = await current.SingleOrDefaultAsync(m => m.Id == membershipId, ct);
+            if (target is null) return "membership_not_found";
+            if (target.Role != "Member") return "target_must_be_member";
+            if (action == MembershipAction.Remove)
+            {
+                EndMembership(target, "Removed");
+            }
+            else
+            {
+                // The unique leader index is immediate. The roster constraint checks at commit.
+                actor.Role = "Member";
+                await db.SaveChangesAsync(ct);
+                target.Role = "Leader";
+                squad.Version++;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return null;
+    }
+
+    private async Task<Squad?> LockSquadAsync(Guid squadId, CancellationToken ct) =>
+        (await db.Squads.FromSqlInterpolated($"""
+            SELECT * FROM "Squads" WHERE "Id" = {squadId} FOR UPDATE
+            """).ToListAsync(ct)).SingleOrDefault();
+
+    private void EndMembership(SquadMembership member, string reason)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        member.EndedAtUtc = now < member.JoinedAtUtc ? member.JoinedAtUtc : now;
+        member.EndReason = reason;
     }
 
     private static async Task DisbandLockedAsync(HabitRaidDbContext db, Squad squad, DateTime now, CancellationToken ct)
