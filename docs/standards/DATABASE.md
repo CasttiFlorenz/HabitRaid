@@ -93,7 +93,7 @@ dotnet ef migrations script --idempotent --project server/HabitRaid.Api --contex
 
 迁移 `20261214061931_AddHabitManagementVisibility` 为 Habits 和 DailyCheckIns 添加非空 varchar(16) Visibility，默认 Private，并约束取值为 Private、Summary、Detail。旧记录及账号、习惯、方案标识不变。新打卡在持有习惯行锁的提交事务内复制可见性；修改习惯设置不更新历史快照。
 
-管理操作按 Accounts FOR KEY SHARE → Habits FOR UPDATE 加锁，与打卡锁顺序一致。删除首先检查所有状态的 DailyCheckIns；有历史拒绝删除。无历史时事务内清理计时、Agent 任务/草稿、方案和遗留日程，再删除习惯；出现异常一并回滚。保留显式清理，未引入级联删除。
+管理操作按 Accounts → Habits FOR UPDATE 加锁；#118 将管理和创建的账号锁设为 FOR NO KEY UPDATE，串行校验活跃数量，与打卡的账号 FOR KEY SHARE 兼容。删除首先检查所有状态的 DailyCheckIns；有历史拒绝删除。无历史时事务内清理计时、Agent 任务/草稿、方案和遗留日程，再删除习惯；出现异常一并回滚。保留显式清理，未引入级联删除。
 
 本迁移 Up 可用于旧库；Down 删除两列及约束，会丢失已保存的可见性选择和历史可见性快照，回退前需按环境要求备份。迁移设计器和模型快照随变更提交；CI 继续检查 EF 模型漂移及空库、旧库升级。
 
@@ -110,3 +110,9 @@ Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPa
 迁移 `20261214105008_AddSquadJoinRequests` 新增 SquadJoinRequests，主键为账号与请求编号，MembershipId 唯一并引用历史成员关系。CodeHash 仅用于校验重放，不保存邀请码明文。原成员无需回填。永久删除账号时回执级联清除，退出或移除时保留。回退会丢失重放依据，需先停止新接口写入。
 
 入队按账号、队伍顺序加锁，重新检查邀请和有效成员数，关系与回执一起提交。成员操作锁住队伍后校验权限。转让在同一事务先降原队长再提升目标，避免撞上即时唯一索引；提交时延迟约束检查活跃队伍恰有一名队长。
+
+## 习惯提醒（#118）
+
+迁移 `20261214121958_AddHabitReminders` 为 Habits 添加非空 ReminderEnabled（默认 false）及可空 varchar(5) ReminderTime。CK_Habits_Reminder 要求启用时有时间、非空时间符合 HH:mm；旧习惯默认关闭，ID 及历史保留。Down 删除两列及约束，会丢失提醒设置。
+
+20 个活跃习惯的上限由创建、恢复的账号事务锁和计数校验保证，归档与删除共用该锁释放名额；迁移不自动归档或删除已有习惯。

@@ -8,6 +8,23 @@ internal static class HabitManagementEndpoints
     internal static void MapHabitManagementEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/v1/habits").RequireAuthorization();
+        group.MapGet("/summary", async (ClaimsPrincipal user, HabitManagementService service, CancellationToken ct) =>
+            ReadId(user) is { } id ? Results.Ok(await service.SummaryAsync(id, ct)) : Results.Unauthorized());
+        group.MapGet("/{habitId:guid}/reminder", async (Guid habitId, ClaimsPrincipal user,
+            HabitManagementService service, CancellationToken ct) =>
+        {
+            if (ReadId(user) is not { } id) return Results.Unauthorized();
+            var reminder = await service.ReminderAsync(id, habitId, ct);
+            return reminder is null ? Results.NotFound(new { errorCode = "habit_not_found" }) : Results.Ok(reminder);
+        });
+        group.MapPut("/{habitId:guid}/reminder", async (Guid habitId, UpdateHabitReminderRequest input,
+            ClaimsPrincipal user, HabitManagementService service, CancellationToken ct) =>
+        {
+            if (ReadId(user) is not { } id) return Results.Unauthorized();
+            var result = await service.UpdateReminderAsync(id, habitId, input, ct);
+            return result.ErrorCode is { } code ? Results.Json(new { errorCode = code }, statusCode: result.Status)
+                : Results.Ok(result.Value);
+        });
         group.MapGet("/archived", async (ClaimsPrincipal user, HabitManagementService service, CancellationToken ct) =>
             ReadId(user) is { } id ? Results.Ok(await service.ArchivedAsync(id, ct)) : Results.Unauthorized());
         group.MapGet("/{habitId:guid}", async (Guid habitId, ClaimsPrincipal user, HabitManagementService service, CancellationToken ct) =>

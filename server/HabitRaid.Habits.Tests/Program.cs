@@ -28,7 +28,12 @@ Check((count with { WeeklyTargetDays = 8 }).Validate() == "invalid_weekly_target
 Check((timed with { TargetDurationSeconds = 59 }).Validate() == "invalid_duration_target", "timer minimum duration");
 Check((timed with { TargetCount = 1 }).Validate() == "invalid_duration_target", "timer rejects count");
 Check((timed with { ExpectedVersion = null }).Validate() == "invalid_expected_version", "expected version required");
-Console.WriteLine("Habit service unit checks passed.");
+for (var i = 1; i < Habit.ActiveLimit; i++)
+    Check((await service.CreateAsync(account, "Habit " + i, Guid.NewGuid(), ct)).Status == HabitCreationStatus.Created, "below limit");
+Check((await service.CreateAsync(account, "Over limit", Guid.NewGuid(), ct)).Status == HabitCreationStatus.LimitReached, "20 active limit");
+Check(await service.CreateAsync(account, "Read", request, ct) == created, "replay works at limit");
+Check((await service.CreateAsync(Guid.NewGuid(), "Other account", Guid.NewGuid(), ct)).Status == HabitCreationStatus.Created, "per account limit");
+Console.WriteLine("Habit service and active limit unit checks passed.");
 
 static void Check(bool condition, string scenario)
 {
@@ -43,8 +48,11 @@ internal sealed class MemoryHabits : IHabitRepository
     public Task<Habit?> FindAsync(Guid accountId, Guid habitId, CancellationToken ct) =>
         Task.FromResult(Rows.TryGetValue(habitId, out var pair) && pair.Habit.AccountId == accountId ? pair.Habit : null);
 
-    public Task<bool> TryCreateAsync(Habit habit, CheckInPlan plan, CancellationToken ct) =>
-        Task.FromResult(Rows.TryAdd(habit.Id, (habit, plan)));
+    public Task<HabitCreationStatus> TryCreateAsync(Habit habit, CheckInPlan plan, CancellationToken ct) =>
+        Task.FromResult(Rows.ContainsKey(habit.Id) ? HabitCreationStatus.Conflict :
+            Rows.Values.Count(row => row.Habit.AccountId == habit.AccountId && row.Habit.Status == "Active") >= Habit.ActiveLimit
+                ? HabitCreationStatus.LimitReached : Rows.TryAdd(habit.Id, (habit, plan))
+                    ? HabitCreationStatus.Created : HabitCreationStatus.Conflict);
 
     public Task<HabitResponse[]> ListAsync(Guid accountId, CancellationToken ct) =>
         Task.FromResult(Rows.Values.Where(pair => pair.Habit.AccountId == accountId)
