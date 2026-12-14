@@ -235,7 +235,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("CheckInTimers", null, t =>
                         {
-                            t.HasCheckConstraint("CK_CheckInTimers_State", "\"StateVersion\" > 0 AND \"AccumulatedTicks\" BETWEEN 0 AND 864000000000\nAND ((\"Status\" = 'Running' AND \"RunningSinceUtc\" >= \"StartedAtUtc\" AND \"RunningSinceUtc\" IS NOT NULL)\n  OR (\"Status\" IN ('Paused', 'Completed', 'Expired') AND \"RunningSinceUtc\" IS NULL))");
+                            t.HasCheckConstraint("CK_CheckInTimers_State", "\"StateVersion\" > 0 AND \"AccumulatedTicks\" BETWEEN 0 AND 864000000000\r\nAND ((\"Status\" = 'Running' AND \"RunningSinceUtc\" >= \"StartedAtUtc\" AND \"RunningSinceUtc\" IS NOT NULL)\r\n  OR (\"Status\" IN ('Paused', 'Completed', 'Expired') AND \"RunningSinceUtc\" IS NULL))");
                         });
                 });
 
@@ -320,11 +320,11 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("DailyCheckIns", null, t =>
                         {
-                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
+                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\r\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\r\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
 
                             t.HasCheckConstraint("CK_DailyCheckIns_Status", " \"Status\" IN ('Valid', 'Withdrawn') ");
 
-                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
+                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\r\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
                         });
                 });
 
@@ -412,21 +412,51 @@ namespace HabitRaid.Api.Persistence
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Avatar")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<string>("Nickname")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("NormalizedNickname")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(trim(\"Nickname\"))", true);
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("UTC");
 
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Accounts");
+                    b.HasIndex("NormalizedNickname")
+                        .IsUnique();
+
+                    b.ToTable("Accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Accounts_Avatar", " \"Avatar\" IS NULL OR \"Avatar\" ~ '^[a-z][a-z0-9_]{0,63}$' ");
+
+                            t.HasCheckConstraint("CK_Accounts_Nickname", "\"Nickname\" IS NULL OR (\"Nickname\" = trim(\"Nickname\") AND length(\"Nickname\") BETWEEN 2 AND 20)");
+
+                            t.HasCheckConstraint("CK_Accounts_TimeZone", " \"TimeZone\" = 'UTC' OR \"TimeZone\" ~ '^[A-Za-z]+(/[A-Za-z0-9_+-]+)+$' ");
+                        });
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.AccountDeletionAudit", b =>
@@ -535,6 +565,54 @@ namespace HabitRaid.Api.Persistence
                     b.HasKey("Email");
 
                     b.ToTable("RegistrationCodes");
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserItem", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("AccountId", "ItemId");
+
+                    b.ToTable("UserItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserItems_ItemId", " \"ItemId\" IN ('tide', 'leaf', 'first', 'streak') ");
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserProgress", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EquippedFrameId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Experience")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<int>("Level")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("AccountId", "EquippedFrameId");
+
+                    b.ToTable("UserProgresses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserProgresses_Frame", " \"EquippedFrameId\" IS NULL OR \"EquippedFrameId\" IN ('tide', 'leaf') ");
+
+                            t.HasCheckConstraint("CK_UserProgresses_Progress", " \"Level\" >= 1 AND \"Experience\" >= 0 ");
+                        });
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.AgentDraft", b =>
@@ -675,6 +753,29 @@ namespace HabitRaid.Api.Persistence
                         .HasForeignKey("HabitRaid.Api.Modules.Identity.Domain.PasswordReset", "AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserItem", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserProgress", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("HabitRaid.Api.Modules.Rewards.Domain.UserProgress", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Rewards.Domain.UserItem", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "EquippedFrameId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 #pragma warning restore 612, 618
         }

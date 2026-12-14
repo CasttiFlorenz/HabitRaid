@@ -86,6 +86,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<ILoginSessionRepository, LoginSessionRepository>();
     builder.Services.AddScoped<IAuthorizationHandler, ActiveLoginSessionHandler>();
     builder.Services.AddScoped<IdentityService>();
+    builder.Services.AddScoped<ProfileService>();
     builder.Services.AddAccountLifecycle();
     builder.Services.AddScoped<LoginService>();
     builder.Services.AddScoped<IHabitRepository, HabitRepository>();

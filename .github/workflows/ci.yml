@@ -44,6 +44,8 @@ jobs:
         run: python3 scripts/test-plans.py
       - name: Test check-in submission and timer lifecycle
         run: python3 scripts/test-checkins.py
+      - name: Test profile defaults, inventory ownership and privacy
+        run: python3 scripts/test-profile.py
       - name: Test authentication and refresh rate-limit isolation
         run: python3 scripts/test-account.py --rate-limits
       - name: Show container logs on failure

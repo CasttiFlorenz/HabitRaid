@@ -12,6 +12,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeViewModelTest {
+    @Test fun profileIsClearedBeforeAnotherAccountSignsIn() {
+        val model = HomeViewModel(FakeAuthRepository(), CoroutineScope(Dispatchers.Unconfined))
+        model.login("a@example.com", "password123")
+        model.refreshProfile()
+        assertEquals("frame_default", model.state.value.showcase?.frame?.resource)
+        assertEquals(emptyList<Any>(), model.state.value.showcase?.medals)
+        model.signOut()
+        assertEquals(null, model.state.value.showcase)
+        model.login("b@example.com", "password123")
+        assertEquals(null, model.state.value.showcase)
+    }
+
     @Test fun logoutClearsCurrentAccountAndReturnsToLoginState() {
         val repository = FakeAuthRepository()
         val model = HomeViewModel(repository, CoroutineScope(Dispatchers.Unconfined))

@@ -64,6 +64,15 @@ data class AuthSession(
 
 data class AccountDeletionStatus(val status: String, val deadlineUtc: String?, val canCancel: Boolean)
 
+data class DisplayItem(val name: String, val resource: String)
+data class ProfileShowcase(
+    val email: String,
+    val nickname: String? = null,
+    val level: Int = 1,
+    val frame: DisplayItem = DisplayItem("基础头像框", "frame_default"),
+    val medals: List<DisplayItem> = emptyList()
+)
+
 interface AuthRepository {
     suspend fun sendRegistrationCode(email: String)
     suspend fun register(email: String, password: String, code: String)
@@ -71,6 +80,8 @@ interface AuthRepository {
     suspend fun refresh(email: String, refreshToken: String, requestId: UUID): AuthSession =
         throw UnsupportedOperationException("Refresh is unavailable")
     suspend fun currentAccount(accessToken: String): String
+    suspend fun profileShowcase(accessToken: String): ProfileShowcase =
+        ProfileShowcase(currentAccount(accessToken))
     suspend fun logout(accessToken: String)
     suspend fun requestPasswordReset(email: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
     suspend fun resetPassword(token: String, newPassword: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
@@ -115,6 +126,19 @@ class ServerRepository : AuthRepository, HabitRepository {
 
     override suspend fun currentAccount(accessToken: String): String =
         JSONObject(read(api.currentAccount("Bearer $accessToken"))).getString("email")
+
+    override suspend fun profileShowcase(accessToken: String): ProfileShowcase {
+        val account = JSONObject(read(api.currentAccount("Bearer $accessToken")))
+        fun item(json: JSONObject) = DisplayItem(json.getString("name"), json.getString("resource"))
+        val medals = account.optJSONArray("medals")
+        return ProfileShowcase(
+            email = account.getString("email"),
+            nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
+            level = account.optInt("level", 1),
+            frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
+            medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
+        )
+    }
 
     override suspend fun logout(accessToken: String) {
         read(api.logout("Bearer $accessToken"))

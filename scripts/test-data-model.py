@@ -306,7 +306,11 @@ def test_legacy_account_upgrade():
     assert_schema()
     assert sql(f'SELECT "Id" FROM "Accounts" WHERE "Email" = \'{email}\';') == account_id
     token = api("login", 200, {"email": email, "password": password})["accessToken"]
-    assert api("me", 200, token=token)["id"] == account_id
+    assert api("me", 200, token=token) == {
+        "id": account_id, "email": email, "nickname": None, "avatar": None, "timeZone": "UTC",
+        "level": 1, "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
+        "medals": [],
+    }
     session_id = str(uuid4())
     sql(
         'INSERT INTO "LoginSessions" ("Id", "AccountId", "StartedAtUtc") '
@@ -375,7 +379,8 @@ def test_legacy_habit_upgrade(*, with_schedule_residue=False):
             """)
         sql(f'INSERT INTO "HabitSchedules" VALUES (\'{habit_id}\', 1);')
     stored_rows = (
-        f'SELECT row_to_json(a)::text FROM "Accounts" a WHERE "Id" = \'{account_id}\';',
+        f'SELECT (to_jsonb(a) - ARRAY[\'Nickname\', \'NormalizedNickname\', \'Avatar\', \'TimeZone\'])::text '
+        f'FROM "Accounts" a WHERE "Id" = \'{account_id}\';',
         f'SELECT row_to_json(h)::text FROM "Habits" h WHERE "Id" = \'{habit_id}\';',
         f'SELECT (to_jsonb(p) - ARRAY[\'WeeklyTargetDays\', \'RequestId\', \'TargetUnit\'])::text '
         f'FROM "CheckInPlans" p WHERE "Id" = \'{plan_id}\';',

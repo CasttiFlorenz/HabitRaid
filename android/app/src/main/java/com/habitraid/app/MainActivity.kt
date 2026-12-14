@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitraid.app.ui.HomeViewModel
+import com.habitraid.app.ui.ProfileDecorations
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.data.KeystoreSessionStore
@@ -184,6 +185,7 @@ class MainActivity : ComponentActivity() {
                                 Button(enabled = !state.busy, onClick = model::refreshProfile) {
                                     Text("查看本人资料")
                                 }
+                                state.showcase?.let { ProfileDecorations(it) }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
                                 Text("我的习惯", style = MaterialTheme.typography.titleLarge)

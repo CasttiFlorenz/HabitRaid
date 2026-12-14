@@ -22,6 +22,14 @@
 
 ## EF Core 迁移基线
 
+### 账号资料与物品
+
+迁移 `20261214014722_AddAccountProfilesAndItems` 在 Accounts 上增加可空 Nickname、Avatar 与默认 UTC 的 TimeZone。昵称按 PostgreSQL 字符长度限制为 2–20，写入前去除两端空格，生成列 NormalizedNickname 使用 `lower(trim("Nickname"))` 和全局唯一索引，多个未设置昵称的账号可以共存。Avatar 为最多 64 位的小写字母、数字和下划线组成的资源键，首位是字母。时区接受 UTC，或 pg_timezone_names 中大小写精确匹配的 IANA 区域名，排除 posix 和 right 目录。时区写入由触发器校验，不更新历史打卡日期。
+
+UserProgresses 以账号为主键，没有记录时等级按 1 读取。UserItems 的主键为账号与物品 ID。内置目录由 Rewards 的 ProfileItems 维护，物品键约束限定可持有种类。装备引用为空即使用免费基础框，非空时复合外键要求同一账号持有，检查约束排除勋章。账号彻底注销时清理所属成长和物品记录。回退会丢失新资料及物品，只可在隔离库使用。
+
+### 历史迁移
+
 #92 以主线已有的六份迁移建立模型快照。现有迁移编号及历史表记录继续有效，空库仍按这些迁移顺序建表。
 
 | 迁移编号 | 覆盖范围 |

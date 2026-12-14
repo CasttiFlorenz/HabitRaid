@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
+import com.habitraid.app.data.ProfileShowcase
 import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
@@ -30,7 +31,8 @@ data class AccountState(
     val registrationSucceeded: Boolean = false,
     val codeSentTo: String? = null,
     val codeSentAtMillis: Long = 0,
-    val deletionStatus: AccountDeletionStatus? = null
+    val deletionStatus: AccountDeletionStatus? = null,
+    val showcase: ProfileShowcase? = null
 )
 
 data class HabitFormState(
@@ -419,9 +421,9 @@ class HomeViewModel(
         mutableState.value = mutableState.value.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
-                val email = authenticated { refreshedToken -> repository.currentAccount(refreshedToken) }
+                val profile = authenticated { refreshedToken -> repository.profileShowcase(refreshedToken) }
                 if (sessionEpoch == epoch && sessionToken != null)
-                    mutableState.value = AccountState(email = email)
+                    mutableState.value = mutableState.value.copy(busy = false, email = profile.email, showcase = profile)
             } catch (error: ApiFailure) {
                 if (sessionEpoch == epoch && sessionToken != null) {
                     if (error.status == 401) {
