@@ -1,0 +1,65 @@
+using System.Text.Json;
+using HabitRaid.Api.Modules.Raids.Application;
+using HabitRaid.Api.Modules.Raids.Domain;
+using HabitRaid.Api.Modules.Raids.Infrastructure;
+using HabitRaid.Api.Modules.Squads.Domain;
+
+internal static class RaidPreparationRulesTests
+{
+    public static void Run()
+    {
+        var template = new RaidTemplate { Id = Guid.NewGuid(), Code = "habits-guardian", Name = "Habits守护者" };
+        var boss = new RaidBossRule { Id = Guid.NewGuid() };
+        var definition = new RaidDefinition
+        {
+            Template = template, Boss = boss,
+            Rules = new RaidRuleVersion
+            {
+                Version = 1, MinimumPlayers = 2, MinimumLevel = 2, DurationMinutes = 1440,
+                RaidBossRuleId = boss.Id, VictoryItemId = "leaf"
+            }
+        };
+        var available = RaidPreparationService.ToOption(definition, [2, 3]);
+        Check(available.Selectable && available.Difficulties.All(d => d.BossVersionId == boss.Id), "available option");
+        var insufficient = RaidPreparationService.ToOption(definition, [1]);
+        Check(!insufficient.Selectable &&
+            insufficient.DisabledReasons.SequenceEqual(["insufficient_players", "insufficient_level"]), "disabled reasons");
+
+        var input = new SaveRaidPreparation(template.Id, 1, null, null, [], "defeat-boss", 1440, "normal");
+        Check(RaidPreparationService.ValidConfiguration(available, input), "valid configuration");
+        Check(!RaidPreparationService.ValidConfiguration(available, input with { DurationMinutes = 1500 }), "duration step");
+        Check(!RaidPreparationService.ValidConfiguration(available, input with { DurationMinutes = 11520 }), "duration bound");
+        Check(!RaidPreparationService.ValidConfiguration(available, input with { Difficulty = "missing" }), "unknown difficulty");
+        Check(!RaidPreparationService.ValidConfiguration(available, input with { Objective = "missing" }), "unknown objective");
+
+        var preparation = new RaidPreparation { Id = Guid.NewGuid(), CurrentVersion = 1 };
+        Check(RaidPreparationService.MatchesCurrent(null, null, null), "initial create");
+        Check(RaidPreparationService.MatchesCurrent(preparation, preparation.Id, 1), "current edit");
+        Check(!RaidPreparationService.MatchesCurrent(preparation, Guid.NewGuid(), 1), "previous preparation v1");
+        Check(!RaidPreparationService.MatchesCurrent(preparation, preparation.Id, 2), "stale version");
+
+        var account = Guid.NewGuid();
+        var priorMembership = new RaidPreparationMember { AccountId = account, MembershipId = Guid.NewGuid(), Participating = true };
+        var currentMembership = new SquadMembership { AccountId = account, Id = Guid.NewGuid(), Role = "Member" };
+        var live = RaidPreparationService.LiveMembers([priorMembership], [currentMembership]);
+        Check(RaidPreparationService.CountReady(live) == 0, "rejoined membership does not inherit confirmation");
+        Check(RaidPreparationService.CountReady([priorMembership, new() { Participating = false }, new()]) == 1,
+            "opted-out and pending members do not count");
+
+        try
+        {
+            JsonSerializer.Deserialize<ChooseRaidParticipation>("""{"accountId":"spoofed","Participating":true}""");
+            throw new Exception("Participation request accepted an injected account");
+        }
+        catch (JsonException)
+        {
+            // The endpoint uses the same contract with the web JSON defaults.
+        }
+        Console.WriteLine("Raid preparation rules passed");
+    }
+
+    private static void Check(bool condition, string scenario)
+    {
+        if (!condition) throw new Exception($"Raid preparation rule failed: {scenario}");
+    }
+}

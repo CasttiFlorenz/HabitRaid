@@ -1,0 +1,40 @@
+daily / normal / 2p / 1 habits
+  2026-12-11 midnight: boss=6, hp=[16,16], ap=[0,0]
+  2026-12-12 victory: boss=0, hp=[16,16], ap=[0,0]
+daily / normal / 3p / 1 habits
+  2026-12-11 midnight: boss=9, hp=[16,16,16], ap=[0,0,0]
+  2026-12-12 victory: boss=0, hp=[16,16,16], ap=[0,0,1]
+daily / hard / 2p / 1 habits
+  2026-12-11 midnight: boss=16, hp=[16,16], ap=[0,0]
+  2026-12-12 midnight: boss=8, hp=[16,16], ap=[0,0]
+  2026-12-13 victory: boss=0, hp=[16,16], ap=[0,0]
+daily / hard / 3p / 1 habits
+  2026-12-11 midnight: boss=24, hp=[16,16,16], ap=[0,0,0]
+  2026-12-12 midnight: boss=12, hp=[16,16,16], ap=[0,0,0]
+  2026-12-13 victory: boss=0, hp=[16,16,16], ap=[0,0,0]
+partial / normal / 3p / 3 habits
+  2026-12-11 midnight: boss=14, hp=[10,12,12], ap=[0,0,0]
+  2026-12-12 midnight: boss=4, hp=[6,6,8], ap=[0,0,0]
+  2026-12-13 victory: boss=0, hp=[6,6,8], ap=[0,1,0]
+offline / normal / 2p / 5 habits
+  2026-12-11 midnight: boss=16, hp=[6,6], ap=[0,0]
+  2026-12-12 midnight: boss=16, hp=[0,0], ap=[0,0]
+offline / hard / 3p / 7 habits
+  2026-12-11 midnight: boss=36, hp=[2,2,2], ap=[0,0,0]
+  2026-12-12 midnight: boss=36, hp=[0,0,0], ap=[0,0,0]
+many habits / hard / 3p / 12 habits
+  2026-12-11 midnight: boss=24, hp=[10,10,10], ap=[8,8,8]
+  2026-12-12 midnight: boss=12, hp=[4,4,4], ap=[16,16,16]
+  2026-12-13 victory: boss=0, hp=[4,4,4], ap=[24,24,24]
+zero applicable habits / normal / 2p / 0 habits
+  2026-12-11 midnight: boss=16, hp=[16,16], ap=[0,0]
+  2026-12-12 midnight: boss=16, hp=[16,16], ap=[0,0]
+  2026-12-13 midnight: boss=16, hp=[16,16], ap=[0,0]
+  2026-12-14 midnight: boss=16, hp=[16,16], ap=[0,0]
+weekly waiver resets (save points) / hard / 2p / 7 habits
+  2026-12-11 midnight: boss=24, hp=[12,12], ap=[5,5]
+  2026-12-12 midnight: boss=24, hp=[8,8], ap=[5,5]
+  2026-12-13 midnight: boss=24, hp=[4,4], ap=[5,5]
+  2026-12-14 midnight: boss=24, hp=[0,0], ap=[5,5]
+Night damage (misses:damage) 0:0 3:6 5:10 7:14 12:20
+Seven applicable habits, two weekly waivers: 7 -> 5 misses, 14 -> 10 damage

@@ -1,4 +1,4 @@
-﻿using HabitRaid.Api.Modules.Raids.Domain;
+using HabitRaid.Api.Modules.Raids.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Persistence;
@@ -11,6 +11,7 @@ public sealed partial class HabitRaidDbContext
 
     private static void ConfigureRaids(ModelBuilder model)
     {
+        ConfigureRaidPreparation(model);
         var templateId = Guid.Parse("98da0fa9-22bf-47fe-8b73-735b3165dd31");
         var bossId = Guid.Parse("88a9cbb7-51ff-4c93-9411-ac3603d92d25");
         model.Entity<RaidTemplate>(e =>

@@ -1,5 +1,13 @@
 # 开发日志
 
+## 2026-12-14 Habits守护者数值、备战与开战存储
+
+- **关联** #182、#185、#186、#188、#189、#190，基线 6f8228c。依据 D08、FR-RAID-01 与启动时序。首版复用 #181 的一个 Boss，普通和困难共用模板。见[数值与逐夜对照](../testing/raid-balance-v1/report.md)。
+- **交付** [备战 API](../standards/RAID_PREPARATION.md) 从当前队伍读取选项，按备战 ID 与版本保存名单。以当前登录者的成员关系确认，改版不继承旧确认，离队重入需重新选人。新增 AddRaidPreparationAndRuns 迁移与[场次恢复查询](../testing/raid-storage/README.md)。应用迁移时保留已有数据；回退会移除本次新增的备战和场次数据。
+- **边界** #186 实现内部快照存储。开战属性与角色写入、预览、队长启动依次由 #187、#191、#192 接入。当前未开放绕过这些校验的启动路由。
+- **验收** .NET 10、PostgreSQL 17。空库与旧库升级、EF 快照、并发启动与跨日实际发点通过。运行 `dotnet run --project server/HabitRaid.Raids.Tests -- --balance` 复跑演算。运行 `python scripts/test-raid-storage.py` 复跑存储和身份测试。CI 分别接入 raid-catalog 与 raid-preparation。
+- **复测** 首轮 HTTP 测试重启后继续使用旧端口导致超时，改为重新读取 Compose 动态端口。最终 7 组通过，覆盖选项与权限、打卡入账、队长保存与双方读回、本人确认取消与重启、并发更新与改版失效、离队重入、停用模板。习惯、打卡、身份和 Agent 回归通过。本地 NuGet 漏洞数据源不可达，构建有 NU1900 警告。
+
 ## 2026-12-14 活跃习惯上限与提醒设置（后端）
 
 - **关联** Issue #118，基于 `ec43a24`，仅交付后端部分。
