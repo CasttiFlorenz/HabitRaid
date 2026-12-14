@@ -27,8 +27,16 @@ jobs:
           path: artifacts/signout-safety/results.json
           if-no-files-found: error
 
+  raid-preparation:
+    name: Raid preparation HTTP (188–190)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-raid-preparation.py
+
   raid-catalog:
-    name: Raid catalog migrations (181)
+    name: Raid catalog, balance and snapshots (181, 182, 185, 186)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -44,7 +52,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet run --project server/HabitRaid.Raids.Tests -- ${{ job.services.postgres.ports[5432] }}
+      - run: dotnet run --project server/HabitRaid.Raids.Tests -- --balance
+      - run: dotnet run --project server/HabitRaid.Raids.Tests --no-build -- ${{ job.services.postgres.ports[5432] }}
 
   api:
     name: API integration
