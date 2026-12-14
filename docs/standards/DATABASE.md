@@ -96,3 +96,11 @@ dotnet ef migrations script --idempotent --project server/HabitRaid.Api --contex
 管理操作按 Accounts FOR KEY SHARE → Habits FOR UPDATE 加锁，与打卡锁顺序一致。删除首先检查所有状态的 DailyCheckIns；有历史拒绝删除。无历史时事务内清理计时、Agent 任务/草稿、方案和遗留日程，再删除习惯；出现异常一并回滚。保留显式清理，未引入级联删除。
 
 本迁移 Up 可用于旧库；Down 删除两列及约束，会丢失已保存的可见性选择和历史可见性快照，回退前需按环境要求备份。迁移设计器和模型快照随变更提交；CI 继续检查 EF 模型漂移及空库、旧库升级。
+
+## 邀请签发与密钥（#111）
+
+迁移 `20261214073408_AddSquadInvitationIssuance` 为 SquadInvitations 添加 CreatedAtUtc、CreatedByAccountId、RequestId 和 ProtectedCode，均允许 null 兼容旧行。新增 (SquadId, RequestId) 唯一索引，取代单列 SquadId 索引；创建人账号删除时引用置空，不删除邀请历史。CodeHash 保留唯一约束。
+
+旧行缺少签发元数据和加密副本，不恢复明文，API 返回不可恢复状态。新码具有 256 位随机性，存 SHA-256 和绑定 ID 的 Data Protection 密文，实体不直接作为响应序列化。Down 删除签发元数据与密文，保留旧摘要和失效字段；回退后无法通过本功能恢复已签发的明文。
+
+Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPath=/app/keys 读取，目录归非 root 应用用户。备份数据库时同时保存密钥卷；丢失密钥会使队长无法恢复已加密的邀请码。密钥文件不提交到仓库，清理测试时随独立测试卷删除。多实例应共享同一密钥环及应用标识范围。

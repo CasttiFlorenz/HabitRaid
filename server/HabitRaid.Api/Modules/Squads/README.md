@@ -2,7 +2,7 @@
 
 ## 小队接口
 
-所有路由位于 `/api/v1/squads`，要求有效 Bearer 会话。身份由会话决定。以下是 #108、#109、#110 和 #119 提供的接口。邀请签发、确认入队、转让和退出由 #111、#112、#113 接入。
+所有路由位于 `/api/v1/squads`，要求有效 Bearer 会话。身份由会话决定。以下是 #108、#109、#110 和 #119 提供的接口。邀请签发与预览由 #111 提供；确认入队、转让和退出由 #112、#113 接入。
 
 | 方法和相对路径 | 响应或操作 |
 | --- | --- |
@@ -50,3 +50,13 @@
 4. #117 永久注销账号时，结束其活跃关系并清空历史账号外键。队长注销的原型规则待评审，按加入时间再按关系 ID 确定最早的留队成员接任，无人留队则解散。整个过程与账号删除一起回滚或提交。普通主动退出和转让由 #113 处理。
 
 在一次性 Compose API 环境运行 `python scripts/test-squads.py`，沿用 CI 的 COMPOSE_PROJECT_NAME 和 RESEND_API_KEY。四个账号均经注册登录获得身份。建队、加人、退出和邀请数据用 SQL 构造，查询、修改和解散走真实 HTTP。并发测试让插入事务持锁，再通过 API 缩容或解散。账号永久注销与失败回滚用 `python scripts/test-account-recovery.py` 独立复测。
+
+## 邀请签发、管理与预览（#111）
+
+队长可 POST `/{squadId}/invitations`（非空 requestId）、GET 同路径 `/current`，或 POST `/{invitationId}/revoke`。首次 201、重试 200；新请求轮换旧码，撤销幂等。原始邀请码仅返回给当前队长；密钥保护的副本供重开后读回，校验使用摘要。只读 metadata 未包含可逆代码的老邀请不允许继续预览，应重新生成。
+
+持码用户 POST `/api/v1/squad-invitations/preview`，只返回规定配置与人数，拒绝过期、撤销、满员、已加入和解散状态。每账号每分钟 60 次请求，成功响应不可缓存。默认有效期 24 小时，多用户可在有效期内使用，预览不消耗或预留名额。
+
+#112 的加入实现应复用 InvitationRules、TimeProvider 和摘要规则：持有 Squads FOR UPDATE 后重读邀请与容量，不将 preview 成功当作加入授权。当前成员的幂等返回应按 #112 约定单独处理。生成、撤销和预览共用队伍锁，重新签发失败会回滚旧码撤销。
+
+复测 `dotnet run --project server/HabitRaid.Identity.Tests` 和 `python scripts/test-squad-invitations.py`。字段和状态见[API 契约](../../../../docs/standards/API.md#f07-小队邀请码111)，原始邀请码不进入测试报告或容器日志。

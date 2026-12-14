@@ -1,0 +1,35 @@
+[
+  {
+    "case": "issuance",
+    "status": "active",
+    "codeLength": 46,
+    "lifetimeSeconds": 86400.0,
+    "hashMatches": true,
+    "protectedCopyPresent": true
+  },
+  {
+    "case": "preview",
+    "response": {
+      "invitationId": "daf2241b-2fa5-49f7-a4e9-99049f38887b",
+      "squadId": "897dc38f-f243-431c-9c90-25f1139a2c4b",
+      "name": "Private readers",
+      "description": "Evening club",
+      "visibility": "private",
+      "memberLimit": 5,
+      "memberCount": 2,
+      "expiresAtUtc": "2026-12-15T07:42:55.627506Z"
+    },
+    "memberFieldsAbsent": true,
+    "codeAbsent": true
+  },
+  {
+    "case": "failed-rotation",
+    "invitationRows": 1,
+    "originalStillActive": true
+  },
+  {
+    "case": "concurrency",
+    "retryRows": 1,
+    "unrevokedAfterRotation": 1
+  }
+]

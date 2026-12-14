@@ -233,6 +233,43 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 测试命令、迁移升级和并发前后证据见[习惯管理验收](../testing/习惯管理验收/report.md)。
 
+## F07 小队邀请码（#111）
+
+全部接口需要有效 Bearer 及活跃会话。邀请码属于可分享的凭据，预览使用 POST 请求体，不放在 URL 中。邀请接口成功响应设置 `Cache-Control: no-store`，服务端不记录请求/响应中的邀请码明文。四个操作共用每实例、每账号每分钟 60 次额度，超额返回 429。
+
+| 方法与路径 | 请求 | 成功响应 |
+| --- | --- | --- |
+| `POST /api/v1/squads/{squadId}/invitations` | `{"requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}` | 队长首次签发 201；同一队伍、同一 UUID 重试 200，返回原邀请及当前状态。 |
+| `GET /api/v1/squads/{squadId}/invitations/current` | 无 | 队长读取最近签发的邀请码及状态，200；没有邀请为 404 invitation_not_found。 |
+| `POST /api/v1/squads/{squadId}/invitations/{invitationId}/revoke` | 无请求体 | 队长撤销，200；重复撤销返回相同结果，code 始终为 null。 |
+| `POST /api/v1/squad-invitations/preview` | `{"code":"<邀请码明文>"}` | 持码用户读取允许的入队预览，200；此操作不加入、不占名额。 |
+
+签发/当前邀请响应：
+
+```json
+{"id":"94fc09b8-afe7-4b06-848f-df9cec539b22","squadId":"94fc09b8-afe7-4b06-848f-df9cec539b23","code":"<仅响应给队长，示例已脱敏>","createdAtUtc":"2026-12-14T07:00:00Z","expiresAtUtc":"2026-12-15T07:00:00Z","revokedAtUtc":null,"status":"active"}
+```
+
+本轮邀请码采用 `hr_` 加 32 随机字节的 Base64URL 编码，总长 46 字符，区分大小写，可去除复制时的首尾空白；有效期固定 24 小时，服务端 UTC 时间达到 expiresAtUtc 即过期。新请求签发时同事务撤销该小队所有未撤销旧码。不同请求编号生成新码；对旧请求的重试只读原邀请，不能延长有效期或重新激活旧码。
+
+状态为 active、expired、revoked、unavailable。旧版只有摘要的邀请返回 code=null、createdAtUtc=null；未过期且未撤销时 status=unavailable，过期和撤销仍显示相应状态。队长应生成新邀请；重新签发同时撤销旧码。已过期或已撤销邀请可由队长读取状态，不能用于预览。密钥缺失或密文损坏时队长读取为 409 invitation_code_unavailable，仍可通过撤销接口使该邀请失效。
+
+预览响应只包含 invitationId、squadId、name、description、visibility、memberLimit、memberCount、expiresAtUtc。有效邀请码作为访问预览的凭据，允许看到 private 小队的上述字段；不因此获得小队成员列表或常规私密详情的读取权。预览不包含成员邮箱、昵称、头像、成员关系、邀请码、摘要或加密副本。
+
+| 失败情况 | 响应 |
+| --- | --- |
+| 无凭据、凭据无效或退出 | 401 |
+| 普通成员签发/读取当前码/撤销 | 403 leader_required |
+| 非成员管理、队伍不可见 | 404 squad_not_found |
+| 没有该邀请或邀请码伪造/格式不符 | 404 invitation_not_found |
+| requestId 全零或缺失 | 400 invalid_request_id；UUID/JSON 格式错误为 400 |
+| 邀请过期、撤销或不能使用 | 410 invitation_expired / invitation_revoked / invitation_unavailable |
+| 已是队员或队伍满员 | 409 already_squad_member / squad_full |
+
+所有写入先取得账号共享锁，再锁队伍行，与账号清理、解散及成员变动的锁顺序兼容。预览先用摘要定位队伍，拿到队伍锁后重新读取邀请、状态、成员资格和容量；不能用锁前结果直接放行。当前预览结果不保证之后有空位，#112 确认加入仍须在同一队伍锁内重验凭据和人数，并按其幂等约定处理已加入情况。
+
+解散会撤销邀请。未来队长转让后，管理权限以当前活跃 Leader 角色为准。数据库存 SHA-256 摘要及 Data Protection 加密副本，后者绑定邀请 ID；Compose 使用 data-protection-keys 卷持久化密钥，容器重建后可继续读回。详细配置和验收见[小队邀请验收](../testing/小队邀请验收/report.md)。
+
 ## 失败与兼容性
 
 | 状态 | 适用情况 | 调用方动作 |

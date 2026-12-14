@@ -57,6 +57,26 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  squad-invitations:
+    name: Squad invitation integration (111)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test invitation expiry, permissions, persistence and preview
+        run: python3 scripts/test-squad-invitations.py
+      - name: Upload redacted invitation test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: squad-invitation-results
+          path: |
+            artifacts/squad-invitations/results.json
+            artifacts/squad-invitations/database-comparison.json
+            artifacts/squad-invitations/compose.log
+            artifacts/squad-invitations/build.log
+          if-no-files-found: error
+
   habit-management:
     name: Habit lifecycle and privacy integration (115)
     runs-on: ubuntu-latest

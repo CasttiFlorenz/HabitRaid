@@ -1,0 +1,28 @@
+{
+  "issue": 111,
+  "project": "habitraid-invite-test-26563f43",
+  "status": "passed",
+  "cases": [
+    "all-invitation-routes-require-active-session",
+    "empty-and-existing-database-upgrade-keeps-legacy-hash-without-recoverable-code",
+    "leader-only-management-and-request-validation",
+    "cryptographic-code-hash-encrypted-copy-metadata-and-idempotency",
+    "preview-capability-minimal-fields-forgery-and-membership-checks",
+    "persistent-keys-recover-code-and-session-after-container-recreation",
+    "rotation-revoke-replay-and-current-state",
+    "expired-code-rejected-by-real-api",
+    "current-capacity-rechecked-at-preview",
+    "failed-rotation-retains-original-invitation",
+    "concurrent-idempotency-and-rotation",
+    "preview-rechecks-revocation-after-competing-transaction",
+    "disbanding-invalidates-invitations",
+    "invitation-rate-limit-isolated-per-account",
+    "logout-invalidates-invitation-access",
+    "existing-squad-api-and-constraint-regressions"
+  ],
+  "apiImage": "habitraid-invitations-verified:local",
+  "startedAtUtc": "2026-12-14T07:42:36.808433+00:00",
+  "plaintextInLogs": false,
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-14T07:43:26.387288+00:00"
+}

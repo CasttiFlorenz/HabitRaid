@@ -163,3 +163,9 @@ try {
 ```
 
 可运行 .tooling/android-sdk/emulator/emulator.exe -accel-check 检查 Windows 虚拟化支持。
+
+## 小队邀请联调（#111）
+
+Compose 自动持久化 Data Protection 密钥到 data-protection-keys 卷，用于邀请码加密副本及既有 Bearer 保护。Dockerfile 已为 /app/keys 设置应用用户权限。保持数据库与密钥卷一同备份；`docker compose down -v` 会删除两类卷，仅用于可丢弃环境。非 Compose 启动时可设置 DataProtection__KeyPath 为应用可读写的持久目录。
+
+运行 `python scripts/test-squad-invitations.py` 创建独立测试栈，覆盖签发、预览、撤销、密钥跨容器重建和旧库升级。已有本地编译镜像时可传 `--api-image <tag>`；CI 直接使用仓库 Dockerfile。报告使用脱敏证据，不粘贴邀请码、CodeHash、密文或密钥到公开讨论或日志。
