@@ -1,0 +1,44 @@
+package com.habitraid.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.habitraid.app.R
+import com.habitraid.app.data.ProfileShowcase
+
+@Composable
+fun ProfileDecorations(profile: ProfileShowcase) {
+    val frame = when (profile.frame.resource) {
+        "frame_leaf" -> R.drawable.frame_leaf
+        "frame_tide" -> R.drawable.frame_tide
+        else -> R.drawable.frame_default
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Image(painterResource(frame), null, Modifier.size(56.dp))
+            Text(profile.level.toString(), style = MaterialTheme.typography.titleMedium)
+        }
+        Column {
+            Text(profile.nickname ?: "未设置昵称", style = MaterialTheme.typography.titleMedium)
+            Text("等级 ${profile.level} · ${profile.frame.name}")
+        }
+    }
+    if (profile.medals.isEmpty()) Text("暂无勋章")
+    profile.medals.forEach { item ->
+        val icon = when (item.resource) {
+            "medal_first" -> R.drawable.medal_first
+            "medal_streak" -> R.drawable.medal_streak
+            else -> null
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            icon?.let { Image(painterResource(it), null, Modifier.size(32.dp)) }
+            Text(item.name)
+        }
+    }
+}

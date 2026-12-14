@@ -2,6 +2,8 @@
 
 ## 关系模型与命名
 
+迁移 `20261214015402_AddSquadsAndMemberships` 新增 Squads、SquadMemberships、SquadInvitations。部分唯一索引与延迟约束共同保证活动成员唯一、容量合规和活动队伍恰有一位队长。触发器由增量迁移创建，建库须应用迁移。回退删除三表和触发器函数，仅用于临时库。见[事务顺序与历史保留说明](../../server/HabitRaid.Api/Modules/Squads/README.md#数据和并发交接)。
+
 业务表默认按第三范式设计：一列一个值，一行代表一个实体或关系，非键业务属性依赖该表的键。习惯引用所属账号，邮箱只在 Accounts 维护；可独立演进的打卡方案用关联记录及版本表达。小队成员等多对多关系使用关联表，并限制同一对成员关系重复写入。副本启动快照需要保留当时的规则，允许存历史副本，在迁移说明中注明生成时机与后续是否允许更新。
 
 沿用现有 PostgreSQL 物理命名。表用复数 PascalCase（Accounts、Habits），列用 PascalCase（Id、AccountId）。原生 SQL 查询这些标识符时使用双引号，如 `SELECT "Id" FROM "Accounts"`。EF 实体名单数，DbSet 名复数。主键沿用 uuid；外键用“引用对象名 + Id”，与主键同类型。新事件时间列使用 timestamptz，并按 UTC 读写。仅在业务明确允许缺失时设置可空。
@@ -21,6 +23,14 @@
 - 在空开发库从头应用全部迁移，再在含测试账号的旧版开发库执行升级。记录迁移编号、原账号仍可读取及新关联写入的结果。说明 Down 的适用条件和可能的数据损失。迁移脚本进 Git，开发库卷、连接密码与个人测试数据留在本机。
 
 ## EF Core 迁移基线
+
+### 账号资料与物品
+
+迁移 `20261214014722_AddAccountProfilesAndItems` 在 Accounts 上增加可空 Nickname、Avatar 与默认 UTC 的 TimeZone。昵称按 PostgreSQL 字符长度限制为 2–20，写入前去除两端空格，生成列 NormalizedNickname 使用 `lower(trim("Nickname"))` 和全局唯一索引，多个未设置昵称的账号可以共存。Avatar 为最多 64 位的小写字母、数字和下划线组成的资源键，首位是字母。时区接受 UTC，或 pg_timezone_names 中大小写精确匹配的 IANA 区域名，排除 posix 和 right 目录。时区写入由触发器校验，不更新历史打卡日期。
+
+UserProgresses 以账号为主键，没有记录时等级按 1 读取。UserItems 的主键为账号与物品 ID。内置目录由 Rewards 的 ProfileItems 维护，物品键约束限定可持有种类。装备引用为空即使用免费基础框，非空时复合外键要求同一账号持有，检查约束排除勋章。账号彻底注销时清理所属成长和物品记录。回退会丢失新资料及物品，只可在隔离库使用。
+
+### 历史迁移
 
 #92 以主线已有的六份迁移建立模型快照。现有迁移编号及历史表记录继续有效，空库仍按这些迁移顺序建表。
 

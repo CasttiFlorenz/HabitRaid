@@ -12,9 +12,26 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
 import java.util.UUID
 
 interface HabitRaidApi {
+    @GET("api/v1/squads")
+    suspend fun squads(@Header("Authorization") token: String, @Query("page") page: Int): Response<ResponseBody>
+
+    @GET("api/v1/squads/{id}")
+    suspend fun squad(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PUT("api/v1/squads/{id}")
+    suspend fun updateSquad(@Header("Authorization") token: String, @Path("id") id: String,
+                            @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/squads/{id}/disband")
+    suspend fun disbandSquad(@Header("Authorization") token: String, @Path("id") id: String,
+                             @Body request: RequestBody): Response<ResponseBody>
+
     @POST("api/v1/auth/registration-codes")
     suspend fun sendRegistrationCode(@Body request: RequestBody): Response<ResponseBody>
 
@@ -64,6 +81,15 @@ data class AuthSession(
 
 data class AccountDeletionStatus(val status: String, val deadlineUtc: String?, val canCancel: Boolean)
 
+data class DisplayItem(val name: String, val resource: String)
+data class ProfileShowcase(
+    val email: String,
+    val nickname: String? = null,
+    val level: Int = 1,
+    val frame: DisplayItem = DisplayItem("基础头像框", "frame_default"),
+    val medals: List<DisplayItem> = emptyList()
+)
+
 interface AuthRepository {
     suspend fun sendRegistrationCode(email: String)
     suspend fun register(email: String, password: String, code: String)
@@ -71,6 +97,8 @@ interface AuthRepository {
     suspend fun refresh(email: String, refreshToken: String, requestId: UUID): AuthSession =
         throw UnsupportedOperationException("Refresh is unavailable")
     suspend fun currentAccount(accessToken: String): String
+    suspend fun profileShowcase(accessToken: String): ProfileShowcase =
+        ProfileShowcase(currentAccount(accessToken))
     suspend fun logout(accessToken: String)
     suspend fun requestPasswordReset(email: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
     suspend fun resetPassword(token: String, newPassword: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
@@ -89,7 +117,7 @@ interface HabitRepository {
 
 data class HabitSummary(val id: String, val name: String)
 
-class ServerRepository : AuthRepository, HabitRepository {
+class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
@@ -115,6 +143,19 @@ class ServerRepository : AuthRepository, HabitRepository {
 
     override suspend fun currentAccount(accessToken: String): String =
         JSONObject(read(api.currentAccount("Bearer $accessToken"))).getString("email")
+
+    override suspend fun profileShowcase(accessToken: String): ProfileShowcase {
+        val account = JSONObject(read(api.currentAccount("Bearer $accessToken")))
+        fun item(json: JSONObject) = DisplayItem(json.getString("name"), json.getString("resource"))
+        val medals = account.optJSONArray("medals")
+        return ProfileShowcase(
+            email = account.getString("email"),
+            nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
+            level = account.optInt("level", 1),
+            frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
+            medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
+        )
+    }
 
     override suspend fun logout(accessToken: String) {
         read(api.logout("Bearer $accessToken"))
@@ -148,6 +189,28 @@ class ServerRepository : AuthRepository, HabitRepository {
             val habit = response.getJSONObject(index)
             HabitSummary(habit.getString("id"), habit.getString("name"))
         }
+    }
+
+    override suspend fun squads(token: String, page: Int): SquadPage {
+        val result = JSONObject(read(api.squads("Bearer $token", page)))
+        val items = result.getJSONArray("items")
+        return SquadPage(List(items.length()) { items.getJSONObject(it).squadInfo() },
+            result.getInt("page"), result.getBoolean("hasMore"))
+    }
+
+    override suspend fun squad(token: String, id: String): SquadInfo =
+        JSONObject(read(api.squad("Bearer $token", id))).squadInfo()
+
+    override suspend fun updateSquad(token: String, changes: SquadInfo) {
+        val update = JSONObject().put("name", changes.name.trim()).put("description", changes.description.trim())
+            .put("memberLimit", changes.memberLimit).put("visibility", changes.visibility)
+            .put("expectedVersion", changes.version)
+        read(api.updateSquad("Bearer $token", changes.id, body(update)))
+    }
+
+    override suspend fun disbandSquad(token: String, id: String, expectedVersion: Int) {
+        val decision = JSONObject().put("confirmed", true).put("expectedVersion", expectedVersion)
+        read(api.disbandSquad("Bearer $token", id, body(decision)))
     }
 
     private fun credentials(email: String, password: String): RequestBody =

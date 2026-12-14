@@ -1,0 +1,137 @@
+"""Real HTTP and PostgreSQL checks. SQL fixtures stand in for #109, #111, #112 and #113."""
+import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+from profile_squad_checks import compose_sql, register, rejected, request, test_url
+
+
+def team_row(team, visibility="private", limit=4):
+    return f"""INSERT INTO "Squads" ("Id","Name","Description","Visibility","MemberLimit",
+        "Version","Status","CreatedAtUtc") VALUES
+        ('{team}','Readers','Evening club','{visibility}',{limit},1,'Active',now());"""
+
+
+def join(team, actor, role="Member"):
+    return f"""INSERT INTO "SquadMemberships" ("Id","SquadId","AccountId","Role","JoinedAtUtc")
+        VALUES ('{uuid4()}','{team}','{actor}','{role}',now());"""
+
+
+def violation(sql, statement):
+    rejected(sql, statement.rstrip(";") + "; SET CONSTRAINTS ALL IMMEDIATE", "23514")
+
+
+def concurrent_join(sql, team, actor, change):
+    # Keep the insert uncommitted until the HTTP request can contend for the same squad row.
+    marker = "join_" + uuid4().hex
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(sql, f"""BEGIN; SET LOCAL application_name = '{marker}';
+            {join(team, actor)} SELECT pg_sleep(3); COMMIT;""")
+        for _ in range(40):
+            if sql(f"""SELECT count(*) FROM pg_stat_activity WHERE application_name='{marker}'
+                      AND wait_event='PgSleep';""") == "1":
+                break
+            if pending.done():
+                pending.result()
+                raise AssertionError("Join finished before the competing request")
+            time.sleep(.05)
+        else:
+            raise AssertionError("Did not observe the in-flight join")
+        result = change()
+        pending.result()
+        return result
+
+
+def verify(base, sql):
+    (a, leader), (b, member), (c, guest), (d, outsider) = [register(base, sql) for _ in range(4)]
+    alice, bob, carol, dan = [a["id"], b["id"], c["id"], d["id"]]
+    team, other = str(uuid4()), str(uuid4())
+    path = f"squads/{team}"
+    name = "Reader" + uuid4().hex[:8]
+    request(base, "squads", 401)
+    assert request(base, "squads", 200, leader)[1]["items"] == []
+    request(base, "squads?pageSize=0", 400, leader)
+    request(base, path, 404, leader)
+    violation(sql, team_row(str(uuid4())))
+    sql(f"""BEGIN; {team_row(team)} {join(team, alice, 'Leader')} {join(team, bob)}
+        {team_row(other, "public")} {join(other, dan, 'Leader')}
+        UPDATE "Accounts" SET "Nickname"='{name}', "Avatar"='avatar_river' WHERE "Id"='{alice}';
+        INSERT INTO "SquadInvitations" ("Id","SquadId","CodeHash","ExpiresAtUtc")
+            VALUES ('{uuid4()}','{team}','{uuid4().hex + uuid4().hex}',now()+interval '1 day');
+        COMMIT;""")
+    rejected(sql, join(team, bob), "23505")
+    rejected(sql, join(team, carol, "Leader"), "23505")
+    rejected(sql, join(team, uuid4()), "23503")
+    violation(sql, f"""UPDATE "SquadMemberships" SET "Role"='Member' WHERE "SquadId"='{team}';""")
+    violation(sql, f"""UPDATE "Squads" SET "MemberLimit"=51 WHERE "Id"='{team}';""")
+    expected = {"id": team, "name": "Readers", "description": "Evening club", "visibility": "private",
+                "memberLimit": 4, "memberCount": 2, "status": "Active", "version": 1, "myRole": "Leader",
+                "permissions": {"canViewMembers": True, "canEdit": True, "canDisband": True}}
+    assert request(base, path, 200, leader)[1] == expected
+    assert request(base, "squads", 200, leader)[1]["items"] == [expected]
+    assert request(base, path, 200, member)[1]["myRole"] == "Member"
+    request(base, path, 404, outsider)
+    request(base, path + "/members", 404, guest)
+    public = request(base, f"squads/{other}", 200, leader)[1]
+    assert public["myRole"] is None and not any(public["permissions"].values())
+    request(base, f"squads/{other}/members", 404, leader)
+    first = request(base, path + "/members?pageSize=1", 200, member)[1]
+    second = request(base, path + "/members?pageSize=1&page=2", 200, member)[1]
+    assert first["hasMore"] and not second["hasMore"] and second["items"][0]["isMe"]
+    person = first["items"][0]
+    assert set(person) == {"membershipId", "role", "nickname", "avatar", "isMe"}
+    assert person["role"] == "Leader" and person["nickname"] == name and person["avatar"] == "avatar_river"
+    print("Squad migration constraints, pagination and public/private projections passed.")
+
+    edit = {"name": "  Night Owls  ", "description": "Daily", "visibility": "public",
+            "memberLimit": 3, "expectedVersion": 1}
+    def put(data, status, token=leader):
+        return request(base, path, status, token, data, "PUT")[1]
+
+    put(edit, 403, member)
+    put(edit, 404, outsider)
+    for bad in ({"name": " "}, {"memberLimit": 1}, {"visibility": "all"}, {"description": "x" * 301}):
+        put({**edit, **bad}, 400)
+    saved = put(edit, 200)
+    assert saved == {**expected, "name": "Night Owls", "description": "Daily", "visibility": "public",
+                     "memberLimit": 3, "version": 2}
+    assert request(base, path, 200, leader)[1] == saved
+    assert put(edit, 409)["errorCode"] == "squad_version_conflict"
+    small = {**edit, "expectedVersion": 2, "memberLimit": 2}
+    conflict = concurrent_join(sql, team, carol, lambda: put(small, 409))
+    assert conflict["errorCode"] == "below_member_count"
+    violation(sql, join(team, dan))
+    assert request(base, path, 200, guest)[1]["memberCount"] == 3
+    sql(f"""UPDATE "SquadMemberships" SET "EndedAtUtc"=now(),"EndReason"='Left'
+            WHERE "SquadId"='{team}' AND "AccountId"='{carol}';""")
+    request(base, path + "/members", 404, guest)
+    assert request(base, path, 200, guest)[1]["memberCount"] == 2
+    print("Leader settings, optimistic conflict, concurrent capacity and membership exit passed.")
+
+    def disband(token, status, confirm=True):
+        return request(base, path + "/disband", status, token,
+                       {"confirmed": confirm, "expectedVersion": 2})[1]
+
+    disband(leader, 400, False)
+    disband(member, 403)
+    disband(outsider, 404)
+    history = concurrent_join(sql, team, dan, lambda: disband(leader, 200))
+    assert history["memberCount"] == 3 and history["status"] == "Disbanded"
+    assert history["version"] == 3 and not history["permissions"]["canEdit"]
+    assert request(base, "squads", 200, member)[1]["items"] == []
+    assert request(base, path, 200, outsider)[1]["status"] == "Disbanded"
+    request(base, path, 404, guest)
+    assert sql(f"""SELECT count(*) FROM "SquadInvitations" WHERE "SquadId"='{team}'
+               AND "RevokedAtUtc" IS NOT NULL;""") == "1"
+    assert sql(f"""SELECT count(*) FROM "SquadMemberships" WHERE "SquadId"='{team}'
+               AND "EndedAtUtc" IS NOT NULL;""") == "4"
+    roster = request(base, path + "/members", 200, member)[1]["items"]
+    assert len(roster) == 3 and all(m["nickname"] is None and m["avatar"] is None for m in roster)
+    violation(sql, join(team, carol))
+    violation(sql, f"""UPDATE "SquadInvitations" SET "RevokedAtUtc"=NULL WHERE "SquadId"='{team}';""")
+    assert request(base, f"squads/{other}", 200, outsider)[1]["status"] == "Active"
+    print("Confirmed disband, overlapping join, invitation revocation and historical access passed.")
+
+
+if __name__ == "__main__":
+    verify(test_url, compose_sql)

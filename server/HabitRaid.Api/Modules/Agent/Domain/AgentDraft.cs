@@ -8,7 +8,8 @@ public sealed class AgentDraft
     public Guid HabitId { get; init; }
     public Guid RequestId { get; init; }
     public int Version { get; init; } = 1;
-    public string Status { get; init; } = "PendingConfirmation";
+    public string Status { get; set; } = "PendingConfirmation";
+    public static readonly TimeSpan Lifetime = TimeSpan.FromHours(24);
     public int HabitVersion { get; init; }
     public int RuleVersion { get; init; } = 1;
     public required string RecommendationJson { get; init; }

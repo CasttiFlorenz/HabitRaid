@@ -2,6 +2,8 @@
 
 ## 路由与数据
 
+小队列表、详情、成员、修改、解散及权限矩阵见 [Squads 接口](../../server/HabitRaid.Api/Modules/Squads/README.md)。小队资料与本人资料使用独立返回模型。
+
 业务 API 使用 `/api/v1`。资源路径用小写英文复数，多词路径段用短横线。GET 读取，POST 创建资源或发起操作，PATCH 局部修改，DELETE 删除。登录返回的 `accessToken` 按不透明凭据处理，受保护请求使用 `Authorization: Bearer <token>`。
 
 JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 UTC ISO 8601 字符串。明确字段是否必填、是否允许 null。请求和响应用独立 DTO，只暴露该用例所需的字段。后端从认证上下文读取本人账号，在数据库查询中限制归属。密码哈希和令牌不得出现在业务响应、日志或测试截图中；登录成功响应只向调用方交付所需凭据。
@@ -21,13 +23,41 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 | --- | --- | --- | --- |
 | `POST /api/v1/auth/login` | `{"email":"reader@example.com","password":"DemoPass123"}` | `200`，返回下述令牌响应。 | 凭据错误为 `401`；达到请求速率限制为 `429`。 |
 | `POST /api/v1/auth/refresh` | `{"refreshToken":"<已脱敏>","requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}`，两个字段均必填。 | `200`，返回新访问令牌及轮换后的刷新令牌。 | 缺少请求编号或使用全零 UUID 为 `400 invalid_request_id`；JSON 或 UUID 格式无效为 `400`；刷新凭据无效、旧凭据重放或会话结束为 `401 invalid_refresh_token`；限流为 `429`。 |
-| `GET /api/v1/auth/me` | `Authorization: Bearer <accessToken>`，无请求体 | `200`，返回账号编号和邮箱，例如 `{"id":"a8f2a567-acab-45ca-b886-eac4de999101","email":"reader@example.com"}`。 | 缺少凭据、令牌无效或过期、会话已结束均为 `401`。 |
+| `GET /api/v1/auth/me` | `Authorization: Bearer <accessToken>`，无请求体 | `200`，返回本人资料和展示物品，保留原有 `id` 与 `email`。 | 缺少凭据、令牌无效或过期、会话已结束均为 `401`。 |
 
 登录和续期响应都包含 `tokenType`（`Bearer`）、`accessToken`、`refreshToken`、`expiresIn`（访问令牌剩余秒数）、`accessExpiresAt` 和 `sessionExpiresAt`（UTC 时间）。访问令牌用于受保护接口，最长有效两小时。设备会话从首次登录起有固定的 30 天截止时间。续期签发新的访问令牌，但其有效期受原会话截止时间限制。
 
 续期接口只需要刷新令牌和请求编号。客户端为每次轮换生成随机 UUID，同一设备的并发调用共用一次刷新。网络超时或响应丢失时，保留原刷新令牌和请求编号并重试。如果轮换已在服务端完成，两分钟内复用原令牌和相同请求编号可取回同一替换令牌，只要替换令牌尚未被再次轮换。使用旧令牌和不同请求编号会收到 `401`。成功后一起替换两枚令牌。遇到网络故障或限流可稍后重试，刷新接口返回 `401` 时清除凭据并重新登录。
 
 本人资料和习惯接口均校验访问令牌与活跃会话。此次升级前已签发的访问令牌沿用原截止时间，旧刷新令牌无法续期，访问令牌到期后需重新登录一次。
+
+### 本人资料与装饰（#93、#95、#120）
+
+`GET /api/v1/auth/me` 从会话确定账号，忽略传入的其他账号标识。无资料的旧账号返回下列缺省值。注册仍只返回 id 与 email。邮箱、时区、等级及个人持有清单仅供本人查看。
+
+```json
+{
+  "id": "a8f2a567-acab-45ca-b886-eac4de999101",
+  "email": "reader@example.test",
+  "nickname": null,
+  "avatar": null,
+  "timeZone": "UTC",
+  "level": 1,
+  "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
+  "medals": []
+}
+```
+
+nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路径。头像框和勋章的 resource 是 Android drawable 名，客户端按白名单解析。未知头像框显示基础框，未知勋章保留文字。medals 按物品 ID 升序返回。小队成员展示仅可使用昵称和头像等公开字段。
+
+| 展示 | id | name | resource |
+| --- | --- | --- | --- |
+| 头像框 | tide | 潮汐 | frame_tide |
+| 头像框 | leaf | 新叶 | frame_leaf |
+| 勋章 | first | 第一次打卡 | medal_first |
+| 勋章 | streak | 七日坚持 | medal_streak |
+
+在 CI 同款一次性 Compose 环境设置 `RESEND_API_KEY` 和 `COMPOSE_PROJECT_NAME` 后运行 `python scripts/test-profile.py`。脚本为两个新测试账号写入上述数据，分别展示 7 级、潮汐与两枚勋章，以及 3 级、新叶与七日坚持。Android 登录后点击“查看本人资料”展示等级和装饰。资料编辑与发奖流程独立交付。
 
 每个 API 实例为续期单独提供每分钟 60 次请求额度。发验证码、注册和登录继续共用原有的每分钟 60 次额度。某组超额时该组返回 `429`，另一组仍可使用自己的额度。
 
@@ -89,7 +119,9 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 验证顺序为登录（`200`）→ 退出（`204`）→ 用原令牌请求 `GET /api/v1/auth/me`（`401`）→ 再登录并用新令牌请求本人资料（`200`）。原令牌访问习惯列表或创建接口也会收到 `401`。新会话仍能看到该账号原有习惯。
 
-## Agent 草稿生成（#105）
+## Agent 草稿生成与确认（#105、#106）
+
+本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。
 
 受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
 

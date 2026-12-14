@@ -20,6 +20,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitraid.app.ui.HomeViewModel
+import com.habitraid.app.ui.ProfileDecorations
+import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.data.KeystoreSessionStore
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
             val state by model.state.collectAsStateWithLifecycle()
             val habitForm by model.habitForm.collectAsStateWithLifecycle()
             val habitList by model.habitList.collectAsStateWithLifecycle()
+            val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             var email by remember { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
@@ -114,7 +117,9 @@ class MainActivity : ComponentActivity() {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
                         } else if (signedInEmail != null) {
-                            if (deletionView) {
+                            if (squadPanel.open) {
+                                SquadSettingsPanel(squadPanel, model)
+                            } else if (deletionView) {
                                 Text("账号注销", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !state.busy, onClick = {
                                     deletionView = false
@@ -183,6 +188,10 @@ class MainActivity : ComponentActivity() {
                                 Text("已登录 $signedInEmail")
                                 Button(enabled = !state.busy, onClick = model::refreshProfile) {
                                     Text("查看本人资料")
+                                }
+                                state.showcase?.let { ProfileDecorations(it) }
+                                Button(enabled = !state.busy, onClick = { model.loadSquads() }) {
+                                    Text("小队资料")
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
