@@ -120,12 +120,9 @@ Remove-Variable loginBody,login,auth
 | #35、#48 | 同上 | 正确及错误登录、会话归属、退出后旧令牌失效、其他会话保留、重新登录后身份可用。 |
 | #42 | `dotnet run --project server/HabitRaid.Habits.Tests` 与 `python scripts/test-habits.py` | 名称校验、初始方案、请求重放与并发幂等。 |
 | #43 | `python scripts/test-habits.py` | 空列表、账号隔离、退出后查询被拒绝、重新登录后原数据仍在。 |
-| #121、#124 | `python scripts/test-backend-acceptance.py` | 自行创建旧账号库并升级；双账号资料、刷新与退出；次数/计时、历史方案、周进度、并发幂等及流水故障回滚。结果见 `artifacts/backend-acceptance/`。 |
 | 数据迁移 | `python scripts/test-data-model.py` | 空库建表、旧账号升级与登录、外键和方案版本约束。脚本管理自己的测试容器和卷。 |
 
-`test-backend-acceptance.py` 自行管理随机 Compose 项目、独立数据库及测试结束后的资源清理，可直接运行，无需先启动下面的共享 API。验收记录分别见[本人资料与会话](../testing/本人资料与会话验收/report.md)和[打卡后端整体验收](../testing/打卡后端整体验收/report.md)。
-
-单元测试使用内存替身。`test-account.py` 与 `test-habits.py` 需要测试 API 和隔离 PostgreSQL，验证码由脚本直接写入测试库。在新开的 PowerShell 终端，从仓库根目录运行下面的命令。
+单元测试使用内存替身。两个 API 集成脚本需要测试 API 和隔离 PostgreSQL，验证码由脚本直接写入测试库。在新开的 PowerShell 终端，从仓库根目录运行下面的命令。
 
 ```powershell
 $env:COMPOSE_PROJECT_NAME = "habitraid-api-test-$(Get-Random)"
