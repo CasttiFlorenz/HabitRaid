@@ -235,6 +235,22 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 测试命令、迁移升级和并发前后证据见[习惯管理验收](../testing/习惯管理验收/report.md)。
 
+## F03 活跃习惯上限与提醒设置（#118 后端）
+
+每账号最多 20 个 Active 习惯。创建和从归档恢复在同一账号事务锁内校验，满额返回 `409 active_habit_limit_reached`；归档或删除释放名额。已有创建请求重放、恢复已活跃习惯仍保持原有幂等行为。现有习惯列表数组格式不变。
+
+以下接口均要求有效会话，按本人身份过滤；他人或不存在的习惯返回 `404 habit_not_found`。
+
+| 方法与路径 | 请求 / 成功响应 |
+| --- | --- |
+| `GET /api/v1/habits/summary` | 200：`{"activeCount":20,"activeLimit":20}` |
+| `GET /api/v1/habits/{habitId}/reminder` | 200：`{"enabled":false,"time":null}`，也可读取已归档习惯 |
+| `PUT /api/v1/habits/{habitId}/reminder` | 完整替换设置，如 `{"enabled":true,"time":"08:30"}`；200 返回保存后的相同结构 |
+
+`enabled` 必填且为布尔值。`time` 使用设备本地墙钟的严格 24 小时 `HH:mm`，不转换为 UTC；启用时必填，关闭时可保留合法时间或传 null 清空。非法设置返回 `400 invalid_habit_reminder`。新旧习惯默认关闭、时间 null。归档在同一事务关闭提醒并保留时间；从归档恢复不自动开启，归档期间尝试开启返回 `409 habit_inactive`。
+
+Android 按读回配置调度本地通知，在关闭、归档或删除成功后取消通知，重新打开应用时重新读取。后端持久化设置，不生成每日任务或改变周达标统计。测试和实测结果见[后端验收记录](../testing/习惯上限与提醒验收/report.md)。
+
 ## F07 小队邀请码（#111）
 
 全部接口需要有效 Bearer 及活跃会话。邀请码属于可分享的凭据，预览使用 POST 请求体，不放在 URL 中。邀请接口成功响应设置 `Cache-Control: no-store`，服务端不记录请求/响应中的邀请码明文。四个操作共用每实例、每账号每分钟 60 次额度，超额返回 429。

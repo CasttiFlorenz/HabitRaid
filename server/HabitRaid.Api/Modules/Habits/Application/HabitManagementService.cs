@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Persistence;
@@ -8,6 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Habits.Application;
 
+internal sealed record HabitSummary(int ActiveCount, int ActiveLimit);
+internal sealed record HabitReminder(bool Enabled, string? Time);
+internal sealed record UpdateHabitReminderRequest(bool? Enabled, string? Time);
+internal sealed record HabitReminderResult(HabitReminder? Value, int Status = 200, string? ErrorCode = null);
 internal sealed record PatchHabitRequest(JsonElement Name, JsonElement Visibility);
 internal sealed record HabitPlanReference(Guid Id, int Version);
 internal sealed record HabitDetail(Guid Id, string Name, string Status, string Visibility, HabitPlanReference? CurrentPlan);
@@ -15,6 +20,31 @@ internal sealed record HabitManagementResult(HabitDetail? Value, int Status = 20
 
 internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider clock)
 {
+    internal async Task<HabitSummary> SummaryAsync(Guid accountId, CancellationToken ct) =>
+        new(await db.Habits.CountAsync(h => h.AccountId == accountId && h.Status == "Active", ct), Habit.ActiveLimit);
+
+    internal Task<HabitReminder?> ReminderAsync(Guid accountId, Guid habitId, CancellationToken ct) =>
+        db.Habits.AsNoTracking().Where(h => h.Id == habitId && h.AccountId == accountId)
+            .Select(h => new HabitReminder(h.ReminderEnabled, h.ReminderTime)).SingleOrDefaultAsync(ct);
+
+    internal async Task<HabitReminderResult> UpdateReminderAsync(Guid accountId, Guid habitId,
+        UpdateHabitReminderRequest input, CancellationToken ct)
+    {
+        if (input.Enabled is null || (input.Enabled == true && input.Time is null) ||
+            (input.Time is not null && !Regex.IsMatch(input.Time, @"\A([01][0-9]|2[0-3]):[0-5][0-9]\z")))
+            return new(null, 400, "invalid_habit_reminder");
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var habit = await LockAsync(accountId, habitId, ct);
+        if (habit is null) return new(null, 404, "habit_not_found");
+        if (input.Enabled == true && habit.Status != "Active")
+            return new(null, 409, "habit_inactive");
+        habit.ReminderEnabled = input.Enabled.Value;
+        habit.ReminderTime = input.Time;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new(new(habit.ReminderEnabled, habit.ReminderTime));
+    }
+
     internal async Task<HabitDetail?> DetailAsync(Guid accountId, Guid habitId, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
@@ -68,8 +98,12 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var habit = await LockAsync(accountId, habitId, ct);
         if (habit is null) return Error(404, "habit_not_found");
+        if (!archived && habit.Status != "Active" &&
+            await db.Habits.CountAsync(h => h.AccountId == accountId && h.Status == "Active", ct) >= Habit.ActiveLimit)
+            return Error(409, "active_habit_limit_reached");
         var state = archived ? "Archived" : "Active";
-        await db.Habits.Where(h => h.Id == habitId).ExecuteUpdateAsync(s => s.SetProperty(h => h.Status, state), ct);
+        await db.Habits.Where(h => h.Id == habitId).ExecuteUpdateAsync(s => s.SetProperty(h => h.Status, state)
+            .SetProperty(h => h.ReminderEnabled, h => archived ? false : h.ReminderEnabled), ct);
         if (archived)
         {
             // Expire unfinished timers so archived time cannot be counted after recovery.
@@ -110,9 +144,9 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
 
     private async Task<Habit?> LockAsync(Guid accountId, Guid habitId, CancellationToken ct)
     {
-        // Same account -> habit order as check-in posting and account purge.
+        // Serialize count changes; NO KEY UPDATE remains compatible with check-in KEY SHARE.
         var id = await db.Database.SqlQuery<Guid>($"""
-            SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {accountId} FOR KEY SHARE
+            SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {accountId} FOR NO KEY UPDATE
             """).SingleOrDefaultAsync(ct);
         if (id == Guid.Empty) return null;
         return (await db.Habits.FromSqlInterpolated($"""

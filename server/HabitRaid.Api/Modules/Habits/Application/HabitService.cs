@@ -5,13 +5,13 @@ using HabitRaid.Api.Modules.Habits.Domain;
 namespace HabitRaid.Api.Modules.Habits.Application;
 
 internal record HabitResponse(Guid Id, string Name);
-internal enum HabitCreationStatus { Created, InvalidName, InvalidRequestId, Conflict }
+internal enum HabitCreationStatus { Created, InvalidName, InvalidRequestId, Conflict, LimitReached }
 internal record HabitCreationResult(HabitCreationStatus Status, HabitResponse? Habit = null);
 
 internal interface IHabitRepository
 {
     Task<Habit?> FindAsync(Guid accountId, Guid habitId, CancellationToken ct);
-    Task<bool> TryCreateAsync(Habit habit, CheckInPlan plan, CancellationToken ct);
+    Task<HabitCreationStatus> TryCreateAsync(Habit habit, CheckInPlan plan, CancellationToken ct);
     Task<HabitResponse[]> ListAsync(Guid accountId, CancellationToken ct);
 }
 
@@ -46,8 +46,11 @@ internal sealed class HabitService(IHabitRepository repository)
             Method = "ManualConfirmation", CreatedAtUtc = now
         };
 
-        if (await repository.TryCreateAsync(habit, plan, ct))
-            return new(HabitCreationStatus.Created, new(habit.Id, habit.Name));
+        var status = await repository.TryCreateAsync(habit, plan, ct);
+        if (status == HabitCreationStatus.Created)
+            return new(status, new(habit.Id, habit.Name));
+        if (status == HabitCreationStatus.LimitReached)
+            return new(status);
 
         existing = await repository.FindAsync(accountId, habitId, ct);
         return existing is null ? new(HabitCreationStatus.Conflict) : Replay(existing, name);

@@ -405,6 +405,15 @@ namespace HabitRaid.Api.Persistence
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("ReminderEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ReminderTime")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -425,6 +434,8 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("Habits", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Habits_Reminder", "(NOT \"ReminderEnabled\" OR \"ReminderTime\" IS NOT NULL) AND (\"ReminderTime\" IS NULL OR \"ReminderTime\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')");
+
                             t.HasCheckConstraint("CK_Habits_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
                         });
                 });
