@@ -11,6 +11,27 @@ internal static class AgentEndpoints
         group.MapPost("/habits/{habitId:guid}/agent-drafts", Generate).RequireRateLimiting("agent");
         group.MapGet("/habits/{habitId:guid}/agent-drafts/pending", GetPending);
         group.MapGet("/agent-drafts/{draftId:guid}", Get);
+        group.MapPost("/agent-drafts/{draftId:guid}/confirm", (Guid draftId, DraftDecisionRequest input,
+            ClaimsPrincipal user, DraftDecisionService service, CancellationToken ct) =>
+            Decide(draftId, input, user, service, true, ct));
+        group.MapPost("/agent-drafts/{draftId:guid}/reject", (Guid draftId, DraftDecisionRequest input,
+            ClaimsPrincipal user, DraftDecisionService service, CancellationToken ct) =>
+            Decide(draftId, input, user, service, false, ct));
+    }
+
+    private static async Task<IResult> Decide(Guid draftId, DraftDecisionRequest input, ClaimsPrincipal user,
+        DraftDecisionService service, bool confirm, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+            return Results.Unauthorized();
+        var (result, error) = await service.DecideAsync(accountId, draftId, input, confirm, ct);
+        return error switch
+        {
+            null => Results.Ok(result),
+            "invalid_request" => Results.BadRequest(new { errorCode = error }),
+            "draft_not_found" => Results.NotFound(new { errorCode = error }),
+            _ => Results.Conflict(new { errorCode = error })
+        };
     }
 
     private static async Task<IResult> Generate(Guid habitId, GenerateDraftRequest input,

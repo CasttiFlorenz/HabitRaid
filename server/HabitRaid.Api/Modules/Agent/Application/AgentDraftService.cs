@@ -146,9 +146,12 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
     public async Task<AgentDraftResponse?> GetPendingAsync(Guid accountId, Guid habitId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
+        var cutoff = DateTime.UtcNow - AgentDraft.Lifetime;
         var draft = await db.AgentDrafts.AsNoTracking()
             .Where(value => value.AccountId == accountId && value.HabitId == habitId &&
-                            value.Status == "PendingConfirmation")
+                            value.Status == "PendingConfirmation" && value.CreatedAtUtc > cutoff &&
+                            value.RuleVersion == 1 &&
+                            !db.CheckInPlans.Any(p => p.HabitId == habitId && p.Version > value.HabitVersion))
             .OrderByDescending(value => value.Version).FirstOrDefaultAsync(ct);
         return draft is null ? null : ToResponse(draft);
     }
@@ -173,7 +176,9 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
     }
 
     private static AgentDraftResponse ToResponse(AgentDraft draft) => new(
-        draft.Id, draft.HabitId, draft.Version, draft.Status, draft.HabitVersion,
+        draft.Id, draft.HabitId, draft.Version,
+        draft.Status == "PendingConfirmation" && draft.CreatedAtUtc <= DateTime.UtcNow - AgentDraft.Lifetime
+            ? "Expired" : draft.Status, draft.HabitVersion,
         draft.RuleVersion, JsonSerializer.Deserialize<PlanCandidate>(draft.RecommendationJson)!,
         draft.CreatedAtUtc);
 }

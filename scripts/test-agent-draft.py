@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from runpy import run_path
@@ -73,12 +74,12 @@ def sql(override, statement):
         "-f", "-", input_text=statement).stdout.strip()
 
 
-def call(base, path, expected, payload=None, token=None):
+def call(base, path, expected, payload=None, token=None, method=None):
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(f"{base}/api/v1/{path}",
-        data=json.dumps(payload).encode() if payload is not None else None, headers=headers)
+        data=json.dumps(payload).encode() if payload is not None else None, headers=headers, method=method)
     try:
         response = urlopen(request, timeout=15)
     except HTTPError as error:
@@ -103,18 +104,23 @@ def run(override):
     else:
         raise RuntimeError("API did not become ready")
 
+    verify(base, lambda statement: sql(override, statement))
+
+
+def verify(base, query):
     def register():
         account = {"email": f"agent-{uuid4().hex}@example.test",
             "password": "ValidPass123", "code": "042731"}
         seed_code(account["email"], account["code"],
-            write_sql=lambda statement: sql(override, statement), key=ENV["RESEND_API_KEY"])
+            write_sql=query, key=ENV["RESEND_API_KEY"])
         call(base, "auth/register", 201, account)
         return call(base, "auth/login", 200, account)["accessToken"]
 
     owner, other = register(), register()
     habit = call(base, "habits", 201,
         {"name": "每天读书", "requestId": str(uuid4())}, owner)["id"]
-    assert sql(override, f'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = \'{habit}\';') == "1"
+    versions = f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{habit}';"""
+    assert query(versions) == "1"
     request_id = str(uuid4())
     draft = call(base, f"habits/{habit}/agent-drafts", 201,
         {"requestId": request_id, "preferences": "晚上"}, owner)
@@ -123,20 +129,65 @@ def run(override):
         {"requestId": request_id, "preferences": "晚上"}, owner)["id"] == draft["id"]
     assert call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)["id"] == draft["id"]
     call(base, f"agent-drafts/{draft['id']}", 404, token=other)
-    assert sql(override, f'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = \'{habit}\';') == "1"
+    assert query(versions) == "1"
 
     invalid = call(base, f"habits/{habit}/agent-drafts", 503,
         {"requestId": str(uuid4()), "preferences": "invalid"}, owner)
     assert invalid["errorCode"] == "invalid_weekly_target"
     assert invalid["fallback"] == "manual_or_template"
-    assert sql(override, f'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = \'{habit}\';') == "1"
+    assert query(versions) == "1"
 
     timeout = call(base, f"habits/{habit}/agent-drafts", 503,
         {"requestId": str(uuid4()), "preferences": "timeout"}, owner)
     assert timeout["errorCode"] == "model_timeout" and timeout["fallback"] == "manual_or_template"
 
-    assert sql(override, f'SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = \'{habit}\';') == "1"
+    assert query(versions) == "1"
     print("Agent draft, invalid output, timeout, replay, account isolation and formal-plan isolation passed.")
+
+    decision = {"requestId": str(uuid4()), "expectedPlanVersion": 1}
+    path = f"agent-drafts/{draft['id']}"
+    call(base, path + "/confirm", 401, decision)
+    for action in ("confirm", "reject"):
+        call(base, f"{path}/{action}", 404, decision, other)
+    call(base, path + "/confirm", 409, {**decision, "expectedPlanVersion": 2}, owner)
+    # Copy the real candidate to exercise additional states without bypassing the generation rate limit.
+    def clone(version, age="0 hours"):
+        clone_id = str(uuid4())
+        query(f"""INSERT INTO "AgentDrafts" ("Id","AccountId","HabitId","RequestId","Version","Status",
+                   "HabitVersion","RuleVersion","RecommendationJson","CreatedAtUtc")
+            SELECT '{clone_id}',"AccountId","HabitId",'{uuid4()}',{version},"Status","HabitVersion",
+                   "RuleVersion","RecommendationJson",now()-interval '{age}'
+            FROM "AgentDrafts" WHERE "Id"='{draft['id']}';""")
+        return f"agent-drafts/{clone_id}"
+
+    expired = clone(2, "25 hours")
+    assert call(base, expired, 200, token=owner)["status"] == "Expired"
+    assert call(base, expired + "/confirm", 409, decision, owner)["errorCode"] == "draft_expired"
+    rejected = clone(3)
+    decline = {**decision, "requestId": str(uuid4())}
+    for _ in range(2):
+        assert call(base, rejected + "/reject", 200, decline, owner)["status"] == "Rejected"
+    call(base, rejected + "/confirm", 409, decision, owner)
+    stale = clone(4)
+    assert query(versions) == "1"
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        replies = list(pool.map(lambda _: call(base, path + "/confirm", 200, decision, owner), range(100)))
+    assert all(r == {"draftId": draft["id"], "status": "Confirmed", "planVersion": 2} for r in replies)
+    assert query(versions) == "2"
+    plan = f"habits/{habit}/check-in-plan"
+    active = call(base, plan, 200, token=owner)
+    assert (active["version"], active["targetCount"], active["unit"]) == (2, 20, "页")
+    call(base, stale + "/confirm", 409, decision, owner)
+    call(base, path + "/reject", 409, decline, owner)
+    call(base, f"habits/{habit}/agent-drafts/pending", 404, token=owner)
+    next_draft = call(base, f"habits/{habit}/agent-drafts", 201, {"requestId": str(uuid4())}, owner)
+    call(base, plan, 200, {"requestId": str(uuid4()), "expectedVersion": 2, "method": "timed",
+         "weeklyTargetDays": 2, "targetDurationSeconds": 120}, owner, "PUT")
+    call(base, f"agent-drafts/{next_draft['id']}/confirm", 409,
+         {"requestId": str(uuid4()), "expectedPlanVersion": 2}, owner)
+    assert call(base, path + "/confirm", 200, decision, owner) == replies[0]
+    assert query(versions) == "3"
+    print("Draft expiry, rejection, ownership, manual edits and 100 concurrent retries passed.")
 
 
 def main():

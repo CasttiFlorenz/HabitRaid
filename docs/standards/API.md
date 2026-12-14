@@ -89,7 +89,9 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 验证顺序为登录（`200`）→ 退出（`204`）→ 用原令牌请求 `GET /api/v1/auth/me`（`401`）→ 再登录并用新令牌请求本人资料（`200`）。原令牌访问习惯列表或创建接口也会收到 `401`。新会话仍能看到该账号原有习惯。
 
-## Agent 草稿生成（#105）
+## Agent 草稿生成与确认（#105、#106）
+
+本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。
 
 受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
 

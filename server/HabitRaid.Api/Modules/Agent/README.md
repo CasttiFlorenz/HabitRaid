@@ -14,7 +14,15 @@
 - `GET /api/v1/agent-drafts/{draftId}`：本人读取指定草稿。
 - `GET /api/v1/habits/{habitId}/agent-drafts/pending`：本人读取该习惯最新待确认草稿；没有时返回 404。
 
-超时、模型不可用或无效输出返回 `errorCode`、`message`、`fallback: manual_or_template` 和原 `requestId`。失败和取消不会创建正式方案。确认、拒绝和手动保存由后续任务 #106 与 #97 实现。
+- `POST /api/v1/agent-drafts/{draftId}/confirm` 和 `/reject` 都提交 `{ "requestId": "UUID", "expectedPlanVersion": 1 }`。版本取自草稿的 `habitVersion`。确认返回 `{ "draftId": "UUID", "status": "Confirmed", "planVersion": 2 }`，拒绝返回 `Rejected` 和空版本。相同决定重放返回原结果，后续手动改版不改变该结果。
+
+超时、模型不可用或无效输出返回 `errorCode`、`message`、`fallback: manual_or_template` 和原 `requestId`。失败和取消不会创建正式方案。手动保存使用 `PUT /api/v1/habits/{habitId}/check-in-plan`。
+
+## 草稿时效与权限
+
+原型将待确认草稿的有效期暂定为生成后 24 小时。过期草稿按 ID 读取显示 `Expired`，不出现在待确认查询中。正式方案改版后同习惯旧待审草稿变为 `Superseded`。拒绝只影响选中的草稿。未登录返回 401，他人草稿返回 404，空请求编号或非法版本返回 400。已过期、版本变化、规则不符、习惯停用、相反决定或请求号冲突返回 409，客户端应重新读取。
+
+确认先锁本人习惯再取草稿，校验候选值，复用正式方案仓储在同一事务中保存草稿决定与下一版方案。草稿 ID 和动作决定重放结果，正式方案沿用习惯与请求编号唯一约束。运行 `python scripts/test-agent-draft.py` 可在一次性 PostgreSQL 与假模型上复测。
 
 兼容模型服务返回 401 时使用 `model_key_invalid`；403 中明确包含“当前网络环境不支持”或“API密钥不存在”时分别使用 `model_network_forbidden`、`model_key_invalid`，其他 403 使用 `model_forbidden`。不向客户端回传上游原始错误正文。
 

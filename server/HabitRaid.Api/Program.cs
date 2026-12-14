@@ -92,6 +92,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<HabitService>();
     builder.Services.AddScoped<CheckInService>();
     builder.Services.AddScoped<PlanRepository>();
+    builder.Services.AddScoped<DraftDecisionService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(
         options => options.UseNpgsql(connection.ConnectionString));
     checks.AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"]);
