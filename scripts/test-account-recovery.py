@@ -213,7 +213,11 @@ def run(override):
     assert sql('SELECT count(*) FROM "AccountDeletionAudits";') == "0"
     assert sql(f"""SELECT count(*) FROM "SquadMemberships" WHERE "AccountId"='{account_id}'
                     AND "Role"='Leader' AND "EndedAtUtc" IS NULL;""") == "2"
-    sql('DROP TABLE "DeletionTestGuard";')
+    # Dropping the FK table can deadlock with the worker deleting its parent.
+    # Release only the blocking row. Compose teardown removes the isolated DB.
+    released = sql(f"""DELETE FROM "DeletionTestGuard" WHERE "AccountId" = '{account_id}'
+                       RETURNING "AccountId";""")
+    assert released == account_id
     eventually(lambda: sql(f"""SELECT count(*) FROM "Accounts" WHERE "Id" = '{account_id}';""") == "0",
         "The account deletion worker did not retry")
     assert sql(f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{habit}';""") == "0"
