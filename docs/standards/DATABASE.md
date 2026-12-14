@@ -103,4 +103,4 @@ dotnet ef migrations script --idempotent --project server/HabitRaid.Api --contex
 
 旧行缺少签发元数据和加密副本，不恢复明文，API 返回不可恢复状态。新码具有 256 位随机性，存 SHA-256 和绑定 ID 的 Data Protection 密文，实体不直接作为响应序列化。Down 删除签发元数据与密文，保留旧摘要和失效字段；回退后无法通过本功能恢复已签发的明文。
 
-Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPath=/app/keys 读取，目录归非 root 应用用户。备份数据库时同时保存密钥卷；丢失密钥会使队长无法恢复已加密的邀请码。密钥文件不提交到仓库，清理测试时随独立测试卷删除。多实例应共享同一密钥环及应用标识范围。
+Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPath=/app/keys 读取，目录归非 root 应用用户；非 Compose 启动时将该配置设为应用可读写的持久目录。备份数据库时同时保存密钥卷；丢失密钥会使队长无法恢复已加密的邀请码。密钥文件不提交到仓库，`docker compose down -v` 会同时删除数据库及密钥卷，集成脚本仅对独立测试项目执行此清理。多实例应共享同一密钥环及应用标识范围。

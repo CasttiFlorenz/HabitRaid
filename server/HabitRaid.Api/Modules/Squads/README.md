@@ -45,7 +45,7 @@
 ## 数据和并发交接
 
 1. 建队在一个事务中插入 Squads 和首条 Leader 成员关系。每次入队生成独立的 SquadMemberships.Id，退出记录结束时间和原因 Left 或 Removed，再入队另建一行。每名账号在队内只有一条活跃关系。转让先将原队长降为 Member 再提升新队长，在同一事务内提交。
-2. 邀请的持久化入口为 SquadInvitations，使用唯一 CodeHash、ExpiresAtUtc 和可空 RevokedAtUtc。#111 可扩展签发元数据。#112 先锁队伍，再检查状态、有效期、撤销时间、重复关系和容量。所有写入统一先用 `SELECT ... FROM "Squads" ... FOR UPDATE`，再操作邀请或成员，按默认 READ COMMITTED 隔离级别提交。
+2. 邀请的持久化入口为 SquadInvitations，使用唯一 CodeHash、ExpiresAtUtc 和可空 RevokedAtUtc；#111 的签发元数据见下方契约链接。#112 先锁队伍，再检查状态、有效期、撤销时间、重复关系和容量。所有写入统一先用 `SELECT ... FROM "Squads" ... FOR UPDATE`，再操作邀请或成员，按默认 READ COMMITTED 隔离级别提交。
 3. 解散在同一事务内撤销全部未撤销邀请、结束所有活跃关系并设 EndReason 为 Disbanded，队伍改为 Disbanded。唯一索引防止重复活跃成员和多队长。延迟约束在提交时拒绝无队长、超容量、已解散仍有活跃成员或未撤销邀请的状态。
 4. #117 永久注销账号时，结束其活跃关系并清空历史账号外键。队长注销的原型规则待评审，按加入时间再按关系 ID 确定最早的留队成员接任，无人留队则解散。整个过程与账号删除一起回滚或提交。普通主动退出和转让由 #113 处理。
 
@@ -53,10 +53,4 @@
 
 ## 邀请签发、管理与预览（#111）
 
-队长可 POST `/{squadId}/invitations`（非空 requestId）、GET 同路径 `/current`，或 POST `/{invitationId}/revoke`。首次 201、重试 200；新请求轮换旧码，撤销幂等。原始邀请码仅返回给当前队长；密钥保护的副本供重开后读回，校验使用摘要。只读 metadata 未包含可逆代码的老邀请不允许继续预览，应重新生成。
-
-持码用户 POST `/api/v1/squad-invitations/preview`，只返回规定配置与人数，拒绝过期、撤销、满员、已加入和解散状态。每账号每分钟 60 次请求，成功响应不可缓存。默认有效期 24 小时，多用户可在有效期内使用，预览不消耗或预留名额。
-
-#112 的加入实现应复用 InvitationRules、TimeProvider 和摘要规则：持有 Squads FOR UPDATE 后重读邀请与容量，不将 preview 成功当作加入授权。当前成员的幂等返回应按 #112 约定单独处理。生成、撤销和预览共用队伍锁，重新签发失败会回滚旧码撤销。
-
-复测 `dotnet run --project server/HabitRaid.Identity.Tests` 和 `python scripts/test-squad-invitations.py`。字段和状态见[API 契约](../../../../docs/standards/API.md#f07-小队邀请码111)，原始邀请码不进入测试报告或容器日志。
+路由、字段、状态及 #112 确认加入时的锁内重验要求统一见 [API 契约](../../../../docs/standards/API.md#f07-小队邀请码111)；迁移和密钥配置见 [数据库规约](../../../../docs/standards/DATABASE.md#邀请签发与密钥111)，复跑命令与结果见 [验收报告](../../../../docs/testing/小队邀请验收/report.md)。
