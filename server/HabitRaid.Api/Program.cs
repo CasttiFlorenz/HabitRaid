@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Habits.Application;
 using HabitRaid.Api.Modules.Habits.Infrastructure;
 using HabitRaid.Api.Modules.Habits.Presentation;
@@ -95,6 +96,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<ILoginSessionRepository, LoginSessionRepository>();
     builder.Services.AddScoped<IAuthorizationHandler, ActiveLoginSessionHandler>();
     builder.Services.AddScoped<IdentityService>();
+    builder.Services.AddScoped<RaidCatalog>();
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
     builder.Services.AddScoped<SquadManagement>();
