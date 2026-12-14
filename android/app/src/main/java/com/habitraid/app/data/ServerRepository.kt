@@ -12,6 +12,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PATCH
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -47,6 +48,9 @@ interface HabitRaidApi {
     @GET("api/v1/auth/me")
     suspend fun currentAccount(@Header("Authorization") token: String): Response<ResponseBody>
 
+    @PUT("api/v1/auth/me")
+    suspend fun updateProfile(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
     @POST("api/v1/auth/logout")
     suspend fun logout(@Header("Authorization") token: String): Response<ResponseBody>
 
@@ -70,6 +74,45 @@ interface HabitRaidApi {
 
     @GET("api/v1/habits")
     suspend fun listHabits(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}/check-in-plan")
+    suspend fun getPlan(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PUT("api/v1/habits/{id}/check-in-plan")
+    suspend fun savePlan(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}/weekly-progress")
+    suspend fun weeklyProgress(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/check-ins")
+    suspend fun submitCheckIn(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/check-in-timers")
+    suspend fun startTimer(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}/check-in-timers")
+    suspend fun currentTimer(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PATCH("api/v1/habits/{id}/check-in-timers/{timerId}")
+    suspend fun changeTimer(@Header("Authorization") token: String, @Path("id") id: String, @Path("timerId") timerId: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/agent-drafts")
+    suspend fun generateAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/agent-drafts/{id}/confirm")
+    suspend fun confirmAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/agent-drafts/{id}/reject")
+    suspend fun rejectAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/check-ins")
+    suspend fun checkIns(@Header("Authorization") token: String, @Query("page") page: Int, @Query("pageSize") pageSize: Int, @Query("habitId") habitId: String): Response<ResponseBody>
+
+    @POST("api/v1/check-ins/{id}/withdraw")
+    suspend fun withdrawCheckIn(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @GET("api/v1/action-points/balance")
+    suspend fun actionPointBalance(@Header("Authorization") token: String): Response<ResponseBody>
 }
 
 class ApiFailure(val status: Int, val errorCode: String? = null) : Exception()
@@ -85,6 +128,8 @@ data class DisplayItem(val name: String, val resource: String)
 data class ProfileShowcase(
     val email: String,
     val nickname: String? = null,
+    val avatar: String? = null,
+    val timeZone: String = "UTC",
     val level: Int = 1,
     val frame: DisplayItem = DisplayItem("基础头像框", "frame_default"),
     val medals: List<DisplayItem> = emptyList()
@@ -99,6 +144,9 @@ interface AuthRepository {
     suspend fun currentAccount(accessToken: String): String
     suspend fun profileShowcase(accessToken: String): ProfileShowcase =
         ProfileShowcase(currentAccount(accessToken))
+    suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+        throw UnsupportedOperationException("Profile editing is unavailable")
+    }
     suspend fun logout(accessToken: String)
     suspend fun requestPasswordReset(email: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
     suspend fun resetPassword(token: String, newPassword: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
@@ -112,12 +160,48 @@ interface AuthRepository {
 
 interface HabitRepository {
     suspend fun createHabit(accessToken: String, name: String, requestId: UUID)
+    suspend fun createHabitAndReturn(accessToken: String, name: String, requestId: UUID): HabitSummary? {
+        createHabit(accessToken, name, requestId)
+        return null
+    }
     suspend fun listHabits(accessToken: String): List<HabitSummary>
 }
 
 data class HabitSummary(val id: String, val name: String)
+data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
+data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean)
+data class CheckInPlanSnapshot(val version: Int, val method: String, val weeklyTargetDays: Int?,
+    val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
+data class CheckInRecord(val id: String, val habitId: String, val status: String, val actualValue: Int?,
+    val pointsAwarded: Int, val actionPointBalance: Long, val checkInDate: String? = null,
+    val plan: CheckInPlanSnapshot? = null)
+data class CheckInHistoryPage(val items: List<CheckInRecord>, val page: Int, val hasMore: Boolean)
+data class CheckInTimer(val id: String, val habitId: String, val planVersion: Int, val status: String, val stateVersion: Int, val elapsedSeconds: Int, val expiresAtUtc: String?)
+data class AgentRecommendation(val method: String, val weeklyTargetDays: Int, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?, val completionCriteria: String, val evidenceRequirements: String, val reminderRecommendation: String, val riskNotice: String, val rationale: String)
+data class AgentDraft(val id: String, val habitId: String, val habitVersion: Int, val status: String, val recommendation: AgentRecommendation)
 
-class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
+interface AgentRepository {
+    suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft
+    suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID, confirm: Boolean): String
+}
+
+interface HabitPlanRepository {
+    suspend fun getPlan(token: String, habitId: String): CheckInPlan
+    suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan
+    suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress
+    suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord
+    suspend fun startTimer(token: String, habitId: String, plan: CheckInPlan, requestId: UUID): CheckInTimer
+    suspend fun currentTimer(token: String, habitId: String): CheckInTimer
+    suspend fun changeTimer(token: String, habitId: String, timer: CheckInTimer, action: String): CheckInTimer
+    suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan, timer: CheckInTimer, requestId: UUID): CheckInRecord
+    suspend fun listCheckIns(token: String, habitId: String, page: Int = 1): List<CheckInRecord>
+    suspend fun listCheckInsPage(token: String, habitId: String, page: Int = 1): CheckInHistoryPage =
+        CheckInHistoryPage(listCheckIns(token, habitId, page), page, false)
+    suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord
+    suspend fun actionPointBalance(token: String): Long = 0
+}
+
+class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
@@ -151,10 +235,19 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
         return ProfileShowcase(
             email = account.getString("email"),
             nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
+            avatar = if (account.isNull("avatar")) null else account.getString("avatar"),
+            timeZone = account.optString("timeZone", "UTC"),
             level = account.optInt("level", 1),
             frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
             medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
         )
+    }
+
+    override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+        read(api.updateProfile("Bearer $accessToken", body(JSONObject()
+            .put("nickname", nickname ?: JSONObject.NULL)
+            .put("avatar", avatar ?: JSONObject.NULL)
+            .put("timeZone", timeZone))))
     }
 
     override suspend fun logout(accessToken: String) {
@@ -183,6 +276,29 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
             .put("name", name).put("requestId", requestId.toString()))))
     }
 
+    override suspend fun createHabitAndReturn(accessToken: String, name: String, requestId: UUID): HabitSummary {
+        val json = JSONObject(read(api.createHabit("Bearer $accessToken", body(JSONObject()
+            .put("name", name).put("requestId", requestId.toString())))))
+        return HabitSummary(json.getString("id"), json.getString("name"))
+    }
+
+    override suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft {
+        val json = JSONObject(read(api.generateAgentDraft("Bearer $token", habitId, body(JSONObject()
+            .put("requestId", requestId.toString()).put("goal", goal)
+            .put("preferences", preferences ?: JSONObject.NULL).put("preferredMethod", preferredMethod ?: JSONObject.NULL)
+            .put("unit", unit ?: JSONObject.NULL)))))
+        return json.agentDraft()
+    }
+
+    override suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID, confirm: Boolean): String {
+        val request = body(JSONObject().put("requestId", requestId.toString())
+            .put("expectedPlanVersion", draft.habitVersion))
+        val response = if (confirm) api.confirmAgentDraft("Bearer $token", draft.id, request)
+        else api.rejectAgentDraft("Bearer $token", draft.id, request)
+        val json = JSONObject(read(response))
+        return json.optString("status", if (confirm) "Confirmed" else "Rejected")
+    }
+
     override suspend fun listHabits(accessToken: String): List<HabitSummary> {
         val response = JSONArray(read(api.listHabits("Bearer $accessToken")))
         return (0 until response.length()).map { index ->
@@ -190,6 +306,66 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
             HabitSummary(habit.getString("id"), habit.getString("name"))
         }
     }
+
+    override suspend fun getPlan(token: String, habitId: String): CheckInPlan = JSONObject(read(api.getPlan("Bearer $token", habitId))).plan()
+
+    override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
+        val request = JSONObject().put("method", plan.method).put("weeklyTargetDays", plan.weeklyTargetDays ?: JSONObject.NULL)
+            .put("targetCount", plan.targetCount ?: JSONObject.NULL).put("targetDurationSeconds", plan.targetDurationSeconds ?: JSONObject.NULL)
+            .put("unit", plan.unit ?: JSONObject.NULL).put("requestId", UUID.randomUUID().toString()).put("expectedVersion", plan.version)
+        return JSONObject(read(api.savePlan("Bearer $token", habitId, body(request)))).plan()
+    }
+
+    override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress {
+        val json = JSONObject(read(api.weeklyProgress("Bearer $token", habitId)))
+        return WeeklyProgress(json.optInt("achievedDays"), if (json.isNull("targetDays")) null else json.optInt("targetDays"), json.optBoolean("targetMet"), json.optBoolean("todayAchieved"))
+    }
+
+    override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord {
+        val request = JSONObject().put("requestId", requestId.toString()).put("planVersion", plan.version).put("count", count).put("unit", plan.unit ?: "")
+        return JSONObject(read(api.submitCheckIn("Bearer $token", habitId, body(request)))).checkIn()
+    }
+
+    override suspend fun startTimer(token: String, habitId: String, plan: CheckInPlan, requestId: UUID): CheckInTimer {
+        val json = JSONObject(read(api.startTimer("Bearer $token", habitId, body(JSONObject()
+            .put("requestId", requestId.toString()).put("planVersion", plan.version)))))
+        return json.timer()
+    }
+
+    override suspend fun currentTimer(token: String, habitId: String): CheckInTimer =
+        JSONObject(read(api.currentTimer("Bearer $token", habitId))).timer()
+
+    override suspend fun changeTimer(token: String, habitId: String, timer: CheckInTimer, action: String): CheckInTimer {
+        val json = JSONObject(read(api.changeTimer("Bearer $token", habitId, timer.id, body(JSONObject()
+            .put("action", action).put("stateVersion", timer.stateVersion)))))
+        return json.timer()
+    }
+
+    override suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan, timer: CheckInTimer, requestId: UUID): CheckInRecord {
+        val json = JSONObject(read(api.submitCheckIn("Bearer $token", habitId, body(JSONObject()
+            .put("requestId", requestId.toString()).put("planVersion", plan.version).put("timerId", timer.id)))))
+        return json.checkIn()
+    }
+
+    override suspend fun listCheckIns(token: String, habitId: String, page: Int): List<CheckInRecord> {
+        return listCheckInsPage(token, habitId, page).items
+    }
+
+    override suspend fun listCheckInsPage(token: String, habitId: String, page: Int): CheckInHistoryPage {
+        val result = JSONObject(read(api.checkIns("Bearer $token", page, 20, habitId)))
+        val items = result.getJSONArray("items")
+        return CheckInHistoryPage(List(items.length()) { items.getJSONObject(it).checkIn() },
+            result.getInt("page"), result.getBoolean("hasMore"))
+    }
+
+    override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord {
+        val json = JSONObject(read(api.withdrawCheckIn("Bearer $token", id)))
+        return CheckInRecord(json.getString("checkInId"), "", json.optString("status", "Withdrawn"), null,
+            -json.optInt("pointsReversed"), json.optLong("actionPointBalance"))
+    }
+
+    override suspend fun actionPointBalance(token: String): Long =
+        JSONObject(read(api.actionPointBalance("Bearer $token"))).getLong("balance")
 
     override suspend fun squads(token: String, page: Int): SquadPage {
         val result = JSONObject(read(api.squads("Bearer $token", page)))
@@ -242,4 +418,42 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
         }
         return response.body()?.use { it.string() }.orEmpty()
     }
+}
+
+private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
+private fun JSONObject.checkIn(): CheckInRecord {
+    val value = optJSONObject("checkIn") ?: this
+    val historicalPlan = optJSONObject("plan")
+    return CheckInRecord(value.getString("id"), value.getString("habitId"), value.optString("status", "Valid"),
+        if (value.isNull("actualValue")) null else value.optInt("actualValue"), value.optInt("pointsAwarded"),
+        value.optLong("actionPointBalance"), value.optString("checkInDate").ifBlank { null },
+        historicalPlan?.let { plan -> CheckInPlanSnapshot(plan.getInt("version"), plan.getString("method"),
+            if (plan.isNull("weeklyTargetDays")) null else plan.optInt("weeklyTargetDays"),
+            if (plan.isNull("targetCount")) null else plan.optInt("targetCount"),
+            if (plan.isNull("targetDurationSeconds")) null else plan.optInt("targetDurationSeconds"),
+            if (plan.isNull("unit")) null else plan.optString("unit")) })
+}
+
+private fun JSONObject.timer() = CheckInTimer(
+    getString("id"), getString("habitId"), getInt("planVersion"), getString("status"),
+    getInt("stateVersion"), optInt("elapsedSeconds"), if (isNull("expiresAtUtc")) null else optString("expiresAtUtc")
+)
+
+private fun JSONObject.agentDraft(): AgentDraft {
+    val recommendation = getJSONObject("recommendation")
+    return AgentDraft(
+        id = getString("id"), habitId = getString("habitId"), habitVersion = getInt("habitVersion"),
+        status = getString("status"), recommendation = AgentRecommendation(
+            method = recommendation.getString("method"),
+            weeklyTargetDays = recommendation.getInt("weeklyTargetDays"),
+            targetCount = if (recommendation.isNull("targetCount")) null else recommendation.optInt("targetCount"),
+            targetDurationSeconds = if (recommendation.isNull("targetDurationSeconds")) null else recommendation.optInt("targetDurationSeconds"),
+            unit = if (recommendation.isNull("unit")) null else recommendation.optString("unit"),
+            completionCriteria = recommendation.getString("completionCriteria"),
+            evidenceRequirements = recommendation.getString("evidenceRequirements"),
+            reminderRecommendation = recommendation.getString("reminderRecommendation"),
+            riskNotice = recommendation.getString("riskNotice"),
+            rationale = recommendation.getString("rationale")
+        )
+    )
 }

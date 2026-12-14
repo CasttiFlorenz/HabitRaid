@@ -14,6 +14,15 @@ internal static class SquadEndpoints
         squads.MapGet("/{squadId:guid}/members", Members);
         squads.MapPut("/{squadId:guid}", Edit);
         squads.MapPost("/{squadId:guid}/disband", Disband);
+        squads.MapPost("/{squadId:guid}/leave",
+            (Guid squadId, MembershipRequest input, ClaimsPrincipal user, SquadManagement service, CancellationToken ct) =>
+                ManageMembership(squadId, input, user, service, MembershipAction.Leave, ct));
+        squads.MapPost("/{squadId:guid}/remove",
+            (Guid squadId, MembershipRequest input, ClaimsPrincipal user, SquadManagement service, CancellationToken ct) =>
+                ManageMembership(squadId, input, user, service, MembershipAction.Remove, ct));
+        squads.MapPost("/{squadId:guid}/transfer-leadership",
+            (Guid squadId, MembershipRequest input, ClaimsPrincipal user, SquadManagement service, CancellationToken ct) =>
+                ManageMembership(squadId, input, user, service, MembershipAction.TransferLeadership, ct));
     }
 
     private static Guid Actor(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -67,6 +76,21 @@ internal static class SquadEndpoints
     }
 
     private static IResult Missing() => Results.NotFound(new { errorCode = "squad_not_found" });
+
+    private static async Task<IResult> ManageMembership(Guid squadId, MembershipRequest input, ClaimsPrincipal user,
+        SquadManagement service, MembershipAction action, CancellationToken ct)
+    {
+        var errorCode = await service.ChangeMembershipAsync(Actor(user), squadId, input.MembershipId, action, ct);
+        return errorCode switch
+        {
+            null => Results.NoContent(),
+            "invalid_membership_id" => Results.BadRequest(new { errorCode }),
+            "squad_not_found" => Missing(),
+            "membership_not_found" => Results.NotFound(new { errorCode }),
+            "leader_required" => Results.Json(new { errorCode }, statusCode: 403),
+            _ => Results.Conflict(new { errorCode })
+        };
+    }
 
     private static IResult Response(SquadChange change) => change.Error switch
     {

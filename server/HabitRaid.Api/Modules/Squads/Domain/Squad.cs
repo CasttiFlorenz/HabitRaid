@@ -45,3 +45,11 @@ internal sealed class SquadCreationRequest
     public Guid SquadId { get; init; }
     public required string InputHash { get; init; }
 }
+
+internal sealed class SquadJoinRequest
+{
+    public Guid AccountId { get; init; }
+    public Guid RequestId { get; init; }
+    public Guid MembershipId { get; init; }
+    public required string CodeHash { get; init; }
+}

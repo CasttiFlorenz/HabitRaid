@@ -22,11 +22,13 @@ fun ProfileDecorations(profile: ProfileShowcase) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Image(painterResource(frame), null, Modifier.size(56.dp))
-            Text(profile.level.toString(), style = MaterialTheme.typography.titleMedium)
+            Text(profile.nickname?.firstOrNull()?.uppercase() ?: profile.avatar?.firstOrNull()?.uppercase() ?: "?",
+                style = MaterialTheme.typography.titleMedium)
         }
         Column {
             Text(profile.nickname ?: "未设置昵称", style = MaterialTheme.typography.titleMedium)
             Text("等级 ${profile.level} · ${profile.frame.name}")
+            Text("头像：${profile.avatar ?: "默认头像"}")
         }
     }
     if (profile.medals.isEmpty()) Text("暂无勋章")

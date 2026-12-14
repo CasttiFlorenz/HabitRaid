@@ -23,6 +23,17 @@ public sealed partial class HabitRaidDbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        model.Entity<SquadJoinRequest>(request =>
+        {
+            request.ToTable("SquadJoinRequests");
+            request.HasKey(value => new { value.AccountId, value.RequestId });
+            request.Property(value => value.CodeHash).HasMaxLength(64);
+            request.HasOne<Account>().WithMany().HasForeignKey(value => value.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+            request.HasOne<SquadMembership>().WithOne().HasForeignKey<SquadJoinRequest>(value => value.MembershipId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         model.Entity<Squad>(squad =>
         {
             squad.ToTable("Squads", table =>

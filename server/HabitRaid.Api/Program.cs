@@ -141,6 +141,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapAgentEndpoints();
     app.MapSquadEndpoints();
     app.MapInvitationEndpoints();
+    app.MapSquadJoinEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

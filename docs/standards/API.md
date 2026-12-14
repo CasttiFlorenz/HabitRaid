@@ -270,6 +270,31 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 解散会撤销邀请；队长转让后，管理权限以当前活跃 Leader 角色为准。持久化及部署见[数据库规约](DATABASE.md#邀请签发与密钥111)，实测结果见[小队邀请验收](../testing/小队邀请验收/report.md)。
 
+## F07 确认入队和成员管理（#112、#113）
+
+以下均需 Bearer 身份。预览不占位。用户确认后才发送入队请求，使用原邀请码和客户端生成的非空 UUID。请勿把邀请码放进 URL 或日志。
+
+| POST 路由 | JSON 请求体 | 成功结果 |
+| --- | --- | --- |
+| `/api/v1/squad-invitations/join` | `{"code":"<邀请码>","requestId":"<UUID>"}` | 首次 201，相同请求重放 200，返回 `{"squadId":"<UUID>","membershipId":"<UUID>"}` |
+| `/api/v1/squads/{squadId}/leave` | `{"membershipId":"<本人当前关系 ID>"}` | 204，结束本人关系 |
+| `/api/v1/squads/{squadId}/remove` | `{"membershipId":"<目标关系 ID>"}` | 204，仅队长可移除普通成员 |
+| `/api/v1/squads/{squadId}/transfer-leadership` | `{"membershipId":"<目标关系 ID>"}` | 204，原队长成为普通成员，目标成为队长 |
+
+从 `GET /api/v1/squads/{squadId}/members` 分页读取 membershipId。本人行带 isMe，不能把账号 ID 当作关系 ID。队长须先转让才能退出；若无其他成员可接任，可按原解散流程二次确认解散。离开后重新入队须以新请求取得新关系，旧关系不能用于操作新成员身份。
+
+入队请求超时后复用原 requestId 与 code。重放只说明原入队操作已成功，不能作为当前权限证明。入队或成员变更后刷新本人小队、详情和成员列表；失去成员权时清空成员列表，公开队伍仍可展示公开摘要。转让后按新角色刷新邀请码管理入口。
+
+| 失败情况 | 响应与恢复 |
+| --- | --- |
+| 同一账号以相同入队请求编号提交另一邀请码 | 409 squad_request_conflict。新确认动作需生成新编号 |
+| 预览后名额或邀请码状态变化 | 409 squad_full / already_squad_member，或沿用 #111 的 404、410。刷新队伍或重新获取邀请 |
+| 空关系 UUID、关系已结束或不属于这次操作 | 400 invalid_membership_id 或 404 membership_not_found。刷新成员列表 |
+| 当前账号没有成员权限、普通成员尝试管理 | 404 squad_not_found 或 403 leader_required |
+| 队长直接退出、对自己执行移除或转让 | 409 leader_must_transfer 或 target_must_be_member |
+
+成员操作按当前成员关系执行。响应丢失后先重读本人队伍和成员角色，再决定是否重试。已结束的关系不会因旧请求而恢复。
+
 ## 失败与兼容性
 
 | 状态 | 适用情况 | 调用方动作 |

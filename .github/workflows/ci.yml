@@ -93,6 +93,25 @@ jobs:
             artifacts/squad-invitations/build.log
           if-no-files-found: error
 
+  squad-memberships:
+    name: Squad membership integration (112, 113)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test joins, leadership and rollback in disposable PostgreSQL
+        run: python3 scripts/test-squad-memberships.py
+      - name: Upload squad membership test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: squad-membership-results
+          path: |
+            artifacts/squad-memberships/results.json
+            artifacts/squad-memberships/compose.log
+            artifacts/squad-memberships/build.log
+          if-no-files-found: error
+
   habit-management:
     name: Habit lifecycle and privacy integration (115)
     runs-on: ubuntu-latest
