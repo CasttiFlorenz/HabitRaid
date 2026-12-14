@@ -551,6 +551,31 @@ class HomeViewModel(
         }
     }
 
+    fun updateProfile(nickname: String, avatar: String, timeZone: String) {
+        if (sessionToken == null || mutableState.value.busy) return
+        val epoch = sessionEpoch
+        mutableState.value = mutableState.value.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                authenticated { token -> repository.updateProfile(token, nickname.trim().ifBlank { null }, avatar.trim().ifBlank { null }, timeZone.trim()) }
+                val profile = authenticated { token -> repository.profileShowcase(token) }
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableState.value = mutableState.value.copy(busy = false, showcase = profile, message = "资料已保存")
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableState.value = mutableState.value.copy(busy = false, message = when (error.errorCode) {
+                    "nickname_taken" -> "昵称已被使用"
+                    "invalid_nickname" -> "昵称须为 2–20 个字符"
+                    "invalid_avatar" -> "头像资源格式无效"
+                    "invalid_time_zone" -> "时区格式无效"
+                    else -> "资料保存失败，请重试"
+                })
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
+            }
+        }
+    }
+
     fun clearMessage() {
         if (!mutableState.value.busy) {
             mutableState.value = mutableState.value.copy(message = null, registrationSucceeded = false)

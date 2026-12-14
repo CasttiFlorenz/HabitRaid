@@ -47,6 +47,9 @@ interface HabitRaidApi {
     @GET("api/v1/auth/me")
     suspend fun currentAccount(@Header("Authorization") token: String): Response<ResponseBody>
 
+    @PUT("api/v1/auth/me")
+    suspend fun updateProfile(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
     @POST("api/v1/auth/logout")
     suspend fun logout(@Header("Authorization") token: String): Response<ResponseBody>
 
@@ -99,6 +102,9 @@ interface AuthRepository {
     suspend fun currentAccount(accessToken: String): String
     suspend fun profileShowcase(accessToken: String): ProfileShowcase =
         ProfileShowcase(currentAccount(accessToken))
+    suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+        throw UnsupportedOperationException("Profile editing is unavailable")
+    }
     suspend fun logout(accessToken: String)
     suspend fun requestPasswordReset(email: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
     suspend fun resetPassword(token: String, newPassword: String) { throw UnsupportedOperationException("Password recovery is unavailable") }
@@ -155,6 +161,13 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
             frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
             medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
         )
+    }
+
+    override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+        read(api.updateProfile("Bearer $accessToken", body(JSONObject()
+            .put("nickname", nickname ?: JSONObject.NULL)
+            .put("avatar", avatar ?: JSONObject.NULL)
+            .put("timeZone", timeZone))))
     }
 
     override suspend fun logout(accessToken: String) {

@@ -51,6 +51,10 @@ class MainActivity : ComponentActivity() {
             var registering by remember { mutableStateOf(false) }
             var recovering by remember { mutableStateOf(false) }
             var deletionView by remember { mutableStateOf(false) }
+            var profileEditing by remember { mutableStateOf(false) }
+            var nickname by remember { mutableStateOf("") }
+            var avatar by remember { mutableStateOf("") }
+            var timeZone by remember { mutableStateOf("Asia/Shanghai") }
             var resetToken by remember { mutableStateOf(intent?.data?.fragment?.removePrefix("token=") ?: "") }
             var creatingHabit by remember { mutableStateOf(false) }
             var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
@@ -63,6 +67,7 @@ class MainActivity : ComponentActivity() {
                     registering = false
                     recovering = false
                     deletionView = false
+                    profileEditing = false
                     creatingHabit = false
                 }
                 previousSignedInEmail = state.email
@@ -119,6 +124,21 @@ class MainActivity : ComponentActivity() {
                         } else if (signedInEmail != null) {
                             if (squadPanel.open) {
                                 SquadSettingsPanel(squadPanel, model)
+                            } else if (profileEditing) {
+                                Text("编辑本人资料", style = MaterialTheme.typography.titleLarge)
+                                TextButton(enabled = !state.busy, onClick = { profileEditing = false; model.clearMessage() }) {
+                                    Text("返回首页")
+                                }
+                                OutlinedTextField(value = nickname, onValueChange = { nickname = it },
+                                    enabled = !state.busy, label = { Text("昵称（2–20 个字符）") }, singleLine = true)
+                                OutlinedTextField(value = avatar, onValueChange = { avatar = it },
+                                    enabled = !state.busy, label = { Text("头像资源键（可选）") }, singleLine = true)
+                                OutlinedTextField(value = timeZone, onValueChange = { timeZone = it },
+                                    enabled = !state.busy, label = { Text("时区") }, singleLine = true)
+                                Button(enabled = !state.busy && nickname.trim().codePointCount(0, nickname.trim().length) in 2..20 && timeZone.isNotBlank(),
+                                    onClick = { model.updateProfile(nickname, avatar, timeZone) }) { Text("保存资料") }
+                                if (state.busy) CircularProgressIndicator()
+                                state.message?.let { Text(it) }
                             } else if (deletionView) {
                                 Text("账号注销", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !state.busy, onClick = {
@@ -214,6 +234,14 @@ class MainActivity : ComponentActivity() {
                                 }) {
                                     Text("创建习惯")
                                 }
+                                Button(enabled = !state.busy, onClick = {
+                                    val profile = state.showcase
+                                    nickname = profile?.nickname.orEmpty()
+                                    avatar = ""
+                                    timeZone = "Asia/Shanghai"
+                                    profileEditing = true
+                                    model.clearMessage()
+                                }) { Text("编辑本人资料") }
                                 Button(enabled = !state.busy, onClick = {
                                     deletionView = true
                                     model.clearMessage()
