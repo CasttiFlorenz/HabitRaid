@@ -57,6 +57,22 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  habit-management:
+    name: Habit lifecycle and privacy integration (115)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test upgrade, visibility, archive and concurrent deletion
+        run: python3 scripts/test-habit-management.py
+      - name: Upload habit management evidence and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: habit-management-results
+          path: artifacts/habit-management/
+          if-no-files-found: error
+
   weekly-progress:
     name: Weekly progress integration (123)
     runs-on: ubuntu-latest

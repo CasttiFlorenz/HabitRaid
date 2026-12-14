@@ -45,7 +45,11 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
 
         model.Entity<Habit>(habit =>
         {
-            habit.ToTable("Habits");
+            habit.ToTable("Habits", table =>
+            {
+                table.HasCheckConstraint("CK_Habits_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
+            });
+            habit.Property(value => value.Visibility).HasMaxLength(16).HasDefaultValue("Private").IsRequired();
             habit.HasKey(value => value.Id);
             habit.Property(value => value.Id).ValueGeneratedNever();
             habit.Property(value => value.Name).IsRequired();

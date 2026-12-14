@@ -191,6 +191,48 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
 
+## F03 习惯详情、编辑、归档和删除（#115）
+
+以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。设置可见性不开放跨账号读取接口，共享展示规则留待后续。
+
+| 方法与路径 | 请求 | 成功响应 |
+| --- | --- | --- |
+| `GET /api/v1/habits` | 无 | 原 id/name 数组，默认仅包含 Active，按创建时间、ID 升序。 |
+| `GET /api/v1/habits/archived` | 无 | 同结构数组，仅包含本人的 Archived 习惯，空列表为 `[]`。 |
+| `GET /api/v1/habits/{habitId}` | 无 | 200，下方详情对象，归档习惯仍可读取。 |
+| `PATCH /api/v1/habits/{habitId}` | 至少含 name、visibility 之一，例如 `{"name":"每日阅读","visibility":"summary"}` | 200，修改后的详情；未提供的字段保持原值。 |
+| `POST /api/v1/habits/{habitId}/archive` | 无请求体 | 200，Archived 详情；重复调用保持同一状态。 |
+| `POST /api/v1/habits/{habitId}/restore` | 无请求体 | 200，Active 详情；重复调用保持同一状态。 |
+| `DELETE /api/v1/habits/{habitId}?confirm=true` | 显式确认参数 | 204，无响应体；完成后再查或再删均为 404。 |
+
+详情示例（HTTP 200）：
+
+```json
+{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每日阅读","status":"Active","visibility":"summary","currentPlan":{"id":"a8f2a567-acab-45ca-b886-eac4de999102","version":2}}
+```
+
+`currentPlan` 引用读取时最新生效的正式方案，无生效方案为 null；详情内方案引用与习惯由同一可重复读事务查询。`status` 为 Active / Archived；`visibility` 为 private / summary / detail。旧习惯默认 private。改名沿用创建时规则：去除首尾空白，2–30 个 Unicode 字符，不含 NUL。显式 null、非字符串或未知可见性值均拒绝。多个字段中任何一个非法，全部不保存。
+
+归档后从活跃列表移除，禁止新打卡、新计时和保存正式方案；原有记录、方案版本和行动点保留，历史查询仍可使用。归档同时使未完成计时会话过期，恢复后不继续累计归档期间的时间，可新开计时。既有成功打卡的幂等重放仍读取原结果，不产生新记录。
+
+删除仅允许没有任何打卡历史的习惯；Withdrawn 记录也属于历史。成功删除在一个事务内清理方案、计时会话、Agent 草稿及已结束任务，并兼容清理旧开发库遗留的 HabitSchedules。Agent 任务仍处于 Running 时暂时拒绝删除，待其完成后重试。改名、可见性修改、归档、恢复和删除均与打卡持有相同习惯行锁；删除与打卡竞态只允许“打卡成功、删除被拒”或“删除成功、打卡不可见”，不允许部分保存。
+
+| 失败情况 | 状态与 errorCode |
+| --- | --- |
+| PATCH 无有效字段 | 400 invalid_habit_update |
+| 名称不合规 | 400 invalid_habit_name |
+| 可见性不合规 | 400 invalid_habit_visibility |
+| 删除缺少 confirm=true | 400 habit_delete_confirmation_required |
+| 已有有效或撤回历史 | 409 habit_has_history |
+| Agent 正在生成 | 409 habit_generation_in_progress |
+| 归档后保存正式方案 | 409 habit_inactive |
+
+失败响应示例：`{"errorCode":"habit_has_history"}`（HTTP 409）。新打卡与计时的错误继续使用 CheckIns 模块既有错误码。
+
+打卡提交响应以及 #103 详情/历史的 `checkIn` 新增 `visibility` 字符串，取该记录生成时的设置。数据库旧记录回填 Private；之后修改习惯设置不改写旧记录，未另行实现其他账号可见的共享接口。
+
+测试命令、迁移升级和并发前后证据见[习惯管理验收](../testing/习惯管理验收/report.md)。
+
 ## 失败与兼容性
 
 | 状态 | 适用情况 | 调用方动作 |

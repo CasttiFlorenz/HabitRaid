@@ -99,7 +99,7 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
         var checkIn = new DailyCheckIn
         {
             Id = Guid.NewGuid(), AccountId = accountId, HabitId = habitId, PlanVersion = plan.Version,
-            RequestId = input.RequestId, CheckInDate = date, SubmittedAtUtc = now,
+            RequestId = input.RequestId, CheckInDate = date, SubmittedAtUtc = now, Visibility = habit.Visibility,
             Method = plan.Method, ActualValue = actual, TargetValue = target, Unit = unit, TimerId = timer?.Id,
             WeeklyTargetDays = plan.WeeklyTargetDays.Value, AchievedDaysAfterSubmit = achievedDays,
             BalanceAfterSubmit = balance, PointsAwarded = points, RuleVersion = CheckInRules.RuleVersion
@@ -143,7 +143,7 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
             CheckInRules.CompletionRatio(checkIn.ActualValue, checkIn.TargetValue),
             new(start, endExclusive, checkIn.WeeklyTargetDays, checkIn.AchievedDaysAfterSubmit,
                 checkIn.AchievedDaysAfterSubmit >= checkIn.WeeklyTargetDays),
-            checkIn.PointsAwarded, checkIn.BalanceAfterSubmit, checkIn.RuleVersion);
+            checkIn.PointsAwarded, checkIn.BalanceAfterSubmit, checkIn.RuleVersion, checkIn.Visibility.ToLowerInvariant());
     }
 
     private DateTime UtcNow()

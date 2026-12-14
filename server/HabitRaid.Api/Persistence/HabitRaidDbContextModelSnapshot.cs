@@ -300,6 +300,13 @@ namespace HabitRaid.Api.Persistence
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Private");
+
                     b.Property<int>("WeeklyTargetDays")
                         .HasColumnType("integer");
 
@@ -328,6 +335,8 @@ namespace HabitRaid.Api.Persistence
                             t.HasCheckConstraint("CK_DailyCheckIns_Status", " \"Status\" IN ('Valid', 'Withdrawn') ");
 
                             t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\r\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
+
+                            t.HasCheckConstraint("CK_DailyCheckIns_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
                         });
                 });
 
@@ -402,11 +411,21 @@ namespace HabitRaid.Api.Persistence
                         .HasColumnType("character varying(24)")
                         .HasDefaultValue("Active");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Private");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
 
-                    b.ToTable("Habits", (string)null);
+                    b.ToTable("Habits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Habits_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
+                        });
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Identity.Domain.Account", b =>

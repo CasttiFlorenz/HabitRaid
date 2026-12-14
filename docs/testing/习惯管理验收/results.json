@@ -1,0 +1,23 @@
+{
+  "issue": 115,
+  "project": "habitraid-habit-test-650597e3",
+  "status": "passed",
+  "cases": [
+    "empty-and-existing-database-migration-preserves-ids-and-defaults",
+    "detail-and-all-management-operations-enforce-owner",
+    "rename-validation-unicode-and-three-visibility-levels",
+    "old-and-new-checkins-retain-creation-visibility",
+    "archive-lists-write-protection-and-idempotent-recovery",
+    "valid-and-withdrawn-history-preserved-after-archive-and-restore",
+    "archive-expires-timers-without-resuming-archived-time",
+    "confirmed-deletion-cleans-all-configs-and-failure-rolls-back",
+    "running-agent-generation-protects-delete",
+    "forced-overlap-delete-submit-both-orders-and-archive-submit",
+    "logout-invalidates-management-access",
+    "existing-creation-and-checkin-regressions"
+  ],
+  "apiImage": "habitraid-management-verified:local",
+  "startedAtUtc": "2026-12-14T06:22:05.199903+00:00",
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-14T06:23:41.806810+00:00"
+}

@@ -19,8 +19,9 @@ internal sealed class PlanRepository(HabitRaidDbContext db, TimeProvider clock)
         SavePlanRequest input, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (await LockHabitAsync(accountId, habitId, cancellationToken) is null)
-            return (null, "plan_not_found");
+        var habit = await LockHabitAsync(accountId, habitId, cancellationToken);
+        if (habit is null) return (null, "plan_not_found");
+        if (habit.Status != "Active") return (null, "habit_inactive");
 
         var result = await AppendLockedAsync(habitId, input, allowReplay: true, cancellationToken);
         if (result.Plan is not null)
