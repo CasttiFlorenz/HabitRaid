@@ -16,13 +16,14 @@ data class StoredSession(val session: AuthSession, val pendingRefreshId: String?
 interface SessionStore {
     fun read(): StoredSession?
     fun write(value: StoredSession)
-    fun clear()
+    /** Returns true only when credential deletion was committed to disk. */
+    fun clear(): Boolean
 }
 
 object EmptySessionStore : SessionStore {
     override fun read(): StoredSession? = null
     override fun write(value: StoredSession) = Unit
-    override fun clear() = Unit
+    override fun clear() = true
 }
 
 class KeystoreSessionStore(context: Context) : SessionStore {
@@ -42,7 +43,7 @@ class KeystoreSessionStore(context: Context) : SessionStore {
             )
             StoredSession(session, json.optString("pendingRefreshId").takeIf { it.isNotEmpty() })
         } catch (_: Exception) {
-            clear()
+            check(clear()) { "Session cleanup failed" }
             null
         }
     }
@@ -63,9 +64,7 @@ class KeystoreSessionStore(context: Context) : SessionStore {
         check(preferences.edit().putString("ciphertext", Base64.encodeToString(bytes, Base64.NO_WRAP)).commit())
     }
 
-    override fun clear() {
-        preferences.edit().remove("ciphertext").commit()
-    }
+    override fun clear(): Boolean = preferences.edit().remove("ciphertext").commit()
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

@@ -1,0 +1,99 @@
+package com.habitraid.app
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import android.os.Bundle
+import com.habitraid.app.data.*
+import com.habitraid.app.ui.HomeViewModel
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.*
+
+/** Runs on a disposable emulator; exercises real Keystore encryption and disk reads. */
+class SignOutStorageInstrumentation : Instrumentation() {
+    private var coldReadOnly = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        coldReadOnly = arguments?.getString("coldReadOnly") == "true"
+        start()
+    }
+
+    override fun onStart() {
+        val output = StringBuilder()
+        try {
+            if (coldReadOnly) {
+                check(KeystoreSessionStore(targetContext).read() == null)
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS new process: disk credential absent\n") })
+                return
+            }
+            for (throwOnCommit in listOf(false, true)) {
+                runOnMainSync { storageFailureAndColdStart(throwOnCommit) }
+                output.append("PASS commit ${if (throwOnCommit) "exception" else "false"}: hidden -> retry -> cold read empty\n")
+            }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", output.toString()) })
+        } catch (error: Throwable) {
+            // Deliberately omit exception messages and storage contents (credentials).
+            finish(Activity.RESULT_CANCELED, Bundle().apply {
+                putString("stream", output.toString() + "FAIL " + error.javaClass.simpleName)
+            })
+        }
+    }
+
+    private fun storageFailureAndColdStart(throwOnCommit: Boolean) {
+        var fail = false
+        val real = targetContext.getSharedPreferences("device_session", Context.MODE_PRIVATE)
+        check(real.edit().clear().commit())
+        val faulty = object : ContextWrapper(targetContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                Proxy.newProxyInstance(SharedPreferences::class.java.classLoader,
+                    arrayOf(SharedPreferences::class.java)) { _, method, args ->
+                    if (method.name == "edit") {
+                        val editor = real.edit()
+                        Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,
+                            arrayOf(SharedPreferences.Editor::class.java)) { proxy, operation, values ->
+                            when {
+                                operation.name == "commit" && fail -> {
+                                    if (throwOnCommit) throw IllegalStateException("storage unavailable")
+                                    false
+                                }
+                                operation.returnType == SharedPreferences.Editor::class.java -> {
+                                    operation.invoke(editor, *(values ?: emptyArray())); proxy
+                                }
+                                else -> operation.invoke(editor, *(values ?: emptyArray()))
+                            }
+                        }
+                    } else method.invoke(real, *(args ?: emptyArray()))
+                } as SharedPreferences
+        }
+        val store = KeystoreSessionStore(faulty)
+        val auth = object : AuthRepository {
+            override suspend fun sendRegistrationCode(email: String) = Unit
+            override suspend fun register(email: String, password: String, code: String) = Unit
+            override suspend fun login(email: String, password: String) = AuthSession(email, "test-access", "test-refresh")
+            override suspend fun currentAccount(accessToken: String) = "test@example.test"
+            override suspend fun logout(accessToken: String) = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val model = HomeViewModel(auth, scope, sessionStore = store)
+            model.login("test@example.test", "TestPassword123")
+            check(KeystoreSessionStore(targetContext).read() != null)
+            fail = true
+            model.signOut()
+            check(model.state.value.email == null && model.state.value.cleanupRequired)
+            // This fake failed commit never touched the actual file, so a new store
+            // proves the credential still exists before retry.
+            check(KeystoreSessionStore(targetContext).read() != null)
+            fail = false
+            model.retrySessionCleanup()
+            check(!model.state.value.cleanupRequired)
+            check(KeystoreSessionStore(targetContext).read() == null)
+            HomeViewModel(auth, scope, sessionStore = KeystoreSessionStore(targetContext)).also {
+                it.restoreSession()
+                check(it.state.value.email == null && !it.state.value.restoring)
+            }
+        } finally { scope.cancel(); check(real.edit().clear().commit()) }
+    }
+}

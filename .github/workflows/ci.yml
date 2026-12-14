@@ -11,6 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  signout-safety:
+    name: Expired access and device session revocation (156, 157)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify expired access, rotation, logout and other device isolation
+        run: python3 scripts/test-signout-safety.py
+      - name: Upload session state evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signout-safety-results
+          path: artifacts/signout-safety/results.json
+          if-no-files-found: error
+
   raid-catalog:
     name: Raid catalog migrations (181)
     runs-on: ubuntu-latest

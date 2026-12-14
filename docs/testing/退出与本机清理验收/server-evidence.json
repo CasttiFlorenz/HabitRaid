@@ -1,0 +1,49 @@
+{
+  "issues": [
+    156,
+    157
+  ],
+  "baseSha": "4b90559e97ae10a06f48e550c1323c80910dcaa1",
+  "status": "passed",
+  "evidence": [
+    {
+      "case": "expired-access-refresh-and-device-only-revocation",
+      "before": [
+        {
+          "Id": "595c03a3-2788-41d2-873d-89398cc98a0c",
+          "AccountId": "5c7ecd77-072e-4e3e-95a1-ca816d033085",
+          "ended": false
+        },
+        {
+          "Id": "9f39c5a1-007d-478c-af02-b00912b751ae",
+          "AccountId": "5c7ecd77-072e-4e3e-95a1-ca816d033085",
+          "ended": false
+        }
+      ],
+      "after": [
+        {
+          "Id": "595c03a3-2788-41d2-873d-89398cc98a0c",
+          "AccountId": "5c7ecd77-072e-4e3e-95a1-ca816d033085",
+          "ended": true
+        },
+        {
+          "Id": "9f39c5a1-007d-478c-af02-b00912b751ae",
+          "AccountId": "5c7ecd77-072e-4e3e-95a1-ca816d033085",
+          "ended": false
+        }
+      ],
+      "expiredLogout": 401,
+      "refresh": 200,
+      "logout": 204,
+      "sameRequestReplayAfterLogout": 401,
+      "rotatedRefreshAfterLogout": 401,
+      "deviceBRead": 200,
+      "deviceBRefresh": 200
+    }
+  ],
+  "project": "habitraid-signout-45d87aeb",
+  "startedAtUtc": "2026-12-14T14:34:55.860311+00:00",
+  "apiImageId": "sha256:0c1a4d01cb7987d2c8d9b3bb636098c347ede21ee2631a70b642fba5b03fa790",
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-14T14:35:10.829399+00:00"
+}

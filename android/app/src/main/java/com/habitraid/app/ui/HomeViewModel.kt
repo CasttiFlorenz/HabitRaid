@@ -68,7 +68,8 @@ data class AccountState(
     val codeSentTo: String? = null,
     val codeSentAtMillis: Long = 0,
     val deletionStatus: AccountDeletionStatus? = null,
-    val showcase: ProfileShowcase? = null
+    val showcase: ProfileShowcase? = null,
+    val cleanupRequired: Boolean = false
 )
 
 data class HabitFormState(
@@ -119,20 +120,26 @@ class HomeViewModel(
     private var activeSession: AuthSession? = null
     private var sessionEpoch = 0L
     private var logoutInProgress = false
+    private var logoutSession: AuthSession? = null
     private val refreshMutex = Mutex()
 
     fun restoreSession() {
-        if (mutableState.value.busy || mutableState.value.restoring || sessionToken != null) return
+        if (mutableState.value.busy || mutableState.value.restoring ||
+            mutableState.value.cleanupRequired || sessionToken != null) return
         mutableState.value = AccountState(restoring = true)
         (testScope ?: viewModelScope).launch {
-            val saved = runCatching { sessionStore.read() }.getOrNull()
+            val saved = try {
+                sessionStore.read()
+            } catch (_: Exception) {
+                clearSession()
+                return@launch
+            }
             if (saved == null) {
                 mutableState.value = AccountState()
                 return@launch
             }
             if (saved.session.sessionExpiresAtMillis <= nowMillis()) {
-                sessionStore.clear()
-                mutableState.value = AccountState()
+                clearSession()
                 return@launch
             }
             try {
@@ -153,23 +160,19 @@ class HomeViewModel(
                 mutableState.value = AccountState(email = active.email)
             } catch (error: ApiFailure) {
                 if (error.status == 401) {
-                    sessionStore.clear()
-                    mutableState.value = AccountState()
+                    clearSession()
                 } else mutableState.value = AccountState(message = "恢复登录失败，请重试")
             } catch (_: IOException) {
                 mutableState.value = AccountState(message = "网络不可用，请重试恢复登录")
             } catch (_: JSONException) {
-                sessionStore.clear()
-                mutableState.value = AccountState()
+                clearSession()
             } catch (_: IllegalArgumentException) {
-                sessionStore.clear()
-                mutableState.value = AccountState()
+                clearSession()
             } catch (_: IllegalStateException) {
                 mutableState.value = AccountState(message = "恢复登录失败，请重试")
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                runCatching { sessionStore.clear() }
-                mutableState.value = AccountState()
+                clearSession()
             }
         }
     }
@@ -192,20 +195,32 @@ class HomeViewModel(
         operation: suspend (String) -> T
     ): T {
         val epoch = sessionEpoch
-        val initial = ensureFreshSession()
-        if (epoch != sessionEpoch) throw ApiFailure(401)
-        return try {
-            operation(initial.accessToken)
-        } catch (error: ApiFailure) {
-            if (error.status != 401 || !retryOnUnauthorized || epoch != sessionEpoch) throw error
-            val refreshed = refreshAfterUnauthorized(initial.accessToken)
-            if (epoch != sessionEpoch) throw error
-            operation(refreshed.accessToken)
+        try {
+            val initial = ensureFreshSession()
+            if (epoch != sessionEpoch) throw kotlinx.coroutines.CancellationException("Session changed")
+            val result = try {
+                operation(initial.accessToken)
+            } catch (error: ApiFailure) {
+                if (epoch != sessionEpoch) throw kotlinx.coroutines.CancellationException("Session changed")
+                if (error.status != 401 || !retryOnUnauthorized) throw error
+                val refreshed = refreshAfterUnauthorized(initial.accessToken)
+                if (epoch != sessionEpoch) throw kotlinx.coroutines.CancellationException("Session changed")
+                operation(refreshed.accessToken)
+            }
+            if (epoch != sessionEpoch || logoutInProgress)
+                throw kotlinx.coroutines.CancellationException("Session changed")
+            return result
+        } catch (error: Exception) {
+            // Includes failures from refresh and the retried operation. A stale
+            // 401 must never reach a caller that could clear a newer login.
+            if (epoch != sessionEpoch || logoutInProgress)
+                throw kotlinx.coroutines.CancellationException("Session changed", error)
+            throw error
         }
     }
 
     private suspend fun ensureFreshSession(): AuthSession {
-        if (logoutInProgress) throw ApiFailure(401)
+        if (logoutInProgress) throw kotlinx.coroutines.CancellationException("Logout in progress")
         val current = activeSession ?: throw ApiFailure(401)
         if (current.accessExpiresAtMillis > nowMillis() + 30_000) return current
         return refreshAfterUnauthorized(current.accessToken)
@@ -213,7 +228,7 @@ class HomeViewModel(
 
     private suspend fun refreshAfterUnauthorized(failedAccessToken: String): AuthSession =
         refreshMutex.withLock {
-            if (logoutInProgress) throw ApiFailure(401)
+            if (logoutInProgress) throw kotlinx.coroutines.CancellationException("Logout in progress")
             val current = activeSession ?: throw ApiFailure(401)
             // Another request may have completed the rotation while we waited.
             if (current.accessToken != failedAccessToken &&
@@ -229,7 +244,12 @@ class HomeViewModel(
                 throw ApiFailure(401)
             }
             // Logout invalidates the request while the refresh was in flight.
-            if (logoutInProgress || refreshEpoch != sessionEpoch) throw ApiFailure(401)
+            if (logoutInProgress || refreshEpoch != sessionEpoch) {
+                // Logout waits on this mutex and needs the rotated credential to revoke
+                // this device. Never publish a late response as a signed-in session.
+                if (logoutInProgress) logoutSession = refreshed
+                throw kotlinx.coroutines.CancellationException("Session changed")
+            }
             sessionStore.write(StoredSession(refreshed))
             setActiveSession(refreshed)
             refreshed
@@ -839,7 +859,7 @@ class HomeViewModel(
     }
 
     private fun runRequest(action: suspend () -> AccountState) {
-        if (mutableState.value.busy) return
+        if (mutableState.value.busy || mutableState.value.cleanupRequired) return
         val previous = mutableState.value
         mutableState.value = previous.copy(busy = true, registrationSucceeded = false, message = null)
         (testScope ?: viewModelScope).launch {
@@ -867,32 +887,71 @@ class HomeViewModel(
     }
 
     fun signOut() {
-        val token = sessionToken ?: return
+        val current = activeSession ?: return
         if (mutableState.value.busy) return
         logoutInProgress = true
+        logoutSession = current
         sessionEpoch++
         mutableState.value = mutableState.value.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
-                repository.logout(token)
-                if (sessionToken != null) clearSession("已退出登录")
-            } catch (error: ApiFailure) {
-                if (sessionToken != null) {
-                    if (error.status == 401) clearSession("已退出登录")
-                    else {
-                        logoutInProgress = false
-                        sessionEpoch++
-                        mutableState.value = mutableState.value.copy(busy = false, message = "退出未完成，请重试")
+                refreshMutex.withLock {
+                    var credential = logoutSession ?: current
+                    try {
+                        repository.logout(credential.accessToken)
+                    } catch (error: ApiFailure) {
+                        if (error.status != 401) throw error
+                        // An expired access token says nothing about the refresh session.
+                        // Reuse a pending refresh ID if a previous response was lost.
+                        val saved = sessionStore.read() ?: StoredSession(credential)
+                        val requestId = saved.takeIf { it.session.refreshToken == credential.refreshToken }
+                            ?.pendingRefreshId?.let(UUID::fromString) ?: UUID.randomUUID()
+                        sessionStore.write(StoredSession(credential, requestId.toString()))
+                        val refreshed = try {
+                            repository.refresh(credential.email, credential.refreshToken, requestId)
+                        } catch (refreshError: ApiFailure) {
+                            if (refreshError.status != 401) throw refreshError
+                            null // The server also rejected the refresh session.
+                        }
+                        if (refreshed != null) {
+                            credential = refreshed
+                            logoutSession = credential
+                            try {
+                                repository.logout(credential.accessToken)
+                            } catch (logoutError: ApiFailure) {
+                                if (logoutError.status != 401) throw logoutError
+                            }
+                        }
                     }
+                    clearSession("已退出登录")
                 }
+            } catch (error: ApiFailure) {
+                logoutFailed("退出未完成，请重试")
             } catch (_: IOException) {
-                if (sessionToken != null) {
-                    logoutInProgress = false
-                    sessionEpoch++
-                    mutableState.value = mutableState.value.copy(busy = false, message = "无法确认退出，请检查网络后重试")
-                }
+                logoutFailed("无法确认退出，请检查网络后重试")
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                logoutFailed("退出未完成，请重试")
             }
         }
+    }
+
+    private fun logoutFailed(message: String) {
+        logoutSession?.let {
+            val rotated = it.refreshToken != activeSession?.refreshToken
+            setActiveSession(it)
+            // Keep a received rotation usable on retry, even if revocation failed.
+            if (rotated) runCatching { sessionStore.write(StoredSession(it)) }
+        }
+        logoutSession = null
+        logoutInProgress = false
+        sessionEpoch++
+        mutableState.value = mutableState.value.copy(busy = false, message = message)
+    }
+
+    fun retrySessionCleanup() {
+        if (!mutableState.value.cleanupRequired || mutableState.value.busy) return
+        clearSession("本机登录状态已清理")
     }
 
     private fun clearSession(message: String? = null) {
@@ -901,12 +960,16 @@ class HomeViewModel(
         sessionToken = null
         activeSession = null
         logoutInProgress = false
+        logoutSession = null
         sessionEpoch++
-        runCatching { sessionStore.clear() }
+        val cleared = runCatching { sessionStore.clear() }.getOrDefault(false)
         listRequestVersion++
         mutableHabitList.value = HabitListState()
         clearHabitForm()
-        mutableState.value = AccountState(message = message)
+        mutableState.value = AccountState(
+            cleanupRequired = !cleared,
+            message = if (cleared) message else "本机登录状态清理失败，请重试清理"
+        )
     }
 
     fun closeSquads() {
