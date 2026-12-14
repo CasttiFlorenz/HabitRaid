@@ -466,10 +466,31 @@ class HomeViewModel(
     fun confirmDisband() {
         val panel = mutableSquadPanel.value
         val team = panel.page.items.find { it.id == panel.confirmId && it.canDisband } ?: return
+        val epoch = sessionEpoch
         squadAction {
             authenticated { squadRepository.disbandSquad(it, team.id, team.version) }
-            val items = panel.page.items.filterNot { it.id == team.id }
-            SquadPanelState(open = true, page = panel.page.copy(items = items), message = "已解散「${team.name}」")
+            if (epoch != sessionEpoch) return@squadAction SquadPanelState()
+
+            // Removing a row shifts the next page. Retry only the read if the token expires.
+            val updated = try {
+                authenticated { token ->
+                    val page = squadRepository.squads(token, panel.page.page)
+                    if (page.items.isEmpty() && page.page > 1 && epoch == sessionEpoch)
+                        squadRepository.squads(token, page.page - 1)
+                    else page
+                }
+            } catch (error: ApiFailure) {
+                if (error.status == 401) throw error
+                null
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
+            }
+            val message = "已解散「${team.name}」"
+            if (updated == null)
+                SquadPanelState(open = true, message = "$message，列表加载失败，请刷新")
+            else SquadPanelState(open = true, page = updated, message = message)
         }
     }
 
