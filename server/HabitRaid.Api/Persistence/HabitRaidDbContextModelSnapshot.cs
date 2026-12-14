@@ -589,6 +589,156 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("RegistrationCodes");
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidBossRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DamagePerMiss")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Defense")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxHp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NightDamageCap")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RaidBossRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RaidBossRules_Stats", "\"MaxHp\" > 0 AND \"Defense\" >= 0 AND \"DamagePerMiss\" > 0 AND \"NightDamageCap\" > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("88a9cbb7-51ff-4c93-9411-ac3603d92d25"),
+                            DamagePerMiss = 2,
+                            Defense = 1,
+                            MaxHp = 12,
+                            NightDamageCap = 20
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidRuleVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttackCost")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DefenseCost")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinimumLevel")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinimumPlayers")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RaidBossRuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RaidTemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RescueCost")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SupportCost")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VictoryExperience")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("VictoryItemId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RaidBossRuleId");
+
+                    b.HasIndex("RaidTemplateId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("RaidRuleVersions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RaidRuleVersions_Settings", "\"Version\" > 0 AND \"DurationMinutes\" > 0 AND \"MinimumPlayers\" >= 2 AND \"MinimumLevel\" >= 1\nAND \"AttackCost\" > 0 AND \"DefenseCost\" > 0 AND \"SupportCost\" > 0 AND \"RescueCost\" > 0\nAND \"VictoryExperience\" >= 0 AND btrim(\"VictoryItemId\") <> ''");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("ca343007-c697-42a0-bb37-bac64f761705"),
+                            AttackCost = 1,
+                            DefenseCost = 1,
+                            DurationMinutes = 1440,
+                            MinimumLevel = 1,
+                            MinimumPlayers = 2,
+                            RaidBossRuleId = new Guid("88a9cbb7-51ff-4c93-9411-ac3603d92d25"),
+                            RaidTemplateId = new Guid("98da0fa9-22bf-47fe-8b73-735b3165dd31"),
+                            RescueCost = 1,
+                            SupportCost = 1,
+                            Version = 1,
+                            VictoryExperience = 10,
+                            VictoryItemId = "leaf"
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("RaidTemplates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RaidTemplates_Identity", "btrim(\"Code\") <> '' AND btrim(\"Name\") <> ''");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("98da0fa9-22bf-47fe-8b73-735b3165dd31"),
+                            Code = "habits-guardian",
+                            Enabled = true,
+                            Name = "Habits守护者"
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserItem", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -962,6 +1112,21 @@ namespace HabitRaid.Api.Persistence
                         .WithOne()
                         .HasForeignKey("HabitRaid.Api.Modules.Identity.Domain.PasswordReset", "AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidRuleVersion", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidBossRule", null)
+                        .WithMany()
+                        .HasForeignKey("RaidBossRuleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("RaidTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

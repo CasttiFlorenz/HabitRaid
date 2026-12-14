@@ -11,6 +11,25 @@ permissions:
   contents: read
 
 jobs:
+  raid-catalog:
+    name: Raid catalog migrations (181)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432/tcp
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project server/HabitRaid.Raids.Tests -- ${{ job.services.postgres.ports[5432] }}
+
   api:
     name: API integration
     runs-on: ubuntu-latest
