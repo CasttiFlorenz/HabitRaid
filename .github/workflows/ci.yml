@@ -42,11 +42,11 @@ jobs:
         run: python3 scripts/test-habits.py
       - name: Test plan configuration and version history
         run: python3 scripts/test-plans.py
-      - name: Test check-in submission and timer lifecycle
+      - name: Test check-in submission, timer lifecycle and withdrawal
         run: python3 scripts/test-checkins.py
       - name: Test profile defaults, inventory ownership and privacy
         run: python3 scripts/test-profile.py
-      - name: Test squad permissions, constraints, concurrent joins and disbanding
+      - name: Test squad creation, permissions, constraints, concurrent joins and disbanding
         run: python3 scripts/test-squads.py
       - name: Test authentication and refresh rate-limit isolation
         run: python3 scripts/test-account.py --rate-limits

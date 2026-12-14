@@ -191,6 +191,48 @@ def test_concurrent_credits_and_week(owner, accepted, submits, version):
     assert result["week"]["achievedDays"] == expected_days and result["actionPointBalance"] == 6
 
 
+def test_withdrawal(owner, other, owner_id, accepted, submits, original):
+    record_id = accepted["id"]
+    detail = f"check-ins/{record_id}"
+    withdraw = f"{detail}/withdraw"
+    # The caller shifts this check-in to yesterday before the withdrawal test.
+    check_in_date = request(detail, owner, 200, method="GET")[1]["checkIn"]["checkInDate"]
+    progress = f'{submits.removesuffix("/check-ins")}/weekly-progress?date={check_in_date}'
+    before_days = request(progress, owner, 200, method="GET")[1]["achievedDays"]
+    request(withdraw, other, 404, method="POST")
+    sql(f'UPDATE "DailyCheckIns" SET "Status" = \'Withdrawn\' WHERE "Id" = \'{record_id}\';')
+    assert request(withdraw, owner, 409, method="POST")[1]["errorCode"] == "check_in_debit_missing"
+    sql(f'UPDATE "DailyCheckIns" SET "Status" = \'Valid\' WHERE "Id" = \'{record_id}\';')
+    sql(f'UPDATE "DailyCheckIns" SET "SettledAtUtc" = now() WHERE "Id" = \'{record_id}\';')
+    assert request(withdraw, owner, 409, method="POST")[1]["errorCode"] == "check_in_already_settled"
+    sql(f'UPDATE "DailyCheckIns" SET "SettledAtUtc" = NULL WHERE "Id" = \'{record_id}\';')
+    balance = f'SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId" = \'{owner_id}\';'
+    sql(f'UPDATE "ActionPointAccounts" SET "Balance" = 0 WHERE "AccountId" = \'{owner_id}\';')
+    assert request(withdraw, owner, 409, method="POST")[1]["errorCode"] == "insufficient_action_point_balance"
+    sql(f'UPDATE "ActionPointAccounts" SET "Balance" = 6 WHERE "AccountId" = \'{owner_id}\';')
+    sql("""
+        ALTER TABLE "ActionPointLedgerEntries" ADD CONSTRAINT "TestWithdrawalFailure"
+        CHECK ("Direction" <> 'Debit');
+    """)
+    try:
+        request(withdraw, owner, 500, method="POST")
+        assert sql(balance) == "6"
+        assert request(detail, owner, 200, method="GET")[1]["checkIn"]["status"] == "Valid"
+    finally:
+        sql('ALTER TABLE "ActionPointLedgerEntries" DROP CONSTRAINT "TestWithdrawalFailure";')
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(lambda _: request(withdraw, owner, 200, method="POST")[1], range(2)))
+    assert results[0] == results[1] and results[0]["pointsReversed"] == 1
+    assert sql(balance) == "5"
+    assert request(detail, owner, 200, method="GET")[1]["checkIn"]["status"] == "Withdrawn"
+    assert request(progress, owner, 200, method="GET")[1]["achievedDays"] == before_days - 1
+    replay = request(submits, owner, 200, original)[1]
+    assert replay["id"] == record_id and replay["status"] == "Valid"
+    assert replay["actionPointBalance"] == accepted["actionPointBalance"]
+    assert sql(f"""SELECT "Direction" || ':' || "Amount" FROM "ActionPointLedgerEntries"
+        WHERE "CheckInId" = '{record_id}' ORDER BY "Direction";""").splitlines() == ["Credit:1", "Debit:1"]
+
+
 def main():
     _, owner = habits["create_account"]()
     _, other = habits["create_account"]()
@@ -202,7 +244,8 @@ def main():
     assert request(submits, owner, 200, original)[1] == accepted
     test_concurrent_credits_and_week(owner, accepted, submits, original["planVersion"])
     assert sql(f'SELECT sum("Amount") FROM "ActionPointLedgerEntries" WHERE "AccountId" = \'{owner_id}\';') == "6"
-    print("Check-in HTTP, timer and PostgreSQL transaction tests passed.")
+    test_withdrawal(owner, other, owner_id, accepted, submits, original)
+    print("Check-in HTTP, timer, withdrawal and PostgreSQL transaction tests passed.")
 
 
 if __name__ == "__main__":

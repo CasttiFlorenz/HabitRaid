@@ -9,6 +9,7 @@ internal static class SquadEndpoints
     {
         var squads = app.MapGroup("/api/v1/squads").RequireAuthorization();
         squads.MapGet("", Mine);
+        squads.MapPost("", Create);
         squads.MapGet("/{squadId:guid}", Detail);
         squads.MapGet("/{squadId:guid}/members", Members);
         squads.MapPut("/{squadId:guid}", Edit);
@@ -16,6 +17,19 @@ internal static class SquadEndpoints
     }
 
     private static Guid Actor(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    private static async Task<IResult> Create(CreateSquadRequest input, ClaimsPrincipal user, SquadCreation service,
+        CancellationToken ct)
+    {
+        if (!input.IsValid()) return Results.BadRequest(new { errorCode = "invalid_squad_creation" });
+        var result = await service.CreateAsync(Actor(user), input, ct);
+        return result.Error switch
+        {
+            null => Results.Created($"/api/v1/squads/{result.View!.Id}", result.View),
+            "account_not_found" => Results.Unauthorized(),
+            _ => Results.Conflict(new { errorCode = result.Error })
+        };
+    }
 
     private static bool ValidPage(int? page, int? size) => (page ?? 1) is >= 1 and <= 1000000 &&
         (size ?? 20) is >= 1 and <= 50;

@@ -2,17 +2,20 @@
 
 ## 小队接口
 
-所有路由位于 `/api/v1/squads`，要求有效 Bearer 会话。身份由会话决定。以下是 #108、#110 和 #119 提供的接口，建队、邀请签发、确认入队、转让和退出由 #109、#111、#112、#113 接入。
+所有路由位于 `/api/v1/squads`，要求有效 Bearer 会话。身份由会话决定。以下是 #108、#109、#110 和 #119 提供的接口。邀请签发、确认入队、转让和退出由 #111、#112、#113 接入。
 
 | 方法和相对路径 | 响应或操作 |
 | --- | --- |
 | GET 根路径 | 本人的活跃小队，按创建时间倒序、ID 升序。没有小队时 items 为空。 |
+| POST 根路径 | 原子创建小队和首位队长，返回 `201`、详情和 `Location`。 |
 | GET `/{id}` | 当前配置、状态、配置版本、成员数、本人角色与权限。 |
 | GET `/{id}/members` | 队长在前，其余按入队时间、成员关系 ID 升序。每项仅含 membershipId、role、nickname、avatar、isMe。 |
 | PUT `/{id}` | 队长提交下例中的 name、description、visibility、memberLimit，另将读到的 version 作为 expectedVersion。成功后返回新版详情。 |
 | POST `/{id}/disband` | 客户端二次确认后提交 `{"confirmed":true,"expectedVersion":2}`，成功返回状态为 Disbanded 的只读详情。 |
 
 两个列表支持 `?page=1&pageSize=20`，页从 1 开始，最多 1000000 页，每页 1–50 条。响应为 `{ "items": [], "page": 1, "pageSize": 20, "hasMore": false }`。小队列表项和详情共用以下结构。
+
+创建请求包含 `name`、`description`、`visibility`、`memberLimit` 和非空 UUID `requestId`。名称首尾去空白后为 2–30 个字符，描述最多 300 个字符，可提交空字符串。可见性为 `public` 或 `private`，人数上限为 2–50。非法输入返回 `400 invalid_squad_creation`。同一账号用原请求 ID 和相同规范化输入重试，返回原始创建结果，即使小队此后已编辑或解散。用同一 ID 提交不同输入返回 `409 squad_request_conflict`。最新状态通过 GET 详情获取。
 
 ```json
 {

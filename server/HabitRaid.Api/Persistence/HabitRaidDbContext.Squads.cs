@@ -12,6 +12,17 @@ public sealed partial class HabitRaidDbContext
 
     private static void ConfigureSquads(ModelBuilder model)
     {
+        model.Entity<SquadCreationRequest>(request =>
+        {
+            request.ToTable("SquadCreationRequests");
+            request.HasKey(value => new { value.AccountId, value.RequestId });
+            request.Property(value => value.InputHash).HasMaxLength(64);
+            request.HasOne<Account>().WithMany().HasForeignKey(value => value.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+            request.HasOne<Squad>().WithMany().HasForeignKey(value => value.SquadId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         model.Entity<Squad>(squad =>
         {
             squad.ToTable("Squads", table =>

@@ -1,4 +1,4 @@
-"""Real HTTP and PostgreSQL checks. SQL fixtures stand in for #109, #111, #112 and #113."""
+"""Real HTTP and PostgreSQL checks for squad creation and management."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -133,5 +133,55 @@ def verify(base, sql):
     print("Confirmed disband, overlapping join, invitation revocation and historical access passed.")
 
 
+def verify_creation(base, sql):
+    actor, token = register(base, sql)
+    other, other_token = register(base, sql)
+    payload = {"name": "  Morning Readers  ", "description": "  Ten pages  ",
+               "visibility": "private", "memberLimit": 4, "requestId": str(uuid4())}
+
+    def create(expected, changes=None, bearer=token):
+        return request(base, "squads", expected, bearer, {**payload, **(changes or {})})[1]
+
+    create(401, bearer=None)
+    for invalid in ({"name": ""}, {"description": None}, {"visibility": None}, {"memberLimit": 0},
+                    {"requestId": None}, {"requestId": str(uuid4()), "memberLimit": 51}):
+        create(400, invalid)
+    assert request(base, "squads", 200, token)[1]["items"] == []
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, replay = pool.map(lambda _: create(201), range(2))
+    assert first == replay
+    team = first["id"]
+    assert first == {"id": team, "name": "Morning Readers", "description": "Ten pages",
+                     "visibility": "private", "memberLimit": 4, "memberCount": 1, "status": "Active",
+                     "version": 1, "myRole": "Leader", "permissions": {
+                         "canViewMembers": True, "canEdit": True, "canDisband": True}}
+    assert request(base, f"squads/{team}", 200, token)[1] == first
+    assert request(base, "squads", 200, token)[1]["items"] == [first]
+    assert sql(f"""SELECT count(*) FROM "SquadMemberships" WHERE "SquadId"='{team}'
+        AND "AccountId"='{actor["id"]}' AND "Role"='Leader' AND "EndedAtUtc" IS NULL;""") == "1"
+    assert create(409, {"name": "Different Name"})["errorCode"] == "squad_request_conflict"
+    assert create(201, bearer=other_token)["id"] != team
+    request(base, f"squads/{team}", 200, token, {"name": "New Team Name", "description": "Updated",
+            "visibility": "private", "memberLimit": 2, "expectedVersion": 1}, "PUT")
+    assert create(201) == first
+    request(base, f"squads/{team}/disband", 200, token, {"confirmed": True, "expectedVersion": 2})
+    assert create(201) == first
+
+    retry = {"name": "Rollback Squad", "requestId": str(uuid4())}
+    sql(f"""ALTER TABLE "SquadMemberships" ADD CONSTRAINT "TestRejectNewLeader"
+        CHECK ("AccountId" <> '{other["id"]}') NOT VALID;""")
+    try:
+        create(500, retry, other_token)
+        assert sql("""SELECT count(*) FROM "Squads" WHERE "Name"='Rollback Squad';""") == "0"
+        assert sql(f"""SELECT count(*) FROM "SquadCreationRequests"
+            WHERE "AccountId"='{other["id"]}' AND "RequestId"='{retry["requestId"]}';""") == "0"
+    finally:
+        sql('ALTER TABLE "SquadMemberships" DROP CONSTRAINT "TestRejectNewLeader";')
+    assert create(201, retry, other_token)["name"] == retry["name"]
+    print("Atomic squad creation, full configuration, rollback and replay passed.")
+
+
 if __name__ == "__main__":
     verify(test_url, compose_sql)
+    verify_creation(test_url, compose_sql)

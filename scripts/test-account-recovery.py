@@ -183,14 +183,16 @@ def run(override):
     owned_tables = ("DailyCheckIns", "CheckInTimers", "ActionPointLedgerEntries", "ActionPointAccounts")
 
     # A deleted leader cannot strand an active squad or leave an invitation to an empty squad.
-    shared, solo = str(uuid4()), str(uuid4())
+    solo = call("squads", 201, {"name": "Solo", "description": "", "visibility": "public",
+        "memberLimit": 2, "requestId": str(uuid4())}, token)[1]["id"]
+    owned_tables += ("SquadCreationRequests",)
+    shared = str(uuid4())
     sql(f"""BEGIN;
         INSERT INTO "Squads" ("Id","Name","Description","Visibility","MemberLimit","Version","Status","CreatedAtUtc")
-        VALUES ('{shared}','Shared','','private',3,1,'Active',now()), ('{solo}','Solo','','public',2,1,'Active',now());
+        VALUES ('{shared}','Shared','','private',3,1,'Active',now());
         INSERT INTO "SquadMemberships" ("Id","SquadId","AccountId","Role","JoinedAtUtc") VALUES
             ('{uuid4()}','{shared}','{account_id}','Leader',now()),
-            ('{uuid4()}','{shared}','{other_id}','Member',now()),
-            ('{uuid4()}','{solo}','{account_id}','Leader',now());
+            ('{uuid4()}','{shared}','{other_id}','Member',now());
         INSERT INTO "SquadInvitations" ("Id","SquadId","CodeHash","ExpiresAtUtc")
             VALUES ('{uuid4()}','{solo}','{uuid4().hex + uuid4().hex}',now()+interval '1 day');
         COMMIT;""")

@@ -18,6 +18,22 @@ internal static class IdentityEndpoints
         auth.MapPost("/refresh", Refresh).RequireRateLimiting("identity-refresh");
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         auth.MapGet("/me", MeAsync).RequireAuthorization();
+        auth.MapPut("/me", UpdateProfileAsync).RequireAuthorization();
+    }
+
+    private static async Task<IResult> UpdateProfileAsync(UpdateProfileRequest input, ClaimsPrincipal user,
+        ProfileService profiles, CancellationToken ct)
+    {
+        if (ActiveLoginSessionRequirement.ReadSession(user) is not { } session)
+            return Results.Unauthorized();
+        var error = await profiles.UpdateAsync(session.AccountId, input, ct);
+        return error switch
+        {
+            null => Results.NoContent(),
+            "account_not_found" => Results.Unauthorized(),
+            "nickname_taken" => Results.Conflict(new { errorCode = error }),
+            _ => Results.BadRequest(new { errorCode = error })
+        };
     }
 
     private static async Task<IResult> MeAsync(ClaimsPrincipal user, ProfileService profiles,

@@ -52,6 +52,24 @@ def verify(base, sql):
                   "level": 3, "avatarFrame": item("leaf", "新叶", "frame_leaf"), "medals": [medal]}
     assert request(base, "auth/me", 200, token_a)[1] == expected_a
     assert request(base, f"auth/me?id={a}", 200, token_b)[1] == expected_b
+    update = {"nickname": f"  Peak{suffix}  ", "avatar": "avatar_peak", "timeZone": "America/New_York"}
+    request(base, "auth/me", 401, data=update, method="PUT")
+    request(base, f"auth/me?id={b}", 204, token_a, {**update, "id": b}, method="PUT")
+    expected_a.update(nickname=f"Peak{suffix}", avatar="avatar_peak", timeZone="America/New_York")
+    assert request(base, "auth/me", 200, token_a)[1] == expected_a
+    for changes, status, code in (
+        ({"nickname": f" forest{suffix} "}, 409, "nickname_taken"),
+        ({"nickname": "a"}, 400, "invalid_nickname"),
+        ({"avatar": "../private"}, 400, "invalid_avatar"),
+        ({"timeZone": "Invalid/Zone"}, 400, "invalid_time_zone"),
+        ({"timeZone": "CST"}, 400, "invalid_time_zone"),
+    ):
+        _, error = request(base, "auth/me", status, token_a, {**update, **changes}, method="PUT")
+        assert error["errorCode"] == code
+        assert request(base, "auth/me", 200, token_a)[1] == expected_a
+    _, legacy_token = register(base, sql)
+    request(base, "auth/me", 204, legacy_token, {"nickname": None, "avatar": None, "timeZone": "Asia/Tokyo"}, method="PUT")
+    assert request(base, "auth/me", 200, legacy_token)[1]["timeZone"] == "Asia/Tokyo"
     request(base, "auth/logout", 204, token_a, method="POST")
     request(base, "auth/me", 401, token_a)
     assert request(base, "auth/me", 200, token_b)[1] == expected_b

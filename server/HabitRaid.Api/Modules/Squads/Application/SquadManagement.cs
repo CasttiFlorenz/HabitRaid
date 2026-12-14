@@ -7,11 +7,13 @@ namespace HabitRaid.Api.Modules.Squads.Application;
 internal sealed record SquadSettings(string? Name, string? Description, string? Visibility, int MemberLimit,
     int ExpectedVersion)
 {
-    public bool IsValid() =>
-        Name?.Trim() is { Length: > 0 } name && !name.Contains('\0') &&
+    public bool IsValid() => ExpectedVersion > 0 && ValidFields(Name, Description, Visibility, MemberLimit);
+
+    internal static bool ValidFields(string? nameInput, string? description, string? visibility, int memberLimit) =>
+        nameInput?.Trim() is { Length: > 0 } name && !name.Contains('\0') &&
         name.EnumerateRunes().Count() is >= 2 and <= 30 &&
-        Description is not null && !Description.Contains('\0') && Description.EnumerateRunes().Count() <= 300 &&
-        Visibility is "public" or "private" && MemberLimit is >= 2 and <= 50 && ExpectedVersion > 0;
+        description is not null && !description.Contains('\0') && description.EnumerateRunes().Count() <= 300 &&
+        visibility is "public" or "private" && memberLimit is >= 2 and <= 50;
 }
 
 internal sealed record DisbandRequest(bool Confirmed, int ExpectedVersion);
