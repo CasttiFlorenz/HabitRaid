@@ -111,7 +111,7 @@ class SessionRestoreTest {
             return value
         }
         override fun write(value: StoredSession) { this.value = value }
-        override fun clear() { value = null }
+        override fun clear(): Boolean { value = null; return true }
     }
 
     private class FakeAuth : AuthRepository {

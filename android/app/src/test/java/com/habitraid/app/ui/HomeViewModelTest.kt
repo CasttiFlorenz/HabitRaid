@@ -177,5 +177,7 @@ class HomeViewModelTest {
             logoutCalls++
             logoutError?.let { throw it }
         }
+        override suspend fun refresh(email: String, refreshToken: String, requestId: java.util.UUID): AuthSession =
+            throw ApiFailure(401)
     }
 }

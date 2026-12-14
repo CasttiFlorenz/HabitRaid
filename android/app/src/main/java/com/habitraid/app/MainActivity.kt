@@ -479,6 +479,9 @@ class MainActivity : ComponentActivity() {
                                     model.signOut()
                                 }) { Text("退出登录") }
                             }
+                        } else if (state.cleanupRequired) {
+                            Text("本机登录状态清理失败，请重试清理")
+                            Button(onClick = model::retrySessionCleanup) { Text("重试清理登录状态") }
                         } else if (recovering) {
                             Text("找回密码", style = MaterialTheme.typography.titleLarge)
                             Text("输入注册邮箱后提交；无论邮箱是否存在，页面都会显示统一提示。")
