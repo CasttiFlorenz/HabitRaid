@@ -2,6 +2,8 @@
 
 ## 路由与数据
 
+小队列表、详情、成员、修改、解散及权限矩阵见 [Squads 接口](../../server/HabitRaid.Api/Modules/Squads/README.md)。小队资料与本人资料使用独立返回模型。
+
 业务 API 使用 `/api/v1`。资源路径用小写英文复数，多词路径段用短横线。GET 读取，POST 创建资源或发起操作，PATCH 局部修改，DELETE 删除。登录返回的 `accessToken` 按不透明凭据处理，受保护请求使用 `Authorization: Bearer <token>`。
 
 JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 UTC ISO 8601 字符串。明确字段是否必填、是否允许 null。请求和响应用独立 DTO，只暴露该用例所需的字段。后端从认证上下文读取本人账号，在数据库查询中限制归属。密码哈希和令牌不得出现在业务响应、日志或测试截图中；登录成功响应只向调用方交付所需凭据。
@@ -21,13 +23,41 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 | --- | --- | --- | --- |
 | `POST /api/v1/auth/login` | `{"email":"reader@example.com","password":"DemoPass123"}` | `200`，返回下述令牌响应。 | 凭据错误为 `401`；达到请求速率限制为 `429`。 |
 | `POST /api/v1/auth/refresh` | `{"refreshToken":"<已脱敏>","requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}`，两个字段均必填。 | `200`，返回新访问令牌及轮换后的刷新令牌。 | 缺少请求编号或使用全零 UUID 为 `400 invalid_request_id`；JSON 或 UUID 格式无效为 `400`；刷新凭据无效、旧凭据重放或会话结束为 `401 invalid_refresh_token`；限流为 `429`。 |
-| `GET /api/v1/auth/me` | `Authorization: Bearer <accessToken>`，无请求体 | `200`，返回账号编号和邮箱，例如 `{"id":"a8f2a567-acab-45ca-b886-eac4de999101","email":"reader@example.com"}`。 | 缺少凭据、令牌无效或过期、会话已结束均为 `401`。 |
+| `GET /api/v1/auth/me` | `Authorization: Bearer <accessToken>`，无请求体 | `200`，返回本人资料和展示物品，保留原有 `id` 与 `email`。 | 缺少凭据、令牌无效或过期、会话已结束均为 `401`。 |
 
 登录和续期响应都包含 `tokenType`（`Bearer`）、`accessToken`、`refreshToken`、`expiresIn`（访问令牌剩余秒数）、`accessExpiresAt` 和 `sessionExpiresAt`（UTC 时间）。访问令牌用于受保护接口，最长有效两小时。设备会话从首次登录起有固定的 30 天截止时间。续期签发新的访问令牌，但其有效期受原会话截止时间限制。
 
 续期接口只需要刷新令牌和请求编号。客户端为每次轮换生成随机 UUID，同一设备的并发调用共用一次刷新。网络超时或响应丢失时，保留原刷新令牌和请求编号并重试。如果轮换已在服务端完成，两分钟内复用原令牌和相同请求编号可取回同一替换令牌，只要替换令牌尚未被再次轮换。使用旧令牌和不同请求编号会收到 `401`。成功后一起替换两枚令牌。遇到网络故障或限流可稍后重试，刷新接口返回 `401` 时清除凭据并重新登录。
 
 本人资料和习惯接口均校验访问令牌与活跃会话。此次升级前已签发的访问令牌沿用原截止时间，旧刷新令牌无法续期，访问令牌到期后需重新登录一次。
+
+### 本人资料与装饰（#93、#95、#120）
+
+`GET /api/v1/auth/me` 从会话确定账号，忽略传入的其他账号标识。无资料的旧账号返回下列缺省值。注册仍只返回 id 与 email。邮箱、时区、等级及个人持有清单仅供本人查看。
+
+```json
+{
+  "id": "a8f2a567-acab-45ca-b886-eac4de999101",
+  "email": "reader@example.test",
+  "nickname": null,
+  "avatar": null,
+  "timeZone": "UTC",
+  "level": 1,
+  "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
+  "medals": []
+}
+```
+
+nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路径。头像框和勋章的 resource 是 Android drawable 名，客户端按白名单解析。未知头像框显示基础框，未知勋章保留文字。medals 按物品 ID 升序返回。小队成员展示仅可使用昵称和头像等公开字段。
+
+| 展示 | id | name | resource |
+| --- | --- | --- | --- |
+| 头像框 | tide | 潮汐 | frame_tide |
+| 头像框 | leaf | 新叶 | frame_leaf |
+| 勋章 | first | 第一次打卡 | medal_first |
+| 勋章 | streak | 七日坚持 | medal_streak |
+
+在 CI 同款一次性 Compose 环境设置 `RESEND_API_KEY` 和 `COMPOSE_PROJECT_NAME` 后运行 `python scripts/test-profile.py`。脚本为两个新测试账号写入上述数据，分别展示 7 级、潮汐与两枚勋章，以及 3 级、新叶与七日坚持。Android 登录后点击“查看本人资料”展示等级和装饰。资料编辑与发奖流程独立交付。
 
 每个 API 实例为续期单独提供每分钟 60 次请求额度。发验证码、注册和登录继续共用原有的每分钟 60 次额度。某组超额时该组返回 `429`，另一组仍可使用自己的额度。
 
@@ -89,7 +119,9 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 验证顺序为登录（`200`）→ 退出（`204`）→ 用原令牌请求 `GET /api/v1/auth/me`（`401`）→ 再登录并用新令牌请求本人资料（`200`）。原令牌访问习惯列表或创建接口也会收到 `401`。新会话仍能看到该账号原有习惯。
 
-## Agent 草稿生成（#105）
+## Agent 草稿生成与确认（#105、#106）
+
+本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。
 
 受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
 
@@ -131,6 +163,29 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 本次沿用仓库已有 UTC、周一和方案立即生效规则；时区来源后续如改为个人资料设置，应同时调整写入与读取契约，不能仅在查询中重新解释已有记录日期。查询在同一可重复读事务内取得方案和达标日期，不修改打卡、方案或行动点。
 
 单元测试和隔离 PostgreSQL 的实际结果见[每周达标进度验收](../testing/每周达标进度验收/report.md)。
+
+## F06 打卡历史与行动点查询（#103）
+
+以下 GET 接口均要求有效 Bearer 与活跃设备会话，账号由服务端从凭据取得，不接受账号编号选择其他人的数据。未登录、无效凭据、退出或会话过期均返回 `401`。
+
+| 路径 | 成功响应 |
+| --- | --- |
+| `/api/v1/check-ins/{checkInId}` | `200 { checkIn, plan }`；不存在或属于他人统一返回 `404 check_in_not_found`。 |
+| `/api/v1/check-ins?page=1&pageSize=20&habitId=<可选UUID>` | `200 { items, page, pageSize, totalCount, hasMore }`；每项与详情结构相同。指定不存在或他人的习惯返回 `404 habit_not_found`。 |
+| `/api/v1/action-points/balance` | `200 { "balance": 5 }`，返回当前余额；尚未入账的账号返回 0。 |
+| `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`；每项含 `id`、`checkInId`、`direction`、正整数 `amount`、`ruleVersion`、`reason`、`postedAtUtc`。`direction` 为 `Credit` 或 `Debit`，用方向解释金额，不再对 amount 加符号。 |
+
+`checkIn` 保持打卡提交响应的字段：`id`、`habitId`、`planVersion`、`checkInDate`、`submittedAtUtc`、`status`、`method`、`actualValue`、`targetValue`、`unit`、`timerId`、`completionRatio`、`week`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。`week` 含 `start`、`endExclusive`、`targetDays`、`achievedDays` 和 `targetMet`；其中周进度和 `actionPointBalance` 是提交时快照。`status` 返回记录当前状态（`Valid` 或 `Withdrawn`），历史列表保留两种状态。
+
+`plan` 根据记录的 `habitId + planVersion` 关联保存时的正式方案，含 `id`、`habitId`、`version`、`method`、`weeklyTargetDays`、`targetCount`、`targetDurationSeconds`、`unit` 和 `effectiveAtUtc`。方法使用数据库记录值 `Count` / `Timer`。计数方案的时长字段为 null，计时方案的次数和单位为 null；`timerId` 在计数记录中为 null。修改方案后旧记录仍展示原目标、单位、周目标及生效时间。时间点为 UTC，日期遵循现有 UTC 归属规则。
+
+分页从 1 开始，默认 `page=1`、`pageSize=20`，大小允许 1–100；页码须为正整数且 `(page-1)*pageSize` 不得超过 32 位有符号整数上限。违反范围返回 `400 invalid_pagination`；非整数、无效 UUID 等参数绑定错误为 `400`。空结果和超出末页均返回 `items: []`、真实 `totalCount` 和 `hasMore: false`。
+
+历史按 `submittedAtUtc DESC, id DESC` 排序，流水按 `postedAtUtc DESC, id DESC` 排序。每次分页请求用同一 PostgreSQL 可重复读事务取得总数和列表；不同请求之间新增记录可能使 offset 页偏移，调用方刷新时从第一页重载。响应不暴露账号标识、请求幂等标识或认证凭据。
+
+失败响应示例：`{"errorCode":"check_in_not_found","actualValue":null,"targetValue":null,"completionRatio":null}`（HTTP 404）。查询校验沿用 CheckIns 模块错误结构。
+
+成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
 
 ## 失败与兼容性
 

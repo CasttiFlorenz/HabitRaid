@@ -17,7 +17,17 @@ internal static class IdentityEndpoints
         auth.MapPost("/login", Login).RequireRateLimiting("identity");
         auth.MapPost("/refresh", Refresh).RequireRateLimiting("identity-refresh");
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
-        auth.MapGet("/me", (ClaimsPrincipal user) => Results.Ok(new AccountResponse(user.FindFirstValue(ClaimTypes.NameIdentifier), user.FindFirstValue(ClaimTypes.Email)))).RequireAuthorization();
+        auth.MapGet("/me", MeAsync).RequireAuthorization();
+    }
+
+    private static async Task<IResult> MeAsync(ClaimsPrincipal user, ProfileService profiles,
+        HttpContext context, CancellationToken ct)
+    {
+        if (ActiveLoginSessionRequirement.ReadSession(user) is not { } session)
+            return Results.Unauthorized();
+        context.Response.Headers.CacheControl = "no-store";
+        var profile = await profiles.ReadAsync(session.AccountId, ct);
+        return profile is null ? Results.Unauthorized() : Results.Ok(profile);
     }
 
     private static async Task<IResult> SendRegistrationCode(

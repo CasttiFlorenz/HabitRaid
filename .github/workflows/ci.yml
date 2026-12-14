@@ -44,6 +44,10 @@ jobs:
         run: python3 scripts/test-plans.py
       - name: Test check-in submission and timer lifecycle
         run: python3 scripts/test-checkins.py
+      - name: Test profile defaults, inventory ownership and privacy
+        run: python3 scripts/test-profile.py
+      - name: Test squad permissions, constraints, concurrent joins and disbanding
+        run: python3 scripts/test-squads.py
       - name: Test authentication and refresh rate-limit isolation
         run: python3 scripts/test-account.py --rate-limits
       - name: Show container logs on failure
@@ -67,6 +71,22 @@ jobs:
         with:
           name: weekly-progress-results
           path: artifacts/weekly-progress/
+          if-no-files-found: error
+
+  checkin-queries:
+    name: Check-in history and points queries (103)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare authenticated queries with isolated PostgreSQL
+        run: python3 scripts/test-checkin-queries.py
+      - name: Upload query comparison evidence and container logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkin-query-results
+          path: artifacts/checkin-queries/
           if-no-files-found: error
 
   private-data-integrity:

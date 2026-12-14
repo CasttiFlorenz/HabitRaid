@@ -26,3 +26,9 @@
 `GET /api/v1/habits/{habitId}/weekly-progress?date=YYYY-MM-DD` 返回本周或历史周的起止、目标天数、达标天数、是否达到目标、当前 UTC 日期和今日达标状态。只统计本人当前有效记录的不同日期。当前周用查询时生效方案，历史周用结束前最后方案，当前目标改动不覆盖历史周目标。未配置目标返回 null；新周重新计算，撤回后相应减少。
 
 详细规则见[API 契约](../../../../docs/standards/API.md#f06-每周达标进度123)。执行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 和 `python scripts/test-weekly-progress.py`，后者自动创建和清理 PostgreSQL 测试库并运行现有提交与计时回归。可用 `--api-image <本地编译镜像>` 跳过构建，CI 默认从仓库代码构建。
+
+## 本人打卡详情、历史和行动点查询（#103）
+
+新增 `GET /api/v1/check-ins/{id}`、`GET /api/v1/check-ins`、`GET /api/v1/action-points/balance` 和 `GET /api/v1/action-points/ledger`。详情与历史返回 `{ checkIn, plan }`，方案按记录版本关联；当前余额独立读取，历史保留提交时快照。分页查询用可重复读事务保证单次总数与列表一致，按时间和 UUID 倒序；权限在 SQL 账号过滤中落实。
+
+详细字段、分页与错误约定见[API 契约](../../../../docs/standards/API.md#f06-打卡历史与行动点查询103)。从根目录运行 `python scripts/test-checkin-queries.py`，自动建立并清理隔离 PostgreSQL 与 API，检查真实响应与数据库字段一致性，报告保存在 `artifacts/checkin-queries/`。
