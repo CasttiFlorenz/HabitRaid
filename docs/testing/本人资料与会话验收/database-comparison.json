@@ -1,0 +1,590 @@
+[
+  {
+    "case": "legacy-after-migration",
+    "response": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "expectedFromDatabase": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "database": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "frame": "default",
+      "items": []
+    }
+  },
+  {
+    "case": "new-full-profile",
+    "response": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "expectedFromDatabase": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "database": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "frame": "tide",
+      "items": [
+        "first",
+        "leaf",
+        "streak",
+        "tide"
+      ]
+    }
+  },
+  {
+    "case": "legacy-ignores-other-account-id",
+    "response": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "expectedFromDatabase": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "database": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "frame": "default",
+      "items": []
+    }
+  },
+  {
+    "case": "new-ignores-other-account-id",
+    "response": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "expectedFromDatabase": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "database": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "frame": "tide",
+      "items": [
+        "first",
+        "leaf",
+        "streak",
+        "tide"
+      ]
+    }
+  },
+  {
+    "case": "invalid_nickname",
+    "status": 400,
+    "response": {
+      "errorCode": "invalid_nickname"
+    }
+  },
+  {
+    "case": "invalid_avatar",
+    "status": 400,
+    "response": {
+      "errorCode": "invalid_avatar"
+    }
+  },
+  {
+    "case": "invalid_time_zone",
+    "status": 400,
+    "response": {
+      "errorCode": "invalid_time_zone"
+    }
+  },
+  {
+    "case": "profile-after-refresh-retry-A",
+    "response": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "expectedFromDatabase": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "database": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "frame": "default",
+      "items": []
+    }
+  },
+  {
+    "case": "profile-after-refresh-A",
+    "response": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "expectedFromDatabase": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "database": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "frame": "default",
+      "items": []
+    }
+  },
+  {
+    "case": "profile-after-relogin-A",
+    "response": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "expectedFromDatabase": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": []
+    },
+    "database": {
+      "id": "be2aa71d-7d9c-46bd-aa02-1b83581091e1",
+      "email": "<redacted>@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "frame": "default",
+      "items": []
+    }
+  },
+  {
+    "case": "refresh-and-logout-A",
+    "refreshStatus": 200,
+    "refreshReplayStatus": 200,
+    "oldRefreshDifferentRequestStatus": 401,
+    "logoutStatus": 204,
+    "oldAndRotatedAccessStatus": 401,
+    "oldAndRotatedRefreshStatus": 401,
+    "activeSessionsImmediatelyAfterLogout": 0,
+    "reloginStatus": 200
+  },
+  {
+    "case": "profile-after-refresh-retry-B",
+    "response": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "expectedFromDatabase": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "database": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "frame": "tide",
+      "items": [
+        "first",
+        "leaf",
+        "streak",
+        "tide"
+      ]
+    }
+  },
+  {
+    "case": "profile-after-refresh-B",
+    "response": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "expectedFromDatabase": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "database": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "frame": "tide",
+      "items": [
+        "first",
+        "leaf",
+        "streak",
+        "tide"
+      ]
+    }
+  },
+  {
+    "case": "profile-after-relogin-B",
+    "response": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "expectedFromDatabase": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "avatarFrame": {
+        "id": "tide",
+        "name": "潮汐",
+        "resource": "frame_tide"
+      },
+      "medals": [
+        {
+          "id": "first",
+          "name": "第一次打卡",
+          "resource": "medal_first"
+        },
+        {
+          "id": "streak",
+          "name": "七日坚持",
+          "resource": "medal_streak"
+        }
+      ]
+    },
+    "database": {
+      "id": "4f5f5ba8-943b-4e44-b163-8b07231b6ad0",
+      "email": "<redacted>@example.test",
+      "nickname": "NewRivere617ee",
+      "avatar": "avatar_river",
+      "timeZone": "Asia/Shanghai",
+      "level": 7,
+      "frame": "tide",
+      "items": [
+        "first",
+        "leaf",
+        "streak",
+        "tide"
+      ]
+    }
+  },
+  {
+    "case": "refresh-and-logout-B",
+    "refreshStatus": 200,
+    "refreshReplayStatus": 200,
+    "oldRefreshDifferentRequestStatus": 401,
+    "logoutStatus": 204,
+    "oldAndRotatedAccessStatus": 401,
+    "oldAndRotatedRefreshStatus": 401,
+    "activeSessionsImmediatelyAfterLogout": 0,
+    "reloginStatus": 200
+  }
+]

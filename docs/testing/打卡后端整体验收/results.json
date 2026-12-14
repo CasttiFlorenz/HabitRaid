@@ -1,0 +1,25 @@
+{
+  "candidateSha": "77eef6c86e78099807dbb65083c15bc0f62ba5d6",
+  "scriptSha256": "398ed961e2f2f273fac8bbb93bc9c2a1ab8c3c43e7dbe98942030b6245364feb",
+  "project": "habitraid-acceptance-9a7a93cb",
+  "status": "passed",
+  "apiImage": "habitraid-acceptance-verified:local",
+  "startedAtUtc": "2026-12-14T08:27:39.434910+00:00",
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-14T08:28:53.317157+00:00",
+  "issue": 124,
+  "cases": [
+    "two-accounts-count-timer-goals-and-zero-balances",
+    "anonymous-foreign-and-below-target-submissions-write-nothing",
+    "count-serial-retries-one-valid-record-one-credit",
+    "timer-concurrent-same-request-one-record-one-credit",
+    "count-concurrent-distinct-requests-one-record-one-credit",
+    "old-plan-detail-preserved-current-goal-updated-stale-version-rejected",
+    "historical-week-keeps-old-goal-and-current-week-resets",
+    "count-credit-rollback-no-partial-record-ledger-balance-or-timer-and-retry-passes",
+    "timer-credit-rollback-no-partial-record-ledger-balance-or-timer-and-retry-passes",
+    "withdrawal-failure-rolls-back-status-balance-and-debit",
+    "withdrawal-once-history-status-week-and-points-retreat-together",
+    "two-account-isolation-full-history-ledger-balance-and-read-only-reconciliation"
+  ]
+}
