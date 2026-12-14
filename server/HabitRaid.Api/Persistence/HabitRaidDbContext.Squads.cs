@@ -78,6 +78,9 @@ public sealed partial class HabitRaidDbContext
             invite.Property(i => i.Id).ValueGeneratedNever();
             invite.Property(i => i.CodeHash).HasMaxLength(64);
             invite.HasIndex(i => i.CodeHash).IsUnique();
+            invite.HasIndex(i => new { i.SquadId, i.RequestId }).IsUnique();
+            invite.HasOne<Account>().WithMany().HasForeignKey(i => i.CreatedByAccountId)
+                .OnDelete(DeleteBehavior.SetNull);
             invite.HasOne<Squad>().WithMany().HasForeignKey(i => i.SquadId).OnDelete(DeleteBehavior.Restrict);
         });
     }

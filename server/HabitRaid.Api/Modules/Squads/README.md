@@ -2,7 +2,7 @@
 
 ## 小队接口
 
-所有路由位于 `/api/v1/squads`，要求有效 Bearer 会话。身份由会话决定。以下是 #108、#109、#110 和 #119 提供的接口。邀请签发、确认入队、转让和退出由 #111、#112、#113 接入。
+所有路由位于 `/api/v1/squads`，要求有效 Bearer 会话。身份由会话决定。以下是 #108、#109、#110 和 #119 提供的接口。邀请签发与预览由 #111 提供；确认入队、转让和退出由 #112、#113 接入。
 
 | 方法和相对路径 | 响应或操作 |
 | --- | --- |
@@ -45,8 +45,12 @@
 ## 数据和并发交接
 
 1. 建队在一个事务中插入 Squads 和首条 Leader 成员关系。每次入队生成独立的 SquadMemberships.Id，退出记录结束时间和原因 Left 或 Removed，再入队另建一行。每名账号在队内只有一条活跃关系。转让先将原队长降为 Member 再提升新队长，在同一事务内提交。
-2. 邀请的持久化入口为 SquadInvitations，使用唯一 CodeHash、ExpiresAtUtc 和可空 RevokedAtUtc。#111 可扩展签发元数据。#112 先锁队伍，再检查状态、有效期、撤销时间、重复关系和容量。所有写入统一先用 `SELECT ... FROM "Squads" ... FOR UPDATE`，再操作邀请或成员，按默认 READ COMMITTED 隔离级别提交。
+2. 邀请的持久化入口为 SquadInvitations，使用唯一 CodeHash、ExpiresAtUtc 和可空 RevokedAtUtc；#111 的签发元数据见下方契约链接。#112 先锁队伍，再检查状态、有效期、撤销时间、重复关系和容量。所有写入统一先用 `SELECT ... FROM "Squads" ... FOR UPDATE`，再操作邀请或成员，按默认 READ COMMITTED 隔离级别提交。
 3. 解散在同一事务内撤销全部未撤销邀请、结束所有活跃关系并设 EndReason 为 Disbanded，队伍改为 Disbanded。唯一索引防止重复活跃成员和多队长。延迟约束在提交时拒绝无队长、超容量、已解散仍有活跃成员或未撤销邀请的状态。
 4. #117 永久注销账号时，结束其活跃关系并清空历史账号外键。队长注销的原型规则待评审，按加入时间再按关系 ID 确定最早的留队成员接任，无人留队则解散。整个过程与账号删除一起回滚或提交。普通主动退出和转让由 #113 处理。
 
 在一次性 Compose API 环境运行 `python scripts/test-squads.py`，沿用 CI 的 COMPOSE_PROJECT_NAME 和 RESEND_API_KEY。四个账号均经注册登录获得身份。建队、加人、退出和邀请数据用 SQL 构造，查询、修改和解散走真实 HTTP。并发测试让插入事务持锁，再通过 API 缩容或解散。账号永久注销与失败回滚用 `python scripts/test-account-recovery.py` 独立复测。
+
+## 邀请签发、管理与预览（#111）
+
+路由、字段、状态及 #112 确认加入时的锁内重验要求统一见 [API 契约](../../../../docs/standards/API.md#f07-小队邀请码111)；迁移和密钥配置见 [数据库规约](../../../../docs/standards/DATABASE.md#邀请签发与密钥111)，复跑命令与结果见 [验收报告](../../../../docs/testing/小队邀请验收/report.md)。

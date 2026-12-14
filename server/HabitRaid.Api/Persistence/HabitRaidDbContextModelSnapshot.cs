@@ -718,8 +718,20 @@ namespace HabitRaid.Api.Persistence
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateTime?>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProtectedCode")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("RevokedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -732,7 +744,10 @@ namespace HabitRaid.Api.Persistence
                     b.HasIndex("CodeHash")
                         .IsUnique();
 
-                    b.HasIndex("SquadId");
+                    b.HasIndex("CreatedByAccountId");
+
+                    b.HasIndex("SquadId", "RequestId")
+                        .IsUnique();
 
                     b.ToTable("SquadInvitations", (string)null);
                 });
@@ -966,6 +981,11 @@ namespace HabitRaid.Api.Persistence
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadInvitation", b =>
                 {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("HabitRaid.Api.Modules.Squads.Domain.Squad", null)
                         .WithMany()
                         .HasForeignKey("SquadId")

@@ -17,6 +17,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      DataProtection__KeyPath: /app/keys
       Database__Host: db
       Database__MigrateOnStartup: 'true'
       Database__Password: ${POSTGRES_PASSWORD:?copy .env.example to .env}
@@ -27,6 +28,8 @@ services:
       Agent__Model: ${AGENT_MODEL:-}
       Agent__BaseUrl: ${AGENT_BASE_URL:-https://api.openai.com/v1}
       Agent__Protocol: ${AGENT_PROTOCOL:-responses}
+    volumes:
+      - data-protection-keys:/app/keys
     build:
       context: .
       dockerfile: deploy/Dockerfile
@@ -40,3 +43,4 @@ services:
       - api
 volumes:
   postgres-data:
+  data-protection-keys:
