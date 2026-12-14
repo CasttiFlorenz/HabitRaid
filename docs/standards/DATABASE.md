@@ -88,3 +88,11 @@ dotnet ef migrations script --idempotent --project server/HabitRaid.Api --contex
 `CheckInPlans.WeeklyTargetDays` 表示一周内需要达标的不同自然日数量。`CK_CheckInPlans_WeeklyTargetDays` 约束将配置值限制在 1 到 7。数据库允许 `NULL`，表示未配置。升级后的既有方案及创建习惯时自动生成的第 1 版方案均从未配置状态开始。正式方案的配置、修改及生效查询由 #97 接续。
 
 曾应用 #59 并保留其迁移产物的开发库可以应用此增量迁移。周目标保存在正式方案中，升级兼容保留的 `HabitSchedules` 和附加字段。回退本迁移会移除周目标列及对应约束，已配置的周目标随之清除。
+
+## 习惯管理与可见性快照（#115）
+
+迁移 `20261214061931_AddHabitManagementVisibility` 为 Habits 和 DailyCheckIns 添加非空 varchar(16) Visibility，默认 Private，并约束取值为 Private、Summary、Detail。旧记录及账号、习惯、方案标识不变。新打卡在持有习惯行锁的提交事务内复制可见性；修改习惯设置不更新历史快照。
+
+管理操作按 Accounts FOR KEY SHARE → Habits FOR UPDATE 加锁，与打卡锁顺序一致。删除首先检查所有状态的 DailyCheckIns；有历史拒绝删除。无历史时事务内清理计时、Agent 任务/草稿、方案和遗留日程，再删除习惯；出现异常一并回滚。保留显式清理，未引入级联删除。
+
+本迁移 Up 可用于旧库；Down 删除两列及约束，会丢失已保存的可见性选择和历史可见性快照，回退前需按环境要求备份。迁移设计器和模型快照随变更提交；CI 继续检查 EF 模型漂移及空库、旧库升级。

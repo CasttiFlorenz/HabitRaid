@@ -1,0 +1,372 @@
+[
+  {
+    "case": "delete-failure-rollback",
+    "before": {
+      "Habits": [
+        {
+          "Id": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Name": "Timer configuration",
+          "Status": "Active",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "Visibility": "Private",
+          "CreatedAtUtc": "2026-12-14T06:23:03.115776+00:00"
+        }
+      ],
+      "CheckInPlans": [
+        {
+          "Id": "5857a196-3b4d-435e-b339-a99b910bd224",
+          "Method": "Timer",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Version": 2,
+          "RequestId": "0bb74609-8e7f-4872-bd3b-0fdffeb18546",
+          "TargetUnit": null,
+          "TargetCount": null,
+          "CreatedAtUtc": "2026-12-14T06:23:03.158585+00:00",
+          "WeeklyTargetDays": 3,
+          "TargetDurationSeconds": 60
+        },
+        {
+          "Id": "f24517c5-7160-4640-8e52-e760f7a8ab65",
+          "Method": "ManualConfirmation",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Version": 1,
+          "RequestId": null,
+          "TargetUnit": null,
+          "TargetCount": null,
+          "CreatedAtUtc": "2026-12-14T06:23:03.115776+00:00",
+          "WeeklyTargetDays": null,
+          "TargetDurationSeconds": null
+        }
+      ],
+      "DailyCheckIns": [],
+      "CheckInTimers": [
+        {
+          "Id": "ea73c285-1139-4e46-a0e9-1a38c575b672",
+          "Status": "Expired",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "PlanVersion": 2,
+          "StartedAtUtc": "2026-12-14T06:23:03.201122+00:00",
+          "StateVersion": 2,
+          "StartRequestId": "1772b411-3c30-4300-96b2-a6c3284e88df",
+          "RunningSinceUtc": null,
+          "AccumulatedTicks": 0
+        }
+      ],
+      "AgentDrafts": [
+        {
+          "Id": "06b63d02-0303-4bf9-8e48-843f4652332d",
+          "Status": "PendingConfirmation",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Version": 1,
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "RequestId": "db519b3c-f0f4-4613-aba2-19ff38026051",
+          "RuleVersion": 1,
+          "CreatedAtUtc": "2026-12-14T06:23:03.918348+00:00",
+          "HabitVersion": 2,
+          "RecommendationJson": {}
+        }
+      ],
+      "AgentTasks": [
+        {
+          "Id": "a3b33154-921b-48a3-8dbc-7bba7fed93bb",
+          "Status": "Completed",
+          "CostCny": null,
+          "DraftId": "06b63d02-0303-4bf9-8e48-843f4652332d",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "ErrorCode": null,
+          "InputHash": "fixture",
+          "RequestId": "908e8874-c0cd-4f92-8b8b-34c0d041ccf8",
+          "InputTokens": null,
+          "CreatedAtUtc": "2026-12-14T06:23:03.921443+00:00",
+          "OutputTokens": null,
+          "CompletedAtUtc": null
+        }
+      ]
+    },
+    "after": {
+      "Habits": [
+        {
+          "Id": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Name": "Timer configuration",
+          "Status": "Active",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "Visibility": "Private",
+          "CreatedAtUtc": "2026-12-14T06:23:03.115776+00:00"
+        }
+      ],
+      "CheckInPlans": [
+        {
+          "Id": "5857a196-3b4d-435e-b339-a99b910bd224",
+          "Method": "Timer",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Version": 2,
+          "RequestId": "0bb74609-8e7f-4872-bd3b-0fdffeb18546",
+          "TargetUnit": null,
+          "TargetCount": null,
+          "CreatedAtUtc": "2026-12-14T06:23:03.158585+00:00",
+          "WeeklyTargetDays": 3,
+          "TargetDurationSeconds": 60
+        },
+        {
+          "Id": "f24517c5-7160-4640-8e52-e760f7a8ab65",
+          "Method": "ManualConfirmation",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Version": 1,
+          "RequestId": null,
+          "TargetUnit": null,
+          "TargetCount": null,
+          "CreatedAtUtc": "2026-12-14T06:23:03.115776+00:00",
+          "WeeklyTargetDays": null,
+          "TargetDurationSeconds": null
+        }
+      ],
+      "DailyCheckIns": [],
+      "CheckInTimers": [
+        {
+          "Id": "ea73c285-1139-4e46-a0e9-1a38c575b672",
+          "Status": "Expired",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "PlanVersion": 2,
+          "StartedAtUtc": "2026-12-14T06:23:03.201122+00:00",
+          "StateVersion": 2,
+          "StartRequestId": "1772b411-3c30-4300-96b2-a6c3284e88df",
+          "RunningSinceUtc": null,
+          "AccumulatedTicks": 0
+        }
+      ],
+      "AgentDrafts": [
+        {
+          "Id": "06b63d02-0303-4bf9-8e48-843f4652332d",
+          "Status": "PendingConfirmation",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "Version": 1,
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "RequestId": "db519b3c-f0f4-4613-aba2-19ff38026051",
+          "RuleVersion": 1,
+          "CreatedAtUtc": "2026-12-14T06:23:03.918348+00:00",
+          "HabitVersion": 2,
+          "RecommendationJson": {}
+        }
+      ],
+      "AgentTasks": [
+        {
+          "Id": "a3b33154-921b-48a3-8dbc-7bba7fed93bb",
+          "Status": "Completed",
+          "CostCny": null,
+          "DraftId": "06b63d02-0303-4bf9-8e48-843f4652332d",
+          "HabitId": "0dbfa98b-5736-1915-b9ca-2c42324b1929",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "ErrorCode": null,
+          "InputHash": "fixture",
+          "RequestId": "908e8874-c0cd-4f92-8b8b-34c0d041ccf8",
+          "InputTokens": null,
+          "CreatedAtUtc": "2026-12-14T06:23:03.921443+00:00",
+          "OutputTokens": null,
+          "CompletedAtUtc": null
+        }
+      ]
+    }
+  },
+  {
+    "case": "submit-first",
+    "responses": [
+      [
+        201,
+        {
+          "id": "69496080-f35e-4064-a0fb-bfe52040f61b",
+          "habitId": "7f0c3b0c-a5ba-040f-2f59-c76f8c7b595b",
+          "planVersion": 2,
+          "checkInDate": "2026-12-14",
+          "submittedAtUtc": "2026-12-14T06:23:12.258224Z",
+          "status": "Valid",
+          "method": "Count",
+          "actualValue": 12,
+          "targetValue": 10,
+          "unit": "pages",
+          "timerId": null,
+          "completionRatio": 1.2,
+          "week": {
+            "start": "2026-12-14",
+            "endExclusive": "2026-12-21",
+            "targetDays": 3,
+            "achievedDays": 1,
+            "targetMet": false
+          },
+          "pointsAwarded": 1,
+          "actionPointBalance": 3,
+          "ruleVersion": 1,
+          "visibility": "private"
+        }
+      ],
+      [
+        409,
+        {
+          "errorCode": "habit_has_history"
+        }
+      ]
+    ],
+    "after": {
+      "Habits": [
+        {
+          "Id": "7f0c3b0c-a5ba-040f-2f59-c76f8c7b595b",
+          "Name": "Concurrent submit-first",
+          "Status": "Active",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "Visibility": "Private",
+          "CreatedAtUtc": "2026-12-14T06:23:11.904736+00:00"
+        }
+      ],
+      "CheckInPlans": [
+        {
+          "Id": "85aa9dc1-5d71-4bef-95d7-fdd1a2085412",
+          "Method": "Count",
+          "HabitId": "7f0c3b0c-a5ba-040f-2f59-c76f8c7b595b",
+          "Version": 2,
+          "RequestId": "06b3206c-78f8-41b6-bea1-26be590a7482",
+          "TargetUnit": "pages",
+          "TargetCount": 10,
+          "CreatedAtUtc": "2026-12-14T06:23:11.938924+00:00",
+          "WeeklyTargetDays": 3,
+          "TargetDurationSeconds": null
+        },
+        {
+          "Id": "f927a920-5b90-41a4-a394-6855d2e5ad08",
+          "Method": "ManualConfirmation",
+          "HabitId": "7f0c3b0c-a5ba-040f-2f59-c76f8c7b595b",
+          "Version": 1,
+          "RequestId": null,
+          "TargetUnit": null,
+          "TargetCount": null,
+          "CreatedAtUtc": "2026-12-14T06:23:11.904736+00:00",
+          "WeeklyTargetDays": null,
+          "TargetDurationSeconds": null
+        }
+      ],
+      "DailyCheckIns": [
+        {
+          "Id": "69496080-f35e-4064-a0fb-bfe52040f61b",
+          "Unit": "pages",
+          "Method": "Count",
+          "Status": "Valid",
+          "HabitId": "7f0c3b0c-a5ba-040f-2f59-c76f8c7b595b",
+          "TimerId": null,
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "RequestId": "fe5c4cc2-1888-4639-a617-f246577ce980",
+          "Visibility": "Private",
+          "ActualValue": 12,
+          "CheckInDate": "2026-12-14",
+          "PlanVersion": 2,
+          "RuleVersion": 1,
+          "TargetValue": 10,
+          "SettledAtUtc": null,
+          "PointsAwarded": 1,
+          "SubmittedAtUtc": "2026-12-14T06:23:12.258224+00:00",
+          "WeeklyTargetDays": 3,
+          "BalanceAfterSubmit": 3,
+          "AchievedDaysAfterSubmit": 1
+        }
+      ],
+      "CheckInTimers": [],
+      "AgentDrafts": [],
+      "AgentTasks": []
+    }
+  },
+  {
+    "case": "delete-first",
+    "responses": [
+      [
+        204,
+        null
+      ],
+      [
+        404,
+        {
+          "errorCode": "habit_not_found",
+          "actualValue": null,
+          "targetValue": null,
+          "completionRatio": null
+        }
+      ]
+    ],
+    "after": {
+      "Habits": [],
+      "CheckInPlans": [],
+      "DailyCheckIns": [],
+      "CheckInTimers": [],
+      "AgentDrafts": [],
+      "AgentTasks": []
+    }
+  },
+  {
+    "case": "archive-first",
+    "responses": [
+      [
+        200,
+        {
+          "id": "300353d5-bf35-cce3-0f81-64efe165e86b",
+          "name": "Concurrent archive-first",
+          "status": "Archived",
+          "visibility": "private",
+          "currentPlan": {
+            "id": "fea143a8-11b9-46b7-baaa-9c06c2473a16",
+            "version": 2
+          }
+        }
+      ],
+      [
+        409,
+        {
+          "errorCode": "check_in_unavailable",
+          "actualValue": null,
+          "targetValue": null,
+          "completionRatio": null
+        }
+      ]
+    ],
+    "after": {
+      "Habits": [
+        {
+          "Id": "300353d5-bf35-cce3-0f81-64efe165e86b",
+          "Name": "Concurrent archive-first",
+          "Status": "Archived",
+          "AccountId": "44da8d74-ba99-42c6-a9a5-f642b7d4e468",
+          "Visibility": "Private",
+          "CreatedAtUtc": "2026-12-14T06:23:22.659064+00:00"
+        }
+      ],
+      "CheckInPlans": [
+        {
+          "Id": "75f537ed-c262-4da8-8fbe-2cbe694ecb68",
+          "Method": "ManualConfirmation",
+          "HabitId": "300353d5-bf35-cce3-0f81-64efe165e86b",
+          "Version": 1,
+          "RequestId": null,
+          "TargetUnit": null,
+          "TargetCount": null,
+          "CreatedAtUtc": "2026-12-14T06:23:22.659064+00:00",
+          "WeeklyTargetDays": null,
+          "TargetDurationSeconds": null
+        },
+        {
+          "Id": "fea143a8-11b9-46b7-baaa-9c06c2473a16",
+          "Method": "Count",
+          "HabitId": "300353d5-bf35-cce3-0f81-64efe165e86b",
+          "Version": 2,
+          "RequestId": "1bbfe42d-2a4f-4c95-b59f-3004ec72971f",
+          "TargetUnit": "pages",
+          "TargetCount": 10,
+          "CreatedAtUtc": "2026-12-14T06:23:22.688458+00:00",
+          "WeeklyTargetDays": 3,
+          "TargetDurationSeconds": null
+        }
+      ],
+      "DailyCheckIns": [],
+      "CheckInTimers": [],
+      "AgentDrafts": [],
+      "AgentTasks": []
+    }
+  }
+]

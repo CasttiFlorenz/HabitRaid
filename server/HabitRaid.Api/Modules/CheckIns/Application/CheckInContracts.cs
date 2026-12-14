@@ -7,7 +7,7 @@ internal sealed record ChangeTimerRequest(string? Action, int StateVersion);
 internal sealed record CheckInResponse(Guid Id, Guid HabitId, int PlanVersion, DateOnly CheckInDate,
     DateTime SubmittedAtUtc, string Status, string Method, int ActualValue, int TargetValue, string? Unit,
     Guid? TimerId, decimal CompletionRatio, WeeklyProgress Week, int PointsAwarded, long ActionPointBalance,
-    int RuleVersion);
+    int RuleVersion, string Visibility);
 
 internal sealed record WeeklyProgress(DateOnly Start, DateOnly EndExclusive, int TargetDays, int AchievedDays,
     bool TargetMet);
