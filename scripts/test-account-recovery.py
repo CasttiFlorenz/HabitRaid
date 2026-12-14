@@ -182,6 +182,19 @@ def run(override):
         "planVersion": timed["version"]}, token)
     owned_tables = ("DailyCheckIns", "CheckInTimers", "ActionPointLedgerEntries", "ActionPointAccounts")
 
+    # A deleted leader cannot strand an active squad or leave an invitation to an empty squad.
+    shared, solo = str(uuid4()), str(uuid4())
+    sql(f"""BEGIN;
+        INSERT INTO "Squads" ("Id","Name","Description","Visibility","MemberLimit","Version","Status","CreatedAtUtc")
+        VALUES ('{shared}','Shared','','private',3,1,'Active',now()), ('{solo}','Solo','','public',2,1,'Active',now());
+        INSERT INTO "SquadMemberships" ("Id","SquadId","AccountId","Role","JoinedAtUtc") VALUES
+            ('{uuid4()}','{shared}','{account_id}','Leader',now()),
+            ('{uuid4()}','{shared}','{other_id}','Member',now()),
+            ('{uuid4()}','{solo}','{account_id}','Leader',now());
+        INSERT INTO "SquadInvitations" ("Id","SquadId","CodeHash","ExpiresAtUtc")
+            VALUES ('{uuid4()}','{solo}','{uuid4().hex + uuid4().hex}',now()+interval '1 day');
+        COMMIT;""")
+
     def owned_count(table):
         return sql(f"""SELECT count(*) FROM "{table}" WHERE "AccountId" = '{account_id}';""")
 
@@ -196,12 +209,20 @@ def run(override):
     assert sql(f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{habit}';""") == "2"
     assert all(owned_count(table) == "1" for table in owned_tables)
     assert sql('SELECT count(*) FROM "AccountDeletionAudits";') == "0"
+    assert sql(f"""SELECT count(*) FROM "SquadMemberships" WHERE "AccountId"='{account_id}'
+                    AND "Role"='Leader' AND "EndedAtUtc" IS NULL;""") == "2"
     sql('DROP TABLE "DeletionTestGuard";')
     eventually(lambda: sql(f"""SELECT count(*) FROM "Accounts" WHERE "Id" = '{account_id}';""") == "0",
         "The account deletion worker did not retry")
     assert sql(f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{habit}';""") == "0"
     assert all(owned_count(table) == "0" for table in owned_tables)
     assert sql('SELECT count(*) FROM "AccountDeletionAudits";') == "1"
+    assert sql(f"""SELECT count(*) FROM "SquadMemberships" WHERE "AccountId" IS NULL
+                    AND "EndReason"='AccountDeleted' AND "SquadId" IN ('{shared}','{solo}');""") == "2"
+    assert sql(f"""SELECT "Role" FROM "SquadMemberships" WHERE "SquadId"='{shared}'
+                    AND "AccountId"='{other_id}' AND "EndedAtUtc" IS NULL;""") == "Leader"
+    assert sql(f"""SELECT "Status" FROM "Squads" WHERE "Id"='{solo}';""") == "Disbanded"
+    assert sql(f"""SELECT "RevokedAtUtc" IS NOT NULL FROM "SquadInvitations" WHERE "SquadId"='{solo}';""") == "t"
     call("auth/me", 401, token=token)
     assert call("auth/me", 200, token=other)[1]["id"] == other_id
     print("Password reset, concurrent reuse, session revocation, cancellation and deletion retry passed.")

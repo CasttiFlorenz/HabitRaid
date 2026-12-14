@@ -1,5 +1,6 @@
 using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Modules.Identity.Infrastructure;
+using HabitRaid.Api.Modules.Squads.Application;
 using HabitRaid.Api.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -85,6 +86,7 @@ internal sealed class AccountDeletionService(
                 request.AccountId == accountId && request.CancelledAtUtc == null && request.DeadlineUtc <= now, ct))
             return;
 
+        await SquadManagement.LeaveOnPurgeAsync(db, accountId, now.UtcDateTime, ct);
         var habitIds = db.Habits.Where(habit => habit.AccountId == accountId).Select(habit => habit.Id);
         await db.ActionPointLedgerEntries.Where(entry => entry.AccountId == accountId).ExecuteDeleteAsync(ct);
         await db.ActionPointAccounts.Where(balance => balance.AccountId == accountId).ExecuteDeleteAsync(ct);
