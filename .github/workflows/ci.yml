@@ -57,6 +57,22 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  backend-acceptance:
+    name: Profile sessions and check-in POC-07 (121, 124)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test legacy profiles, account isolation and check-in financial consistency
+        run: python3 scripts/test-backend-acceptance.py
+      - name: Upload acceptance results, comparisons and container logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-acceptance-results
+          path: artifacts/backend-acceptance/
+          if-no-files-found: error
+
   squad-invitations:
     name: Squad invitation integration (111)
     runs-on: ubuntu-latest
