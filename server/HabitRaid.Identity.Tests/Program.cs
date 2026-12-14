@@ -1,6 +1,7 @@
 await HabitRaid.Identity.Tests.RegistrationTests.RunAsync();
 await HabitRaid.Identity.Tests.LoginSessionTests.RunAsync();
 HabitRaid.Identity.Tests.SquadCreationTests.Run();
+HabitRaid.Identity.Tests.SquadInvitationTests.Run();
 
 namespace HabitRaid.Identity.Tests
 {

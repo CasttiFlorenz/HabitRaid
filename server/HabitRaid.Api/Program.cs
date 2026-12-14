@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using HabitRaid.Api.Modules.Habits.Application;
 using HabitRaid.Api.Modules.Habits.Infrastructure;
 using HabitRaid.Api.Modules.Habits.Presentation;
@@ -29,6 +30,9 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
+var keyPath = builder.Configuration["DataProtection:KeyPath"];
+var dataProtection = builder.Services.AddDataProtection();
+if (!string.IsNullOrWhiteSpace(keyPath)) dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
 builder.Services.AddHttpClient<ResendRegistrationSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddScoped<RegistrationCodeService>();
 var checks = builder.Services.AddHealthChecks();
@@ -59,6 +63,9 @@ builder.Services.AddRateLimiter(options =>
         limiter.PermitLimit = 60;
         limiter.Window = TimeSpan.FromMinutes(1);
     });
+    options.AddPolicy("squad-invitation", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous", _ => new FixedWindowRateLimiterOptions
+        { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
     options.AddPolicy("agent", context => RateLimitPartition.GetFixedWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ??
         context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
@@ -92,6 +99,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<SquadQueries>();
     builder.Services.AddScoped<SquadManagement>();
     builder.Services.AddScoped<SquadCreation>();
+    builder.Services.AddScoped<SquadInvitations>();
     builder.Services.AddAccountLifecycle();
     builder.Services.AddScoped<LoginService>();
     builder.Services.AddScoped<IHabitRepository, HabitRepository>();
@@ -132,6 +140,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapWeeklyProgressEndpoints();
     app.MapAgentEndpoints();
     app.MapSquadEndpoints();
+    app.MapInvitationEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

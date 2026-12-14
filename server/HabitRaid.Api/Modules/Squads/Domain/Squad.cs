@@ -30,6 +30,10 @@ public sealed class SquadInvitation
     public Guid Id { get; init; }
     public Guid SquadId { get; init; }
     public required string CodeHash { get; init; }
+    public string? ProtectedCode { get; init; }
+    public DateTime? CreatedAtUtc { get; init; }
+    public Guid? CreatedByAccountId { get; init; }
+    public Guid? RequestId { get; init; }
     public DateTime ExpiresAtUtc { get; init; }
     public DateTime? RevokedAtUtc { get; set; }
 }
