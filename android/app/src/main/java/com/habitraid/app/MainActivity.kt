@@ -237,8 +237,8 @@ class MainActivity : ComponentActivity() {
                                 Button(enabled = !state.busy, onClick = {
                                     val profile = state.showcase
                                     nickname = profile?.nickname.orEmpty()
-                                    avatar = ""
-                                    timeZone = "Asia/Shanghai"
+                                    avatar = profile?.avatar.orEmpty()
+                                    timeZone = profile?.timeZone ?: "UTC"
                                     profileEditing = true
                                     model.clearMessage()
                                 }) { Text("编辑本人资料") }

@@ -88,6 +88,8 @@ data class DisplayItem(val name: String, val resource: String)
 data class ProfileShowcase(
     val email: String,
     val nickname: String? = null,
+    val avatar: String? = null,
+    val timeZone: String = "UTC",
     val level: Int = 1,
     val frame: DisplayItem = DisplayItem("基础头像框", "frame_default"),
     val medals: List<DisplayItem> = emptyList()
@@ -157,6 +159,8 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
         return ProfileShowcase(
             email = account.getString("email"),
             nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
+            avatar = if (account.isNull("avatar")) null else account.getString("avatar"),
+            timeZone = account.optString("timeZone", "UTC"),
             level = account.optInt("level", 1),
             frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
             medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
