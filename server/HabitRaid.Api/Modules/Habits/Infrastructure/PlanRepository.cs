@@ -19,18 +19,32 @@ internal sealed class PlanRepository(HabitRaidDbContext db, TimeProvider clock)
         SavePlanRequest input, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var locked = await db.Database.SqlQuery<Guid>($"""
-            SELECT "Id" FROM "Habits" WHERE "Id" = {habitId} AND "AccountId" = {accountId} FOR UPDATE
-            """).ToListAsync(cancellationToken);
-        if (locked.Count == 0)
+        if (await LockHabitAsync(accountId, habitId, cancellationToken) is null)
             return (null, "plan_not_found");
 
+        var result = await AppendLockedAsync(habitId, input, allowReplay: true, cancellationToken);
+        if (result.Plan is not null)
+            await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    internal async Task<Habit?> LockHabitAsync(Guid accountId, Guid habitId, CancellationToken ct) =>
+        (await db.Habits.FromSqlInterpolated($"""
+            SELECT * FROM "Habits" WHERE "Id" = {habitId} AND "AccountId" = {accountId} FOR UPDATE
+            """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+
+    // Both manual writes and draft decisions hold the same habit lock until commit.
+    internal async Task<(CheckInPlan? Plan, string? Error)> AppendLockedAsync(Guid habitId,
+        SavePlanRequest input, bool allowReplay, CancellationToken cancellationToken)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Saving a plan requires an active transaction.");
         var plans = db.CheckInPlans.AsNoTracking().Where(plan => plan.HabitId == habitId);
         var method = input.Method == "count" ? "Count" : "Timer";
         var unit = method == "Count" ? input.Unit?.Trim() : null;
         var replay = await plans.SingleOrDefaultAsync(plan => plan.RequestId == input.RequestId, cancellationToken);
         if (replay is not null)
-            return replay.Version == input.ExpectedVersion + 1 && replay.Method == method &&
+            return allowReplay && replay.Version == input.ExpectedVersion + 1 && replay.Method == method &&
                 replay.WeeklyTargetDays == input.WeeklyTargetDays && replay.TargetCount == input.TargetCount &&
                 replay.TargetDurationSeconds == input.TargetDurationSeconds && replay.TargetUnit == unit
                 ? (replay, null) : (null, "plan_request_conflict");
@@ -59,7 +73,9 @@ internal sealed class PlanRepository(HabitRaidDbContext db, TimeProvider clock)
         };
         db.CheckInPlans.Add(replacement);
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        await db.AgentDrafts.Where(d => d.HabitId == habitId && d.Status == "PendingConfirmation" &&
+                d.HabitVersion < replacement.Version)
+            .ExecuteUpdateAsync(set => set.SetProperty(d => d.Status, "Superseded"), cancellationToken);
         return (replacement, null);
     }
 }
