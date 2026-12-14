@@ -53,11 +53,16 @@ class MainActivity : ComponentActivity() {
             var recovering by remember { mutableStateOf(false) }
             var deletionView by remember { mutableStateOf(false) }
             var profileEditing by remember { mutableStateOf(false) }
+            var profileViewing by remember { mutableStateOf(false) }
             var nickname by remember { mutableStateOf("") }
             var avatar by remember { mutableStateOf("") }
             var timeZone by remember { mutableStateOf("Asia/Shanghai") }
             var resetToken by remember { mutableStateOf(intent?.data?.fragment?.removePrefix("token=") ?: "") }
             var creatingHabit by remember { mutableStateOf(false) }
+            var editingHabitPlan by remember { mutableStateOf(false) }
+            var showingHistory by remember { mutableStateOf(false) }
+            var agentPreferences by remember { mutableStateOf("") }
+            var habitAgentPreferences by remember { mutableStateOf("") }
             var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(state.email) {
                 if (previousSignedInEmail != null && state.email == null) {
@@ -69,7 +74,10 @@ class MainActivity : ComponentActivity() {
                     recovering = false
                     deletionView = false
                     profileEditing = false
+                    profileViewing = false
                     creatingHabit = false
+                    editingHabitPlan = false
+                                    agentPreferences = ""
                 }
                 previousSignedInEmail = state.email
             }
@@ -87,7 +95,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(state.email, creatingHabit) {
-                if (state.email != null && !creatingHabit) model.refreshHabits()
+                if (state.email != null && !creatingHabit) {
+                    model.refreshHabits()
+                    model.refreshProfile()
+                }
+            }
+            LaunchedEffect(habitDetail.habit?.id) {
+                editingHabitPlan = false
+                showingHistory = false
+                habitAgentPreferences = ""
             }
             LaunchedEffect(email, state.codeSentTo, state.codeSentAtMillis) {
                 if (!email.trim().equals(state.codeSentTo, ignoreCase = true)) {
@@ -127,29 +143,121 @@ class MainActivity : ComponentActivity() {
                             if (detailHabit != null) {
                                 Text("习惯：${detailHabit.name}", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("返回首页") }
-                                habitDetail.plan?.let { plan ->
-                                    Text("当前方案：${if (plan.method == "count") "次数" else "计时"}，每周 ${plan.weeklyTargetDays ?: "未设置"} 天")
-                                    var days by remember(plan) { mutableStateOf(plan.weeklyTargetDays?.toString().orEmpty()) }
-                                    var count by remember(plan) { mutableStateOf(plan.targetCount?.toString().orEmpty()) }
-                                    var unit by remember(plan) { mutableStateOf(plan.unit.orEmpty()) }
-                                    OutlinedTextField(value = days, onValueChange = { days = it }, label = { Text("每周达标天数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                    OutlinedTextField(value = count, onValueChange = { count = it }, label = { Text("每日次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("单位") }, singleLine = true)
-                                    Button(enabled = !habitDetail.busy, onClick = { model.savePlan("count", days.toIntOrNull(), count.toIntOrNull(), null, unit.ifBlank { null }) }) { Text("保存方案") }
-                                    var actual by remember { mutableStateOf("1") }
-                                    OutlinedTextField(value = actual, onValueChange = { actual = it }, label = { Text("本次完成数量") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                    Button(enabled = !habitDetail.busy, onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
+                                if (showingHistory) {
+                                    Text("打卡历史", style = MaterialTheme.typography.titleMedium)
+                                    TextButton(onClick = { showingHistory = false }) { Text("返回打卡") }
+                                    Button(enabled = !habitDetail.busy, onClick = { model.loadHistory() }) { Text("刷新历史") }
+                                } else habitDetail.plan?.let { plan ->
+                                    if (editingHabitPlan || plan.weeklyTargetDays == null) {
+                                        Text("编辑习惯方案", style = MaterialTheme.typography.titleMedium)
+                                        if (plan.weeklyTargetDays == null) Text("此习惯尚未设置打卡方案，请先选择次数或计时并保存")
+                                        var days by remember(plan) { mutableStateOf(plan.weeklyTargetDays?.toString().orEmpty()) }
+                                        var count by remember(plan) { mutableStateOf(plan.targetCount?.toString().orEmpty()) }
+                                        var unit by remember(plan) { mutableStateOf(plan.unit.orEmpty()) }
+                                        var editMethod by remember(plan) { mutableStateOf(if (plan.method == "timed") "timed" else "count") }
+                                        var durationMinutes by remember(plan) { mutableStateOf(plan.targetDurationSeconds?.div(60)?.toString().orEmpty()) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { editMethod = "count" }) { Text("次数") }
+                                            OutlinedButton(onClick = { editMethod = "timed" }) { Text("计时") }
+                                        }
+                                        OutlinedTextField(value = days, onValueChange = { days = it }, label = { Text("每周达标天数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                        if (editMethod == "count") {
+                                            OutlinedTextField(value = count, onValueChange = { count = it }, label = { Text("每日次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                            OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("单位") }, singleLine = true)
+                                        } else OutlinedTextField(value = durationMinutes, onValueChange = { durationMinutes = it }, label = { Text("每日目标分钟数（1–1440）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                        Button(enabled = !habitDetail.busy, onClick = { model.savePlan(editMethod, days.toIntOrNull(), if (editMethod == "count") count.toIntOrNull() else null, if (editMethod == "timed") durationMinutes.toIntOrNull()?.times(60) else null, if (editMethod == "count") unit.ifBlank { null } else null) }) { Text("保存方案") }
+                                        OutlinedTextField(value = habitAgentPreferences,
+                                            onValueChange = { habitAgentPreferences = it },
+                                            label = { Text("Agent 偏好（可选）") })
+                                        OutlinedButton(enabled = !habitDetail.busy,
+                                            onClick = { model.requestHabitAgentSuggestion(habitAgentPreferences) }) {
+                                            Text("获取 Agent 建议")
+                                        }
+                                        habitDetail.agentDraft?.let { draft ->
+                                            val advice = draft.recommendation
+                                            Text("Agent 建议：每周 ${advice.weeklyTargetDays} 天，" +
+                                                if (advice.method == "count") "每日 ${advice.targetCount} ${advice.unit.orEmpty()}"
+                                                else "每日计时 ${advice.targetDurationSeconds} 秒")
+                                            Text("完成条件：${advice.completionCriteria}")
+                                            Text("证据要求：${advice.evidenceRequirements}")
+                                            Text("提醒建议：${advice.reminderRecommendation}")
+                                            Text("风险提示：${advice.riskNotice}")
+                                            Text("推荐理由：${advice.rationale}")
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Button(enabled = !habitDetail.busy,
+                                                    onClick = { model.decideHabitAgentSuggestion(true) }) { Text("确认建议") }
+                                                OutlinedButton(enabled = !habitDetail.busy,
+                                                    onClick = { model.decideHabitAgentSuggestion(false) }) { Text("拒绝建议") }
+                                            }
+                                        }
+                                        if (plan.weeklyTargetDays != null) TextButton(enabled = !habitDetail.busy, onClick = { editingHabitPlan = false }) { Text("返回打卡") }
+                                    } else {
+                                        Text("当前方案：${if (plan.method == "count") "次数" else "计时"}，每周 ${plan.weeklyTargetDays ?: "未设置"} 天")
+                                        plan.targetCount?.let { Text("每日目标：$it ${plan.unit ?: "次"}") }
+                                        Button(enabled = !habitDetail.busy, onClick = { editingHabitPlan = true }) { Text("修改方案") }
+                                        var actual by remember(plan) { mutableStateOf((plan.targetCount ?: 1).toString()) }
+                                        if (plan.method == "count") {
+                                            OutlinedTextField(value = actual, onValueChange = { actual = it }, label = { Text("本次完成数量") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                            Button(enabled = !habitDetail.busy, onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
+                                        } else {
+                                            val timer = habitDetail.timer
+                                            Text("计时目标：${plan.targetDurationSeconds ?: 0} 秒")
+                                            Text("当前计时：${timer?.elapsedSeconds ?: 0} 秒（${timer?.status ?: "未开始"}）")
+                                            if (timer == null) {
+                                                Button(enabled = !habitDetail.busy, onClick = model::startTimer) { Text("开始计时") }
+                                            } else {
+                                                Button(enabled = !habitDetail.busy, onClick = model::refreshTimer) { Text("刷新计时") }
+                                                if (timer.status == "Running") Button(enabled = !habitDetail.busy, onClick = { model.changeTimer("pause") }) { Text("暂停计时") }
+                                                if (timer.status == "Paused") Button(enabled = !habitDetail.busy, onClick = { model.changeTimer("resume") }) { Text("继续计时") }
+                                                Button(enabled = !habitDetail.busy, onClick = model::submitTimedCheckIn) { Text("提交计时打卡") }
+                                            }
+                                        }
+                                    }
                                 }
                                 habitDetail.progress?.let { Text("本周进度：${it.achievedDays}/${it.targetDays ?: "-"}，今日${if (it.todayAchieved) "已达标" else "未达标"}") }
-                                Button(enabled = !habitDetail.busy, onClick = model::loadHistory) { Text("查看打卡历史") }
-                                habitDetail.history.forEach { record ->
-                                    Text("${record.status} · ${record.actualValue ?: "-"} · ${record.pointsAwarded} 点")
+                                habitDetail.actionPointBalance?.let { Text("当前行动点余额：$it") }
+                                if (!showingHistory) Button(enabled = !habitDetail.busy, onClick = {
+                                    showingHistory = true
+                                    model.loadHistory()
+                                }) { Text("查看打卡历史") }
+                                if (showingHistory) {
+                                    if (habitDetail.historyLoaded && habitDetail.history.isEmpty()) Text("暂无打卡记录")
+                                    habitDetail.history.forEach { record ->
+                                    Text("${record.checkInDate ?: "日期未知"} · ${record.status} · 实际 ${record.actualValue ?: "-"} · 获得 ${record.pointsAwarded} 点")
+                                    record.plan?.let { oldPlan ->
+                                        Text("提交时方案 v${oldPlan.version}：每周 ${oldPlan.weeklyTargetDays ?: "-"} 天，" +
+                                            if (oldPlan.method == "Count" || oldPlan.method == "count")
+                                                "每日 ${oldPlan.targetCount ?: "-"} ${oldPlan.unit.orEmpty()}"
+                                            else "每日计时 ${oldPlan.targetDurationSeconds ?: "-"} 秒")
+                                    }
                                     if (record.status == "Valid") Button(enabled = !habitDetail.busy, onClick = { model.withdrawCheckIn(record) }) { Text("撤回") }
+                                    }
+                                    if (habitDetail.historyHasMore) Button(enabled = !habitDetail.busy,
+                                        onClick = { model.loadHistory(habitDetail.historyPage + 1) }) { Text("加载更多") }
                                 }
                                 if (habitDetail.busy) CircularProgressIndicator()
                                 habitDetail.message?.let { Text(it) }
                             } else if (squadPanel.open) {
                                 SquadSettingsPanel(squadPanel, model)
+                            } else if (profileViewing) {
+                                Text("本人资料", style = MaterialTheme.typography.titleLarge)
+                                TextButton(onClick = { profileViewing = false; model.clearMessage() }) { Text("返回首页") }
+                                if (state.busy) CircularProgressIndicator()
+                                state.showcase?.let { profile ->
+                                    Text("邮箱：${profile.email}")
+                                    Text("时区：${profile.timeZone}")
+                                    ProfileDecorations(profile)
+                                    Button(enabled = !state.busy, onClick = {
+                                        nickname = profile.nickname.orEmpty()
+                                        avatar = profile.avatar.orEmpty()
+                                        timeZone = profile.timeZone
+                                        profileViewing = false
+                                        profileEditing = true
+                                        model.clearMessage()
+                                    }) { Text("编辑资料") }
+                                }
+                                if (state.showcase == null && !state.busy) Button(onClick = model::refreshProfile) { Text("重试加载") }
+                                state.message?.let { Text(it) }
                             } else if (profileEditing) {
                                 Text("编辑本人资料", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !state.busy, onClick = { profileEditing = false; model.clearMessage() }) {
@@ -161,7 +269,8 @@ class MainActivity : ComponentActivity() {
                                     enabled = !state.busy, label = { Text("头像资源键（可选）") }, singleLine = true)
                                 OutlinedTextField(value = timeZone, onValueChange = { timeZone = it },
                                     enabled = !state.busy, label = { Text("时区") }, singleLine = true)
-                                Button(enabled = !state.busy && nickname.trim().codePointCount(0, nickname.trim().length) in 2..20 && timeZone.isNotBlank(),
+                                Button(enabled = !state.busy && (nickname.isBlank() ||
+                                    nickname.trim().codePointCount(0, nickname.trim().length) in 2..20) && timeZone.isNotBlank(),
                                     onClick = { model.updateProfile(nickname, avatar, timeZone) }) { Text("保存资料") }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
@@ -200,22 +309,31 @@ class MainActivity : ComponentActivity() {
                             } else if (creatingHabit) {
                                 Text("创建习惯", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitForm.saving, onClick = {
+                                    if (habitForm.createdHabit != null && !habitForm.saved) model.setMessage("习惯已创建但方案未完成，可在首页打开该习惯继续修改方案")
                                     creatingHabit = false
+                                    agentPreferences = ""
                                     model.clearHabitForm()
-                                    model.clearMessage()
                                 }) {
                                     Text("返回首页")
                                 }
                                 OutlinedTextField(
                                     value = habitForm.name,
                                     onValueChange = model::updateHabitName,
-                                    enabled = !habitForm.saving,
+                                    enabled = !habitForm.saving && habitForm.createdHabit == null,
                                     label = { Text("习惯名称") },
                                     supportingText = { Text("请输入 2–30 个字符；首尾空格不计入名称") },
                                     isError = habitForm.name.isNotEmpty() && !HabitNameRules.isValid(habitForm.name),
                                     singleLine = true
                                 )
-                                Text("初始打卡方式：确认完成")
+                                OutlinedTextField(
+                                    value = agentPreferences,
+                                    onValueChange = { agentPreferences = it },
+                                    enabled = !habitForm.saving,
+                                    label = { Text("Agent 偏好（可选）") },
+                                    supportingText = { Text("例如：晚上进行、每次 20 分钟") },
+                                    singleLine = false
+                                )
+                                Text("可选择 Agent 建议，或手动设置次数/计时方案")
                                 Button(
                                     enabled = !habitForm.saving && HabitNameRules.isValid(habitForm.name),
                                     onClick = model::previewHabit
@@ -223,16 +341,57 @@ class MainActivity : ComponentActivity() {
                                 habitForm.previewName?.let { name ->
                                     Text("方案预览", style = MaterialTheme.typography.titleMedium)
                                     Text("习惯：$name")
-                                    Text("打卡方式：确认完成")
-                                    Button(enabled = !habitForm.saving, onClick = model::saveHabit) {
-                                        Text(if (habitForm.saving) "保存中" else "保存习惯")
+                                    Text("先让 Agent 根据习惯目标生成初始打卡方案，再确认保存。")
+                                    Button(enabled = !habitForm.saving, onClick = { model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null }) }) {
+                                        Text(if (habitForm.saving) "处理中" else "获取 Agent 建议")
+                                    }
+                                    OutlinedButton(enabled = !habitForm.saving && habitForm.agentDraft == null, onClick = model::chooseManualConfiguration) {
+                                        Text("跳过建议，手动配置")
+                                    }
+                                    habitForm.agentDraft?.let { draft ->
+                                        val recommendation = draft.recommendation
+                                        Text("Agent 建议", style = MaterialTheme.typography.titleMedium)
+                                        Text("方式：${if (recommendation.method == "count") "次数" else "计时"}")
+                                        Text("每周目标：${recommendation.weeklyTargetDays} 天")
+                                        if (recommendation.method == "count") Text("每日目标：${recommendation.targetCount} ${recommendation.unit.orEmpty()}")
+                                        else Text("目标时长：${recommendation.targetDurationSeconds} 秒")
+                                        Text("完成条件：${recommendation.completionCriteria}")
+                                        Text("证据要求：${recommendation.evidenceRequirements}")
+                                        Text("提醒建议：${recommendation.reminderRecommendation}")
+                                        Text("风险提示：${recommendation.riskNotice}")
+                                        Text("推荐理由：${recommendation.rationale}")
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(enabled = !habitForm.saving, onClick = { model.decideAgentSuggestion(true) }) { Text("确认方案") }
+                                            OutlinedButton(enabled = !habitForm.saving, onClick = { model.decideAgentSuggestion(false) }) { Text("拒绝建议") }
+                                        }
+                                    }
+                                    if (habitForm.manualMode && habitForm.agentDraft == null) {
+                                        Text("手动配置方案", style = MaterialTheme.typography.titleMedium)
+                                        if (habitForm.createdHabit != null) Text("此习惯已创建；返回首页后可打开它继续修改方案")
+                                        var manualMethod by remember(habitForm.previewName) { mutableStateOf("count") }
+                                        var manualDays by remember(habitForm.previewName) { mutableStateOf("") }
+                                        var manualCount by remember(habitForm.previewName) { mutableStateOf("") }
+                                        var manualUnit by remember(habitForm.previewName) { mutableStateOf("") }
+                                        var manualMinutes by remember(habitForm.previewName) { mutableStateOf("") }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { manualMethod = "count" }) { Text("次数") }
+                                            OutlinedButton(onClick = { manualMethod = "timed" }) { Text("计时") }
+                                        }
+                                        OutlinedTextField(value = manualDays, onValueChange = { manualDays = it }, label = { Text("每周达标天数（1–7）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                        if (manualMethod == "count") {
+                                            OutlinedTextField(value = manualCount, onValueChange = { manualCount = it }, label = { Text("每日目标次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                            OutlinedTextField(value = manualUnit, onValueChange = { manualUnit = it }, label = { Text("单位") }, singleLine = true)
+                                        } else OutlinedTextField(value = manualMinutes, onValueChange = { manualMinutes = it }, label = { Text("每日目标分钟数（1–1440）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                        Button(enabled = !habitForm.saving && manualDays.toIntOrNull() in 1..7 && (if (manualMethod == "count") manualCount.toIntOrNull() in 1..100000 && manualUnit.isNotBlank() else manualMinutes.toIntOrNull() in 1..1440), onClick = { model.saveCreatedHabitPlan(manualMethod, manualDays.toIntOrNull(), manualCount.toIntOrNull(), manualMinutes.toIntOrNull()?.times(60), manualUnit) }) {
+                                            Text("保存手动方案")
+                                        }
                                     }
                                     if (habitForm.saving) CircularProgressIndicator()
                                     habitForm.message?.let { Text(it) }
                                 }
                             } else {
                                 Text("已登录 $signedInEmail")
-                                Button(enabled = !state.busy, onClick = model::refreshProfile) {
+                                Button(enabled = !state.busy, onClick = { profileViewing = true; model.refreshProfile() }) {
                                     Text("查看本人资料")
                                 }
                                 state.showcase?.let { ProfileDecorations(it) }
@@ -256,6 +415,7 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = {
                                     model.clearMessage()
                                     model.clearHabitForm()
+                                    agentPreferences = ""
                                     creatingHabit = true
                                 }) {
                                     Text("创建习惯")
