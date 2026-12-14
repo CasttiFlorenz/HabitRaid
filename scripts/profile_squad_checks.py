@@ -40,7 +40,7 @@ def register(base, sql):
 def rejected(sql, statement, state):
     # Catch only the expected SQLSTATE. Successful writes must fail the test.
     sql(f"""DO $test$ BEGIN
-        {statement};
+        {statement.rstrip(';')};
         RAISE EXCEPTION 'Invalid database write succeeded';
     EXCEPTION WHEN SQLSTATE '{state}' THEN NULL;
     END $test$;""")

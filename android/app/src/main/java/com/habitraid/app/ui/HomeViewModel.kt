@@ -6,6 +6,9 @@ import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
 import com.habitraid.app.data.ProfileShowcase
+import com.habitraid.app.data.SquadInfo
+import com.habitraid.app.data.SquadPage
+import com.habitraid.app.data.SquadRepository
 import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
@@ -22,6 +25,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
+
+data class SquadPanelState(
+    val open: Boolean = false,
+    val busy: Boolean = false,
+    val page: SquadPage = SquadPage(),
+    val message: String? = null,
+    val confirmId: String? = null
+)
 
 data class AccountState(
     val busy: Boolean = false,
@@ -54,7 +65,8 @@ class HomeViewModel(
     private val testScope: CoroutineScope? = null,
     private val habits: HabitRepository = ServerRepository(),
     private val sessionStore: SessionStore = EmptySessionStore,
-    private val nowMillis: () -> Long = System::currentTimeMillis
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository()
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
@@ -62,6 +74,8 @@ class HomeViewModel(
     val habitForm = mutableHabitForm.asStateFlow()
     private val mutableHabitList = MutableStateFlow(HabitListState())
     val habitList = mutableHabitList.asStateFlow()
+    private val mutableSquadPanel = MutableStateFlow(SquadPanelState())
+    val squadPanel = mutableSquadPanel.asStateFlow()
     private var listRequestVersion = 0
     private var habitRequestId: UUID? = null
     private var sessionToken: String? = null
@@ -140,12 +154,15 @@ class HomeViewModel(
         retryOnUnauthorized: Boolean = true,
         operation: suspend (String) -> T
     ): T {
+        val epoch = sessionEpoch
         val initial = ensureFreshSession()
+        if (epoch != sessionEpoch) throw ApiFailure(401)
         return try {
             operation(initial.accessToken)
         } catch (error: ApiFailure) {
-            if (error.status != 401 || !retryOnUnauthorized) throw error
+            if (error.status != 401 || !retryOnUnauthorized || epoch != sessionEpoch) throw error
             val refreshed = refreshAfterUnauthorized(initial.accessToken)
+            if (epoch != sessionEpoch) throw error
             operation(refreshed.accessToken)
         }
     }
@@ -182,7 +199,10 @@ class HomeViewModel(
         }
 
     private fun setActiveSession(session: AuthSession, newEpoch: Boolean = false) {
-        if (newEpoch) sessionEpoch++
+        if (newEpoch) {
+            sessionEpoch++
+            mutableSquadPanel.value = SquadPanelState()
+        }
         activeSession = session
         sessionToken = session.accessToken
     }
@@ -403,6 +423,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        mutableSquadPanel.value = SquadPanelState()
         sessionToken = null
         activeSession = null
         logoutInProgress = false
@@ -412,6 +433,96 @@ class HomeViewModel(
         mutableHabitList.value = HabitListState()
         clearHabitForm()
         mutableState.value = AccountState(message = message)
+    }
+
+    fun closeSquads() {
+        if (!mutableSquadPanel.value.busy) mutableSquadPanel.value = SquadPanelState()
+    }
+
+    fun loadSquads(page: Int = 1) = squadAction {
+        SquadPanelState(open = true, page = authenticated { squadRepository.squads(it, page) })
+    }
+
+    fun saveSquad(changes: SquadInfo) {
+        val current = mutableSquadPanel.value.page
+        val original = current.items.find { it.id == changes.id } ?: return
+        if (!original.canEdit || original.version != changes.version || !changes.validSettings()) return
+        val epoch = sessionEpoch
+        squadAction {
+            authenticated { squadRepository.updateSquad(it, changes) }
+            if (sessionEpoch != epoch) throw ApiFailure(401)
+            val saved = authenticated { squadRepository.squad(it, changes.id) }
+            val items = current.items.map { if (it.id == saved.id) saved else it }
+            SquadPanelState(open = true, page = current.copy(items = items), message = "已保存并刷新小队资料")
+        }
+    }
+
+    fun askDisband(id: String?) {
+        val panel = mutableSquadPanel.value
+        if (!panel.busy && (id == null || panel.page.items.any { it.id == id && it.canDisband }))
+            mutableSquadPanel.value = panel.copy(confirmId = id)
+    }
+
+    fun confirmDisband() {
+        val panel = mutableSquadPanel.value
+        val team = panel.page.items.find { it.id == panel.confirmId && it.canDisband } ?: return
+        val epoch = sessionEpoch
+        squadAction {
+            authenticated { squadRepository.disbandSquad(it, team.id, team.version) }
+            if (epoch != sessionEpoch) return@squadAction SquadPanelState()
+
+            // Removing a row shifts the next page. Retry only the read if the token expires.
+            val updated = try {
+                authenticated { token ->
+                    val page = squadRepository.squads(token, panel.page.page)
+                    if (page.items.isEmpty() && page.page > 1 && epoch == sessionEpoch)
+                        squadRepository.squads(token, page.page - 1)
+                    else page
+                }
+            } catch (error: ApiFailure) {
+                if (error.status == 401) throw error
+                null
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
+            }
+            val message = "已解散「${team.name}」"
+            if (updated == null)
+                SquadPanelState(open = true, message = "$message，列表加载失败，请刷新")
+            else SquadPanelState(open = true, page = updated, message = message)
+        }
+    }
+
+    private fun squadAction(action: suspend () -> SquadPanelState) {
+        val previous = mutableSquadPanel.value
+        if (previous.busy || sessionToken == null || logoutInProgress) return
+        val epoch = sessionEpoch
+        val panel = previous.copy(open = true, confirmId = null, message = null)
+        mutableSquadPanel.value = panel.copy(busy = true)
+        (testScope ?: viewModelScope).launch {
+            val next = try {
+                action()
+            } catch (error: ApiFailure) {
+                if (epoch != sessionEpoch) return@launch
+                if (error.status == 401) {
+                    clearSession("登录已失效，请重新登录")
+                    return@launch
+                }
+                when {
+                    error.status == 403 || error.status == 404 ->
+                        SquadPanelState(open = true, message = "权限或小队状态已变化，请刷新")
+                    error.errorCode == "below_member_count" -> panel.copy(message = "上限低于现有人数，请刷新后调整")
+                    error.status == 409 -> panel.copy(message = "资料已变更，请刷新后重新核对")
+                    else -> panel.copy(message = "小队操作失败，请刷新后重试")
+                }
+            } catch (_: IOException) {
+                panel.copy(message = "网络异常，请刷新核对小队状态")
+            } catch (_: JSONException) {
+                panel.copy(message = "小队资料格式异常，请刷新")
+            }
+            if (sessionEpoch == epoch && sessionToken != null) mutableSquadPanel.value = next
+        }
     }
 
     fun refreshProfile() {

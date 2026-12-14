@@ -2,6 +2,8 @@
 
 ## 路由与数据
 
+小队列表、详情、成员、修改、解散及权限矩阵见 [Squads 接口](../../server/HabitRaid.Api/Modules/Squads/README.md)。小队资料与本人资料使用独立返回模型。
+
 业务 API 使用 `/api/v1`。资源路径用小写英文复数，多词路径段用短横线。GET 读取，POST 创建资源或发起操作，PATCH 局部修改，DELETE 删除。登录返回的 `accessToken` 按不透明凭据处理，受保护请求使用 `Authorization: Bearer <token>`。
 
 JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 UTC ISO 8601 字符串。明确字段是否必填、是否允许 null。请求和响应用独立 DTO，只暴露该用例所需的字段。后端从认证上下文读取本人账号，在数据库查询中限制归属。密码哈希和令牌不得出现在业务响应、日志或测试截图中；登录成功响应只向调用方交付所需凭据。

@@ -2,6 +2,8 @@
 
 ## 关系模型与命名
 
+迁移 `20261214015402_AddSquadsAndMemberships` 新增 Squads、SquadMemberships、SquadInvitations。部分唯一索引与延迟约束共同保证活动成员唯一、容量合规和活动队伍恰有一位队长。触发器由增量迁移创建，建库须应用迁移。回退删除三表和触发器函数，仅用于临时库。见[事务顺序与历史保留说明](../../server/HabitRaid.Api/Modules/Squads/README.md#数据和并发交接)。
+
 业务表默认按第三范式设计：一列一个值，一行代表一个实体或关系，非键业务属性依赖该表的键。习惯引用所属账号，邮箱只在 Accounts 维护；可独立演进的打卡方案用关联记录及版本表达。小队成员等多对多关系使用关联表，并限制同一对成员关系重复写入。副本启动快照需要保留当时的规则，允许存历史副本，在迁移说明中注明生成时机与后续是否允许更新。
 
 沿用现有 PostgreSQL 物理命名。表用复数 PascalCase（Accounts、Habits），列用 PascalCase（Id、AccountId）。原生 SQL 查询这些标识符时使用双引号，如 `SELECT "Id" FROM "Accounts"`。EF 实体名单数，DbSet 名复数。主键沿用 uuid；外键用“引用对象名 + Id”，与主键同类型。新事件时间列使用 timestamptz，并按 UTC 读写。仅在业务明确允许缺失时设置可空。

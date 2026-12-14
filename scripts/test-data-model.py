@@ -154,9 +154,19 @@ def schema_metadata(database):
 def assert_schema():
     sql("CREATE DATABASE ef_model_reference;")
     sql(ef_script("dbcontext", "script"), database="ef_model_reference")
-    reference = schema_metadata("ef_model_reference")
+    reference = expected_schema()
     compare_schema(reference)
     return reference
+
+
+def expected_schema():
+    # PostgreSQL exposes deferred constraint triggers in pg_constraint. EF's
+    # create script omits custom trigger DDL, so require these exact extra rows.
+    reference = schema_metadata("ef_model_reference")
+    for table, name in (("Squads", "validate_squad"), ("SquadMemberships", "validate_membership"),
+                        ("SquadInvitations", "validate_invitation")):
+        reference.append(json.dumps(["constraint", table, name, "TRIGGER DEFERRABLE INITIALLY DEFERRED", True]))
+    return sorted(reference)
 
 
 def compare_schema(reference):
