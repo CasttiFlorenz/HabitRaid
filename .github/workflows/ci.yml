@@ -112,6 +112,22 @@ jobs:
             artifacts/squad-memberships/build.log
           if-no-files-found: error
 
+  habit-limits-reminders:
+    name: Habit limits and reminder settings (118 backend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test capacity races, reminder persistence and archive behavior
+        run: python3 scripts/test-habit-limits-reminders.py
+      - name: Upload results and database evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: habit-limits-reminders-results
+          path: artifacts/habit-limits-reminders/
+          if-no-files-found: error
+
   habit-management:
     name: Habit lifecycle and privacy integration (115)
     runs-on: ubuntu-latest

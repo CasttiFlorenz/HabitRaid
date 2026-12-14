@@ -16,21 +16,31 @@ internal sealed class HabitRepository(HabitRaidDbContext db) : IHabitRepository
             .OrderBy(habit => habit.CreatedAtUtc).ThenBy(habit => habit.Id)
             .Select(habit => new HabitResponse(habit.Id, habit.Name)).ToArrayAsync(ct);
 
-    public async Task<bool> TryCreateAsync(Habit habit, CheckInPlan plan, CancellationToken ct)
+    public async Task<HabitCreationStatus> TryCreateAsync(Habit habit, CheckInPlan plan, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        // Serialize capacity changes per account before taking any habit lock.
+        var account = await db.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {habit.AccountId} FOR NO KEY UPDATE
+            """).SingleOrDefaultAsync(ct);
+        if (account == Guid.Empty || await db.Habits.AnyAsync(h => h.Id == habit.Id, ct))
+            return HabitCreationStatus.Conflict;
+        if (await db.Habits.CountAsync(h => h.AccountId == habit.AccountId && h.Status == "Active", ct) >= Habit.ActiveLimit)
+            return HabitCreationStatus.LimitReached;
         db.Add(habit);
         db.Add(plan);
         try
         {
             await db.SaveChangesAsync(ct);
-            return true;
+            await transaction.CommitAsync(ct);
+            return HabitCreationStatus.Created;
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_Habits" })
         {
             db.Entry(plan).State = EntityState.Detached;
             db.Entry(habit).State = EntityState.Detached;
-            return false;
+            return HabitCreationStatus.Conflict;
         }
     }
 }

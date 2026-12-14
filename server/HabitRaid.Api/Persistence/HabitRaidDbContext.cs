@@ -47,8 +47,11 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         {
             habit.ToTable("Habits", table =>
             {
+                table.HasCheckConstraint("CK_Habits_Reminder", "(NOT \"ReminderEnabled\" OR \"ReminderTime\" IS NOT NULL) AND (\"ReminderTime\" IS NULL OR \"ReminderTime\" ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')");
                 table.HasCheckConstraint("CK_Habits_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
             });
+            habit.Property(value => value.ReminderEnabled).HasDefaultValue(false).IsRequired();
+            habit.Property(value => value.ReminderTime).HasMaxLength(5);
             habit.Property(value => value.Visibility).HasMaxLength(16).HasDefaultValue("Private").IsRequired();
             habit.HasKey(value => value.Id);
             habit.Property(value => value.Id).ValueGeneratedNever();
