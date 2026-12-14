@@ -20,6 +20,7 @@ public sealed partial class HabitRaidDbContext
         {
             record.ToTable("DailyCheckIns", table =>
             {
+                table.HasCheckConstraint("CK_DailyCheckIns_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
                 table.HasCheckConstraint("CK_DailyCheckIns_Status", """ "Status" IN ('Valid', 'Withdrawn') """);
                 table.HasCheckConstraint("CK_DailyCheckIns_Measurement", """
                     "ActualValue" >= "TargetValue" AND "TargetValue" > 0
@@ -33,6 +34,7 @@ public sealed partial class HabitRaidDbContext
             });
             record.HasKey(value => value.Id);
             record.Property(value => value.Id).ValueGeneratedNever();
+            record.Property(value => value.Visibility).HasMaxLength(16).HasDefaultValue("Private").IsRequired();
             record.Property(value => value.Method).HasMaxLength(40);
             record.Property(value => value.Status).HasMaxLength(16);
             record.Property(value => value.Unit).HasMaxLength(40);

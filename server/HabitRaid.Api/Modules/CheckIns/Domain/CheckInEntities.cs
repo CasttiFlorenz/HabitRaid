@@ -6,6 +6,7 @@ public sealed class DailyCheckIn
     public Guid AccountId { get; init; }
     public Guid HabitId { get; init; }
     public int PlanVersion { get; init; }
+    public string Visibility { get; init; } = "Private";
     public Guid RequestId { get; init; }
     public DateOnly CheckInDate { get; init; }
     public DateTime SubmittedAtUtc { get; init; }

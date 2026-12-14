@@ -93,6 +93,7 @@ def expected_detail(row, plans):
     fields = ("Id", "HabitId", "PlanVersion", "CheckInDate", "SubmittedAtUtc", "Status", "Method",
               "ActualValue", "TargetValue", "Unit", "TimerId", "PointsAwarded", "RuleVersion")
     record = {key[0].lower() + key[1:]: row[key] for key in fields}
+    record["visibility"] = row["Visibility"].lower()
     record.update(completionRatio=row["ActualValue"] / row["TargetValue"],
                   actionPointBalance=row["BalanceAfterSubmit"],
                   week=dict(start=str(monday), endExclusive=str(monday + timedelta(days=7)),

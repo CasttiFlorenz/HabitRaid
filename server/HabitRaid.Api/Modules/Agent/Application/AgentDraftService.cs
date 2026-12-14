@@ -71,6 +71,12 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
             if (existing is null) throw;
             return await ReplayedAsync(db, existing, hash, ct);
         }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.ForeignKeyViolation, ConstraintName: "FK_AgentTasks_Habits_HabitId" })
+        {
+            // Deletion won after the initial read, before task reservation.
+            return AgentServiceResult.Error(404, "habit_not_found");
+        }
 
         PlanGenerationResult generation;
         string? failure = null;

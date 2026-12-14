@@ -12,7 +12,7 @@ internal sealed class HabitRepository(HabitRaidDbContext db) : IHabitRepository
         db.Habits.AsNoTracking().SingleOrDefaultAsync(habit => habit.AccountId == accountId && habit.Id == habitId, ct);
 
     public Task<HabitResponse[]> ListAsync(Guid accountId, CancellationToken ct) =>
-        db.Habits.AsNoTracking().Where(habit => habit.AccountId == accountId)
+        db.Habits.AsNoTracking().Where(habit => habit.AccountId == accountId && habit.Status == "Active")
             .OrderBy(habit => habit.CreatedAtUtc).ThenBy(habit => habit.Id)
             .Select(habit => new HabitResponse(habit.Id, habit.Name)).ToArrayAsync(ct);
 

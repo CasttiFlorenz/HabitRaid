@@ -96,6 +96,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<LoginService>();
     builder.Services.AddScoped<IHabitRepository, HabitRepository>();
     builder.Services.AddScoped<HabitService>();
+    builder.Services.AddScoped<HabitManagementService>();
     builder.Services.AddScoped<CheckInService>();
     builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddScoped<DraftDecisionService>();
@@ -126,6 +127,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
 
     app.MapIdentityEndpoints();
     app.MapHabitEndpoints();
+    app.MapHabitManagementEndpoints();
     app.MapCheckInEndpoints();
     app.MapWeeklyProgressEndpoints();
     app.MapAgentEndpoints();
