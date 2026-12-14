@@ -262,7 +262,11 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         return List(json.length()) { json.getJSONObject(it).checkIn() }
     }
 
-    override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord = JSONObject(read(api.withdrawCheckIn("Bearer $token", id))).checkIn()
+    override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord {
+        val json = JSONObject(read(api.withdrawCheckIn("Bearer $token", id)))
+        return CheckInRecord(json.getString("checkInId"), "", json.optString("status", "Withdrawn"), null,
+            -json.optInt("pointsReversed"), json.optInt("actionPointBalance"))
+    }
 
     override suspend fun squads(token: String, page: Int): SquadPage {
         val result = JSONObject(read(api.squads("Bearer $token", page)))
@@ -318,4 +322,7 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 }
 
 private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
-private fun JSONObject.checkIn() = CheckInRecord(getString("id"), getString("habitId"), optString("status", "Valid"), if (isNull("actualValue")) null else optInt("actualValue"), optInt("pointsAwarded"), optInt("actionPointBalance"))
+private fun JSONObject.checkIn(): CheckInRecord {
+    val value = optJSONObject("checkIn") ?: this
+    return CheckInRecord(value.getString("id"), value.getString("habitId"), value.optString("status", "Valid"), if (value.isNull("actualValue")) null else value.optInt("actualValue"), value.optInt("pointsAwarded"), value.optInt("actionPointBalance"))
+}
