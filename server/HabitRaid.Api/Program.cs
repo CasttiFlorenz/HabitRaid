@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
+using HabitRaid.Api.Modules.Raids.Application;
+using HabitRaid.Api.Modules.Raids.Presentation;
 using HabitRaid.Api.Modules.Habits.Application;
 using HabitRaid.Api.Modules.Habits.Infrastructure;
 using HabitRaid.Api.Modules.Habits.Presentation;
@@ -97,6 +99,8 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<IAuthorizationHandler, ActiveLoginSessionHandler>();
     builder.Services.AddScoped<IdentityService>();
     builder.Services.AddScoped<RaidCatalog>();
+    builder.Services.AddScoped<RaidSnapshotStore>();
+    builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
     builder.Services.AddScoped<SquadManagement>();
@@ -144,6 +148,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapSquadEndpoints();
     app.MapInvitationEndpoints();
     app.MapSquadJoinEndpoints();
+    app.MapRaidPreparationEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

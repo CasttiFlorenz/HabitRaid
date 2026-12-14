@@ -5,6 +5,14 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
+if (args is ["--balance"])
+{
+    RaidBalanceSimulation.Run();
+    return;
+}
+
+RaidPreparationRulesTests.Run();
+if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 foreach (var upgrade in new[] { false, true })
 {
@@ -26,8 +34,11 @@ foreach (var upgrade in new[] { false, true })
     if (upgrade && !await db.Accounts.AnyAsync(a => a.Email == "legacy@example.test"))
         throw new Exception("Lost legacy account");
 
+    await RaidSnapshotPostgresTests.RunAsync(options, db, upgrade);
+
     var catalog = new RaidCatalog(db);
     var first = (await catalog.ListAvailableAsync(default)).Single();
+    await RaidIncomeTests.RunAsync(options, first);
     if (first.Template.Name != "Habits守护者" || first.Rules is not
         { Version: 1, MinimumPlayers: 2, MinimumLevel: 1, DurationMinutes: 1440, AttackCost: 1,
           DefenseCost: 1, SupportCost: 1, RescueCost: 1, VictoryExperience: 10, VictoryItemId: "leaf" }

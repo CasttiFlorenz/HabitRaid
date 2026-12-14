@@ -1,0 +1,135 @@
+# 副本备战 HTTP API
+
+以下路径相对于 `/api/v1/squads/{squadId}`。所有请求携带
+`Authorization: Bearer <access-token>`，写请求携带 `Content-Type: application/json`。
+示例中的标识为脱敏值。通过小队成员接口读取当前 `membershipId`。
+
+## 查询选项
+
+Android #194 可直接加载[混合状态联调样例](raid-options-mixed.example.json)。第二项为测试夹具，用来在同一列表验证人数不足时的禁用状态，不写入生产目录。实际领取选项须使用本队请求结果。
+
+`GET /raid-options` 返回当前小队的副本选项。以下两个示例分别对应两个具备资格的成员和只有一名成员的小队。首版每次响应只有一个副本，故通过两次请求展示两种状态。
+
+```json
+[
+  {
+    "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+    "templateVersion": 1,
+    "code": "habits-guardian",
+    "name": "Habits守护者",
+    "minimumPlayers": 2,
+    "minimumLevel": 1,
+    "costs": {"attack":1,"defense":1,"support":1,"rescue":1,"unit":"action_points"},
+    "selectable": true,
+    "disabledReasons": [],
+    "objectives": ["defeat-boss"],
+    "duration": {"minimum":1440,"maximum":10080,"step":1440,"unit":"minutes"},
+    "difficulties": [
+      {"code":"normal","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25"},
+      {"code":"hard","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25"}
+    ]
+  }
+]
+```
+
+只有一名成员的小队请求相同接口时，HTTP 200 响应中的条件字段如下，其他字段同上。
+
+```json
+{
+  "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+  "templateVersion": 1,
+  "selectable": false,
+  "disabledReasons": ["insufficient_players"]
+}
+```
+
+等级足够的成员人数不足时，`disabledReasons` 可包含
+`insufficient_level`。界面用这些代码显示禁用原因，用 `templateId` 和
+`templateVersion` 提交选项。难度使用 `difficulties[].code`，两种首版难度共用同一
+Boss 基础规则版本。停用和缺少数值配置的模板不出现在选项列表中。
+
+非成员用自己的有效令牌请求 `GET /api/v1/squads/10000000-0000-4000-8000-000000000001/raid-options`
+会收到 HTTP 404 和 `{"errorCode":"squad_not_found"}`。无有效会话返回 HTTP 401。
+
+## 保存并读取
+
+队长首次 `PUT /raid-preparation` 的请求体如下。
+
+```json
+{
+  "preparationId": null,
+  "expectedVersion": null,
+  "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+  "templateVersion": 1,
+  "participantMembershipIds": [
+    "20000000-0000-4000-8000-000000000001",
+    "20000000-0000-4000-8000-000000000002"
+  ],
+  "objective": "defeat-boss",
+  "durationMinutes": 1440,
+  "difficulty": "normal"
+}
+```
+
+HTTP 200 响应如下。队员可用 `GET /raid-preparation` 读取相同结构。
+
+```json
+{
+  "preparationId": "30000000-0000-4000-8000-000000000001",
+  "version": 1,
+  "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+  "templateVersion": 1,
+  "objective": "defeat-boss",
+  "durationMinutes": 1440,
+  "difficulty": "normal",
+  "readyCount": 0,
+  "members": [
+    {"membershipId":"20000000-0000-4000-8000-000000000001","participating":null},
+    {"membershipId":"20000000-0000-4000-8000-000000000002","participating":null}
+  ]
+}
+```
+
+编辑时仍发送完整请求体。例如用上一响应的 `preparationId`、`expectedVersion:1`
+及 `difficulty:"hard"` 替换首次请求中的三个值。HTTP 200 返回 `version:2`、
+`difficulty:"hard"`、`readyCount:0`，成员均回到 `participating:null`。
+即使两人都确认了版本 1，随后 GET 仍返回这个版本 2 的结果。重复提交以版本 1 为前提
+的编辑会得到 HTTP 409 `{"errorCode":"raid_preparation_stale"}`，GET 返回原先保存的版本 2。
+需要刷新后重新决定是否编辑，后续场次的版本号即使相同也必须匹配备战标识。
+
+| HTTP | 错误码 | 情况 |
+| --- | --- | --- |
+| 400 | `invalid_raid_configuration` | 目标、时长或难度不在选项范围内，或者模板标识/版本无效 |
+| 400 | `invalid_participant_scope` | 参战范围缺失，含重复标识、已离队成员或其他小队成员 |
+| 403 | `leader_required` | 普通成员尝试写入配置 |
+| 404 | `raid_preparation_not_found` | 本队没有当前备战，适用于 GET |
+| 409 | `raid_template_unavailable` | 模板已停用、未发布对应版本或选项已更新 |
+| 409 | `raid_requirements_not_met` | 所选成员数量不足，或所选成员的等级不足 |
+
+## 选择是否参战
+
+本人使用 `PUT /raid-preparation/participation` 提交选择。
+
+```json
+{"preparationId":"30000000-0000-4000-8000-000000000001","version":1,"participating":true}
+```
+
+HTTP 200 返回本人在该版本的最终选择及当前确认人数。
+
+```json
+{"preparationId":"30000000-0000-4000-8000-000000000001","version":1,"membershipId":"20000000-0000-4000-8000-000000000002","participating":true,"readyCount":1}
+```
+
+| 操作 | 返回 |
+| --- | --- |
+| 再提交上述请求 | HTTP 200，仍为 `participating:true` 和 `readyCount:1` |
+| 同一版本改为 `participating:false` | HTTP 200，`participating:false` 和 `readyCount:0` |
+| 队长改至版本 2 后再提交版本 1 | HTTP 409 `{"errorCode":"raid_reconfirmation_required"}` |
+| 读回并核对版本 2，明确再次提交 `participating:true` | HTTP 200，`version:2` 和 `readyCount:1` |
+| 附带 `accountId` 或 `membershipId` 试图代为提交 | HTTP 400，JSON 请求绑定失败 |
+| 未列入本版参战范围，或离队重入后提交 | HTTP 403 `{"errorCode":"raid_participant_required"}` |
+
+对于 `raid_reconfirmation_required`，界面应读回当前配置并让成员重新表态。对于
+`raid_preparation_stale`，界面应刷新配置编辑页。配置视图中的 `participating:null`
+表示未表态，`false` 表示主动取消，只有当前版本仍在队的 `true` 计入准备人数。
+停用模板后的确认返回 `raid_template_unavailable`，成员仍可取消已有选择。

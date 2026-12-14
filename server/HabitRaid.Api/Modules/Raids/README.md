@@ -2,6 +2,12 @@
 
 副本配置、参与者快照、行动与状态迁移。
 
+## 备战与初始状态
+
+- [数值表与逐夜模拟](../../../../docs/testing/raid-balance-v1/report.md)（#182）。下方 #181 的 12 HP 是数据库基础值，最终属性按人数与难度计算，双人普通为 16 HP。时长按整日选择 1–7 天。
+- [备战与开战快照](../../../../docs/testing/raid-storage/README.md)（#185、#186）。已实现内部写入与恢复，正式启动接口由 #192 在身份和开战条件复核后接入。
+- [HTTP 联调](../../../../docs/standards/RAID_PREPARATION.md)（#188–#190）。仓库根目录运行 `python scripts/test-raid-preparation.py`。测试隔离创建三账号，验证非成员访问、队长改版、个人确认、重启与重新入队。
+
 ## #181 副本目录
 
 在仓库根目录执行 `docker compose up -d --build`，API 在 PostgreSQL 启动后应用迁移。已有数据库应用同一迁移即可，保留原有卷。迁移历史保证重复启动不会重复发布。新库也可用 `dotnet ef database update --project server/HabitRaid.Api --connection "$env:TEST_CONNECTION"` 指向隔离库。

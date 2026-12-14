@@ -1,0 +1,20 @@
+{
+  "TemplateCode": "habits-guardian",
+  "RuleVersion": 1,
+  "Goal": "defeat-boss",
+  "AssetKey": "habits-guardian",
+  "MaximumDurationDays": 7,
+  "PlayerBaseHp": 16,
+  "PlayerBaseAttack": 6,
+  "PlayerBaseDefense": 4,
+  "HpPerLevel": 2,
+  "AttackPerLevel": 1,
+  "DefensePerLevels": 3,
+  "HealHp": 5,
+  "RescueHp": 4,
+  "RescuesPerPlayer": 1,
+  "DifficultyRules": {
+    "normal": { "BaseHpBonus": 4, "HpPerExtraPlayer": 8, "DefenseBonus": 0 },
+    "hard": { "BaseHpBonus": 12, "HpPerExtraPlayer": 12, "DefenseBonus": 1 }
+  }
+}

@@ -1,0 +1,76 @@
+[
+  {
+    "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+    "templateVersion": 1,
+    "code": "habits-guardian",
+    "name": "Habits守护者",
+    "minimumPlayers": 2,
+    "minimumLevel": 1,
+    "costs": {
+      "attack": 1,
+      "defense": 1,
+      "support": 1,
+      "rescue": 1,
+      "unit": "action_points"
+    },
+    "selectable": true,
+    "disabledReasons": [],
+    "objectives": [
+      "defeat-boss"
+    ],
+    "duration": {
+      "minimum": 1440,
+      "maximum": 10080,
+      "step": 1440,
+      "unit": "minutes"
+    },
+    "difficulties": [
+      {
+        "code": "normal",
+        "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+      },
+      {
+        "code": "hard",
+        "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+      }
+    ]
+  },
+  {
+    "templateId": "00000000-0000-4000-8000-000000000003",
+    "templateVersion": 1,
+    "code": "fixture-three",
+    "name": "Three members (fixture)",
+    "minimumPlayers": 3,
+    "minimumLevel": 1,
+    "costs": {
+      "attack": 1,
+      "defense": 1,
+      "support": 1,
+      "rescue": 1,
+      "unit": "action_points"
+    },
+    "selectable": false,
+    "disabledReasons": [
+      "insufficient_players"
+    ],
+    "objectives": [
+      "defeat-boss"
+    ],
+    "duration": {
+      "minimum": 1440,
+      "maximum": 10080,
+      "step": 1440,
+      "unit": "minutes"
+    },
+    "difficulties": [
+      {
+        "code": "normal",
+        "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+      },
+      {
+        "code": "hard",
+        "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+      }
+    ]
+  }
+]
