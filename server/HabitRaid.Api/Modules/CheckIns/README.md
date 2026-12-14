@@ -20,3 +20,9 @@
 访问其他账号的习惯或计时会话返回 `404`。同日已达标、新旧方案版本冲突、计时状态版本过旧、或同一请求编号的输入不同均返回 `409`。合法计时转换与新方案修改共用习惯行锁。账号注销清理、数据库余额增加和打卡入账使用事务保护。
 
 仓库根目录运行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 验证周边界、计数和计时状态。使用隔离 Compose 测试凭据启动 API 与 PostgreSQL 后，运行 `python scripts/test-checkins.py` 验证并发提交、归属、重复请求和发点失败回滚。
+
+## 每周达标进度（#123）
+
+`GET /api/v1/habits/{habitId}/weekly-progress?date=YYYY-MM-DD` 返回本周或历史周的起止、目标天数、达标天数、是否达到目标、当前 UTC 日期和今日达标状态。只统计本人当前有效记录的不同日期。当前周用查询时生效方案，历史周用结束前最后方案，当前目标改动不覆盖历史周目标。未配置目标返回 null；新周重新计算，撤回后相应减少。
+
+详细规则见[API 契约](../../../../docs/standards/API.md#f06-每周达标进度123)。执行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 和 `python scripts/test-weekly-progress.py`，后者自动创建和清理 PostgreSQL 测试库并运行现有提交与计时回归。可用 `--api-image <本地编译镜像>` 跳过构建，CI 默认从仓库代码构建。

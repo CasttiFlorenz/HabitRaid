@@ -111,6 +111,27 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 注销响应包括 `status`（`none`、`pending`、`cancelled`、`due`）、可空的 UTC 时间 `deadlineUtc` 和布尔值 `canCancel`。到期后的 `409` 返回相同结构。注销完成后原会话和账号均失效。
 
+## F06 每周达标进度（#123）
+
+`GET /api/v1/habits/{habitId}/weekly-progress` 需要有效 Bearer 和活跃会话；默认读取本周。可选 `date=YYYY-MM-DD` 选择该日期所在周，支持历史周。只读取本人习惯，访问他人或不存在的习惯返回 `404 habit_not_found`；未登录或退出后为 `401`。
+
+成功返回 HTTP 200，示例：
+
+```json
+{"habitId":"a8f2a567-acab-45ca-b886-eac4de999101","start":"2026-12-07","endExclusive":"2026-12-14","timeZone":"UTC","planVersion":2,"targetDays":3,"achievedDays":2,"targetMet":false,"today":"2026-12-14","todayAchieved":false}
+```
+
+- `start` 包含，`endExclusive` 不包含，按 UTC 自然日、周一开周，与现有打卡提交的日期归属一致。`date` 用于选择周，不是任意时点的历史快照。
+- `planVersion` 是该周查询采用的正式方案版本。当前周选择查询时已生效的最新版本；周中修改目标沿用正式方案立即生效规则。历史周选该周结束时刻之前的最后版本，后续周的修改不影响历史周目标。
+- `targetDays` 是所选方案的每周目标，1–7。无方案时 `planVersion`、`targetDays` 为 null；初始化方案未配置目标时目标为 null，`targetMet` 为 false。
+- `achievedDays` 是本习惯、本人、该周范围内有效（`Valid`）打卡的不同日期数；不统计撤回（`Withdrawn`）或未来日期。同日重复操作不增加天数。沿用现有完整单次提交规则，不在此查询中累加未达标的次数或时长。
+- `targetMet` 表示目标已配置且 `achievedDays >= targetDays`。`today` 是服务器当前 UTC 日期；`todayAchieved` 表示今天在所查询周内且存在有效打卡，历史周始终为 false。
+- 当前周之后的周返回 `400 future_week_not_supported`，格式无效的日期返回 `400`。当前周内的将来日期仍选择当前周。历史周从有效记录实时汇总，撤回会使旧周进度相应减少。
+
+本次沿用仓库已有 UTC、周一和方案立即生效规则；时区来源后续如改为个人资料设置，应同时调整写入与读取契约，不能仅在查询中重新解释已有记录日期。查询在同一可重复读事务内取得方案和达标日期，不修改打卡、方案或行动点。
+
+单元测试和隔离 PostgreSQL 的实际结果见[每周达标进度验收](../testing/每周达标进度验收/report.md)。
+
 ## 失败与兼容性
 
 | 状态 | 适用情况 | 调用方动作 |
