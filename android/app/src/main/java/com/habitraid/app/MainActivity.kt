@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
             val habitForm by model.habitForm.collectAsStateWithLifecycle()
             val habitList by model.habitList.collectAsStateWithLifecycle()
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
+            val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
             var email by remember { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
@@ -122,7 +123,32 @@ class MainActivity : ComponentActivity() {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
                         } else if (signedInEmail != null) {
-                            if (squadPanel.open) {
+                            val detailHabit = habitDetail.habit
+                            if (detailHabit != null) {
+                                Text("习惯：${detailHabit.name}", style = MaterialTheme.typography.titleLarge)
+                                TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("返回首页") }
+                                habitDetail.plan?.let { plan ->
+                                    Text("当前方案：${if (plan.method == "count") "次数" else "计时"}，每周 ${plan.weeklyTargetDays ?: "未设置"} 天")
+                                    var days by remember(plan) { mutableStateOf(plan.weeklyTargetDays?.toString().orEmpty()) }
+                                    var count by remember(plan) { mutableStateOf(plan.targetCount?.toString().orEmpty()) }
+                                    var unit by remember(plan) { mutableStateOf(plan.unit.orEmpty()) }
+                                    OutlinedTextField(value = days, onValueChange = { days = it }, label = { Text("每周达标天数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    OutlinedTextField(value = count, onValueChange = { count = it }, label = { Text("每日次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("单位") }, singleLine = true)
+                                    Button(enabled = !habitDetail.busy, onClick = { model.savePlan("count", days.toIntOrNull(), count.toIntOrNull(), null, unit.ifBlank { null }) }) { Text("保存方案") }
+                                    var actual by remember { mutableStateOf("1") }
+                                    OutlinedTextField(value = actual, onValueChange = { actual = it }, label = { Text("本次完成数量") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                    Button(enabled = !habitDetail.busy, onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
+                                }
+                                habitDetail.progress?.let { Text("本周进度：${it.achievedDays}/${it.targetDays ?: "-"}，今日${if (it.todayAchieved) "已达标" else "未达标"}") }
+                                Button(enabled = !habitDetail.busy, onClick = model::loadHistory) { Text("查看打卡历史") }
+                                habitDetail.history.forEach { record ->
+                                    Text("${record.status} · ${record.actualValue ?: "-"} · ${record.pointsAwarded} 点")
+                                    if (record.status == "Valid") Button(enabled = !habitDetail.busy, onClick = { model.withdrawCheckIn(record) }) { Text("撤回") }
+                                }
+                                if (habitDetail.busy) CircularProgressIndicator()
+                                habitDetail.message?.let { Text(it) }
+                            } else if (squadPanel.open) {
                                 SquadSettingsPanel(squadPanel, model)
                             } else if (profileEditing) {
                                 Text("编辑本人资料", style = MaterialTheme.typography.titleLarge)
@@ -225,7 +251,7 @@ class MainActivity : ComponentActivity() {
                                     Text("还没有习惯")
                                 }
                                 habitList.items.forEach { habit ->
-                                    Text(habit.name)
+                                    TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
                                 }
                                 Button(onClick = {
                                     model.clearMessage()

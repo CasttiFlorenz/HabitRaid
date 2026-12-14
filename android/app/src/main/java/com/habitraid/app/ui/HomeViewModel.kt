@@ -13,6 +13,10 @@ import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
 import com.habitraid.app.data.AccountDeletionStatus
+import com.habitraid.app.data.HabitPlanRepository
+import com.habitraid.app.data.CheckInPlan
+import com.habitraid.app.data.WeeklyProgress
+import com.habitraid.app.data.CheckInRecord
 import com.habitraid.app.data.SessionStore
 import com.habitraid.app.data.EmptySessionStore
 import com.habitraid.app.data.StoredSession
@@ -60,13 +64,16 @@ data class HabitListState(
     val message: String? = null
 )
 
+data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val busy: Boolean = false, val message: String? = null)
+
 class HomeViewModel(
     private val repository: AuthRepository = ServerRepository(),
     private val testScope: CoroutineScope? = null,
     private val habits: HabitRepository = ServerRepository(),
     private val sessionStore: SessionStore = EmptySessionStore,
     private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository()
+    private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository(),
+    private val planRepository: HabitPlanRepository = repository as? HabitPlanRepository ?: ServerRepository()
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
@@ -74,6 +81,8 @@ class HomeViewModel(
     val habitForm = mutableHabitForm.asStateFlow()
     private val mutableHabitList = MutableStateFlow(HabitListState())
     val habitList = mutableHabitList.asStateFlow()
+    private val mutableHabitDetail = MutableStateFlow(HabitDetailState())
+    val habitDetail = mutableHabitDetail.asStateFlow()
     private val mutableSquadPanel = MutableStateFlow(SquadPanelState())
     val squadPanel = mutableSquadPanel.asStateFlow()
     private var listRequestVersion = 0
@@ -249,6 +258,67 @@ class HomeViewModel(
     fun clearHabitForm() {
         habitRequestId = null
         mutableHabitForm.value = HabitFormState()
+    }
+
+    fun openHabit(habit: HabitSummary) {
+        if (sessionToken == null || mutableHabitDetail.value.busy) return
+        mutableHabitDetail.value = HabitDetailState(habit = habit, busy = true)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val plan = authenticated { planRepository.getPlan(it, habit.id) }
+                val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
+                mutableHabitDetail.value = HabitDetailState(habit, plan, progress)
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableHabitDetail.value = HabitDetailState(habit = habit, message = "读取习惯方案失败，请重试")
+            } catch (_: IOException) { mutableHabitDetail.value = HabitDetailState(habit = habit, message = "无法连接服务，请重试") }
+        }
+    }
+
+    fun closeHabit() { if (!mutableHabitDetail.value.busy) mutableHabitDetail.value = HabitDetailState() }
+
+    fun savePlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?, unit: String?) {
+        val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
+        if (detail.busy || sessionToken == null) return
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val saved = authenticated { planRepository.savePlan(it, plan.habitId, plan.copy(method = method, weeklyTargetDays = weeklyDays, targetCount = count, targetDurationSeconds = durationSeconds, unit = unit)) }
+                mutableHabitDetail.value = detail.copy(plan = saved, busy = false, message = "方案已保存")
+            } catch (_: Exception) { mutableHabitDetail.value = detail.copy(busy = false, message = "方案保存失败，请检查输入") }
+        }
+    }
+
+    fun submitCheckIn(count: Int) {
+        val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
+        if (detail.busy || sessionToken == null || count < 1) return
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val result = authenticated { planRepository.submitCheckIn(it, plan.habitId, plan, count) }
+                val progress = authenticated { planRepository.weeklyProgress(it, plan.habitId) }
+                mutableHabitDetail.value = detail.copy(progress = progress, history = listOf(result) + detail.history, busy = false, message = "打卡成功，获得 ${result.pointsAwarded} 点")
+            } catch (_: Exception) { mutableHabitDetail.value = detail.copy(busy = false, message = "打卡失败，请重试") }
+        }
+    }
+
+    fun loadHistory() {
+        if (sessionToken == null || mutableHabitDetail.value.busy) return
+        val detail = mutableHabitDetail.value
+        mutableHabitDetail.value = detail.copy(busy = true)
+        (testScope ?: viewModelScope).launch {
+            try { mutableHabitDetail.value = mutableHabitDetail.value.copy(history = authenticated { planRepository.listCheckIns(it) }, busy = false) }
+            catch (_: Exception) { mutableHabitDetail.value = mutableHabitDetail.value.copy(busy = false, message = "历史加载失败，请重试") }
+        }
+    }
+
+    fun withdrawCheckIn(record: CheckInRecord) {
+        if (sessionToken == null || mutableHabitDetail.value.busy) return
+        mutableHabitDetail.value = mutableHabitDetail.value.copy(busy = true)
+        (testScope ?: viewModelScope).launch {
+            try { val updated = authenticated { planRepository.withdrawCheckIn(it, record.id) }; mutableHabitDetail.value = mutableHabitDetail.value.copy(history = mutableHabitDetail.value.history.map { if (it.id == updated.id) updated else it }, busy = false, message = "已撤回打卡") }
+            catch (_: Exception) { mutableHabitDetail.value = mutableHabitDetail.value.copy(busy = false, message = "撤回失败，请重试") }
+        }
     }
 
     fun saveHabit() {

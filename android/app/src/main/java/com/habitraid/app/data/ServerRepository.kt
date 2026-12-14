@@ -73,6 +73,24 @@ interface HabitRaidApi {
 
     @GET("api/v1/habits")
     suspend fun listHabits(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}/check-in-plan")
+    suspend fun getPlan(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PUT("api/v1/habits/{id}/check-in-plan")
+    suspend fun savePlan(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}/weekly-progress")
+    suspend fun weeklyProgress(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/check-ins")
+    suspend fun submitCheckIn(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/check-ins")
+    suspend fun checkIns(@Header("Authorization") token: String, @Query("page") page: Int, @Query("pageSize") pageSize: Int): Response<ResponseBody>
+
+    @POST("api/v1/check-ins/{id}/withdraw")
+    suspend fun withdrawCheckIn(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 }
 
 class ApiFailure(val status: Int, val errorCode: String? = null) : Exception()
@@ -124,8 +142,20 @@ interface HabitRepository {
 }
 
 data class HabitSummary(val id: String, val name: String)
+data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
+data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean)
+data class CheckInRecord(val id: String, val habitId: String, val status: String, val actualValue: Int?, val pointsAwarded: Int, val actionPointBalance: Int)
 
-class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
+interface HabitPlanRepository {
+    suspend fun getPlan(token: String, habitId: String): CheckInPlan
+    suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan
+    suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress
+    suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int): CheckInRecord
+    suspend fun listCheckIns(token: String, page: Int = 1): List<CheckInRecord>
+    suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord
+}
+
+class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
@@ -208,6 +238,32 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
         }
     }
 
+    override suspend fun getPlan(token: String, habitId: String): CheckInPlan = JSONObject(read(api.getPlan("Bearer $token", habitId))).plan()
+
+    override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
+        val request = JSONObject().put("method", plan.method).put("weeklyTargetDays", plan.weeklyTargetDays ?: JSONObject.NULL)
+            .put("targetCount", plan.targetCount ?: JSONObject.NULL).put("targetDurationSeconds", plan.targetDurationSeconds ?: JSONObject.NULL)
+            .put("unit", plan.unit ?: JSONObject.NULL).put("requestId", UUID.randomUUID().toString()).put("expectedVersion", plan.version)
+        return JSONObject(read(api.savePlan("Bearer $token", habitId, body(request)))).plan()
+    }
+
+    override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress {
+        val json = JSONObject(read(api.weeklyProgress("Bearer $token", habitId)))
+        return WeeklyProgress(json.optInt("achievedDays"), if (json.isNull("targetDays")) null else json.optInt("targetDays"), json.optBoolean("targetMet"), json.optBoolean("todayAchieved"))
+    }
+
+    override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int): CheckInRecord {
+        val request = JSONObject().put("requestId", UUID.randomUUID().toString()).put("planVersion", plan.version).put("count", count).put("unit", plan.unit ?: "")
+        return JSONObject(read(api.submitCheckIn("Bearer $token", habitId, body(request)))).checkIn()
+    }
+
+    override suspend fun listCheckIns(token: String, page: Int): List<CheckInRecord> {
+        val json = JSONObject(read(api.checkIns("Bearer $token", page, 20))).getJSONArray("items")
+        return List(json.length()) { json.getJSONObject(it).checkIn() }
+    }
+
+    override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord = JSONObject(read(api.withdrawCheckIn("Bearer $token", id))).checkIn()
+
     override suspend fun squads(token: String, page: Int): SquadPage {
         val result = JSONObject(read(api.squads("Bearer $token", page)))
         val items = result.getJSONArray("items")
@@ -260,3 +316,6 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository {
         return response.body()?.use { it.string() }.orEmpty()
     }
 }
+
+private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
+private fun JSONObject.checkIn() = CheckInRecord(getString("id"), getString("habitId"), optString("status", "Valid"), if (isNull("actualValue")) null else optInt("actualValue"), optInt("pointsAwarded"), optInt("actionPointBalance"))
