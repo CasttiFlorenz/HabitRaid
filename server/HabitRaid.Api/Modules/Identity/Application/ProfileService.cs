@@ -1,14 +1,52 @@
 using HabitRaid.Api.Modules.Rewards.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+using System.Text.RegularExpressions;
+using Npgsql;
 
 namespace HabitRaid.Api.Modules.Identity.Application;
 
 internal sealed record ProfileResponse(Guid Id, string Email, string? Nickname, string? Avatar,
     string TimeZone, int Level, ShowcaseItem AvatarFrame, IReadOnlyList<ShowcaseItem> Medals);
+internal sealed record UpdateProfileRequest(string? Nickname, string? Avatar, string? TimeZone);
 
 internal sealed class ProfileService(HabitRaidDbContext db)
 {
+    public async Task<string?> UpdateAsync(Guid accountId, UpdateProfileRequest input, CancellationToken ct)
+    {
+        var nickname = input.Nickname?.Trim();
+        if (nickname is not null &&
+            (nickname.Contains('\0') || nickname.EnumerateRunes().Count() is < 2 or > 20))
+            return "invalid_nickname";
+        if (input.Avatar is { } avatar &&
+            (avatar.Length is < 1 or > 64 || !Regex.IsMatch(avatar, @"\A[a-z][a-z0-9_]*\z")))
+            return "invalid_avatar";
+        if (input.TimeZone is not { Length: >= 1 and <= 100 } zone ||
+            (zone != "UTC" && !Regex.IsMatch(zone, @"\A[A-Za-z]+(/[A-Za-z0-9_+-]+)+\z")))
+            return "invalid_time_zone";
+
+        try
+        {
+            var changed = await db.Accounts.Where(account => account.Id == accountId)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(account => account.Nickname, nickname)
+                    .SetProperty(account => account.Avatar, input.Avatar)
+                    .SetProperty(account => account.TimeZone, zone), ct);
+            return changed == 1 ? null : "account_not_found";
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation &&
+            error.ConstraintName == "IX_Accounts_NormalizedNickname")
+        {
+            return "nickname_taken";
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.CheckViolation &&
+            error.ConstraintName == "CK_Accounts_TimeZone")
+        {
+            return "invalid_time_zone";
+        }
+    }
+
     public async Task<ProfileResponse?> ReadAsync(Guid accountId, CancellationToken ct)
     {
         var profile = await (

@@ -279,6 +279,9 @@ namespace HabitRaid.Api.Persistence
                     b.Property<int>("RuleVersion")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("SettledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -657,10 +660,33 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("Squads", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Squads_Settings", "\"Name\" = trim(\"Name\") AND length(\"Name\") BETWEEN 2 AND 30\nAND length(\"Description\") <= 300 AND \"Visibility\" IN ('public', 'private')\nAND \"MemberLimit\" BETWEEN 2 AND 50 AND \"Version\" > 0");
+                            t.HasCheckConstraint("CK_Squads_Settings", "\"Name\" = trim(\"Name\") AND length(\"Name\") BETWEEN 2 AND 30\r\nAND length(\"Description\") <= 300 AND \"Visibility\" IN ('public', 'private')\r\nAND \"MemberLimit\" BETWEEN 2 AND 50 AND \"Version\" > 0");
 
-                            t.HasCheckConstraint("CK_Squads_Status", "(\"Status\" = 'Active' AND \"DisbandedAtUtc\" IS NULL) OR\n(\"Status\" = 'Disbanded' AND \"DisbandedAtUtc\" IS NOT NULL AND \"DisbandedAtUtc\" >= \"CreatedAtUtc\")");
+                            t.HasCheckConstraint("CK_Squads_Status", "(\"Status\" = 'Active' AND \"DisbandedAtUtc\" IS NULL) OR\r\n(\"Status\" = 'Disbanded' AND \"DisbandedAtUtc\" IS NOT NULL AND \"DisbandedAtUtc\" >= \"CreatedAtUtc\")");
                         });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadCreationRequest", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("InputHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AccountId", "RequestId");
+
+                    b.HasIndex("SquadId");
+
+                    b.ToTable("SquadCreationRequests", (string)null);
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadInvitation", b =>
@@ -735,7 +761,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("SquadMemberships", null, t =>
                         {
-                            t.HasCheckConstraint("CK_SquadMemberships_Lifetime", "(\"EndedAtUtc\" IS NULL AND \"EndReason\" IS NULL AND \"AccountId\" IS NOT NULL) OR\n(\"EndedAtUtc\" IS NOT NULL AND \"EndedAtUtc\" >= \"JoinedAtUtc\" AND \"EndReason\" IS NOT NULL\n AND \"EndReason\" IN ('Left','Removed','Disbanded','AccountDeleted'))");
+                            t.HasCheckConstraint("CK_SquadMemberships_Lifetime", "(\"EndedAtUtc\" IS NULL AND \"EndReason\" IS NULL AND \"AccountId\" IS NOT NULL) OR\r\n(\"EndedAtUtc\" IS NOT NULL AND \"EndedAtUtc\" >= \"JoinedAtUtc\" AND \"EndReason\" IS NOT NULL\r\n AND \"EndReason\" IN ('Left','Removed','Disbanded','AccountDeleted'))");
 
                             t.HasCheckConstraint("CK_SquadMemberships_Role", " \"Role\" IN ('Leader','Member') ");
                         });
@@ -902,6 +928,21 @@ namespace HabitRaid.Api.Persistence
                         .WithMany()
                         .HasForeignKey("AccountId", "EquippedFrameId")
                         .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadCreationRequest", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Squads.Domain.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadInvitation", b =>

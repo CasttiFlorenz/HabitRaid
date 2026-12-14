@@ -10,6 +10,7 @@ public sealed class DailyCheckIn
     public DateOnly CheckInDate { get; init; }
     public DateTime SubmittedAtUtc { get; init; }
     public string Status { get; set; } = "Valid";
+    public DateTime? SettledAtUtc { get; set; }
     public required string Method { get; init; }
     public int ActualValue { get; init; }
     public int TargetValue { get; init; }

@@ -1,5 +1,19 @@
 # 开发日志
 
+## 2026-12-14 建队与队长创建
+
+- **关联** Issue #109。
+- **更新** `POST /api/v1/squads` 在同一事务保存小队配置、首位队长和请求去重记录。按账号和请求 UUID 去重，同数据重试保持原创建结果，变更数据返回冲突。
+- **设计变更与理由** 建队请求记录随账号永久清理。小队公开详情仍按现有权限规则读取，并提供真实最新状态。
+- **验证** `dotnet run --project server/HabitRaid.Identity.Tests`、EF Core 待迁移检查，以及隔离 PostgreSQL 中的 `python scripts/test-squads.py` 和 `python scripts/test-account-recovery.py` 均通过。覆盖建队字段校验、并发重放、编辑和解散后重放、队长写入失败的事务回滚和注销清理。
+
+## 2026-12-14 撤回打卡并冲销行动点
+
+- **关联** Issue #104。
+- **更新** 本人可撤回尚未参与结算且能够冲销原发点的有效打卡。事务内更新记录、余额和冲销流水。并发或重复撤回只扣减一次。
+- **设计** 增量迁移添加可空结算时间。历史记录、原 Credit 流水和原提交重放结果保留，周进度以有效记录为准。
+- **验证** 后端构建、EF 模型快照校验、`dotnet run --project server/HabitRaid.CheckIns.Tests` 和隔离 PostgreSQL 的 `python scripts/test-checkins.py` 均通过。CI 覆盖越权、已结算、余额不足、旧记录缺少冲销流水、并发撤回、周进度及流水写入失败回滚。
+
 ## 2026-12-14 每周达标进度查询
 
 - **关联** Issue #123，基于主线 `9596152`。
@@ -82,6 +96,12 @@
 - **验证** 新增 `SessionRefreshTest`，覆盖并发 `401` 共享刷新、令牌轮换后的重试、续期拒绝清除会话及断网保留凭据。`cd android` 后执行 `:app:testDebugUnitTest :app:assembleDebug --offline --no-daemon` 通过。
 
 按日期倒序追加。一次 Issue 有多个独立更新时可以分别记录，以 Issue 或 PR 编号串联。以下初始记录根据已有文件和历史验证整理。
+
+## 2026-12-14 本人资料更新
+
+- **关联** Issue #94。
+- **更新** `PUT /api/v1/auth/me` 按当前会话更新昵称、头像资源键及时区。昵称唯一性和 IANA 时区由现有 PostgreSQL 规则约束，数据库错误映射为稳定的 API 错误码。
+- **验证** 基于 `fd0499d` 的隔离 API 构建无错误或警告。启动隔离 PostgreSQL 后执行 `python scripts/test-profile.py` 通过；Windows 测试启用 Python UTF-8 模式。测试覆盖成功读回、重名、非法时区与头像、无会话、跨账号参数和旧账号默认资料。由现有 API integration 工作流执行。
 
 ## 2026-12-12 Agent 草稿生成提交修正
 

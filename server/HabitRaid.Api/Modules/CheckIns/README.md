@@ -1,5 +1,13 @@
 # CheckIns
 
+## 撤回打卡（#104）
+
+`POST /api/v1/check-ins/{checkInId}/withdraw` 需要本人会话，无请求体。成功返回 `200`，包含 `checkInId`、`status`（`Withdrawn`）、`pointsReversed` 和 `actionPointBalance`。重复请求返回已经完成的撤回与当时读取到的余额。历史查询保留撤回记录，周进度只统计有效记录。重放原打卡请求仍返回原始提交快照。
+
+有效记录未参与结算（`SettledAtUtc` 为空），且余额足以冲销原发点时，可撤回。返回 `404 check_in_not_found` 表示无本人记录，`409 check_in_already_settled` 表示已参与结算，`409 insufficient_action_point_balance` 表示余额不足。流水缺失时返回 `409 check_in_credit_missing` 或 `409 check_in_debit_missing`。撤回状态、余额扣减与 Debit 流水原子提交，原 Credit 流水保留。后续结算写入方应锁定同一记录，在结算事务内校验有效状态并写入 `SettledAtUtc`。
+
+现有 CI 通过 `python scripts/test-checkins.py` 验证账号隔离、结算限制、余额边界、并发重放及失败回滚。
+
 ## 每日打卡、周进度和行动点
 
 接口使用 `/api/v1/habits/{habitId}` 前缀，需要本人会话。先通过正式打卡方案接口保存计数或计时任务，再用生效的 `version` 提交。

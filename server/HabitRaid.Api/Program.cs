@@ -91,6 +91,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
     builder.Services.AddScoped<SquadManagement>();
+    builder.Services.AddScoped<SquadCreation>();
     builder.Services.AddAccountLifecycle();
     builder.Services.AddScoped<LoginService>();
     builder.Services.AddScoped<IHabitRepository, HabitRepository>();

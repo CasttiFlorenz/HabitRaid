@@ -33,3 +33,11 @@ public sealed class SquadInvitation
     public DateTime ExpiresAtUtc { get; init; }
     public DateTime? RevokedAtUtc { get; set; }
 }
+
+internal sealed class SquadCreationRequest
+{
+    public Guid AccountId { get; init; }
+    public Guid RequestId { get; init; }
+    public Guid SquadId { get; init; }
+    public required string InputHash { get; init; }
+}
