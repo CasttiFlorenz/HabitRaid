@@ -10,13 +10,16 @@ namespace HabitRaid.Api.Persistence
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "Visibility",
-                table: "Habits",
-                type: "character varying(16)",
-                maxLength: 16,
-                nullable: false,
-                defaultValue: "Private");
+            // Some existing local databases already have Habit.Visibility from an
+            // earlier schema. Preserve that column and its values during upgrade.
+            migrationBuilder.Sql("""
+                ALTER TABLE "Habits" ADD COLUMN IF NOT EXISTS "Visibility"
+                    character varying(16) NOT NULL DEFAULT 'Private';
+                ALTER TABLE "Habits" DROP CONSTRAINT IF EXISTS "CK_Habits_Visibility";
+                UPDATE "Habits" SET "Visibility" = 'Detail' WHERE "Visibility" = 'Detailed';
+                ALTER TABLE "Habits" ADD CONSTRAINT "CK_Habits_Visibility"
+                    CHECK ("Visibility" IN ('Private', 'Summary', 'Detail'));
+                """);
 
             migrationBuilder.AddColumn<string>(
                 name: "Visibility",
@@ -25,11 +28,6 @@ namespace HabitRaid.Api.Persistence
                 maxLength: 16,
                 nullable: false,
                 defaultValue: "Private");
-
-            migrationBuilder.AddCheckConstraint(
-                name: "CK_Habits_Visibility",
-                table: "Habits",
-                sql: "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
 
             migrationBuilder.AddCheckConstraint(
                 name: "CK_DailyCheckIns_Visibility",
