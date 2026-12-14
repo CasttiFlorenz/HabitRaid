@@ -26,19 +26,20 @@ internal sealed class DraftDecisionService(HabitRaidDbContext db, PlanRepository
         var habit = await plans.LockHabitAsync(accountId, habitId.Value, ct);
         if (habit is null) return (null, "draft_not_found");
         // Read after locking. Another decision or a manual save may have finished while we waited.
-        var draft = await owned.SingleOrDefaultAsync(ct);
-        if (draft is null) return (null, "draft_not_found");
+        var snapshot = await DraftSnapshot.LoadAsync(db, owned, ct);
+        if (snapshot is null) return (null, "draft_not_found");
+        var draft = snapshot.Draft;
+        var status = snapshot.StatusAt(clock.GetUtcNow().UtcDateTime);
         if (draft.HabitVersion != input.ExpectedPlanVersion) return (null, "plan_version_conflict");
 
         var finalStatus = confirm ? "Confirmed" : "Rejected";
         var result = new DraftDecision(draftId, finalStatus, confirm ? draft.HabitVersion + 1 : null);
         // Confirmed is committed atomically with exactly version HabitVersion + 1.
-        if (draft.Status == finalStatus) return (result, null);
-        if (draft.Status == "Superseded") return (null, "plan_version_conflict");
-        if (draft.Status != "PendingConfirmation") return (null, "draft_already_decided");
+        if (status == finalStatus) return (result, null);
+        if (status == "Superseded") return (null, "plan_version_conflict");
+        if (status == "Expired") return (null, "draft_expired");
+        if (status != "PendingConfirmation") return (null, "draft_already_decided");
         if (habit.Status != "Active") return (null, "habit_inactive");
-        if (draft.CreatedAtUtc <= clock.GetUtcNow().UtcDateTime - AgentDraft.Lifetime)
-            return (null, "draft_expired");
 
         draft.Status = finalStatus;
         if (confirm)

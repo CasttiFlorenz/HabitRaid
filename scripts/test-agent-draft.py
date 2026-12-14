@@ -186,8 +186,31 @@ def verify(base, query):
     call(base, f"agent-drafts/{next_draft['id']}/confirm", 409,
          {"requestId": str(uuid4()), "expectedPlanVersion": 2}, owner)
     assert call(base, path + "/confirm", 200, decision, owner) == replies[0]
+    assert call(base, path, 200, token=owner)["status"] == "Confirmed"
+    assert call(base, rejected, 200, token=owner)["status"] == "Rejected"
     assert query(versions) == "3"
     print("Draft expiry, rejection, ownership, manual edits and 100 concurrent retries passed.")
+
+    # Before #106 a manual save did not change the status of an existing draft.
+    legacy = call(base, "habits", 201, {"name": "旧版习惯", "requestId": str(uuid4())}, other)["id"]
+    generate = f"habits/{legacy}/agent-drafts"
+    payload = {"requestId": str(uuid4())}
+    old = call(base, generate, 201, payload, other)
+    old_path = f"agent-drafts/{old['id']}"
+    query(f"""INSERT INTO "CheckInPlans" ("Id","HabitId","Version","Method","WeeklyTargetDays",
+        "TargetCount","TargetUnit","CreatedAtUtc","RequestId")
+        VALUES ('{uuid4()}','{legacy}',2,'Count',3,12,'页',now(),'{uuid4()}');""")
+    call(base, generate + "/pending", 404, token=other)
+    superseded = call(base, old_path, 200, token=other)
+    assert superseded["status"] == "Superseded"
+    assert call(base, generate, 200, payload, other) == superseded
+    for action in ("confirm", "reject"):
+        result = call(base, f"{old_path}/{action}", 409,
+                      {"requestId": str(uuid4()), "expectedPlanVersion": 1}, other)
+        assert result["errorCode"] == "plan_version_conflict"
+    assert call(base, old_path, 200, token=other)["status"] == "Superseded"
+    assert query(f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{legacy}';""") == "2"
+    print("Pre-upgrade draft reads, generation replay and both decisions agree on supersession.")
 
 
 def main():

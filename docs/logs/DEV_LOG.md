@@ -61,6 +61,7 @@
 ### 2026-12-14 后续工作　确认与拒绝 Agent 草稿
 
 - #106 复用 #97 的习惯行锁和正式版本写入。确认、手动修改在同一锁上排序，拒绝只改草稿。重放返回首次确认的版本。草稿时效暂定 24 小时，无新增迁移。
+- 补测升级前手动改版遗留的待确认草稿。按 ID 读取及重放均返回 `Superseded`，确认和拒绝均返回 409。已完成的决定不变。Agent 单元测试和 PostgreSQL 16 隔离回归通过。
 - .NET 10 构建通过。在 WSL 临时 PostgreSQL 16 上运行 `scripts/test-agent-draft.py` 的 verify 函数与假模型，确认、拒绝、过期、越权、手动改版冲突和 100 次重放均通过，重放只新增一版。[cf468d6 的 CI](https://github.com/CasttiFlorenz/HabitRaid/actions/runs/49193781738) 已通过，Compose 复跑命令为 `python scripts/test-agent-draft.py`。未调用真实模型。
 
 ## 2026-12-11 Android 冷启动恢复设备登录状态

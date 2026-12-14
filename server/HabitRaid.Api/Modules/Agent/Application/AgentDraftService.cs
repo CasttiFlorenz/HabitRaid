@@ -8,6 +8,23 @@ using Npgsql;
 
 namespace HabitRaid.Api.Modules.Agent.Application;
 
+// Older manual saves advanced the plan without marking pending drafts as superseded.
+internal sealed record DraftSnapshot(AgentDraft Draft, bool HasNewerPlan = false)
+{
+    public static Task<DraftSnapshot?> LoadAsync(HabitRaidDbContext db, IQueryable<AgentDraft> source,
+        CancellationToken ct) =>
+        source.Select(d => new DraftSnapshot(d, d.Status == "PendingConfirmation" &&
+            db.CheckInPlans.Any(p => p.HabitId == d.HabitId && p.Version > d.HabitVersion)))
+            .SingleOrDefaultAsync(ct);
+
+    public string StatusAt(DateTime now)
+    {
+        if (Draft.Status != "PendingConfirmation") return Draft.Status;
+        if (HasNewerPlan) return "Superseded";
+        return Draft.CreatedAtUtc <= now - AgentDraft.Lifetime ? "Expired" : Draft.Status;
+    }
+}
+
 public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> factory,
     IPlanCandidateProvider provider)
 {
@@ -132,15 +149,21 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
         task.CompletedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return AgentServiceResult.Success(ToResponse(draft), true);
+        return AgentServiceResult.Success(ToResponse(new DraftSnapshot(draft)), true);
     }
 
     public async Task<AgentDraftResponse?> GetAsync(Guid accountId, Guid draftId, CancellationToken ct)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        var draft = await db.AgentDrafts.AsNoTracking().SingleOrDefaultAsync(
-            value => value.Id == draftId && value.AccountId == accountId, ct);
-        return draft is null ? null : ToResponse(draft);
+        return await ReadAsync(db, accountId, draftId, ct);
+    }
+
+    private static async Task<AgentDraftResponse?> ReadAsync(HabitRaidDbContext db, Guid accountId,
+        Guid? draftId, CancellationToken ct)
+    {
+        var owned = db.AgentDrafts.AsNoTracking().Where(d => d.Id == draftId && d.AccountId == accountId);
+        var snapshot = await DraftSnapshot.LoadAsync(db, owned, ct);
+        return snapshot is null ? null : ToResponse(snapshot);
     }
 
     public async Task<AgentDraftResponse?> GetPendingAsync(Guid accountId, Guid habitId, CancellationToken ct)
@@ -153,7 +176,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
                             value.RuleVersion == 1 &&
                             !db.CheckInPlans.Any(p => p.HabitId == habitId && p.Version > value.HabitVersion))
             .OrderByDescending(value => value.Version).FirstOrDefaultAsync(ct);
-        return draft is null ? null : ToResponse(draft);
+        return draft is null ? null : ToResponse(new DraftSnapshot(draft));
     }
 
     private static async Task<AgentServiceResult> ReplayedAsync(HabitRaidDbContext db,
@@ -169,18 +192,18 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
             task.ErrorCode ?? "generation_failed");
         if (task.Status == "Cancelled")
             return AgentServiceResult.Error(503, task.ErrorCode ?? "generation_cancelled");
-        var draft = await db.AgentDrafts.AsNoTracking().SingleOrDefaultAsync(
-            value => value.Id == task.DraftId && value.AccountId == task.AccountId, ct);
+        var draft = await ReadAsync(db, task.AccountId, task.DraftId, ct);
         return draft is null ? AgentServiceResult.Error(503, "draft_unavailable")
-            : AgentServiceResult.Success(ToResponse(draft), false);
+            : AgentServiceResult.Success(draft, false);
     }
 
-    private static AgentDraftResponse ToResponse(AgentDraft draft) => new(
-        draft.Id, draft.HabitId, draft.Version,
-        draft.Status == "PendingConfirmation" && draft.CreatedAtUtc <= DateTime.UtcNow - AgentDraft.Lifetime
-            ? "Expired" : draft.Status, draft.HabitVersion,
-        draft.RuleVersion, JsonSerializer.Deserialize<PlanCandidate>(draft.RecommendationJson)!,
-        draft.CreatedAtUtc);
+    private static AgentDraftResponse ToResponse(DraftSnapshot snapshot)
+    {
+        var draft = snapshot.Draft;
+        return new(draft.Id, draft.HabitId, draft.Version, snapshot.StatusAt(DateTime.UtcNow),
+            draft.HabitVersion, draft.RuleVersion, JsonSerializer.Deserialize<PlanCandidate>(draft.RecommendationJson)!,
+            draft.CreatedAtUtc);
+    }
 }
 
 public sealed record AgentServiceResult(int Status, string? ErrorCode,
