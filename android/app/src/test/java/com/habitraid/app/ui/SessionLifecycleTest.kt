@@ -52,7 +52,7 @@ class SessionLifecycleTest {
     private class FakeStore(var value: StoredSession? = null) : SessionStore {
         override fun read() = value
         override fun write(value: StoredSession) { this.value = value }
-        override fun clear() { value = null }
+        override fun clear(): Boolean { value = null; return true }
     }
 
     private class FakeAuth : AuthRepository {

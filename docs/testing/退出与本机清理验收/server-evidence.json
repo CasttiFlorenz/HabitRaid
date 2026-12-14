@@ -1,0 +1,36 @@
+{
+  "devices": [
+    "emulator-5580",
+    "emulator-5582"
+  ],
+  "results": [],
+  "before": [
+    {
+      "Id": "206cfe0a-a4ff-464c-921b-776b511d7e4e",
+      "AccountId": "9686e270-aaaa-4fe4-b54d-3580b104e2d0",
+      "ended": false
+    },
+    {
+      "Id": "8d822eb6-dbbf-43aa-b04c-461c5a136353",
+      "AccountId": "9686e270-aaaa-4fe4-b54d-3580b104e2d0",
+      "ended": false
+    }
+  ],
+  "after": [
+    {
+      "Id": "206cfe0a-a4ff-464c-921b-776b511d7e4e",
+      "AccountId": "9686e270-aaaa-4fe4-b54d-3580b104e2d0",
+      "ended": true
+    },
+    {
+      "Id": "8d822eb6-dbbf-43aa-b04c-461c5a136353",
+      "AccountId": "9686e270-aaaa-4fe4-b54d-3580b104e2d0",
+      "ended": false
+    }
+  ],
+  "expiredAccessLogout": 401,
+  "deviceAOldRefreshAfterLogout": 401,
+  "deviceBReadAndRefresh": 200,
+  "status": "passed",
+  "cleanupExitCode": 0
+}
