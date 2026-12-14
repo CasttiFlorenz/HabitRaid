@@ -13,6 +13,13 @@ import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
 import com.habitraid.app.data.AccountDeletionStatus
+import com.habitraid.app.data.HabitPlanRepository
+import com.habitraid.app.data.CheckInPlan
+import com.habitraid.app.data.WeeklyProgress
+import com.habitraid.app.data.CheckInRecord
+import com.habitraid.app.data.CheckInTimer
+import com.habitraid.app.data.AgentDraft
+import com.habitraid.app.data.AgentRepository
 import com.habitraid.app.data.SessionStore
 import com.habitraid.app.data.EmptySessionStore
 import com.habitraid.app.data.StoredSession
@@ -51,6 +58,11 @@ data class HabitFormState(
     val previewName: String? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
+    val createdHabit: HabitSummary? = null,
+    val manualMode: Boolean = false,
+    val agentDraft: AgentDraft? = null,
+    val agentRequestId: UUID? = null,
+    val agentDecisionRequestId: UUID? = null,
     val message: String? = null
 )
 
@@ -60,20 +72,26 @@ data class HabitListState(
     val message: String? = null
 )
 
+data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null)
+
 class HomeViewModel(
     private val repository: AuthRepository = ServerRepository(),
     private val testScope: CoroutineScope? = null,
     private val habits: HabitRepository = ServerRepository(),
     private val sessionStore: SessionStore = EmptySessionStore,
     private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository()
+    private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository(),
+    private val planRepository: HabitPlanRepository = repository as? HabitPlanRepository ?: ServerRepository()
 ) : ViewModel() {
+    private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
     private val mutableHabitForm = MutableStateFlow(HabitFormState())
     val habitForm = mutableHabitForm.asStateFlow()
     private val mutableHabitList = MutableStateFlow(HabitListState())
     val habitList = mutableHabitList.asStateFlow()
+    private val mutableHabitDetail = MutableStateFlow(HabitDetailState())
+    val habitDetail = mutableHabitDetail.asStateFlow()
     private val mutableSquadPanel = MutableStateFlow(SquadPanelState())
     val squadPanel = mutableSquadPanel.asStateFlow()
     private var listRequestVersion = 0
@@ -251,6 +269,372 @@ class HomeViewModel(
         mutableHabitForm.value = HabitFormState()
     }
 
+    fun chooseManualConfiguration() {
+        val current = mutableHabitForm.value
+        if (current.previewName != null && !current.saving)
+            mutableHabitForm.value = current.copy(manualMode = true, message = null)
+    }
+
+    fun requestAgentSuggestion(preferences: String? = null, preferredMethod: String? = null, unit: String? = null) {
+        val current = mutableHabitForm.value
+        val name = current.previewName ?: return
+        if (sessionToken == null || current.saving || current.saved) return
+        val epoch = sessionEpoch
+        val createRequestId = habitRequestId ?: UUID.randomUUID().also { habitRequestId = it }
+        val agentRequestId = current.agentRequestId ?: UUID.randomUUID()
+        mutableHabitForm.value = current.copy(saving = true, agentRequestId = agentRequestId, message = null)
+        (testScope ?: viewModelScope).launch {
+            var createdHabit: HabitSummary? = null
+            try {
+                val habit = authenticated { token -> habits.createHabitAndReturn(token, name, createRequestId) }
+                    ?: authenticated { token -> habits.listHabits(token).lastOrNull { it.name == name } }
+                    ?: throw ApiFailure(500, "habit_not_found")
+                createdHabit = habit
+                val draft = authenticated { token -> agentRepository.generateAgentDraft(token, habit.id, agentRequestId, name, preferences, preferredMethod, unit) }
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit, agentDraft = draft, agentRequestId = agentRequestId, agentDecisionRequestId = null, message = "Agent 已生成建议，请确认方案")
+            } catch (error: ApiFailure) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = createdHabit,
+                        manualMode = true, agentRequestId = null, message = when (error.errorCode) {
+                        "model_unavailable", "model_timeout", "model_key_invalid", "model_network_forbidden" -> "Agent 建议暂不可用，请手动配置方案"
+                        "model_forbidden" -> "模型平台拒绝访问（403），请检查 API Key、模型权限和所属工作空间"
+                        "invalid_output" -> "模型建议未通过方案校验，请重试或手动配置"
+                        else -> "Agent 建议生成失败，请手动配置方案"
+                    })
+            } catch (_: IOException) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = createdHabit, manualMode = true, message = "无法连接服务，请手动配置方案")
+            } catch (_: JSONException) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = createdHabit, manualMode = true, message = "Agent 暂未返回有效建议，请手动配置方案")
+            }
+        }
+    }
+
+    fun decideAgentSuggestion(confirm: Boolean) {
+        val current = mutableHabitForm.value
+        val draft = current.agentDraft ?: return
+        if (sessionToken == null || current.saving) return
+        val epoch = sessionEpoch
+        val decisionRequestId = current.agentDecisionRequestId ?: UUID.randomUUID()
+        mutableHabitForm.value = current.copy(saving = true, agentDecisionRequestId = decisionRequestId, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                authenticated { token -> agentRepository.decideAgentDraft(token, draft, decisionRequestId, confirm) }
+                if (epoch == sessionEpoch && sessionToken != null) {
+                    if (confirm) mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true, agentDraft = null, agentDecisionRequestId = null, message = "习惯和 Agent 方案已保存")
+                    else mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, agentDraft = null, manualMode = true, agentDecisionRequestId = null, message = "已拒绝建议，请手动配置方案")
+                }
+            } catch (error: ApiFailure) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = "方案确认失败，请重试")
+            } catch (_: IOException) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = "无法连接服务，请重试")
+            }
+        }
+    }
+
+    fun saveCreatedHabitPlan(weeklyDays: Int?, count: Int?, unit: String?) =
+        saveCreatedHabitPlan("count", weeklyDays, count, null, unit)
+
+    fun saveCreatedHabitPlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?, unit: String?) {
+        val current = mutableHabitForm.value
+        val name = current.previewName ?: return
+        if (sessionToken == null || current.saving || weeklyDays !in 1..7 ||
+            (method == "count" && (count !in 1..100000 || unit.isNullOrBlank() || unit.trim().length > 40)) ||
+            (method == "timed" && durationSeconds !in 60..86400) || method !in setOf("count", "timed")) return
+        val epoch = sessionEpoch
+        val requestId = habitRequestId ?: UUID.randomUUID().also { habitRequestId = it }
+        mutableHabitForm.value = current.copy(saving = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            var habit = current.createdHabit
+            try {
+                if (habit == null) {
+                    habit = authenticated { token -> habits.createHabitAndReturn(token, name, requestId) }
+                        ?: authenticated { token -> habits.listHabits(token).lastOrNull { it.name == name } }
+                        ?: throw ApiFailure(500, "habit_not_found")
+                    if (epoch == sessionEpoch && sessionToken != null)
+                        mutableHabitForm.value = mutableHabitForm.value.copy(createdHabit = habit)
+                }
+                val habitId = habit?.id ?: throw ApiFailure(500, "habit_not_found")
+                authenticated { token ->
+                    val plan = planRepository.getPlan(token, habitId)
+                    planRepository.savePlan(token, habitId, plan.copy(method = method, weeklyTargetDays = weeklyDays,
+                        targetCount = if (method == "count") count else null,
+                        targetDurationSeconds = if (method == "timed") durationSeconds else null,
+                        unit = if (method == "count") unit?.trim() else null))
+                }
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true, message = "习惯和手动方案已保存")
+            } catch (_: ApiFailure) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit, message = "手动方案保存失败，请检查输入并重试")
+            } catch (_: IOException) {
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit, message = "网络不可用，请重试")
+            }
+        }
+    }
+
+    fun openHabit(habit: HabitSummary) {
+        if (sessionToken == null || mutableHabitDetail.value.busy) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = HabitDetailState(habit = habit, busy = true)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val plan = authenticated { planRepository.getPlan(it, habit.id) }
+                val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
+                val timer = if (plan.method == "timed") {
+                    try { authenticated { planRepository.currentTimer(it, habit.id) } }
+                    catch (error: ApiFailure) { if (error.status == 401) throw error; null }
+                } else null
+                publishDetail(epoch, habit.id, HabitDetailState(habit, plan, progress, timer = timer))
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, habit.id, HabitDetailState(habit = habit, message = "读取习惯方案失败，请重试"))
+            } catch (_: IOException) { publishDetail(epoch, habit.id, HabitDetailState(habit = habit, message = "无法连接服务，请重试")) }
+        }
+    }
+
+    private fun publishDetail(epoch: Long, habitId: String, detail: HabitDetailState) {
+        if (sessionEpoch == epoch && sessionToken != null && mutableHabitDetail.value.habit?.id == habitId)
+            mutableHabitDetail.value = detail
+    }
+
+    fun requestHabitAgentSuggestion(preferences: String?) {
+        val detail = mutableHabitDetail.value
+        val habit = detail.habit ?: return
+        if (detail.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        val requestId = detail.agentRequestId ?: UUID.randomUUID()
+        mutableHabitDetail.value = detail.copy(busy = true, agentRequestId = requestId, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val draft = authenticated { token -> agentRepository.generateAgentDraft(token, habit.id,
+                    requestId, habit.name, preferences?.trim()?.ifBlank { null }, null, null) }
+                publishDetail(epoch, habit.id, detail.copy(busy = false, agentDraft = draft,
+                    agentRequestId = requestId, agentDecisionRequestId = null, message = "Agent 已生成建议，请确认或拒绝"))
+            } catch (error: ApiFailure) {
+                publishDetail(epoch, habit.id, detail.copy(busy = false, agentRequestId = null,
+                    message = when (error.errorCode) {
+                        "model_forbidden" -> "模型平台拒绝访问（403），请检查模型权限和工作空间"
+                        "model_timeout" -> "Agent 建议超时，可重试或手动编辑"
+                        "plan_version_conflict" -> "方案已变化，请重新打开习惯"
+                        else -> "Agent 建议失败（${error.errorCode ?: error.status}），可手动编辑"
+                    }))
+            } catch (_: IOException) {
+                publishDetail(epoch, habit.id, detail.copy(busy = false,
+                    agentRequestId = requestId, message = "网络不可用，可重试或手动编辑"))
+            }
+        }
+    }
+
+    fun decideHabitAgentSuggestion(confirm: Boolean) {
+        val detail = mutableHabitDetail.value
+        val habit = detail.habit ?: return
+        val draft = detail.agentDraft ?: return
+        if (detail.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        val requestId = detail.agentDecisionRequestId ?: UUID.randomUUID()
+        mutableHabitDetail.value = detail.copy(busy = true, agentDecisionRequestId = requestId, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                authenticated { token -> agentRepository.decideAgentDraft(token, draft, requestId, confirm) }
+                if (confirm) {
+                    val saved = authenticated { token -> planRepository.getPlan(token, habit.id) }
+                    val progress = authenticated { token -> planRepository.weeklyProgress(token, habit.id) }
+                    publishDetail(epoch, habit.id, detail.copy(plan = saved, progress = progress,
+                        agentDraft = null, agentDecisionRequestId = null, busy = false, message = "Agent 方案已确认"))
+                } else publishDetail(epoch, habit.id, detail.copy(agentDraft = null,
+                    agentDecisionRequestId = null, busy = false, message = "已拒绝建议，可手动编辑方案"))
+            } catch (error: ApiFailure) {
+                publishDetail(epoch, habit.id, detail.copy(agentDecisionRequestId = requestId,
+                    busy = false, message = if (error.errorCode == "plan_version_conflict")
+                        "方案版本已变化，请重新打开习惯" else "草案操作失败（${error.errorCode ?: error.status}），请重试"))
+            } catch (_: IOException) {
+                publishDetail(epoch, habit.id, detail.copy(agentDecisionRequestId = requestId,
+                    busy = false, message = "网络不可用，请重试草案操作"))
+            }
+        }
+    }
+
+    fun closeHabit() { if (!mutableHabitDetail.value.busy) mutableHabitDetail.value = HabitDetailState() }
+
+    fun savePlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?, unit: String?) {
+        val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
+        if (detail.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val saved = authenticated { planRepository.savePlan(it, plan.habitId, plan.copy(method = method, weeklyTargetDays = weeklyDays, targetCount = count, targetDurationSeconds = durationSeconds, unit = unit)) }
+                publishDetail(epoch, plan.habitId, detail.copy(plan = saved, agentDraft = null,
+                    busy = false, message = "方案已保存"))
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, plan.habitId, detail.copy(busy = false, message =
+                    if (error.errorCode == "plan_version_conflict") "方案版本已变化，请返回首页重新打开习惯后再编辑" else "方案保存失败，请检查输入"))
+            } catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(busy = false, message = "网络不可用，请重试")) }
+        }
+    }
+
+    fun submitCheckIn(count: Int) {
+        val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
+        if (detail.busy || sessionToken == null || count < 1) return
+        val epoch = sessionEpoch
+        val requestId = if (detail.pendingCheckInCount == count) detail.pendingCheckInRequestId ?: UUID.randomUUID() else UUID.randomUUID()
+        mutableHabitDetail.value = detail.copy(pendingCheckInRequestId = requestId, pendingCheckInCount = count, busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val result = authenticated { planRepository.submitCheckIn(it, plan.habitId, plan, count, requestId) }
+                val progress = authenticated { planRepository.weeklyProgress(it, plan.habitId) }
+                publishDetail(epoch, plan.habitId, detail.copy(progress = progress, history = listOf(result) + detail.history,
+                    actionPointBalance = result.actionPointBalance.toLong(), pendingCheckInRequestId = null,
+                    pendingCheckInCount = null, busy = false, message = "打卡成功，获得 ${result.pointsAwarded} 点"))
+            } catch (error: ApiFailure) {
+                val message = when (error.errorCode) {
+                    "daily_check_in_exists" -> "今天已经打卡成功，不能重复打卡"
+                    "check_in_target_not_met" -> "未达到本次打卡目标，请提高实际次数"
+                    "check_in_method_conflict" -> "当前是计时方案，不能直接按次数打卡"
+                    "check_in_unit_mismatch" -> "打卡单位与当前方案不一致"
+                    "plan_version_conflict" -> "方案已更新，请重新打开习惯后再试"
+                    "check_in_unavailable" -> "当前习惯暂不可打卡"
+                    "habit_not_found" -> "习惯不存在或不属于当前账号"
+                    else -> "打卡失败（${error.status}/${error.errorCode ?: "unknown"}）"
+                }
+                publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
+                    pendingCheckInCount = count, busy = false, message = message))
+            } catch (_: java.io.IOException) {
+                publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
+                    pendingCheckInCount = count, busy = false, message = "网络不可用，请检查后端服务"))
+            } catch (_: Exception) {
+                publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
+                    pendingCheckInCount = count, busy = false, message = "打卡失败，请重试"))
+            }
+        }
+    }
+
+    fun startTimer() {
+        val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
+        if (detail.busy || sessionToken == null || plan.method != "timed") return
+        val epoch = sessionEpoch
+        val requestId = detail.pendingTimerRequestId ?: UUID.randomUUID()
+        mutableHabitDetail.value = detail.copy(pendingTimerRequestId = requestId, busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val timer = authenticated { planRepository.startTimer(it, plan.habitId, plan, requestId) }
+                publishDetail(epoch, plan.habitId, detail.copy(timer = timer, pendingTimerRequestId = null, busy = false, message = "计时已开始"))
+            } catch (error: ApiFailure) {
+                publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
+                    busy = false, message = "计时开始失败（${error.errorCode ?: error.status}）"))
+            } catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
+                busy = false, message = "网络不可用，请重试")) }
+        }
+    }
+
+    fun refreshTimer() {
+        val detail = mutableHabitDetail.value; val habit = detail.habit ?: return
+        if (detail.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try { publishDetail(epoch, habit.id, detail.copy(timer = authenticated { planRepository.currentTimer(it, habit.id) }, busy = false)) }
+            catch (_: ApiFailure) { publishDetail(epoch, habit.id, detail.copy(timer = null, busy = false, message = "当前没有可用计时")) }
+            catch (_: IOException) { publishDetail(epoch, habit.id, detail.copy(busy = false, message = "网络不可用，请重试")) }
+        }
+    }
+
+    fun changeTimer(action: String) {
+        val detail = mutableHabitDetail.value; val timer = detail.timer ?: return
+        if (detail.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val updated = authenticated { planRepository.changeTimer(it, timer.habitId, timer, action) }
+                publishDetail(epoch, timer.habitId, detail.copy(timer = updated, busy = false, message = if (action == "pause") "计时已暂停" else "计时已继续"))
+            } catch (error: ApiFailure) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "计时操作失败（${error.errorCode ?: error.status}）")) }
+            catch (_: IOException) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "网络不可用，请重试")) }
+        }
+    }
+
+    fun submitTimedCheckIn() {
+        val detail = mutableHabitDetail.value; val plan = detail.plan ?: return; val timer = detail.timer ?: return
+        if (detail.busy || sessionToken == null || plan.method != "timed") return
+        val epoch = sessionEpoch
+        val requestId = detail.pendingCheckInRequestId ?: UUID.randomUUID()
+        mutableHabitDetail.value = detail.copy(pendingCheckInRequestId = requestId, busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val result = authenticated { planRepository.submitTimedCheckIn(it, plan.habitId, plan, timer, requestId) }
+                val progress = authenticated { planRepository.weeklyProgress(it, plan.habitId) }
+                publishDetail(epoch, plan.habitId, detail.copy(progress = progress, history = listOf(result) + detail.history,
+                    actionPointBalance = result.actionPointBalance.toLong(), timer = null, pendingCheckInRequestId = null,
+                    busy = false, message = "打卡成功，获得 ${result.pointsAwarded} 点"))
+            } catch (error: ApiFailure) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
+                busy = false, message = "计时打卡失败（${error.errorCode ?: error.status}）")) }
+            catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
+                busy = false, message = "网络不可用，请重试")) }
+        }
+    }
+
+    fun loadHistory(page: Int = 1) {
+        if (sessionToken == null || mutableHabitDetail.value.busy) return
+        val detail = mutableHabitDetail.value
+        val habitId = detail.habit?.id ?: return
+        if (page < 1 || (page > 1 && (!detail.historyHasMore || page != detail.historyPage + 1))) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val response = authenticated { planRepository.listCheckInsPage(it, habitId, page) }
+                val balance = authenticated { planRepository.actionPointBalance(it) }
+                publishDetail(epoch, habitId, detail.copy(
+                    history = if (page == 1) response.items else detail.history + response.items,
+                    historyLoaded = true, historyPage = response.page, historyHasMore = response.hasMore,
+                    actionPointBalance = balance, busy = false, message = null))
+            }
+            catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败（${error.errorCode ?: error.status}），请重试"))
+            }
+            catch (_: Exception) { publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败，请重试")) }
+        }
+    }
+
+    fun withdrawCheckIn(record: CheckInRecord) {
+        if (sessionToken == null || mutableHabitDetail.value.busy) return
+        val detail = mutableHabitDetail.value
+        val habitId = detail.habit?.id ?: return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val updated = authenticated { planRepository.withdrawCheckIn(it, record.id) }
+                val progress = try { authenticated { planRepository.weeklyProgress(it, habitId) } }
+                    catch (_: Exception) { null }
+                publishDetail(epoch, habitId, detail.copy(
+                    progress = progress ?: detail.progress,
+                    actionPointBalance = updated.actionPointBalance.toLong(),
+                    history = detail.history.map { if (it.id == updated.id)
+                        it.copy(status = updated.status, actionPointBalance = updated.actionPointBalance) else it },
+                    busy = false, message = if (progress == null) "已撤回打卡；周进度刷新失败，请重新打开习惯" else "已撤回打卡"))
+            }
+            catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, habitId, detail.copy(busy = false, message = when (error.errorCode) {
+                    "check_in_already_settled" -> "打卡已结算，无法撤回"
+                    "insufficient_action_point_balance" -> "行动点余额不足，无法撤回"
+                    "check_in_not_found" -> "打卡记录不存在"
+                    else -> "撤回失败（${error.errorCode ?: error.status}）"
+                }))
+            }
+            catch (_: Exception) { publishDetail(epoch, habitId, detail.copy(busy = false, message = "撤回失败，请重试")) }
+        }
+    }
+
     fun saveHabit() {
         val current = mutableHabitForm.value
         if (sessionToken == null) return
@@ -424,6 +808,7 @@ class HomeViewModel(
 
     private fun clearSession(message: String? = null) {
         mutableSquadPanel.value = SquadPanelState()
+        mutableHabitDetail.value = HabitDetailState()
         sessionToken = null
         activeSession = null
         logoutInProgress = false
@@ -549,6 +934,35 @@ class HomeViewModel(
                     mutableState.value = mutableState.value.copy(busy = false, message = "服务返回了无效数据")
             }
         }
+    }
+
+    fun updateProfile(nickname: String, avatar: String, timeZone: String) {
+        if (sessionToken == null || mutableState.value.busy) return
+        val epoch = sessionEpoch
+        mutableState.value = mutableState.value.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                authenticated { token -> repository.updateProfile(token, nickname.trim().ifBlank { null }, avatar.trim().ifBlank { null }, timeZone.trim()) }
+                val profile = authenticated { token -> repository.profileShowcase(token) }
+                if (epoch == sessionEpoch && sessionToken != null)
+                    mutableState.value = mutableState.value.copy(busy = false, showcase = profile, message = "资料已保存")
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableState.value = mutableState.value.copy(busy = false, message = when (error.errorCode) {
+                    "nickname_taken" -> "昵称已被使用"
+                    "invalid_nickname" -> "昵称须为 2–20 个字符"
+                    "invalid_avatar" -> "头像资源格式无效"
+                    "invalid_time_zone" -> "时区格式无效"
+                    else -> "资料保存失败，请重试"
+                })
+            } catch (_: IOException) {
+                mutableState.value = mutableState.value.copy(busy = false, message = "无法连接服务，请重试")
+            }
+        }
+    }
+
+    fun setMessage(message: String) {
+        mutableState.value = mutableState.value.copy(message = message)
     }
 
     fun clearMessage() {
