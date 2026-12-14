@@ -681,7 +681,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("RaidRuleVersions", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RaidRuleVersions_Settings", "\"Version\" > 0 AND \"DurationMinutes\" > 0 AND \"MinimumPlayers\" >= 2 AND \"MinimumLevel\" >= 1\nAND \"AttackCost\" > 0 AND \"DefenseCost\" > 0 AND \"SupportCost\" > 0 AND \"RescueCost\" > 0\nAND \"VictoryExperience\" >= 0 AND btrim(\"VictoryItemId\") <> ''");
+                            t.HasCheckConstraint("CK_RaidRuleVersions_Settings", "\"Version\" > 0 AND \"DurationMinutes\" > 0 AND \"MinimumPlayers\" >= 2 AND \"MinimumLevel\" >= 1\nAND \"AttackCost\" > 0 AND \"DefenseCost\" > 0 AND \"SupportCost\" > 0 AND \"RescueCost\" > 0\nAND \"VictoryExperience\" >= 0 AND trim(\"VictoryItemId\") <> ''");
                         });
 
                     b.HasData(
@@ -729,7 +729,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("RaidTemplates", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RaidTemplates_Identity", "btrim(\"Code\") <> '' AND btrim(\"Name\") <> ''");
+                            t.HasCheckConstraint("CK_RaidTemplates_Identity", "trim(\"Code\") <> '' AND trim(\"Name\") <> ''");
                         });
 
                     b.HasData(

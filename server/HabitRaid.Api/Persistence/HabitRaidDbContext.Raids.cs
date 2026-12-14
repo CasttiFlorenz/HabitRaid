@@ -1,4 +1,4 @@
-using HabitRaid.Api.Modules.Raids.Domain;
+﻿using HabitRaid.Api.Modules.Raids.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Persistence;
@@ -16,7 +16,7 @@ public sealed partial class HabitRaidDbContext
         model.Entity<RaidTemplate>(e =>
         {
             e.ToTable("RaidTemplates", t => t.HasCheckConstraint("CK_RaidTemplates_Identity",
-                """btrim("Code") <> '' AND btrim("Name") <> ''"""));
+                """trim("Code") <> '' AND trim("Name") <> ''"""));
             e.HasIndex(x => x.Code).IsUnique();
             e.Property(x => x.Code).HasMaxLength(64);
             e.Property(x => x.Name).HasMaxLength(80);
@@ -42,7 +42,7 @@ public sealed partial class HabitRaidDbContext
                 """
                 "Version" > 0 AND "DurationMinutes" > 0 AND "MinimumPlayers" >= 2 AND "MinimumLevel" >= 1
                 AND "AttackCost" > 0 AND "DefenseCost" > 0 AND "SupportCost" > 0 AND "RescueCost" > 0
-                AND "VictoryExperience" >= 0 AND btrim("VictoryItemId") <> ''
+                AND "VictoryExperience" >= 0 AND trim("VictoryItemId") <> ''
                 """));
             e.Property(x => x.VictoryItemId).HasMaxLength(64);
             e.HasIndex(x => new { x.RaidTemplateId, x.Version }).IsUnique();

@@ -39,7 +39,7 @@ namespace HabitRaid.Api.Persistence
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_RaidTemplates", x => x.Id);
-                    table.CheckConstraint("CK_RaidTemplates_Identity", "btrim(\"Code\") <> '' AND btrim(\"Name\") <> ''");
+                    table.CheckConstraint("CK_RaidTemplates_Identity", "trim(\"Code\") <> '' AND trim(\"Name\") <> ''");
                 });
 
             migrationBuilder.CreateTable(
@@ -63,7 +63,7 @@ namespace HabitRaid.Api.Persistence
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_RaidRuleVersions", x => x.Id);
-                    table.CheckConstraint("CK_RaidRuleVersions_Settings", "\"Version\" > 0 AND \"DurationMinutes\" > 0 AND \"MinimumPlayers\" >= 2 AND \"MinimumLevel\" >= 1\nAND \"AttackCost\" > 0 AND \"DefenseCost\" > 0 AND \"SupportCost\" > 0 AND \"RescueCost\" > 0\nAND \"VictoryExperience\" >= 0 AND btrim(\"VictoryItemId\") <> ''");
+                    table.CheckConstraint("CK_RaidRuleVersions_Settings", "\"Version\" > 0 AND \"DurationMinutes\" > 0 AND \"MinimumPlayers\" >= 2 AND \"MinimumLevel\" >= 1\nAND \"AttackCost\" > 0 AND \"DefenseCost\" > 0 AND \"SupportCost\" > 0 AND \"RescueCost\" > 0\nAND \"VictoryExperience\" >= 0 AND trim(\"VictoryItemId\") <> ''");
                     table.ForeignKey(
                         name: "FK_RaidRuleVersions_RaidBossRules_RaidBossRuleId",
                         column: x => x.RaidBossRuleId,
