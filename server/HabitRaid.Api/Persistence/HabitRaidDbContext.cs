@@ -21,6 +21,7 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.ConfigureAccountLifecycle();
+        ConfigureProfiles(model);
         ConfigureCheckIns(model);
         model.Entity<RegistrationCode>().HasKey(code => code.Email);
         model.Entity<RegistrationCode>().Property(code => code.Email).HasMaxLength(254);

@@ -21,13 +21,41 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 | --- | --- | --- | --- |
 | `POST /api/v1/auth/login` | `{"email":"reader@example.com","password":"DemoPass123"}` | `200`，返回下述令牌响应。 | 凭据错误为 `401`；达到请求速率限制为 `429`。 |
 | `POST /api/v1/auth/refresh` | `{"refreshToken":"<已脱敏>","requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}`，两个字段均必填。 | `200`，返回新访问令牌及轮换后的刷新令牌。 | 缺少请求编号或使用全零 UUID 为 `400 invalid_request_id`；JSON 或 UUID 格式无效为 `400`；刷新凭据无效、旧凭据重放或会话结束为 `401 invalid_refresh_token`；限流为 `429`。 |
-| `GET /api/v1/auth/me` | `Authorization: Bearer <accessToken>`，无请求体 | `200`，返回账号编号和邮箱，例如 `{"id":"a8f2a567-acab-45ca-b886-eac4de999101","email":"reader@example.com"}`。 | 缺少凭据、令牌无效或过期、会话已结束均为 `401`。 |
+| `GET /api/v1/auth/me` | `Authorization: Bearer <accessToken>`，无请求体 | `200`，返回本人资料和展示物品，保留原有 `id` 与 `email`。 | 缺少凭据、令牌无效或过期、会话已结束均为 `401`。 |
 
 登录和续期响应都包含 `tokenType`（`Bearer`）、`accessToken`、`refreshToken`、`expiresIn`（访问令牌剩余秒数）、`accessExpiresAt` 和 `sessionExpiresAt`（UTC 时间）。访问令牌用于受保护接口，最长有效两小时。设备会话从首次登录起有固定的 30 天截止时间。续期签发新的访问令牌，但其有效期受原会话截止时间限制。
 
 续期接口只需要刷新令牌和请求编号。客户端为每次轮换生成随机 UUID，同一设备的并发调用共用一次刷新。网络超时或响应丢失时，保留原刷新令牌和请求编号并重试。如果轮换已在服务端完成，两分钟内复用原令牌和相同请求编号可取回同一替换令牌，只要替换令牌尚未被再次轮换。使用旧令牌和不同请求编号会收到 `401`。成功后一起替换两枚令牌。遇到网络故障或限流可稍后重试，刷新接口返回 `401` 时清除凭据并重新登录。
 
 本人资料和习惯接口均校验访问令牌与活跃会话。此次升级前已签发的访问令牌沿用原截止时间，旧刷新令牌无法续期，访问令牌到期后需重新登录一次。
+
+### 本人资料与装饰（#93、#95、#120）
+
+`GET /api/v1/auth/me` 从会话确定账号，忽略传入的其他账号标识。无资料的旧账号返回下列缺省值。注册仍只返回 id 与 email。邮箱、时区、等级及个人持有清单仅供本人查看。
+
+```json
+{
+  "id": "a8f2a567-acab-45ca-b886-eac4de999101",
+  "email": "reader@example.test",
+  "nickname": null,
+  "avatar": null,
+  "timeZone": "UTC",
+  "level": 1,
+  "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
+  "medals": []
+}
+```
+
+nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路径。头像框和勋章的 resource 是 Android drawable 名，客户端按白名单解析。未知头像框显示基础框，未知勋章保留文字。medals 按物品 ID 升序返回。小队成员展示仅可使用昵称和头像等公开字段。
+
+| 展示 | id | name | resource |
+| --- | --- | --- | --- |
+| 头像框 | tide | 潮汐 | frame_tide |
+| 头像框 | leaf | 新叶 | frame_leaf |
+| 勋章 | first | 第一次打卡 | medal_first |
+| 勋章 | streak | 七日坚持 | medal_streak |
+
+在 CI 同款一次性 Compose 环境设置 `RESEND_API_KEY` 和 `COMPOSE_PROJECT_NAME` 后运行 `python scripts/test-profile.py`。脚本为两个新测试账号写入上述数据，分别展示 7 级、潮汐与两枚勋章，以及 3 级、新叶与七日坚持。Android 登录后点击“查看本人资料”展示等级和装饰。资料编辑与发奖流程独立交付。
 
 每个 API 实例为续期单独提供每分钟 60 次请求额度。发验证码、注册和登录继续共用原有的每分钟 60 次额度。某组超额时该组返回 `429`，另一组仍可使用自己的额度。
 
