@@ -24,6 +24,15 @@ internal static class InvitationEndpoints
         preview.MapPost("/preview", async (PreviewRequest input, ClaimsPrincipal user,
             SquadInvitations service, CancellationToken ct) => Write(await service.PreviewAsync(Actor(user), input.Code, ct)));
     }
+    internal static void MapSquadJoinEndpoints(this WebApplication app)
+    {
+        app.MapPost("/api/v1/squad-invitations/join", async (JoinInvitationRequest input,
+            ClaimsPrincipal user, SquadInvitations service, CancellationToken ct) =>
+            Write(await service.JoinAsync(Actor(user), input, ct)))
+            .RequireAuthorization().RequireRateLimiting("squad-invitation")
+            .AddEndpointFilter(NoStoreAsync);
+    }
+
     private static Guid Actor(ClaimsPrincipal user) => Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private static IResult Write<T>(InvitationResult<T> result) where T : class => result.ErrorCode is { } error
         ? Results.Json(new { errorCode = error }, statusCode: result.Status)

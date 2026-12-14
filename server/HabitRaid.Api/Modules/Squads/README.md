@@ -51,6 +51,12 @@
 
 在一次性 Compose API 环境运行 `python scripts/test-squads.py`，沿用 CI 的 COMPOSE_PROJECT_NAME 和 RESEND_API_KEY。四个账号均经注册登录获得身份。建队、加人、退出和邀请数据用 SQL 构造，查询、修改和解散走真实 HTTP。并发测试让插入事务持锁，再通过 API 缩容或解散。账号永久注销与失败回滚用 `python scripts/test-account-recovery.py` 独立复测。
 
+## 入队与成员管理（#112、#113）
+
+接口、错误与刷新顺序见 [API 契约](../../../../docs/standards/API.md#f07-确认入队和成员管理112113)。队长只能转让给本队在任普通成员。转让不结束双方成员关系；主动退出和移除保留原关系及结束原因。成员重新入队时获得新关系 ID。
+
+在仓库根目录运行 `python scripts/test-squad-memberships.py`，使用隔离 PostgreSQL 和真实 HTTP 验证入队与角色变更。与 #111 的预览测试分别运行，预览成功不能代替提交时的校验。
+
 ## 邀请签发、管理与预览（#111）
 
 路由、字段、状态及 #112 确认加入时的锁内重验要求统一见 [API 契约](../../../../docs/standards/API.md#f07-小队邀请码111)；迁移和密钥配置见 [数据库规约](../../../../docs/standards/DATABASE.md#邀请签发与密钥111)，复跑命令与结果见 [验收报告](../../../../docs/testing/小队邀请验收/report.md)。

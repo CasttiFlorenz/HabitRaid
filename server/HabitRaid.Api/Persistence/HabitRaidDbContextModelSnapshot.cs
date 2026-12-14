@@ -752,6 +752,30 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("SquadInvitations", (string)null);
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadJoinRequest", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AccountId", "RequestId");
+
+                    b.HasIndex("MembershipId")
+                        .IsUnique();
+
+                    b.ToTable("SquadJoinRequests", (string)null);
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadMembership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -989,6 +1013,21 @@ namespace HabitRaid.Api.Persistence
                     b.HasOne("HabitRaid.Api.Modules.Squads.Domain.Squad", null)
                         .WithMany()
                         .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Squads.Domain.SquadJoinRequest", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Squads.Domain.SquadMembership", null)
+                        .WithOne()
+                        .HasForeignKey("HabitRaid.Api.Modules.Squads.Domain.SquadJoinRequest", "MembershipId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using HabitRaid.Api.Modules.Identity.Infrastructure;
 using HabitRaid.Api.Modules.Squads.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.AspNetCore.DataProtection;
@@ -7,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace HabitRaid.Api.Modules.Squads.Application;
 
 internal sealed record CreateInvitationRequest(Guid RequestId);
+internal sealed record JoinInvitationRequest(string? Code, Guid RequestId);
+internal sealed record JoinedSquad(Guid SquadId, Guid MembershipId);
 internal sealed record InvitationView(Guid Id, Guid SquadId, string? Code, DateTime? CreatedAtUtc,
     DateTime ExpiresAtUtc, DateTime? RevokedAtUtc, string Status);
 internal sealed record InvitationPreview(Guid InvitationId, Guid SquadId, string Name, string Description,
@@ -16,6 +19,62 @@ internal sealed record InvitationResult<T>(T? Value, int Status = 200, string? E
 internal sealed class SquadInvitations(HabitRaidDbContext db, TimeProvider clock, IDataProtectionProvider protection)
 {
     private readonly InvitationRules rules = new(clock);
+
+    internal async Task<InvitationResult<JoinedSquad>> JoinAsync(Guid actor, JoinInvitationRequest input,
+        CancellationToken ct)
+    {
+        if (input.RequestId == Guid.Empty) return Error<JoinedSquad>(400, "invalid_request_id");
+        var code = input.Code?.Trim();
+        if (!InvitationRules.ValidCode(code)) return Error<JoinedSquad>(404, "invitation_not_found");
+        var hash = InvitationRules.Hash(code!);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Serialize an account's request IDs, including requests targeting different squads.
+        if (await AccountLock.AcquireAsync(db, actor, ct) is null)
+            return Error<JoinedSquad>(404, "account_not_found");
+
+        var requests = db.Set<SquadJoinRequest>();
+        var previous = await (
+            from request in requests.AsNoTracking()
+            join member in db.SquadMemberships.AsNoTracking() on request.MembershipId equals member.Id
+            where request.AccountId == actor && request.RequestId == input.RequestId
+            select new { request.CodeHash, member.SquadId, MembershipId = member.Id }
+        ).SingleOrDefaultAsync(ct);
+        if (previous is not null)
+            return previous.CodeHash == hash
+                ? new(new(previous.SquadId, previous.MembershipId))
+                : Error<JoinedSquad>(409, "squad_request_conflict");
+
+        var squadId = await db.SquadInvitations.AsNoTracking().Where(i => i.CodeHash == hash)
+            .Select(i => (Guid?)i.SquadId).SingleOrDefaultAsync(ct);
+        if (squadId is null) return Error<JoinedSquad>(404, "invitation_not_found");
+
+        var squad = await LockSquadAsync(squadId.Value, ct);
+        if (squad is null) return Error<JoinedSquad>(404, "invitation_not_found");
+
+        var invite = await db.SquadInvitations.AsNoTracking()
+            .SingleOrDefaultAsync(i => i.SquadId == squad.Id && i.CodeHash == hash, ct);
+        if (invite is null) return Error<JoinedSquad>(404, "invitation_not_found");
+
+        var members = db.SquadMemberships.Where(m => m.SquadId == squad.Id && m.EndedAtUtc == null);
+        var count = await members.CountAsync(ct);
+        var joined = await members.AnyAsync(m => m.AccountId == actor, ct);
+        if (rules.PreviewError(invite, squad, count, joined) is { } error)
+            return Error<JoinedSquad>(error is "squad_full" or "already_squad_member" ? 409 : 410, error);
+
+        var membershipId = Guid.NewGuid();
+        db.SquadMemberships.Add(new()
+        {
+            Id = membershipId, SquadId = squad.Id, AccountId = actor, Role = "Member", JoinedAtUtc = UtcNow()
+        });
+        requests.Add(new()
+        {
+            AccountId = actor, RequestId = input.RequestId, MembershipId = membershipId, CodeHash = hash
+        });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(new(squad.Id, membershipId), 201);
+    }
 
     internal async Task<InvitationResult<InvitationView>> CreateAsync(Guid actor, Guid squadId,
         CreateInvitationRequest input, CancellationToken ct)
@@ -104,13 +163,16 @@ internal sealed class SquadInvitations(HabitRaidDbContext db, TimeProvider clock
             SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {actor} FOR KEY SHARE
             """).SingleOrDefaultAsync(ct);
         if (account == Guid.Empty) return (null, null);
-        var squad = (await db.Squads.FromSqlInterpolated($"""
-            SELECT * FROM "Squads" WHERE "Id" = {squadId} FOR UPDATE
-            """).ToArrayAsync(ct)).SingleOrDefault();
+        var squad = await LockSquadAsync(squadId, ct);
         var role = await db.SquadMemberships.AsNoTracking().Where(m => m.SquadId == squadId &&
             m.AccountId == actor && m.EndedAtUtc == null).Select(m => m.Role).SingleOrDefaultAsync(ct);
         return (squad, role);
     }
+
+    private async Task<Squad?> LockSquadAsync(Guid squadId, CancellationToken ct) =>
+        (await db.Squads.FromSqlInterpolated($"""
+            SELECT * FROM "Squads" WHERE "Id" = {squadId} FOR UPDATE
+            """).ToArrayAsync(ct)).SingleOrDefault();
 
     private static InvitationResult<InvitationView>? LeaderError(Squad? squad, string? role) =>
         squad is null || role is null ? Error<InvitationView>(404, "squad_not_found") :
