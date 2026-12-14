@@ -64,7 +64,14 @@ class KeystoreSessionStore(context: Context) : SessionStore {
     }
 
     override fun clear() {
-        preferences.edit().remove("ciphertext").commit()
+        val removed = runCatching { preferences.edit().remove("ciphertext").commit() }
+        if (removed.getOrNull() != true) {
+            // A failed disk write can leave old ciphertext after process restart.
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            store.deleteEntry(alias)
+            check(!store.containsAlias(alias))
+            error("Session storage cleanup failed")
+        }
     }
 
     private fun key(): SecretKey {
