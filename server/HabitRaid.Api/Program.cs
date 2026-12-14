@@ -126,6 +126,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapIdentityEndpoints();
     app.MapHabitEndpoints();
     app.MapCheckInEndpoints();
+    app.MapWeeklyProgressEndpoints();
     app.MapAgentEndpoints();
     app.MapSquadEndpoints();
 }

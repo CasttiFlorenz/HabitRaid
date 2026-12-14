@@ -57,6 +57,22 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  weekly-progress:
+    name: Weekly progress integration (123)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test weekly goals, history and account isolation in PostgreSQL
+        run: python3 scripts/test-weekly-progress.py
+      - name: Upload weekly progress results and database comparisons
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-progress-results
+          path: artifacts/weekly-progress/
+          if-no-files-found: error
+
   checkin-queries:
     name: Check-in history and points queries (103)
     runs-on: ubuntu-latest

@@ -1,0 +1,332 @@
+[
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 1,
+      "targetDays": null,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [],
+    "databasePlan": {
+      "version": 1,
+      "target": null
+    }
+  },
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 1,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": true
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-14"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 1,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": true
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-14"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-07",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-07",
+      "endExclusive": "2026-12-14",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 2,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-07"
+      },
+      {
+        "date": "2026-12-09"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-13",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-07",
+      "endExclusive": "2026-12-14",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 2,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-07"
+      },
+      {
+        "date": "2026-12-09"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 3,
+      "targetDays": 4,
+      "achievedDays": 1,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": true
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-14"
+      }
+    ],
+    "databasePlan": {
+      "version": 3,
+      "target": 4
+    }
+  },
+  {
+    "requestDate": "2026-12-07",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-07",
+      "endExclusive": "2026-12-14",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 2,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-07"
+      },
+      {
+        "date": "2026-12-09"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-07",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-07",
+      "endExclusive": "2026-12-14",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 3,
+      "targetMet": true,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-07"
+      },
+      {
+        "date": "2026-12-09"
+      },
+      {
+        "date": "2026-12-11"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  },
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 3,
+      "targetDays": 4,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [],
+    "databasePlan": {
+      "version": 3,
+      "target": 4
+    }
+  },
+  {
+    "requestDate": "2026-11-16",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-11-16",
+      "endExclusive": "2026-11-23",
+      "timeZone": "UTC",
+      "planVersion": null,
+      "targetDays": null,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [],
+    "databasePlan": null
+  },
+  {
+    "requestDate": "2026-12-20",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 3,
+      "targetDays": 4,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [],
+    "databasePlan": {
+      "version": 3,
+      "target": 4
+    }
+  },
+  {
+    "requestDate": "2026-12-14",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-14",
+      "endExclusive": "2026-12-21",
+      "timeZone": "UTC",
+      "planVersion": 3,
+      "targetDays": 4,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [],
+    "databasePlan": {
+      "version": 3,
+      "target": 4
+    }
+  },
+  {
+    "requestDate": "2026-12-07",
+    "response": {
+      "habitId": "78766064-6636-5e12-f132-c50dc1520bb5",
+      "start": "2026-12-07",
+      "endExclusive": "2026-12-14",
+      "timeZone": "UTC",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 3,
+      "targetMet": true,
+      "today": "2026-12-14",
+      "todayAchieved": false
+    },
+    "databaseDates": [
+      {
+        "date": "2026-12-07"
+      },
+      {
+        "date": "2026-12-09"
+      },
+      {
+        "date": "2026-12-11"
+      }
+    ],
+    "databasePlan": {
+      "version": 2,
+      "target": 3
+    }
+  }
+]

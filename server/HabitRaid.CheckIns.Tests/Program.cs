@@ -38,3 +38,5 @@ Check(CheckInRules.TimerTicks(timer, start.AddMinutes(6)) == TimeSpan.FromSecond
 Check(CheckInRules.TimerTicks(timer, start.AddHours(25)) == TimeSpan.FromDays(1).Ticks,
     "Elapsed time is capped at the maximum plan duration");
 Console.WriteLine("Check-in rules, calendar and timer transition unit tests passed.");
+
+WeeklyProgressTests.Run();

@@ -8,6 +8,7 @@
 - [账号与习惯 API 联调和验收](setup/DEVELOPMENT.md#账号与习惯联调)
 - [未登录访问与创建失败完整性验收（#51、#47）](testing/未登录访问与创建失败完整性验收/report.md)
 - [退出与账号切换验收（#52）](testing/退出与账号切换验收/report.md)
+- [每周达标进度验收（#123）](testing/每周达标进度验收/report.md)
 - [打卡历史与行动点查询验收（#103）](testing/打卡历史与行动点查询验收/report.md)
 - [Issue、PR、分支与提交规范](contributing/CONTRIBUTING.md)
 - [开发日志与记录模板](logs/DEV_LOG.md)

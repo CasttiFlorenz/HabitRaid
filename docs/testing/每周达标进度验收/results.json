@@ -1,0 +1,23 @@
+{
+  "issue": 123,
+  "project": "habitraid-week-test-f9151a79",
+  "status": "passed",
+  "cases": [
+    "authorization-and-ownership",
+    "unconfigured-plan-empty-progress",
+    "real-submission-today-and-same-day-retry",
+    "historical-two-of-three-and-withdrawn-exclusion",
+    "goal-edit-immediate-current-week-historical-goal-preserved",
+    "historical-target-met",
+    "current-week-and-today-recomputed-from-valid-records",
+    "week-before-first-plan-empty-null-goal",
+    "invalid-dates-future-weeks-and-current-sunday",
+    "read-only-query",
+    "logout-rejects-old-credentials",
+    "existing-checkin-timer-and-transaction-regression"
+  ],
+  "apiImage": "habitraid-weekly-verified:local",
+  "startedAtUtc": "2026-12-14T02:39:36.904575+00:00",
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-14T02:40:00.940381+00:00"
+}
