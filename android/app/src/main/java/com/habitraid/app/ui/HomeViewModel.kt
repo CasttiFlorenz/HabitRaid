@@ -121,7 +121,7 @@ data class HabitListState(
     val capacity: HabitCapacity? = null
 )
 
-data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder())
+data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder(), val ledger: com.habitraid.app.data.ActionPointLedgerPage? = null)
 
 class HomeViewModel(
     private val repository: AuthRepository = ServerRepository(),
@@ -471,11 +471,12 @@ class HomeViewModel(
                 }
                 val plan = authenticated { planRepository.getPlan(it, habit.id) }
                 val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
+                val draft = authenticated { agentRepository.pendingAgentDraft(it, habit.id) }
                 val timer = if (plan.method == "timed") {
                     try { authenticated { planRepository.currentTimer(it, habit.id) } }
                     catch (error: ApiFailure) { if (error.status == 401) throw error; null }
                 } else null
-                publishDetail(epoch, habit.id, HabitDetailState(latest, plan, progress, timer = timer, reminder = reminder))
+                publishDetail(epoch, habit.id, HabitDetailState(latest, plan, progress, timer = timer, reminder = reminder, agentDraft = draft))
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habit.id, HabitDetailState(habit = habit, message = "读取习惯详情失败，请重试"))
@@ -775,16 +776,38 @@ class HomeViewModel(
             try {
                 val response = authenticated { planRepository.listCheckInsPage(it, habitId, page) }
                 val balance = authenticated { planRepository.actionPointBalance(it) }
+                val ledger = if (page == 1) authenticated { planRepository.actionPointLedger(it) } else detail.ledger
                 publishDetail(epoch, habitId, detail.copy(
                     history = if (page == 1) response.items else detail.history + response.items,
                     historyLoaded = true, historyPage = response.page, historyHasMore = response.hasMore,
-                    actionPointBalance = balance, busy = false, message = null))
+                    actionPointBalance = balance, ledger = ledger, busy = false, message = null))
             }
             catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败（${error.errorCode ?: error.status}），请重试"))
             }
             catch (_: Exception) { publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败，请重试")) }
+        }
+    }
+
+    fun loadMoreLedger() {
+        val detail = mutableHabitDetail.value
+        val habitId = detail.habit?.id ?: return
+        val ledger = detail.ledger ?: return
+        if (sessionToken == null || detail.busy || !ledger.hasMore) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val next = authenticated { planRepository.actionPointLedger(it, ledger.page + 1, ledger.pageSize) }
+                publishDetail(epoch, habitId, detail.copy(busy = false,
+                    ledger = next.copy(items = ledger.items + next.items)))
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, habitId, detail.copy(busy = false, message = "流水加载失败，请重试"))
+            } catch (_: IOException) {
+                publishDetail(epoch, habitId, detail.copy(busy = false, message = "网络不可用，请重试加载流水"))
+            }
         }
     }
 
