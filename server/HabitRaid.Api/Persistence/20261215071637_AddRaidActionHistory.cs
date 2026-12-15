@@ -18,6 +18,9 @@ namespace HabitRaid.Api.Persistence
                 nullable: false,
                 defaultValue: 0);
 
+            // Backfill existing runs only. New runs supply the version through EF.
+            migrationBuilder.Sql("""ALTER TABLE "RaidRuns" ALTER COLUMN "StateVersion" DROP DEFAULT;""");
+
             migrationBuilder.CreateTable(
                 name: "RaidActions",
                 columns: table => new
