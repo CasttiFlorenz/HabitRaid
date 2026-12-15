@@ -16,7 +16,7 @@ internal sealed class RaidCatalog(HabitRaidDbContext db)
     private IQueryable<RaidDefinition> Definitions =>
         from rule in db.RaidRuleVersions.AsNoTracking()
         join template in db.RaidTemplates on rule.RaidTemplateId equals template.Id
-        join boss in db.RaidBossRules on rule.RaidBossRuleId equals boss.Id
+        join boss in db.RaidBossRules.Include(b => b.Difficulties) on rule.RaidBossRuleId equals boss.Id
         select new RaidDefinition { Template = template, Rules = rule, Boss = boss };
 
     public Task<List<RaidDefinition>> ListAvailableAsync(CancellationToken ct) =>

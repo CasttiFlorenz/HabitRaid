@@ -46,7 +46,7 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
             return Reject(409, "check_in_unavailable");
         if (plan.Version != input.PlanVersion)
             return Reject(409, "plan_version_conflict");
-        var date = DateOnly.FromDateTime(now);
+        var date = CheckInCalendar.DateAt(now);
         if (await db.DailyCheckIns.AnyAsync(
             record => record.HabitId == habitId && record.CheckInDate == date && record.Status == "Valid", ct))
             return Reject(409, "daily_check_in_exists");

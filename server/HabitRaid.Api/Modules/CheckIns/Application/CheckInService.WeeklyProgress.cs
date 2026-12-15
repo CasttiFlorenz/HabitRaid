@@ -9,7 +9,7 @@ internal sealed partial class CheckInService
         DateOnly? date, CancellationToken ct)
     {
         var now = UtcNow();
-        var today = DateOnly.FromDateTime(now);
+        var today = CheckInCalendar.DateAt(now);
         var requested = date ?? today;
         // Reject future weeks before calculating boundaries, including DateOnly.MaxValue.
         var (currentStart, currentEnd) = CheckInRules.WeekOf(today);
@@ -24,7 +24,7 @@ internal sealed partial class CheckInService
         var plans = db.CheckInPlans.AsNoTracking().Where(plan => plan.HabitId == habitId);
         plans = start == currentStart
             ? plans.Where(plan => plan.CreatedAtUtc <= now)
-            : plans.Where(plan => plan.CreatedAtUtc < end.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            : plans.Where(plan => plan.CreatedAtUtc < CheckInCalendar.StartUtc(end));
         var selected = await plans.OrderByDescending(plan => plan.Version)
             .Select(plan => new { plan.Version, plan.WeeklyTargetDays }).FirstOrDefaultAsync(ct);
         var days = await db.DailyCheckIns.AsNoTracking().Where(record => record.AccountId == accountId &&

@@ -15,6 +15,19 @@ internal sealed class RaidBossRule
     public int Defense { get; init; }
     public int DamagePerMiss { get; init; }
     public int NightDamageCap { get; init; }
+    public required string AssetKey { get; init; }
+    public required string NightFormula { get; init; }
+    public int BalanceVersion { get; init; }
+    public List<RaidBossDifficulty> Difficulties { get; init; } = [];
+}
+
+internal sealed class RaidBossDifficulty
+{
+    public Guid RaidBossRuleId { get; init; }
+    public required string Code { get; init; }
+    public int BaseHpBonus { get; init; }
+    public int HpPerExtraPlayer { get; init; }
+    public int DefenseBonus { get; init; }
 }
 
 internal sealed class RaidRuleVersion

@@ -51,7 +51,8 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             .ToDictionaryAsync(row => row.AccountId, row => row.Level, ct);
         if (accounts.Any(account => levels.GetValueOrDefault(account, 1) < rule.MinimumLevel)) return null;
 
-        var boss = await db.RaidBossRules.AsNoTracking().SingleAsync(row => row.Id == rule.RaidBossRuleId, ct);
+        var boss = await db.RaidBossRules.AsNoTracking().Include(b => b.Difficulties)
+            .SingleAsync(row => row.Id == rule.RaidBossRuleId, ct);
         var balance = RaidBalance.Find(new RaidDefinition { Template = template, Rules = rule, Boss = boss });
         if (balance is null || !balance.Difficulties.Contains(configuration.Difficulty)) return null;
         var (bossMaxHp, bossDefense) = balance.BossStats(configuration.Difficulty, participants.Count);

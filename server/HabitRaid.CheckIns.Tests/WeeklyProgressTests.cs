@@ -11,7 +11,7 @@ internal static class WeeklyProgressTests
             WeeklyProgressRules.Summarize(habit, anchor, today, 2, target, dates);
         var two = Read(today, 3, monday, today, today, monday.AddDays(-1), monday.AddDays(7));
         Check(two.AchievedDays == 2 && !two.TargetMet && two.TodayAchieved, "2/3 and same-day deduplication");
-        Check(two.Start == monday && two.EndExclusive == monday.AddDays(7) && two.TimeZone == "UTC", "UTC Monday boundaries");
+        Check(two.Start == monday && two.EndExclusive == monday.AddDays(7) && two.TimeZone == "Asia/Shanghai", "Beijing Monday boundaries");
         Check(Read(today, 2, monday, today).TargetMet, "Target reached");
         var empty = Read(today, 3);
         Check(empty.AchievedDays == 0 && !empty.TargetMet && !empty.TodayAchieved, "Empty progress");
@@ -26,7 +26,7 @@ internal static class WeeklyProgressTests
         var newWeek = WeeklyProgressRules.Summarize(habit, monday.AddDays(7), monday.AddDays(7),
             2, 3, [monday, today]);
         Check(newWeek.AchievedDays == 0 && !newWeek.TodayAchieved, "New week resets progress");
-        Console.WriteLine("Weekly progress: deduplication, empty, UTC, cross-week and cross-year tests passed.");
+        Console.WriteLine("Weekly progress: deduplication, empty, Beijing, cross-week and cross-year tests passed.");
     }
 
     private static void Check(bool value, string message)

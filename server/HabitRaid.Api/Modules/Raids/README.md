@@ -20,12 +20,12 @@
 | 行动点 | 攻击、防御、支援、救援各 1 点 |
 | 通关奖励 | 10 经验与已有 leaf 头像框 |
 
-这些数值供联调使用。#182 负责平衡，#183 扩展同一份 Boss 配置。按北京时间午夜计算个人漏打，已达周目标的习惯豁免。#181 只提供参数，不执行伤害、升级或发奖。
+这些数值供联调使用。普通和困难共用同一守护者，难度参数随 Boss 规则版本保存（#183）。按北京时间午夜计算个人漏打，已达周目标的习惯豁免。#181 只提供参数，不执行伤害、升级或发奖。
 
 ### 读取和发布
 
 - #188 注入 `RaidCatalog`，调用 `ListAvailableAsync(ct)` 读取每个启用模板的最高版本。备战记录保留模板 ID 和版本号，用 `FindAsync(templateId, version, ct)` 取历史配置，停用后仍可读取。启动前另行检查可用性及参战资格。
-- 新数值在 `Persistence/HabitRaidDbContext.Raids.cs` 增加一条固定新 UUID 的 HasData 配置。沿用模板 ID，递增 Version，Boss 未改时复用 RaidBossRuleId，改动时新增 Boss 记录并引用新 ID。保留所有旧行。发布即生效。
+- 新数值在 `Persistence/HabitRaidDbContext.Raids.cs` 增加一条固定新 UUID 的 HasData 配置。沿用模板 ID，递增 Version，Boss 未改时复用 RaidBossRuleId，改动时新增 Boss 记录、普通与困难两行参数，再发布引用新 ID 的规则版本。保留所有旧行。发布即生效。
 - 执行 `dotnet ef migrations add PublishRaidRulesV2 --project server/HabitRaid.Api --output-dir Persistence`，检查迁移只追加版本和必要的关联数据。数据库拒绝修改或删除已发布规则；修正配置请再发新版本。更新版本测试的基准和预期值。回退初始迁移会删除目录三表，仅在隔离库操作。
 
 ### 本地验证

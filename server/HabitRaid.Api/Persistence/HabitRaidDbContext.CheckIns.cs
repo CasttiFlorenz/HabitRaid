@@ -1,6 +1,7 @@
 using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Identity.Domain;
+using HabitRaid.Api.Modules.Raids.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Persistence;
@@ -64,8 +65,18 @@ public sealed partial class HabitRaidDbContext
         model.Entity<ActionPointLedgerEntry>(entry =>
         {
             entry.ToTable("ActionPointLedgerEntries", table =>
+            {
                 table.HasCheckConstraint("CK_ActionPointLedgerEntries_Posting",
-                    """ "Direction" IN ('Credit', 'Debit') AND "Amount" > 0 AND "RuleVersion" > 0 """));
+                    """ "Direction" IN ('Credit', 'Debit') AND "Amount" > 0 AND "RuleVersion" > 0 """);
+                table.HasCheckConstraint("CK_ActionPointLedgerEntries_Source", """
+                    ("CheckInId" IS NOT NULL AND "RaidRunId" IS NULL AND "RaidActionId" IS NULL AND
+                        (("Direction" = 'Credit' AND "Reason" = 'CheckInCompleted') OR
+                         ("Direction" = 'Debit' AND "Reason" = 'CheckInWithdrawn')))
+                    OR ("CheckInId" IS NULL AND "RaidRunId" IS NOT NULL AND "RaidActionId" IS NOT NULL
+                        AND "RaidActionId" <> '00000000-0000-0000-0000-000000000000'
+                        AND "Direction" = 'Debit' AND "Reason" = 'RaidAction')
+                    """);
+            });
             entry.HasKey(value => value.Id);
             entry.Property(value => value.Id).ValueGeneratedNever();
             entry.Property(value => value.Direction).HasMaxLength(8);
@@ -75,6 +86,9 @@ public sealed partial class HabitRaidDbContext
             entry.HasOne<ActionPointAccount>().WithMany().HasForeignKey(value => value.AccountId)
                 .OnDelete(DeleteBehavior.Restrict);
             entry.HasIndex(value => new { value.CheckInId, value.Direction }).IsUnique();
+            entry.HasOne<RaidRunParticipant>().WithMany()
+                .HasForeignKey(value => new { value.RaidRunId, value.AccountId }).OnDelete(DeleteBehavior.Restrict);
+            entry.HasIndex(value => value.RaidActionId).IsUnique().HasFilter(""" "RaidActionId" IS NOT NULL """);
         });
 
         model.Entity<CheckInTimer>(timer =>

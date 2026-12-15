@@ -183,7 +183,7 @@ def test_concurrent_credits_and_week(owner, accepted, submits, version):
         results = list(workers.map(lambda pair: request(f"{pair[0]}/check-ins", owner, 201, pair[1])[1], payloads))
     assert sorted(entry["actionPointBalance"] for entry in results) == [4, 5]
 
-    # Shift the fixture to yesterday and compare the new result against its actual UTC calendar week.
+    # Shift the fixture to yesterday and compare the new result against its actual Beijing calendar week.
     previous_day = date.fromisoformat(accepted["checkInDate"]) - timedelta(days=1)
     sql(f"""UPDATE "DailyCheckIns" SET "CheckInDate" = '{previous_day}' WHERE "Id" = '{accepted["id"]}';""")
     result = request(submits, owner, 201, count_input(version))[1]

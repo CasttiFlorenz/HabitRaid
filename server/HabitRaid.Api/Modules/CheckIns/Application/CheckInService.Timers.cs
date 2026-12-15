@@ -29,7 +29,7 @@ internal sealed partial class CheckInService
         if (plan.Version != input.PlanVersion)
             return TimerReject(409, "plan_version_conflict");
         if (await db.DailyCheckIns.AnyAsync(record => record.HabitId == habitId &&
-            record.CheckInDate == DateOnly.FromDateTime(now) && record.Status == "Valid", ct))
+            record.CheckInDate == CheckInCalendar.DateAt(now) && record.Status == "Valid", ct))
             return TimerReject(409, "daily_check_in_exists");
 
         var active = await ActiveTimers(habitId).SingleOrDefaultAsync(ct);

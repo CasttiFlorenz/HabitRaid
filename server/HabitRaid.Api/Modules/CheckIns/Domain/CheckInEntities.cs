@@ -34,7 +34,9 @@ public sealed class ActionPointLedgerEntry
 {
     public Guid Id { get; init; }
     public Guid AccountId { get; init; }
-    public Guid CheckInId { get; init; }
+    public Guid? CheckInId { get; init; }
+    public Guid? RaidRunId { get; init; }
+    public Guid? RaidActionId { get; init; }
     public required string Direction { get; init; }
     public int Amount { get; init; }
     public int RuleVersion { get; init; }

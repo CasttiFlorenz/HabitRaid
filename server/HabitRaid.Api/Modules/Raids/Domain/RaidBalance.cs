@@ -15,16 +15,33 @@ internal sealed class RaidBalance
         this.input = input;
     }
 
+    // The embedded v1 file supplies seed data and the player growth profile.
+    // Runtime boss attributes always come from the selected immutable database version.
+    internal static RaidBossRule InitialBoss(Guid id) => new()
+    {
+        Id = id, MaxHp = 12, Defense = 1, DamagePerMiss = 2, NightDamageCap = 20,
+        AssetKey = Version1.AssetKey, BalanceVersion = Version1.RuleVersion, NightFormula = "capped-linear-v1"
+    };
+
+    internal static IEnumerable<RaidBossDifficulty> InitialDifficulties(Guid bossId) =>
+        Version1.DifficultyRules.Select(pair => new RaidBossDifficulty
+        {
+            RaidBossRuleId = bossId, Code = pair.Key, BaseHpBonus = pair.Value.BaseHpBonus,
+            HpPerExtraPlayer = pair.Value.HpPerExtraPlayer, DefenseBonus = pair.Value.DefenseBonus
+        });
+
     public static RaidBalance Get(RaidDefinition definition) =>
         Find(definition) ?? throw new InvalidOperationException("No balance profile for this raid rule version.");
 
     public static RaidBalance? Find(RaidDefinition definition) =>
-        definition.Template.Code == Version1.TemplateCode && definition.Rules.Version == Version1.RuleVersion
+        definition.Template.Code == Version1.TemplateCode && definition.Boss.BalanceVersion == Version1.RuleVersion
+            && definition.Boss.NightFormula == "capped-linear-v1"
+            && Version1.DifficultyRules.Keys.All(code => definition.Boss.Difficulties.Any(d => d.Code == code))
             ? new RaidBalance(definition, Version1)
             : null;
 
     public string Goal => input.Goal;
-    public string AssetKey => input.AssetKey;
+    public string AssetKey => definition.Boss.AssetKey;
     public int MinimumDurationMinutes => definition.Rules.DurationMinutes;
     public int MaximumDurationMinutes => input.MaximumDurationDays * DurationStepMinutes;
     public int DurationStepMinutes => (int)TimeSpan.FromDays(1).TotalMinutes;
@@ -38,7 +55,7 @@ internal sealed class RaidBalance
         if (playerCount < definition.Rules.MinimumPlayers)
             throw new ArgumentOutOfRangeException(nameof(playerCount));
 
-        var modifier = input.DifficultyRules[difficulty];
+        var modifier = definition.Boss.Difficulties.Single(d => d.Code == difficulty);
         return (definition.Boss.MaxHp + modifier.BaseHpBonus
                + modifier.HpPerExtraPlayer * (playerCount - definition.Rules.MinimumPlayers),
                 definition.Boss.Defense + modifier.DefenseBonus);
