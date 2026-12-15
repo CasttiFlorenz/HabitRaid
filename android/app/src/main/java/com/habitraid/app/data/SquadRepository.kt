@@ -35,6 +35,9 @@ interface SquadRepository {
     suspend fun revokeInvitation(token: String, id: String, invitationId: String): SquadInvitation = throw UnsupportedOperationException()
     suspend fun previewInvitation(token: String, code: String): SquadInvitationPreview = throw UnsupportedOperationException()
     suspend fun joinSquad(token: String, code: String, requestId: java.util.UUID): String = throw UnsupportedOperationException()
+    suspend fun leaveSquad(token: String, id: String, membershipId: String) { throw UnsupportedOperationException() }
+    suspend fun removeSquadMember(token: String, id: String, membershipId: String) { throw UnsupportedOperationException() }
+    suspend fun transferSquadLeadership(token: String, id: String, membershipId: String) { throw UnsupportedOperationException() }
 }
 
 internal fun JSONObject.squadInfo(): SquadInfo {

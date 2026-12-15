@@ -27,6 +27,21 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
     state.message?.let { Text(it) }
     if (state.selected != null) {
         SquadDetail(state, model)
+        state.memberAction?.let { action ->
+            AlertDialog(onDismissRequest = { model.askSquadMemberAction(null) },
+                title = { Text(when (action.type) {
+                    "leave" -> "确认退出小队？"
+                    "remove" -> "确认移除${action.label}？"
+                    else -> "确认转让队长给${action.label}？"
+                }) },
+                text = { Text(when (action.type) {
+                    "leave" -> "退出后将失去该小队的成员权限。"
+                    "remove" -> "该成员将失去小队权限。"
+                    else -> "转让后你将成为普通成员，队长管理权限会交给对方。"
+                }) },
+                confirmButton = { TextButton(onClick = model::confirmSquadMemberAction) { Text("确认") } },
+                dismissButton = { TextButton(onClick = { model.askSquadMemberAction(null) }) { Text("取消") } })
+        }
         SquadDisbandDialog(state, model)
         return
     }
@@ -134,7 +149,17 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
     Text("${team.memberCount} / ${team.memberLimit} 人 · ${if (team.visibility == "public") "公开" else "私密"}")
     Text("队长与成员", style = MaterialTheme.typography.titleMedium)
     state.members.items.forEach { member ->
-        Text("${if (member.role == "Leader") "队长" else "成员"} · ${member.nickname?.ifBlank { null } ?: "未设置昵称"}${if (member.isMe) "（我）" else ""}")
+        Column {
+            Text("${if (member.role == "Leader") "队长" else "成员"} · ${member.nickname?.ifBlank { null } ?: "未设置昵称"}${if (member.isMe) "（我）" else ""}")
+            if (team.myRole == "Leader" && !member.isMe && member.role == "Member") Row {
+                TextButton(enabled = !state.busy, onClick = { model.askSquadMemberAction("transfer", member) }) { Text("转让队长") }
+                TextButton(enabled = !state.busy, onClick = { model.askSquadMemberAction("remove", member) }) {
+                    Text("移除成员", color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (member.isMe && team.myRole == "Member")
+                TextButton(enabled = !state.busy, onClick = { model.askSquadMemberAction("leave", member) }) { Text("退出小队") }
+        }
     }
     if (state.members.page > 1 || state.members.hasMore) Row {
         TextButton(enabled = !state.busy && state.members.page > 1,

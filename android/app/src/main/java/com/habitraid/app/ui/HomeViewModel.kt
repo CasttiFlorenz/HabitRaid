@@ -9,12 +9,18 @@ import com.habitraid.app.data.ProfileShowcase
 import com.habitraid.app.data.SquadInfo
 import com.habitraid.app.data.SquadPage
 import com.habitraid.app.data.SquadMembersPage
+import com.habitraid.app.data.SquadMember
 import com.habitraid.app.data.SquadInvitation
 import com.habitraid.app.data.SquadInvitationPreview
 import com.habitraid.app.data.SquadRepository
 import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
+import com.habitraid.app.data.HabitCapacity
+import com.habitraid.app.data.HabitReminder
+import com.habitraid.app.data.HabitReminderScheduler
+import com.habitraid.app.data.NoopHabitReminderScheduler
+import com.habitraid.app.data.ScheduledHabitReminder
 import com.habitraid.app.data.AccountDeletionStatus
 import com.habitraid.app.data.HabitPlanRepository
 import com.habitraid.app.data.CheckInPlan
@@ -50,8 +56,11 @@ data class SquadPanelState(
     val pendingCreateRequestId: UUID? = null,
     val pendingCreateInput: SquadCreationInput? = null,
     val pendingInvitationRequestId: UUID? = null,
-    val pendingJoinRequestId: UUID? = null
+    val pendingJoinRequestId: UUID? = null,
+    val memberAction: SquadMemberAction? = null
 )
+
+data class SquadMemberAction(val type: String, val membershipId: String, val label: String)
 
 data class SquadCreationInput(val name: String, val description: String, val visibility: String, val memberLimit: Int) {
     fun valid(): Boolean = name.trim().let { it.codePointCount(0, it.length) in 2..30 } &&
@@ -89,10 +98,11 @@ data class HabitListState(
     val items: List<HabitSummary> = emptyList(),
     val archived: List<HabitSummary> = emptyList(),
     val loading: Boolean = false,
-    val message: String? = null
+    val message: String? = null,
+    val capacity: HabitCapacity? = null
 )
 
-data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false)
+data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder())
 
 class HomeViewModel(
     private val repository: AuthRepository = ServerRepository(),
@@ -101,7 +111,8 @@ class HomeViewModel(
     private val sessionStore: SessionStore = EmptySessionStore,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository(),
-    private val planRepository: HabitPlanRepository = repository as? HabitPlanRepository ?: ServerRepository()
+    private val planRepository: HabitPlanRepository = repository as? HabitPlanRepository ?: ServerRepository(),
+    private val reminderScheduler: HabitReminderScheduler = NoopHabitReminderScheduler
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -261,8 +272,25 @@ class HomeViewModel(
             try {
                 val items = authenticated { refreshedToken -> habits.listHabits(refreshedToken) }
                 val archived = authenticated { refreshedToken -> habits.archivedHabits(refreshedToken) }
-                if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
-                    mutableHabitList.value = HabitListState(items = items, archived = archived)
+                val capacity = authenticated { refreshedToken -> habits.habitCapacity(refreshedToken) }
+                    ?: HabitCapacity(items.size, 20)
+                val scheduled = mutableListOf<ScheduledHabitReminder>()
+                var reminderReadFailed = false
+                for (habit in items) {
+                    try {
+                        val reminder = authenticated { refreshedToken -> habits.habitReminder(refreshedToken, habit.id) }
+                        if (reminder.enabled && reminder.time != null)
+                            scheduled += ScheduledHabitReminder(habit.id, habit.name, reminder.time)
+                    } catch (error: ApiFailure) {
+                        if (error.status == 401) throw error
+                        reminderReadFailed = true
+                    } catch (_: IOException) { reminderReadFailed = true }
+                }
+                if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version) {
+                    if (!reminderReadFailed) runCatching { reminderScheduler.reconcile(scheduled) }
+                    mutableHabitList.value = HabitListState(items = items, archived = archived, capacity = capacity,
+                        message = if (reminderReadFailed) "部分提醒读取失败，请刷新重试" else null)
+                }
             } catch (error: ApiFailure) {
                 if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version) {
                     if (error.status == 401) clearSession("登录已失效，请重新登录")
@@ -328,6 +356,7 @@ class HomeViewModel(
                         "model_unavailable", "model_timeout", "model_key_invalid", "model_network_forbidden" -> "Agent 建议暂不可用，请手动配置方案"
                         "model_forbidden" -> "模型平台拒绝访问（403），请检查 API Key、模型权限和所属工作空间"
                         "invalid_output" -> "模型建议未通过方案校验，请重试或手动配置"
+                        "active_habit_limit_reached" -> "活跃习惯已达到 20 个，请先归档一个习惯"
                         else -> "Agent 建议生成失败，请手动配置方案"
                     })
             } catch (_: IOException) {
@@ -396,9 +425,11 @@ class HomeViewModel(
                 }
                 if (epoch == sessionEpoch && sessionToken != null)
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true, message = "习惯和手动方案已保存")
-            } catch (_: ApiFailure) {
+            } catch (error: ApiFailure) {
                 if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit, message = "手动方案保存失败，请检查输入并重试")
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit,
+                        message = if (error.errorCode == "active_habit_limit_reached")
+                            "活跃习惯已达到 20 个，请先归档一个习惯" else "手动方案保存失败，请检查输入并重试")
             } catch (_: IOException) {
                 if (epoch == sessionEpoch && sessionToken != null)
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit, message = "网络不可用，请重试")
@@ -413,8 +444,9 @@ class HomeViewModel(
         (testScope ?: viewModelScope).launch {
             try {
                 val latest = authenticated { habits.habitDetail(it, habit.id) }
+                val reminder = authenticated { habits.habitReminder(it, habit.id) }
                 if (latest.status == "Archived") {
-                    publishDetail(epoch, habit.id, HabitDetailState(habit = latest))
+                    publishDetail(epoch, habit.id, HabitDetailState(habit = latest, reminder = reminder))
                     return@launch
                 }
                 val plan = authenticated { planRepository.getPlan(it, habit.id) }
@@ -423,7 +455,7 @@ class HomeViewModel(
                     try { authenticated { planRepository.currentTimer(it, habit.id) } }
                     catch (error: ApiFailure) { if (error.status == 401) throw error; null }
                 } else null
-                publishDetail(epoch, habit.id, HabitDetailState(latest, plan, progress, timer = timer))
+                publishDetail(epoch, habit.id, HabitDetailState(latest, plan, progress, timer = timer, reminder = reminder))
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habit.id, HabitDetailState(habit = habit, message = "读取习惯详情失败，请重试"))
@@ -504,6 +536,37 @@ class HomeViewModel(
         habits.setHabitArchived(token, habit.id, archived)
     }
 
+    fun saveHabitReminder(reminder: HabitReminder) {
+        val detail = mutableHabitDetail.value
+        val habit = detail.habit ?: return
+        if (detail.busy || sessionToken == null) return
+        if (!reminder.valid() || (habit.status == "Archived" && reminder.enabled)) {
+            mutableHabitDetail.value = detail.copy(message = "请填写有效的提醒时间，已归档习惯不能启用提醒")
+            return
+        }
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val saved = authenticated { habits.updateHabitReminder(it, habit.id, reminder) }
+                if (epoch == sessionEpoch && mutableHabitDetail.value.habit?.id == habit.id) {
+                    val allowed = if (saved.enabled && saved.time != null)
+                        runCatching { reminderScheduler.upsert(ScheduledHabitReminder(habit.id, habit.name, saved.time)) }.getOrDefault(false)
+                    else { reminderScheduler.cancel(habit.id); true }
+                    mutableHabitDetail.value = detail.copy(reminder = saved, busy = false,
+                        message = if (allowed) "提醒设置已保存" else "提醒设置已保存，请授予通知权限")
+                }
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, habit.id, detail.copy(message = when (error.errorCode) {
+                    "habit_inactive" -> "已归档习惯不能启用提醒"
+                    "invalid_habit_reminder" -> "提醒时间无效，请使用 HH:mm"
+                    else -> "提醒保存失败，请重试"
+                }))
+            } catch (_: IOException) { publishDetail(epoch, habit.id, detail.copy(message = "网络异常，请刷新提醒后重试")) }
+        }
+    }
+
     fun deleteHabit() {
         val current = mutableHabitDetail.value
         val habit = current.habit ?: return
@@ -514,6 +577,7 @@ class HomeViewModel(
             try {
                 authenticated { habits.deleteHabit(it, habit.id) }
                 if (epoch == sessionEpoch && mutableHabitDetail.value.habit?.id == habit.id) {
+                    reminderScheduler.cancel(habit.id)
                     mutableHabitDetail.value = HabitDetailState()
                     refreshHabits()
                 }
@@ -540,9 +604,11 @@ class HomeViewModel(
             try {
                 val updated = authenticated { action(it, habit) }
                 if (epoch == sessionEpoch && mutableHabitDetail.value.habit?.id == habit.id) {
+                    if (updated.status == "Archived") reminderScheduler.cancel(habit.id)
                     val next = if (updated.status == "Archived")
                         current.copy(habit = updated, plan = null, progress = null, timer = null,
-                            busy = false, message = success, showArchiveSuggestion = false)
+                            reminder = current.reminder.copy(enabled = false), busy = false,
+                            message = success, showArchiveSuggestion = false)
                     else current.copy(habit = updated, busy = false, message = success)
                     mutableHabitDetail.value = next
                     refreshHabits()
@@ -550,7 +616,8 @@ class HomeViewModel(
                 }
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
-                else publishDetail(epoch, habit.id, current.copy(message = "习惯操作失败（${error.errorCode ?: error.status}），请重试"))
+                else publishDetail(epoch, habit.id, current.copy(message = if (error.errorCode == "active_habit_limit_reached")
+                    "活跃习惯已达到 20 个，请先归档一个习惯再恢复" else "习惯操作失败（${error.errorCode ?: error.status}），请重试"))
             } catch (_: IOException) {
                 publishDetail(epoch, habit.id, current.copy(message = "网络异常，请刷新后重试"))
             } catch (_: IllegalArgumentException) {
@@ -750,9 +817,10 @@ class HomeViewModel(
             } catch (error: ApiFailure) {
                 if (habitRequestId == requestId && sessionEpoch == epoch && sessionToken != null) {
                     if (error.status == 401) clearSession("登录已失效，请重新登录")
-                    else mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = when (error.status) {
-                        400 -> "习惯名称无效，请修改后重试"
-                        409 -> "保存请求冲突，请修改名称后重试"
+                    else mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = when {
+                        error.errorCode == "active_habit_limit_reached" -> "活跃习惯已达到 20 个，请先归档一个习惯"
+                        error.status == 400 -> "习惯名称无效，请修改后重试"
+                        error.status == 409 -> "保存请求冲突，请修改名称后重试"
                         else -> "保存失败，请重试"
                     })
                 }
@@ -943,6 +1011,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        runCatching { reminderScheduler.clearAll() }
         mutableSquadPanel.value = SquadPanelState()
         mutableHabitDetail.value = HabitDetailState()
         sessionToken = null
@@ -1010,6 +1079,89 @@ class HomeViewModel(
         squadAction {
             val members = authenticated { squadRepository.members(it, team.id, page) }
             mutableSquadPanel.value.copy(busy = false, members = members, message = null)
+        }
+    }
+
+    fun askSquadMemberAction(type: String?, member: SquadMember? = null) {
+        val panel = mutableSquadPanel.value
+        val team = panel.selected ?: return
+        if (panel.busy) return
+        if (type == null) {
+            mutableSquadPanel.value = panel.copy(memberAction = null)
+            return
+        }
+        val target = member ?: return
+        val permitted = when (type) {
+            "leave" -> target.isMe && team.myRole == "Member"
+            "remove", "transfer" -> team.myRole == "Leader" && !target.isMe && target.role == "Member"
+            else -> false
+        }
+        if (permitted) mutableSquadPanel.value = panel.copy(memberAction = SquadMemberAction(type,
+            target.membershipId, target.nickname?.ifBlank { null } ?: "该成员"))
+    }
+
+    fun confirmSquadMemberAction() {
+        val panel = mutableSquadPanel.value
+        val team = panel.selected ?: return
+        val action = panel.memberAction ?: return
+        val target = panel.members.items.find { it.membershipId == action.membershipId } ?: return
+        val permitted = when (action.type) {
+            "leave" -> target.isMe && team.myRole == "Member"
+            "remove", "transfer" -> team.myRole == "Leader" && !target.isMe && target.role == "Member"
+            else -> false
+        }
+        if (!permitted) return
+        val epoch = sessionEpoch
+        mutableSquadPanel.value = panel.copy(busy = true, memberAction = null, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                authenticated { token -> when (action.type) {
+                    "leave" -> squadRepository.leaveSquad(token, team.id, action.membershipId)
+                    "remove" -> squadRepository.removeSquadMember(token, team.id, action.membershipId)
+                    else -> squadRepository.transferSquadLeadership(token, team.id, action.membershipId)
+                } }
+                if (epoch != sessionEpoch) return@launch
+                val page = authenticated { squadRepository.squads(it, panel.page.page) }
+                if (action.type == "leave") {
+                    mutableSquadPanel.value = SquadPanelState(open = true, page = page, message = "已退出「${team.name}」")
+                } else {
+                    val updated = authenticated { squadRepository.squad(it, team.id) }
+                    val members = authenticated { squadRepository.members(it, team.id, panel.members.page) }
+                    val invitation = if (updated.myRole == "Leader") try {
+                        authenticated { squadRepository.currentInvitation(it, team.id) }
+                    } catch (error: ApiFailure) {
+                        if (error.status == 404) null else throw error
+                    } else null
+                    mutableSquadPanel.value = panel.copy(busy = false, memberAction = null, page = page,
+                        selected = updated, members = members, invitation = invitation,
+                        message = if (action.type == "remove") "已移除成员" else "队长已转让")
+                }
+            } catch (error: ApiFailure) {
+                if (epoch != sessionEpoch) return@launch
+                if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+                val message = when (error.errorCode) {
+                    "leader_required" -> "队长权限已变化，请刷新后重试"
+                    "leader_must_transfer" -> "队长须先转让队长身份才能离队"
+                    "target_must_be_member" -> "目标已不再是普通成员，请刷新"
+                    "membership_not_found" -> "成员已不在小队，请刷新"
+                    "squad_not_found" -> "小队已不存在，请返回大厅刷新"
+                    "invalid_membership_id" -> "成员编号无效，请刷新"
+                    else -> "成员操作失败，请刷新后重试"
+                }
+                val refreshed = try {
+                    val latest = authenticated { squadRepository.squad(it, team.id) }
+                    val members = authenticated { squadRepository.members(it, team.id, panel.members.page) }
+                    panel.copy(busy = false, memberAction = null, selected = latest, members = members,
+                        invitation = if (latest.myRole == "Leader") panel.invitation else null, message = message)
+                } catch (_: Exception) { panel.copy(busy = false, memberAction = null, message = message) }
+                if (epoch == sessionEpoch) mutableSquadPanel.value = refreshed
+            } catch (_: IOException) {
+                if (epoch == sessionEpoch) mutableSquadPanel.value = panel.copy(busy = false, memberAction = null,
+                    message = "网络异常，结果未确认，请刷新小队资料")
+            } catch (_: JSONException) {
+                if (epoch == sessionEpoch) mutableSquadPanel.value = panel.copy(busy = false, memberAction = null,
+                    message = "小队资料格式异常，请刷新")
+            }
         }
     }
 

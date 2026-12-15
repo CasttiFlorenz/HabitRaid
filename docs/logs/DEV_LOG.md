@@ -357,3 +357,10 @@ Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编
 - **现象** API 启动时应用 #115 的 `AddHabitManagementVisibility` 迁移失败，提示 `Habits.Visibility` 已存在；登录与会话恢复均无法连接后端。
 - **原因与修复** 当前本地库已有旧版 `Visibility` 列及允许 `Detailed` 的约束，但迁移记录尚未包含 #115。迁移现在保留已有列，转换旧值并替换约束，再继续添加 `DailyCheckIns.Visibility`；没有删除账号或习惯数据。
 - **验证** `docker compose up -d --build api` 成功，所有待应用迁移执行完成；API、代理的 `/health/ready` 均返回 200，原有 4 个账号仍在。
+
+## 2026-12-15 Android 习惯容量与提醒、小队成员管理
+
+- **关联** Issue #118、#128；从最新 `main` (`f06ad0f`) 新建 `feat/118-128-android`。
+- **更新** 首页显示服务端活跃习惯数量与上限，满额时提示先归档并禁止进入新建流程；恢复和创建的服务端上限错误也明确提示。习惯详情可读取及保存每日提醒开关和 `HH:mm` 时间，本地通过系统通知调度，关闭、归档、删除、退出账号后取消，设备重启后恢复调度。小队成员页支持普通成员离队、队长移除普通成员和转让队长，确认后重新读取小队详情、成员及权限，失败时显示具体原因。
+- **接口与设计** 直接使用 #115 的 `/habits/summary`、`/habits/{id}/reminder` 与 #113 的 `leave`、`remove`、`transfer-leadership` 接口；容量与成员权限以服务端结果为准。未新增后端字段或数据库迁移。
+- **验证** Android `:app:testDebugUnitTest :app:assembleDebug --offline --no-daemon` 通过。新增 `Issue118128Test.kt` 验证容量、提醒读写和取消、满额恢复、成员移除、离队、转让及权限变化。模拟器的通知弹出与双账号小队操作待手动验收。

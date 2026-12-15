@@ -58,6 +58,18 @@ interface HabitRaidApi {
     suspend fun disbandSquad(@Header("Authorization") token: String, @Path("id") id: String,
                              @Body request: RequestBody): Response<ResponseBody>
 
+    @POST("api/v1/squads/{id}/leave")
+    suspend fun leaveSquad(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/squads/{id}/remove")
+    suspend fun removeSquadMember(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/squads/{id}/transfer-leadership")
+    suspend fun transferSquadLeadership(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
     @POST("api/v1/auth/registration-codes")
     suspend fun sendRegistrationCode(@Body request: RequestBody): Response<ResponseBody>
 
@@ -102,6 +114,16 @@ interface HabitRaidApi {
 
     @GET("api/v1/habits/archived")
     suspend fun archivedHabits(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/habits/summary")
+    suspend fun habitCapacity(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/habits/{id}/reminder")
+    suspend fun habitReminder(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PUT("api/v1/habits/{id}/reminder")
+    suspend fun updateHabitReminder(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
 
     @GET("api/v1/habits/{id}")
     suspend fun habitDetail(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
@@ -211,6 +233,10 @@ interface HabitRepository {
     }
     suspend fun listHabits(accessToken: String): List<HabitSummary>
     suspend fun archivedHabits(accessToken: String): List<HabitSummary> = emptyList()
+    suspend fun habitCapacity(accessToken: String): HabitCapacity? = null
+    suspend fun habitReminder(accessToken: String, id: String): HabitReminder = HabitReminder()
+    suspend fun updateHabitReminder(accessToken: String, id: String, reminder: HabitReminder): HabitReminder =
+        throw UnsupportedOperationException()
     suspend fun habitDetail(accessToken: String, id: String): HabitSummary =
         listHabits(accessToken).first { it.id == id }
     suspend fun updateHabit(accessToken: String, id: String, name: String, visibility: String): HabitSummary =
@@ -221,6 +247,10 @@ interface HabitRepository {
 }
 
 data class HabitSummary(val id: String, val name: String, val status: String = "Active", val visibility: String = "private")
+data class HabitCapacity(val activeCount: Int, val activeLimit: Int)
+data class HabitReminder(val enabled: Boolean = false, val time: String? = null) {
+    fun valid(): Boolean = (!enabled || time != null) && (time == null || Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]").matches(time))
+}
 data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
 data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean)
 data class CheckInPlanSnapshot(val version: Int, val method: String, val weeklyTargetDays: Int?,
@@ -368,6 +398,18 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         }
     }
 
+    override suspend fun habitCapacity(accessToken: String): HabitCapacity {
+        val json = JSONObject(read(api.habitCapacity("Bearer $accessToken")))
+        return HabitCapacity(json.getInt("activeCount"), json.getInt("activeLimit"))
+    }
+
+    override suspend fun habitReminder(accessToken: String, id: String): HabitReminder =
+        JSONObject(read(api.habitReminder("Bearer $accessToken", id))).reminder()
+
+    override suspend fun updateHabitReminder(accessToken: String, id: String, reminder: HabitReminder): HabitReminder =
+        JSONObject(read(api.updateHabitReminder("Bearer $accessToken", id, body(JSONObject()
+            .put("enabled", reminder.enabled).put("time", reminder.time ?: JSONObject.NULL))))).reminder()
+
     override suspend fun habitDetail(accessToken: String, id: String): HabitSummary =
         JSONObject(read(api.habitDetail("Bearer $accessToken", id))).habitSummary()
 
@@ -505,6 +547,18 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         read(api.disbandSquad("Bearer $token", id, body(decision)))
     }
 
+    override suspend fun leaveSquad(token: String, id: String, membershipId: String) {
+        read(api.leaveSquad("Bearer $token", id, body(JSONObject().put("membershipId", membershipId))))
+    }
+
+    override suspend fun removeSquadMember(token: String, id: String, membershipId: String) {
+        read(api.removeSquadMember("Bearer $token", id, body(JSONObject().put("membershipId", membershipId))))
+    }
+
+    override suspend fun transferSquadLeadership(token: String, id: String, membershipId: String) {
+        read(api.transferSquadLeadership("Bearer $token", id, body(JSONObject().put("membershipId", membershipId))))
+    }
+
     private fun credentials(email: String, password: String): RequestBody =
         body(JSONObject().put("email", email.trim()).put("password", password))
 
@@ -539,6 +593,7 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
 private fun JSONObject.habitSummary() = HabitSummary(getString("id"), getString("name"),
     optString("status", "Active"), optString("visibility", "private").lowercase())
+private fun JSONObject.reminder() = HabitReminder(getBoolean("enabled"), if (isNull("time")) null else getString("time"))
 private fun JSONObject.invitation() = SquadInvitation(getString("id"),
     if (isNull("code")) null else optString("code"), getString("status"),
     if (isNull("expiresAtUtc")) null else optString("expiresAtUtc"))

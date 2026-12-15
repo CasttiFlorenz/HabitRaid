@@ -1,6 +1,11 @@
 package com.habitraid.app
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.delay
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,13 +30,16 @@ import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.data.KeystoreSessionStore
+import com.habitraid.app.data.AndroidHabitReminderScheduler
+import com.habitraid.app.data.HabitReminder
 
 class MainActivity : ComponentActivity() {
     private val model: HomeViewModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext)) as T
+                HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext),
+                    reminderScheduler = AndroidHabitReminderScheduler(applicationContext)) as T
         }
     }
 
@@ -44,6 +52,9 @@ class MainActivity : ComponentActivity() {
             val habitList by model.habitList.collectAsStateWithLifecycle()
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
+            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) model.refreshHabits()
+            }
             var email by remember { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
@@ -146,6 +157,27 @@ class MainActivity : ComponentActivity() {
                                 Text("习惯：${detailHabit.name}", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("返回首页") }
                                 Text("状态：${if (detailHabit.status == "Archived") "已归档" else "活跃"}")
+                                Text("每日提醒", style = MaterialTheme.typography.titleMedium)
+                                var reminderEnabled by remember(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.enabled) }
+                                var reminderTime by remember(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.time.orEmpty()) }
+                                Row {
+                                    Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it },
+                                        enabled = !habitDetail.busy && detailHabit.status != "Archived")
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if (reminderEnabled) "已开启" else "已关闭")
+                                }
+                                OutlinedTextField(value = reminderTime, onValueChange = { reminderTime = it },
+                                    label = { Text("提醒时间（HH:mm，例如 20:30）") },
+                                    enabled = !habitDetail.busy, singleLine = true)
+                                Button(enabled = !habitDetail.busy && HabitReminder(reminderEnabled, reminderTime.ifBlank { null }).valid() &&
+                                    (reminderEnabled != habitDetail.reminder.enabled || reminderTime.ifBlank { null } != habitDetail.reminder.time),
+                                    onClick = {
+                                        model.saveHabitReminder(HabitReminder(reminderEnabled, reminderTime.ifBlank { null }))
+                                        if (reminderEnabled && Build.VERSION.SDK_INT >= 33 &&
+                                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }) { Text("保存提醒") }
+                                Text("提醒由本机通知发出；关闭提醒或归档习惯后会取消。")
                                 var editedHabitName by remember(detailHabit.name) { mutableStateOf(detailHabit.name) }
                                 var editedVisibility by remember(detailHabit.visibility) { mutableStateOf(detailHabit.visibility) }
                                 OutlinedTextField(value = editedHabitName, onValueChange = { editedHabitName = it },
@@ -436,6 +468,11 @@ class MainActivity : ComponentActivity() {
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
                                 Text("我的习惯", style = MaterialTheme.typography.titleLarge)
+                                habitList.capacity?.let { capacity ->
+                                    Text("活跃习惯 ${capacity.activeCount}/${capacity.activeLimit}")
+                                    if (capacity.activeCount >= capacity.activeLimit)
+                                        Text("活跃习惯已满，请先归档一个习惯再创建或恢复")
+                                }
                                 Button(enabled = !habitList.loading, onClick = model::refreshHabits) {
                                     Text("刷新习惯")
                                 }
@@ -453,7 +490,7 @@ class MainActivity : ComponentActivity() {
                                         TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
                                     }
                                 }
-                                Button(onClick = {
+                                Button(enabled = !habitList.loading && (habitList.capacity?.let { it.activeCount < it.activeLimit } ?: true), onClick = {
                                     model.clearMessage()
                                     model.clearHabitForm()
                                     agentPreferences = ""
