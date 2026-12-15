@@ -131,6 +131,66 @@ def verify(base, sql):
     violation(sql, f"""UPDATE "SquadInvitations" SET "RevokedAtUtc"=NULL WHERE "SquadId"='{team}';""")
     assert request(base, f"squads/{other}", 200, outsider)[1]["status"] == "Active"
     print("Confirmed disband, overlapping join, invitation revocation and historical access passed.")
+    verify_settings_after_transfer(base, sql, leader, member, guest)
+
+
+def verify_settings_after_transfer(base, sql, original, successor, guest):
+    """#119: use the same sessions and a real invitation across the leadership change."""
+    settings = dict(name="Day Readers", description="Before transfer", visibility="private", memberLimit=4)
+    team = request(base, "squads", 201, original, dict(**settings, requestId=str(uuid4())))[1]["id"]
+    path = f"squads/{team}"
+    invite = request(base, path + "/invitations", 201, original, {"requestId": str(uuid4())})[1]
+    code = {"code": invite["code"]}
+    joined = request(base, "squad-invitations/join", 201, successor, {**code, "requestId": str(uuid4())})[1]
+
+    def check_views(actor, role, version, fields):
+        detail = request(base, path, 200, actor)[1]
+        listing = request(base, "squads", 200, actor)[1]["items"]
+        assert [item for item in listing if item["id"] == team] == [detail]
+        assert detail == dict(**fields, id=team, memberCount=2, version=version, status="Active",
+                              myRole=role, permissions=dict(canViewMembers=True, canEdit=role == "Leader",
+                                                          canDisband=role == "Leader"))
+
+    check_views(successor, "Member", 1, settings)
+    request(base, path + "/transfer-leadership", 204, original, {"membershipId": joined["membershipId"]})
+    check_views(original, "Member", 2, settings)
+    check_views(successor, "Leader", 2, settings)
+
+    updated = dict(name="Night Readers", description="After transfer", visibility="public", memberLimit=3)
+    for actor, version, status, error in ((original, 2, 403, "leader_required"),
+                                          (successor, 1, 409, "squad_version_conflict")):
+        edit = dict(**updated, expectedVersion=version)
+        confirm = dict(confirmed=True, expectedVersion=version)
+        assert request(base, path, status, actor, edit, "PUT")[1]["errorCode"] == error
+        assert request(base, path + "/disband", status, actor, confirm)[1]["errorCode"] == error
+    request(base, path, 200, successor, dict(**updated, expectedVersion=2), "PUT")
+    check_views(original, "Member", 3, updated)
+    check_views(successor, "Leader", 3, updated)
+    print("#119: list/detail agree after transfer, former leader 403, stale version 409, edits read back at v3.")
+
+    # Reject the final squad write after membership and invitation updates inside the transaction.
+    confirm = dict(confirmed=True, expectedVersion=3)
+    sql(f"""ALTER TABLE "Squads" ADD CONSTRAINT "TestRejectDisband119"
+            CHECK ("Id" <> '{team}' OR "Status" <> 'Disbanded') NOT VALID;""")
+    try:
+        request(base, path + "/disband", 500, successor, confirm)
+        check_views(successor, "Leader", 3, updated)
+        assert request(base, "squad-invitations/preview", 200, guest, code)[1]["squadId"] == team
+    finally:
+        sql('ALTER TABLE "Squads" DROP CONSTRAINT "TestRejectDisband119";')
+
+    result = request(base, path + "/disband", 200, successor, confirm)[1]
+    assert result["status"] == "Disbanded" and result["version"] == 4
+    for actor in (original, successor):
+        assert all(s["id"] != team for s in request(base, "squads", 200, actor)[1]["items"])
+        history = request(base, path, 200, actor)[1]
+        assert history["status"] == "Disbanded" and history["memberCount"] == 2
+        assert history["permissions"] == dict(canViewMembers=True, canEdit=False, canDisband=False)
+    request(base, path, 404, guest)
+    assert request(base, "squad-invitations/preview", 410, guest, code)[1]["errorCode"] == "invitation_revoked"
+    retry = {**code, "requestId": str(uuid4())}
+    assert request(base, "squad-invitations/join", 410, guest, retry)[1]["errorCode"] == "invitation_revoked"
+    print("#119: failed disband rolled back, retry committed v4, two historical members, old code 410.")
 
 
 def verify_creation(base, sql):
