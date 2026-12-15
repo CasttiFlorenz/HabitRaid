@@ -1,0 +1,98 @@
+{
+  "sourceCommit": "03c68b9a045f8a5c75770dd6585d01717c21edff",
+  "tests": 75,
+  "failures": 0,
+  "errors": 0,
+  "suites": [
+    {
+      "name": "com.habitraid.app.RegistrationCodeInputTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.HabitListTest",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.HabitNameRulesTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.HabitSaveTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.HomeViewModelTest",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue107122125126Test",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue114116Test",
+      "tests": 6,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue118128Test",
+      "tests": 4,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue194RaidPreparationTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.RegistrationRulesTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.SessionLifecycleTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.SessionRefreshTest",
+      "tests": 3,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.SessionRestoreTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.SignOutSafetyTest",
+      "tests": 12,
+      "failures": 0,
+      "errors": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.SquadSettingsTest",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0
+    }
+  ]
+}

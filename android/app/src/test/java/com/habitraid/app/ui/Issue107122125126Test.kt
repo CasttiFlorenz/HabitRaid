@@ -159,6 +159,32 @@ class Issue107122125126Test {
         assertEquals(0, model.habitDetail.value.progress?.achievedDays)
     }
 
+    @Test fun reopeningReadsPendingDraftAndLedgerPagesFromServer() {
+        val auth = FakeAuth()
+        val plans = FakePlans(initial)
+        val model = model(auth, FakeHabits(), plans)
+        model.openHabit(habit)
+        assertNull(model.habitDetail.value.agentDraft)
+        model.closeHabit()
+        auth.pendingDraft = kotlinx.coroutines.runBlocking {
+            auth.generateAgentDraft("token", habit.id, UUID.randomUUID(), "reading", null, null, null)
+        }
+        model.openHabit(habit)
+        assertEquals(auth.pendingDraft, model.habitDetail.value.agentDraft)
+        model.loadHistory()
+        assertEquals(listOf("ledger-1"), model.habitDetail.value.ledger!!.items.map { it.id })
+        plans.ledgerFailure = ApiFailure(500)
+        model.loadMoreLedger()
+        assertEquals(1, model.habitDetail.value.ledger!!.page)
+        plans.ledgerFailure = null
+        model.loadMoreLedger()
+        assertEquals(listOf("ledger-1", "ledger-2"), model.habitDetail.value.ledger!!.items.map { it.id })
+        assertFalse(model.habitDetail.value.ledger!!.hasMore)
+        model.signOut()
+        assertNull(model.habitDetail.value.ledger)
+        assertNull(model.habitDetail.value.agentDraft)
+    }
+
     private fun model(auth: FakeAuth, habits: FakeHabits, plans: FakePlans) =
         HomeViewModel(auth, CoroutineScope(Dispatchers.Unconfined), habits, planRepository = plans).also {
             it.login("a@example.com", "password123")
@@ -169,6 +195,8 @@ class Issue107122125126Test {
         var profileFailure: ApiFailure? = null
         var updateFailure: ApiFailure? = null
         var agentFailure: ApiFailure? = null
+        var pendingDraft: AgentDraft? = null
+        override suspend fun pendingAgentDraft(token: String, habitId: String) = pendingDraft
         val agentRequestIds = mutableListOf<UUID>()
         override suspend fun sendRegistrationCode(email: String) = Unit
         override suspend fun register(email: String, password: String, code: String) = Unit
@@ -212,6 +240,12 @@ class Issue107122125126Test {
         val submitIds = mutableListOf<UUID>()
         var history = emptyList<CheckInRecord>()
         var balance = 7L
+        var ledgerFailure: ApiFailure? = null
+        override suspend fun actionPointLedger(token: String, page: Int, pageSize: Int): ActionPointLedgerPage {
+            ledgerFailure?.let { throw it }
+            return ActionPointLedgerPage(listOf(ActionPointEntry("ledger-$page", null, "Credit", 1,
+                "CheckIn", "2026-12-15T00:00:00Z", 1)), page, 1, 2, page == 1)
+        }
         var progress = WeeklyProgress(1, 3, false, true)
         override suspend fun getPlan(token: String, habitId: String) = plan
         override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {

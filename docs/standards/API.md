@@ -2,6 +2,8 @@
 
 ## 路由与数据
 
+Android 五类页面复用的读取路由、字段、错误及重开读回顺序见 [#129 读取接口联调契约](ANDROID_READ_CONTRACTS.md)。
+
 小队副本选项、备战保存与读回、本人参战确认和取消见 [F08 备战接口](RAID_PREPARATION.md)。选人使用成员关系编号。更新时同时核对备战编号和版本。
 
 小队列表、详情、成员、修改、解散及权限矩阵见 [Squads 接口](../../server/HabitRaid.Api/Modules/Squads/README.md)。小队资料与本人资料使用独立返回模型。

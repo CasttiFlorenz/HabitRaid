@@ -301,6 +301,15 @@ class MainActivity : ComponentActivity() {
                                     }
                                     if (habitDetail.historyHasMore) Button(enabled = !habitDetail.busy,
                                         onClick = { model.loadHistory(habitDetail.historyPage + 1) }) { Text("加载更多") }
+                                    habitDetail.ledger?.let { ledger ->
+                                        Text("行动点流水", style = MaterialTheme.typography.titleMedium)
+                                        if (ledger.items.isEmpty()) Text("暂无行动点流水")
+                                        ledger.items.forEach { entry ->
+                                            Text("${entry.postedAtUtc} · ${if (entry.direction == "Credit") "+" else "-"}${entry.amount} 点 · ${entry.reason}")
+                                        }
+                                        if (ledger.hasMore) Button(enabled = !habitDetail.busy,
+                                            onClick = model::loadMoreLedger) { Text("加载更多流水") }
+                                    }
                                 }
                                 if (habitDetail.busy) CircularProgressIndicator()
                                 habitDetail.message?.let { Text(it) }
