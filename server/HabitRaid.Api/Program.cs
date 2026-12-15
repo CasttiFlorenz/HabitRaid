@@ -100,6 +100,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<IdentityService>();
     builder.Services.AddScoped<RaidCatalog>();
     builder.Services.AddScoped<RaidSnapshotStore>();
+    builder.Services.AddScoped<RaidCharacterStore>();
     builder.Services.AddScoped<RaidSettlementStore>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<ProfileService>();
@@ -113,6 +114,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<HabitService>();
     builder.Services.AddScoped<HabitManagementService>();
     builder.Services.AddScoped<CheckInService>();
+    builder.Services.AddScoped<RaidAttendance>();
     builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddScoped<DraftDecisionService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(

@@ -130,3 +130,13 @@ Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPa
 迁移 `20261214121958_AddHabitReminders` 为 Habits 添加非空 ReminderEnabled（默认 false）及可空 varchar(5) ReminderTime。CK_Habits_Reminder 要求启用时有时间、非空时间符合 HH:mm；旧习惯默认关闭，ID 及历史保留。Down 删除两列及约束，会丢失提醒设置。
 
 20 个活跃习惯的上限由创建、恢复的账号事务锁和计数校验保证，归档与删除共用该锁释放名额；迁移不自动归档或删除已有习惯。
+
+## 场内角色和每日目标（#184、#179）
+
+迁移 `20261215064819_AddRaidCharacters` 从守护者 v1 数值建立只追加的 PlayerGrowthProfiles。RaidCharacters 以场次、账号为主键并引用参战名单。救援上限随成长版本固定。开战事务同时写入显示名、等级、攻防、生命上限、当前生命及存活状态。RaidCharacterStore 的 MineAsync 和 TeamAsync 使用登录账号查询，不提供客户端修改角色的入口。旧场次缺少历史角色数据，按升级时资料和等级初始化满血，缺失时使用“冒险者”和一级。原账号经验保持不变。
+
+迁移 `20261215065029_AddRaidDayTargets` 新增 HabitTargetRevisions 和 RaidDayTargets。正式方案插入触发器写入版本和周目标，归档、恢复、删除随业务事务写入有效期变更。每条记录从生效时间起有效，至下一条记录为止，同一时刻按记录编号取最新。空目标表示停用。退役习惯仅保留计算所需标识、时间与数值。账号删除时级联清除这两表中的个人记录。升级前缺少归档变更时间，仅回填当前活跃习惯已有的正式方案，无法准确重建旧归档区间。
+
+RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单，包含习惯编号、方案版本及周目标天数。开战事务调用 FreezeFirstDayAsync，后续日期首次读取时按当日零点补建，空清单同样冻结。CountMissedAsync 供夜袭使用，DetailsAsync 的访问者必须来自认证上下文且等于本人。截止时间为次日 00:00，使用 CheckInWithdrawn 流水的发生时间还原撤回前的有效日期。截止时刻及之后的撤回不改变当晚结果。
+
+升级前停止旧服务写入并备份。回退到 AddRaidSettlements 会丢失角色、成长配置和目标历史，恢复应使用备份。见[验收记录](../testing/副本角色与每日漏打验收/report.md)。

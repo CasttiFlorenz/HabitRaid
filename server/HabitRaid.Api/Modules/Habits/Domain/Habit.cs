@@ -11,4 +11,10 @@ public sealed class Habit
     public bool ReminderEnabled { get; set; }
     public string? ReminderTime { get; set; }
     public DateTime CreatedAtUtc { get; init; }
+
+    internal void SetArchived(bool archived)
+    {
+        Status = archived ? "Archived" : "Active";
+        if (archived) ReminderEnabled = false;
+    }
 }
