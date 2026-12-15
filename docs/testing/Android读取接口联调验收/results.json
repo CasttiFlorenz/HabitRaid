@@ -1,0 +1,25 @@
+{
+  "issue": 129,
+  "status": "passed",
+  "startedAtUtc": "2026-12-15T07:26:31.012407+00:00",
+  "sourceCommit": "03c68b9a045f8a5c75770dd6585d01717c21edff",
+  "apiImageId": "da88c91da99cad4811314adb988f29698f9489e4abe373bbd040f99c03027b25",
+  "apkSha256": {
+    "app-debug.apk": "c4796887a2f78c9755daa17098091c53c0802e547a1107afaaab9ffd1b221cc1",
+    "app-debug-androidTest.apk": "fcc34921d6f1dbb4e065f058a7cab7112fb06cb66492c14a67f804d837025acf"
+  },
+  "fixtures": {
+    "email": "query-e2151ad7e44a49719a5ec94768501d1b@example.test",
+    "otherEmail": "query-e70cd1abeefd4f73b9ac6c828fabb7fc@example.test",
+    "memberEmail": "query-863a50ff24f941c5bebff3fabc6fdaeb@example.test",
+    "habitId": "bb07f2ae-9089-ef41-2c47-92468b762df8",
+    "timedId": "8a75e887-0b31-ca50-e2dc-3868bd291926",
+    "archivedId": "86c8fa85-9a85-dde5-f790-9b120abbd3f6",
+    "draftId": "4487a6c0-cdea-4555-b6f2-45d431866c96",
+    "recordId": "be797e23-98f9-4e2b-96c3-6821b276d571",
+    "squadId": "527478b7-aeb7-4b40-b276-22fe0303a71a",
+    "balance": 21
+  },
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-15T07:27:17.869689+00:00"
+}
