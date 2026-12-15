@@ -25,6 +25,7 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         ConfigureExperience(model);
         ConfigureSquads(model);
         ConfigureRaids(model);
+        ConfigureSettlementOutputs(model);
         ConfigureCharacters(model);
         ConfigureCheckIns(model);
         ConfigureRaidTargets(model);

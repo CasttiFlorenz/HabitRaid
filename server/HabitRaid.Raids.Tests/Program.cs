@@ -25,6 +25,13 @@ if (args is ["--recover", var testPort, var databaseId, var runId])
     return;
 }
 
+if (args is ["--recover-notifications", var notificationPort, var dbId, var notificationId, var recipient])
+{
+    await SettlementOutputTests.RecoverAsync(TestDatabase(int.Parse(notificationPort), Guid.Parse(dbId)),
+        Guid.Parse(notificationId), Guid.Parse(recipient));
+    return;
+}
+
 LevelProgressTests.Run();
 RaidPreparationRulesTests.Run();
 if (args is ["--unit"]) return;
@@ -124,5 +131,6 @@ foreach (var upgrade in new[] { false, true })
     await RaidAttendanceTests.RunAsync(options);
     await RaidCharacterTests.RunAsync(options, upgrade);
     await RaidIncomeAllocationTests.RunAsync(options, upgrade);
+    await SettlementOutputTests.RunAsync(options, upgrade, port, databaseIdForTest);
     Console.WriteLine($"{(upgrade ? "Upgrade" : "Empty")}: one template, v2 hard HP 30, v1 and frozen run HP 24");
 }

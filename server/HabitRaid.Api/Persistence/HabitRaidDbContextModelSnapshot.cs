@@ -700,6 +700,54 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("RegistrationCodes");
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Notifications.Domain.SettlementNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RaidRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("NextAttemptAtUtc", "Id")
+                        .HasFilter(" \"NextAttemptAtUtc\" IS NOT NULL ");
+
+                    b.HasIndex("RaidRunId", "AccountId")
+                        .IsUnique();
+
+                    b.ToTable("SettlementNotifications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SettlementNotifications_State", "(\"Status\" = 'Pending' AND \"Attempts\" = 0 AND \"LastAttemptAtUtc\" IS NULL\n    AND \"NextAttemptAtUtc\" IS NOT NULL)\nOR (\"Status\" = 'Retry' AND \"Attempts\" > 0 AND \"LastAttemptAtUtc\" IS NOT NULL\n    AND \"NextAttemptAtUtc\" IS NOT NULL AND \"NextAttemptAtUtc\" > \"LastAttemptAtUtc\")\nOR (\"Status\" = 'Delivered' AND \"Attempts\" > 0 AND \"LastAttemptAtUtc\" IS NOT NULL\n    AND \"NextAttemptAtUtc\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_SettlementNotifications_Target", " \"Target\" = 'raid-report' ");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.PlayerGrowth", b =>
                 {
                     b.Property<int>("Version")
@@ -1396,6 +1444,40 @@ namespace HabitRaid.Api.Persistence
                         });
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.SettlementReward", b =>
+                {
+                    b.Property<Guid>("RaidRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RewardKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ExperienceSourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("RaidRunId", "AccountId", "RewardKey");
+
+                    b.HasIndex("AccountId", "ItemId");
+
+                    b.HasIndex("AccountId", "ExperienceSourceId", "Amount");
+
+                    b.ToTable("SettlementRewards", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SettlementRewards_Source", "(\"RewardKey\" = 'experience' AND \"Amount\" > 0 AND \"ItemId\" IS NULL\n    AND \"ExperienceSourceId\" IS NOT NULL AND \"ExperienceSourceId\" = \"RaidRunId\")\nOR (\"RewardKey\" <> 'experience' AND \"Amount\" = 1 AND \"ExperienceSourceId\" IS NULL\n    AND \"ItemId\" IS NOT NULL AND \"ItemId\" = \"RewardKey\")");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserItem", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -1811,6 +1893,21 @@ namespace HabitRaid.Api.Persistence
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Notifications.Domain.SettlementNotification", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidSettlementContribution", null)
+                        .WithMany()
+                        .HasForeignKey("RaidRunId", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidBossDifficulty", b =>
                 {
                     b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidBossRule", null)
@@ -1959,6 +2056,34 @@ namespace HabitRaid.Api.Persistence
                         .HasForeignKey("RuleVersion")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.SettlementReward", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Rewards.Domain.UserItem", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "ItemId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_SettlementRewards_Item");
+
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidSettlementContribution", null)
+                        .WithMany()
+                        .HasForeignKey("RaidRunId", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Rewards.Domain.ExperienceEntry", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "ExperienceSourceId", "Amount")
+                        .HasPrincipalKey("AccountId", "SourceId", "Amount")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_SettlementRewards_Experience");
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Rewards.Domain.UserItem", b =>
