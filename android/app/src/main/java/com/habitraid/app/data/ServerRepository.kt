@@ -176,6 +176,12 @@ interface HabitRaidApi {
     @POST("api/v1/habits/{id}/agent-drafts")
     suspend fun generateAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
+    @GET("api/v1/habits/{id}/agent-drafts/pending")
+    suspend fun pendingAgentDraft(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @GET("api/v1/agent-drafts/{id}")
+    suspend fun agentDraft(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
     @POST("api/v1/agent-drafts/{id}/confirm")
     suspend fun confirmAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
@@ -185,11 +191,18 @@ interface HabitRaidApi {
     @GET("api/v1/check-ins")
     suspend fun checkIns(@Header("Authorization") token: String, @Query("page") page: Int, @Query("pageSize") pageSize: Int, @Query("habitId") habitId: String): Response<ResponseBody>
 
+    @GET("api/v1/check-ins/{id}")
+    suspend fun checkInDetail(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
     @POST("api/v1/check-ins/{id}/withdraw")
     suspend fun withdrawCheckIn(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
     @GET("api/v1/action-points/balance")
     suspend fun actionPointBalance(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @GET("api/v1/action-points/ledger")
+    suspend fun actionPointLedger(@Header("Authorization") token: String, @Query("page") page: Int,
+        @Query("pageSize") pageSize: Int): Response<ResponseBody>
 }
 
 class ApiFailure(val status: Int, val errorCode: String? = null) : Exception()
@@ -256,13 +269,21 @@ interface HabitRepository {
     suspend fun deleteHabit(accessToken: String, id: String) { throw UnsupportedOperationException() }
 }
 
-data class HabitSummary(val id: String, val name: String, val status: String = "Active", val visibility: String = "private")
+data class PlanReference(val id: String, val version: Int)
+data class HabitSummary(val id: String, val name: String, val status: String = "Active", val visibility: String = "private", val currentPlan: PlanReference? = null)
 data class HabitCapacity(val activeCount: Int, val activeLimit: Int)
 data class HabitReminder(val enabled: Boolean = false, val time: String? = null) {
     fun valid(): Boolean = (!enabled || time != null) && (time == null || Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]").matches(time))
 }
 data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
-data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean)
+data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean,
+    val start: String? = null, val endExclusive: String? = null, val planVersion: Int? = null)
+
+data class ActionPointEntry(val id: String, val checkInId: String?, val direction: String, val amount: Long,
+    val reason: String, val postedAtUtc: String, val ruleVersion: Int,
+    val raidRunId: String? = null, val raidActionId: String? = null)
+data class ActionPointLedgerPage(val items: List<ActionPointEntry> = emptyList(), val page: Int = 1,
+    val pageSize: Int = 20, val totalCount: Int = 0, val hasMore: Boolean = false)
 data class CheckInPlanSnapshot(val version: Int, val method: String, val weeklyTargetDays: Int?,
     val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
 data class CheckInRecord(val id: String, val habitId: String, val status: String, val actualValue: Int?,
@@ -274,6 +295,8 @@ data class AgentRecommendation(val method: String, val weeklyTargetDays: Int, va
 data class AgentDraft(val id: String, val habitId: String, val habitVersion: Int, val status: String, val recommendation: AgentRecommendation)
 
 interface AgentRepository {
+    suspend fun pendingAgentDraft(token: String, habitId: String): AgentDraft? = null
+    suspend fun agentDraft(token: String, draftId: String): AgentDraft = throw UnsupportedOperationException()
     suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft
     suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID, confirm: Boolean): String
 }
@@ -292,6 +315,8 @@ interface HabitPlanRepository {
         CheckInHistoryPage(listCheckIns(token, habitId, page), page, false)
     suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord
     suspend fun actionPointBalance(token: String): Long = 0
+    suspend fun actionPointLedger(token: String, page: Int = 1, pageSize: Int = 20): ActionPointLedgerPage = ActionPointLedgerPage()
+    suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
 class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository {
@@ -383,6 +408,15 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         return json.agentDraft()
     }
 
+    override suspend fun pendingAgentDraft(token: String, habitId: String): AgentDraft? {
+        val response = api.pendingAgentDraft("Bearer $token", habitId)
+        if (response.code() == 404) { response.errorBody()?.close(); return null }
+        return JSONObject(read(response)).agentDraft()
+    }
+
+    override suspend fun agentDraft(token: String, draftId: String): AgentDraft =
+        JSONObject(read(api.agentDraft("Bearer $token", draftId))).agentDraft()
+
     override suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID, confirm: Boolean): String {
         val request = body(JSONObject().put("requestId", requestId.toString())
             .put("expectedPlanVersion", draft.habitVersion))
@@ -446,7 +480,8 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 
     override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress {
         val json = JSONObject(read(api.weeklyProgress("Bearer $token", habitId)))
-        return WeeklyProgress(json.optInt("achievedDays"), if (json.isNull("targetDays")) null else json.optInt("targetDays"), json.optBoolean("targetMet"), json.optBoolean("todayAchieved"))
+        return WeeklyProgress(json.optInt("achievedDays"), if (json.isNull("targetDays")) null else json.optInt("targetDays"), json.optBoolean("targetMet"), json.optBoolean("todayAchieved"),
+            json.getString("start"), json.getString("endExclusive"), if (json.isNull("planVersion")) null else json.getInt("planVersion"))
     }
 
     override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord {
@@ -494,6 +529,20 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 
     override suspend fun actionPointBalance(token: String): Long =
         JSONObject(read(api.actionPointBalance("Bearer $token"))).getLong("balance")
+
+    override suspend fun checkInDetail(token: String, id: String): CheckInRecord =
+        JSONObject(read(api.checkInDetail("Bearer $token", id))).checkIn()
+
+    override suspend fun actionPointLedger(token: String, page: Int, pageSize: Int): ActionPointLedgerPage {
+        val json = JSONObject(read(api.actionPointLedger("Bearer $token", page, pageSize)))
+        val items = json.getJSONArray("items")
+        return ActionPointLedgerPage(List(items.length()) { index ->
+            val row = items.getJSONObject(index)
+            ActionPointEntry(row.getString("id"), row.nullableString("checkInId"), row.getString("direction"),
+                row.getLong("amount"), row.getString("reason"), row.getString("postedAtUtc"), row.getInt("ruleVersion"),
+                row.nullableString("raidRunId"), row.nullableString("raidActionId"))
+        }, json.getInt("page"), json.getInt("pageSize"), json.getInt("totalCount"), json.getBoolean("hasMore"))
+    }
 
     override suspend fun squads(token: String, page: Int): SquadPage {
         val result = JSONObject(read(api.squads("Bearer $token", page)))
@@ -635,7 +684,9 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 
 private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
 private fun JSONObject.habitSummary() = HabitSummary(getString("id"), getString("name"),
-    optString("status", "Active"), optString("visibility", "private").lowercase())
+    optString("status", "Active"), optString("visibility", "private").lowercase(),
+    optJSONObject("currentPlan")?.let { PlanReference(it.getString("id"), it.getInt("version")) })
+private fun JSONObject.nullableString(key: String): String? = if (isNull(key)) null else getString(key)
 private fun JSONObject.reminder() = HabitReminder(getBoolean("enabled"), if (isNull("time")) null else getString("time"))
 
 private fun JSONObject.raidPreparation(): RaidPreparation {
