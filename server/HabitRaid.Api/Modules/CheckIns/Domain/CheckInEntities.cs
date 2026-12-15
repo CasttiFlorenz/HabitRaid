@@ -44,6 +44,16 @@ public sealed class ActionPointLedgerEntry
     public DateTime PostedAtUtc { get; init; }
 }
 
+// One row per debit/credit pair. Offset counts points previously used from this credit.
+internal sealed class RaidIncomeAllocation
+{
+    public Guid DebitId { get; init; }
+    public Guid CreditId { get; init; }
+    public Guid AccountId { get; init; }
+    public int CreditOffset { get; init; }
+    public int Amount { get; init; }
+}
+
 public sealed class CheckInTimer
 {
     public Guid Id { get; init; }

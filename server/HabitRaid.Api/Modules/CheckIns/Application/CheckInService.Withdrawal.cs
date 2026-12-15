@@ -52,6 +52,11 @@ internal sealed partial class CheckInService
         if (affected == 0)
             return CheckInResult<WithdrawCheckInResponse>.Reject(409, "insufficient_action_point_balance");
 
+        // The balance update holds the same account lock as allocation. If a raid already
+        // owns any part of this credit, roll the provisional balance change back with the transaction.
+        if (await db.RaidIncomeAllocations.AnyAsync(a => a.CreditId == credit.Id, ct))
+            return CheckInResult<WithdrawCheckInResponse>.Reject(409, "check_in_already_spent");
+
         record.Status = "Withdrawn";
         db.ActionPointLedgerEntries.Add(new ActionPointLedgerEntry
         {

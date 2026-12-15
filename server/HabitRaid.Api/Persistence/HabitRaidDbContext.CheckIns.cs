@@ -11,6 +11,7 @@ public sealed partial class HabitRaidDbContext
     public DbSet<DailyCheckIn> DailyCheckIns => Set<DailyCheckIn>();
     public DbSet<ActionPointAccount> ActionPointAccounts => Set<ActionPointAccount>();
     public DbSet<ActionPointLedgerEntry> ActionPointLedgerEntries => Set<ActionPointLedgerEntry>();
+    internal DbSet<RaidIncomeAllocation> RaidIncomeAllocations => Set<RaidIncomeAllocation>();
     public DbSet<CheckInTimer> CheckInTimers => Set<CheckInTimer>();
 
     private static void ConfigureCheckIns(ModelBuilder model)
@@ -78,6 +79,8 @@ public sealed partial class HabitRaidDbContext
                     """);
             });
             entry.HasKey(value => value.Id);
+            entry.HasAlternateKey(value => new { value.Id, value.AccountId });
+            entry.HasIndex(value => new { value.AccountId, value.PostedAtUtc, value.Id });
             entry.Property(value => value.Id).ValueGeneratedNever();
             entry.Property(value => value.Direction).HasMaxLength(8);
             entry.Property(value => value.Reason).HasMaxLength(40);
@@ -89,6 +92,20 @@ public sealed partial class HabitRaidDbContext
             entry.HasOne<RaidRunParticipant>().WithMany()
                 .HasForeignKey(value => new { value.RaidRunId, value.AccountId }).OnDelete(DeleteBehavior.Restrict);
             entry.HasIndex(value => value.RaidActionId).IsUnique().HasFilter(""" "RaidActionId" IS NOT NULL """);
+        });
+
+        model.Entity<RaidIncomeAllocation>(part =>
+        {
+            part.ToTable("RaidIncomeAllocations", table => table.HasCheckConstraint(
+                "CK_RaidIncomeAllocations_Range", """ "Amount" > 0 AND "CreditOffset" >= 0 """));
+            part.HasKey(x => new { x.DebitId, x.CreditId });
+            part.HasIndex(x => new { x.CreditId, x.CreditOffset }).IsUnique();
+            part.HasOne<ActionPointLedgerEntry>().WithMany()
+                .HasForeignKey(x => new { x.DebitId, x.AccountId })
+                .HasPrincipalKey(x => new { x.Id, x.AccountId }).OnDelete(DeleteBehavior.Cascade);
+            part.HasOne<ActionPointLedgerEntry>().WithMany()
+                .HasForeignKey(x => new { x.CreditId, x.AccountId })
+                .HasPrincipalKey(x => new { x.Id, x.AccountId }).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<CheckInTimer>(timer =>

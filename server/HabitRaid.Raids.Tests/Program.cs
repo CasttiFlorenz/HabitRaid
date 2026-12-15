@@ -123,5 +123,6 @@ foreach (var upgrade in new[] { false, true })
         throw new Exception("Published v2 overwrote a v1 configuration or run");
     await RaidAttendanceTests.RunAsync(options);
     await RaidCharacterTests.RunAsync(options, upgrade);
+    await RaidIncomeAllocationTests.RunAsync(options, upgrade);
     Console.WriteLine($"{(upgrade ? "Upgrade" : "Empty")}: one template, v2 hard HP 30, v1 and frozen run HP 24");
 }
