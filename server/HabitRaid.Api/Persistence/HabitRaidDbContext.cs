@@ -26,7 +26,10 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         ConfigureSquads(model);
         ConfigureRaids(model);
         ConfigureRaidActions(model);
+        ConfigureSettlementOutputs(model);
+        ConfigureCharacters(model);
         ConfigureCheckIns(model);
+        ConfigureRaidTargets(model);
         model.Entity<RegistrationCode>().HasKey(code => code.Email);
         model.Entity<RegistrationCode>().Property(code => code.Email).HasMaxLength(254);
         model.Entity<Account>().HasIndex(account => account.Email).IsUnique();

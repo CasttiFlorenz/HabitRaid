@@ -33,6 +33,14 @@ if (args is ["--recover-actions", var actionPort, var actionDatabase, var action
     return;
 }
 
+if (args is ["--recover-notifications", var notificationPort, var dbId, var notificationId, var recipient])
+{
+    await SettlementOutputTests.RecoverAsync(TestDatabase(int.Parse(notificationPort), Guid.Parse(dbId)),
+        Guid.Parse(notificationId), Guid.Parse(recipient));
+    return;
+}
+
+LevelProgressTests.Run();
 RaidPreparationRulesTests.Run();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
@@ -131,5 +139,9 @@ foreach (var upgrade in new[] { false, true })
         v1.BossStats("hard", 2) != (24, 2) || v1.NightDamage(3) != 6 || frozen.Rules != restored.Rules ||
         restored.Rules.RaidRuleVersionId != prior.Rules.Id || restored.Rules.BossMaxHp != 24)
         throw new Exception("Published v2 overwrote a v1 configuration or run");
+    await RaidAttendanceTests.RunAsync(options);
+    await RaidCharacterTests.RunAsync(options, upgrade);
+    await RaidIncomeAllocationTests.RunAsync(options, upgrade);
+    await SettlementOutputTests.RunAsync(options, upgrade, port, databaseIdForTest);
     Console.WriteLine($"{(upgrade ? "Upgrade" : "Empty")}: one template, v2 hard HP 30, v1 and frozen run HP 24");
 }

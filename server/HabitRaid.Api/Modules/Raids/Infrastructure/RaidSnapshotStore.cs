@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +68,26 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
                 rule.AttackCost, rule.DefenseCost, rule.SupportCost, rule.RescueCost, rule.VictoryExperience, rule.VictoryItemId),
             Participants = participants
         };
+
+        var growth = await db.PlayerGrowthProfiles.AsNoTracking()
+            .SingleAsync(x => x.Version == boss.BalanceVersion, ct);
+        var names = await db.Accounts.AsNoTracking().Where(a => accounts.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.Nickname, ct);
+        var attendance = new RaidAttendance(db, clock);
+        foreach (var accountId in accounts)
+        {
+            await attendance.FreezeFirstDayAsync(accountId, startedAt, ct);
+            var level = levels.GetValueOrDefault(accountId, 1);
+            var stats = growth.Stats(level, rule.MinimumLevel);
+            var nickname = names[accountId]?.Trim();
+            db.RaidCharacters.Add(new RaidCharacter
+            {
+                RaidRunId = run.Id, AccountId = accountId, Level = level, GrowthVersion = growth.Version,
+                DisplayName = string.IsNullOrEmpty(nickname) ? "冒险者" : nickname,
+                MaxHp = stats.MaxHp, CurrentHp = stats.MaxHp, Attack = stats.Attack, Defense = stats.Defense,
+                Alive = true, RescueLimit = growth.RescuesPerPlayer
+            });
+        }
 
         preparation.IsClosed = true;
         db.RaidRuns.Add(run);

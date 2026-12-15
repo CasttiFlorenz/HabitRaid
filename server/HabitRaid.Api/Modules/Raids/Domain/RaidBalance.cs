@@ -61,14 +61,12 @@ internal sealed class RaidBalance
                 definition.Boss.Defense + modifier.DefenseBonus);
     }
 
-    public (int MaxHp, int Attack, int Defense) PlayerStats(int level)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(level, definition.Rules.MinimumLevel);
-        var growth = level - definition.Rules.MinimumLevel;
-        return (input.PlayerBaseHp + input.HpPerLevel * growth,
-                input.PlayerBaseAttack + input.AttackPerLevel * growth,
-                input.PlayerBaseDefense + growth / input.DefensePerLevels);
-    }
+    internal static PlayerGrowth InitialGrowth { get; } = new(Version1.RuleVersion,
+        Version1.PlayerBaseHp, Version1.PlayerBaseAttack, Version1.PlayerBaseDefense,
+        Version1.HpPerLevel, Version1.AttackPerLevel, Version1.DefensePerLevels, Version1.RescuesPerPlayer);
+
+    public (int MaxHp, int Attack, int Defense) PlayerStats(int level) =>
+        InitialGrowth.Stats(level, definition.Rules.MinimumLevel);
 
     public int AttackDamage(int attack, int bossDefense) => Math.Max(1, attack - bossDefense);
 

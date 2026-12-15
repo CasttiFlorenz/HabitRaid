@@ -195,6 +195,10 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
 
+### 已消费打卡的撤回保护（#171）
+
+`POST /api/v1/check-ins/{checkInId}/withdraw` 沿用已有结算和余额检查。余额足够但原收入已部分或全部分摊给副本时，返回 `409 check_in_already_spent`。整笔撤回会重复冲销已用点数，所以拒绝本次操作，余额、打卡与流水保持不变。已结算仍优先返回 `check_in_already_settled`，余额不足仍返回 `insufficient_action_point_balance`。
+
 ## F03 习惯详情、编辑、归档和删除（#115）
 
 以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。设置可见性不开放跨账号读取接口，共享展示规则留待后续。

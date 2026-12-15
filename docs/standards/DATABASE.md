@@ -131,3 +131,47 @@ Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPa
 迁移 `20261214121958_AddHabitReminders` 为 Habits 添加非空 ReminderEnabled（默认 false）及可空 varchar(5) ReminderTime。CK_Habits_Reminder 要求启用时有时间、非空时间符合 HH:mm；旧习惯默认关闭，ID 及历史保留。Down 删除两列及约束，会丢失提醒设置。
 
 20 个活跃习惯的上限由创建、恢复的账号事务锁和计数校验保证，归档与删除共用该锁释放名额；迁移不自动归档或删除已有习惯。
+
+## 场内角色和每日目标（#184、#179）
+
+迁移 `20261215071819_AddRaidCharacters` 从守护者 v1 数值建立只追加的 PlayerGrowthProfiles。RaidCharacters 以场次、账号为主键并引用参战名单。救援上限随成长版本固定。开战事务同时写入显示名、等级、攻防、生命上限、当前生命及存活状态。RaidCharacterStore 的 MineAsync 和 TeamAsync 使用登录账号查询，不提供客户端修改角色的入口。旧场次缺少历史角色数据，按升级时资料和等级初始化满血，缺失时使用“冒险者”和一级。原账号经验保持不变。
+
+迁移 `20261215071929_AddRaidDayTargets` 新增 HabitTargetRevisions 和 RaidDayTargets。正式方案插入触发器写入版本和周目标，归档、恢复、删除随业务事务写入有效期变更。每条记录从生效时间起有效，至下一条记录为止，同一时刻按记录编号取最新。空目标表示停用。退役习惯仅保留计算所需标识、时间与数值。账号删除时级联清除这两表中的个人记录。升级前缺少归档变更时间，仅回填当前活跃习惯已有的正式方案，无法准确重建旧归档区间。
+
+RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单，包含习惯编号、方案版本及周目标天数。开战事务调用 FreezeFirstDayAsync，后续日期首次读取时按当日零点补建，空清单同样冻结。CountMissedAsync 供夜袭使用，DetailsAsync 的访问者必须来自认证上下文且等于本人。截止时间为次日 00:00，使用 CheckInWithdrawn 流水的发生时间还原撤回前的有效日期。截止时刻及之后的撤回不改变当晚结果。
+
+升级前停止旧服务写入并备份。四项新增迁移均在 `20261215071637_AddRaidActionHistory` 之后执行。回退到 AddRaidActionHistory 会丢失角色、成长配置、目标历史及后续迁移的数据，恢复应使用备份。见[验收记录](../testing/副本角色与每日漏打验收/report.md)。
+
+## 副本消费与打卡收入分摊（#171）
+
+迁移 `20261215072038_AddRaidIncomeAllocations` 增加 RaidIncomeAllocations。每行用 DebitId、CreditId 引用一条副本支出和一条打卡收入，两道复合外键共用 AccountId。主键为支出与收入编号。Amount 记录本次分摊的点数，CreditOffset 是这笔收入此前已经消费的点数。收入编号和起点唯一。余额仍以 ActionPointAccounts 为准。
+
+**写入方 #172** 在同一事务按账号扣减余额并插入 Reason 为 RaidAction 的支出。PostgreSQL 触发器锁定对应余额行，按收入的 PostedAtUtc、Id 先后顺序逐笔取用剩余额度。仅考虑本账号在支出时已入账、状态有效且未冲销的打卡收入。每笔取所需点数和该笔剩余额度中的较小值。收入不足会抛出 `23514 / CK_RaidIncomeAllocations_Funded`，调用方应回滚整个事务。触发器只负责分摊，调用方无需再次写分摊表。已经分摊的流水和明细受写保护。永久删除账号时，同一条删除语句清理该账号的全部流水并级联删除分摊。
+
+**查询方 #233** 在结算事务里调用 `CheckInService.UsedCheckInIdsAsync(runId, ct)` 取得本场所有成员实际用到的去重打卡编号，再锁行并复核有效性。查单个行动时使用 `ActionIncomeAsync(accountId, runId, actionId, ct)`。两个方法均不修改结算时间。见[两场分摊对照与查询](../testing/副本消费收入追溯验收/report.md)。
+
+**旧库** 升级前备份并停止写入。旧流水没有逐笔使用记录，按账号和支出入账时间、流水编号顺序重建，收入采用相同的先入先出规则。重建值是规则推算，无法证明旧系统原来选用了哪笔收入。遇到无法覆盖的历史支出，迁移报出支出编号和缺口并回滚。应核对原始账本后重试，不能补造打卡或挪用其他账号收入。Down 保留原流水与余额，移除分摊及触发器，丢失实际分摊顺序。再次升级会重新推算，需精确保留原分摊时应从备份恢复。
+
+## 逐人奖励与结算通知（#226、#227）
+
+迁移 `20261215072311_AddSettlementRewardsAndNotifications` 沿用 `RaidRunId` 作为唯一结算编号。两表以场次和账号共同引用 `RaidSettlementContributions`，只接收本场结算名单中的成员。退队不影响历史记录。永久删除账号时清理其奖励及通知，保留场次与贡献快照。旧库不补发历史奖励或通知。回退会丢失发放记录和投递进度，既有经验与物品仍在。回退前应停止写入并备份，恢复时不得将丢失的记录当作尚未发奖。
+
+### 奖励来源与入账顺序
+
+`SettlementRewards` 的主键为场次、账号、奖励键。首版同一人每场合计一笔经验，奖励键为 `experience`，来源编号等于场次编号。外键核对 `ExperienceEntries` 的账号、来源和数量。物品奖励以物品标识为键，每种数量为 1，按账号与物品标识引用 `UserItems`。两种来源互斥。来源外键在 PostgreSQL 提交事务时检查，必须通过 EF 迁移建表。
+
+1. #234 在已有结算事务内使用同一个 DbContext。先保存结算及贡献名单，随后调用 #230 的 `TryReserveExperienceAsync` 或 #231 的 `TryReserveItemAsync`。同一奖励有多个计算分项时先汇总。
+2. 返回 true 才处理该笔入账。经验交给 #161，使用场次编号作为 SourceId。物品按账号和物品编号确保库存存在，已有物品保留一份，勿改佩戴选择。保存来源及进度后再提交。缺少对应来源或经验数额不符时提交失败。
+3. 返回 false 表示同一发放已登记，直接复用结果。重放的经验数量不同会抛出异常，调用方须回滚。`ForSettlementAsync` 可在服务内核对整场发放。#237 对外只返回登录人的奖励。
+
+### 通知状态与恢复
+
+#234 在同一事务内调用 `SettlementNotificationStore.EnqueueAsync`，场次和收件人唯一。重复调用返回 false，原通知编号和状态不变。报告入口由 `Target = raid-report` 和 `RaidRunId` 组成，#237 读取报告时仍需重新鉴权。只有已完成结算的未送达通知会进入查询结果。
+
+| 状态 | 已尝试次数 | 下次尝试时间 | 读取方式 |
+| --- | ---: | --- | --- |
+| Pending | 0 | 首次可投递时刻 | 到期后可投递 |
+| Retry | 至少 1 | 晚于上次尝试 | 到期前仍属于未送达 |
+| Delivered | 至少 1 | 空 | 不再返回 |
+
+`PendingForAsync` 按收件人读取未送达记录，`DueAsync` 按时间和通知编号批量取到期记录。#235 投递后调用 `RecordAttemptAsync`，成功时传空的重试时间，失败时传下次时间。更新同时匹配编号、账号、当前尝试次数与到期条件，返回 false 表示未写入。扫描本身不独占任务，多工作进程投递和客户端去重需沿用通知编号。通知恢复不执行发奖。见[双人发放与重启验收](../testing/结算奖励与通知验收/report.md)。

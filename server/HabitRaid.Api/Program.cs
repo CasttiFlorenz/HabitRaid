@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
+using HabitRaid.Api.Modules.Rewards.Infrastructure;
+using HabitRaid.Api.Modules.Notifications.Infrastructure;
 using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Presentation;
 using HabitRaid.Api.Modules.Habits.Application;
@@ -101,7 +103,10 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<RaidCatalog>();
     builder.Services.AddScoped<RaidSnapshotStore>();
     builder.Services.AddScoped<RaidActionStore>();
+    builder.Services.AddScoped<RaidCharacterStore>();
     builder.Services.AddScoped<RaidSettlementStore>();
+    builder.Services.AddScoped<SettlementRewardStore>();
+    builder.Services.AddScoped<SettlementNotificationStore>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
@@ -114,6 +119,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<HabitService>();
     builder.Services.AddScoped<HabitManagementService>();
     builder.Services.AddScoped<CheckInService>();
+    builder.Services.AddScoped<RaidAttendance>();
     builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddScoped<DraftDecisionService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(

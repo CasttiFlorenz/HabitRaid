@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
+using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.CheckIns.Domain;
+using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
@@ -25,6 +27,11 @@ internal static class RaidActionPostgresTests
 
         var (run, first, second) = await SeedAsync(db);
         await db.Database.MigrateAsync();
+        await FundAsync(options, first);
+        await FundAsync(options, second);
+        var debits = db.ActionPointLedgerEntries.Where(e => e.Direction == "Debit");
+        Require(await db.ActionPointLedgerEntries.CountAsync(e => e.Direction == "Credit") == 4,
+            "Expected two check-in credits per participant");
         var store = new RaidActionStore(db, new Clock(Start.AddMinutes(1)));
         var initial = await store.FindLatestAsync(run, default);
         Require(initial is { StateVersion: 0, BossHp: 24, Status: "Active", PreparationVersion: 1 }
@@ -46,7 +53,7 @@ internal static class RaidActionPostgresTests
         }, default) is null, "Rejected posting was committed");
         Require(await store.FindByRequestAsync(run, first, failed.RequestId, default) is null
             && (await store.FindLatestAsync(run, default)) is { StateVersion: 0, BossHp: 24 }
-            && await db.ActionPointLedgerEntries.CountAsync() == 0
+            && !await debits.AnyAsync() && !await db.RaidIncomeAllocations.AnyAsync()
             && await db.ActionPointAccounts.AllAsync(p => p.Balance == 2), "Rejected posting left a partial write");
 
         try
@@ -60,7 +67,7 @@ internal static class RaidActionPostgresTests
         }
         catch (InvalidOperationException error) when (error.Message.Contains("matching point debit"))
         {
-            Require(!await db.RaidActions.AnyAsync() && !await db.ActionPointLedgerEntries.AnyAsync()
+            Require(!await db.RaidActions.AnyAsync() && !await debits.AnyAsync() && !await db.RaidIncomeAllocations.AnyAsync()
                 && await db.ActionPointAccounts.AllAsync(p => p.Balance == 2)
                 && (await store.FindLatestAsync(run, default)) is { StateVersion: 0, BossHp: 24 } rolledBack
                 && rolledBack.Participants.All(p => p.Contribution == 0), "An invalid debit left committed state");
@@ -100,7 +107,7 @@ internal static class RaidActionPostgresTests
             Require(ledger.AccountId == row.AccountId && ledger.RaidRunId == run && ledger.RaidActionId == row.Id
                 && ledger.Direction == "Debit" && ledger.Amount == row.PointCost, "Action/debit provenance mismatch");
         }
-        Require(await db.ActionPointLedgerEntries.CountAsync() == 2
+        Require(await debits.CountAsync() == 2 && await db.RaidIncomeAllocations.CountAsync() == 2
             && await db.ActionPointAccounts.AllAsync(p => p.Balance == 1), "An action charged more than once");
 
         await RejectAsync("23505", $"""
@@ -134,6 +141,10 @@ internal static class RaidActionPostgresTests
                .SetProperty(m => m.EndReason, "AccountDeleted"));
         await db.ActionPointLedgerEntries.Where(e => e.AccountId == first).ExecuteDeleteAsync();
         await db.ActionPointAccounts.Where(e => e.AccountId == first).ExecuteDeleteAsync();
+        await db.DailyCheckIns.Where(c => c.AccountId == first).ExecuteDeleteAsync();
+        var habits = db.Habits.Where(h => h.AccountId == first);
+        await db.CheckInPlans.Where(p => habits.Select(h => h.Id).Contains(p.HabitId)).ExecuteDeleteAsync();
+        await habits.ExecuteDeleteAsync();
         await db.Accounts.Where(e => e.Id == first).ExecuteDeleteAsync();
         await CheckRecoveryAsync(options, run);
         Require(!await db.Accounts.AnyAsync(e => e.Id == first) &&
@@ -189,6 +200,28 @@ internal static class RaidActionPostgresTests
     private static Task<Guid?> UnexpectedPosting(HabitRaidDbContext db, Guid action, RaidActionWrite write, CancellationToken ct) =>
         throw new InvalidOperationException("Replay or stale write invoked posting");
 
+    // #171 requires each action debit to draw from real check-in income.
+    private static async Task FundAsync(DbContextOptions<HabitRaidDbContext> options, Guid account)
+    {
+        var habit = Guid.NewGuid();
+        var created = Start.AddDays(-2).UtcDateTime;
+        await using var db = new HabitRaidDbContext(options);
+        db.Add(new Habit { Id = habit, AccountId = account, Name = "Read", CreatedAtUtc = created });
+        db.Add(new CheckInPlan
+        {
+            Id = Guid.NewGuid(), HabitId = habit, Version = 1, Method = "Count", WeeklyTargetDays = 2,
+            TargetCount = 1, TargetUnit = "page", CreatedAtUtc = created
+        });
+        await db.SaveChangesAsync();
+        foreach (var day in new[] { -1, 0 })
+        {
+            var service = new CheckInService(db, new Clock(Start.AddDays(day)));
+            var result = await service.SubmitAsync(account, habit, new(Guid.NewGuid(), 1, 1, "page", null), default);
+            Require(result.Status == 201 && result.Value?.PointsAwarded == 1, "Missing check-in income");
+            db.ChangeTracker.Clear();
+        }
+    }
+
     private static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db)
     {
         var definition = (await new RaidCatalog(db).ListAvailableAsync(default)).Single();
@@ -212,7 +245,6 @@ internal static class RaidActionPostgresTests
             Role = i == 1 ? "Leader" : "Member", JoinedAtUtc = Start.UtcDateTime
         }).ToArray();
         db.AddRange(roster);
-        db.AddRange(owners.Select(owner => new ActionPointAccount { AccountId = owner.Id, Balance = 2 }));
         await db.SaveChangesAsync();
 
         var run = Guid.NewGuid();

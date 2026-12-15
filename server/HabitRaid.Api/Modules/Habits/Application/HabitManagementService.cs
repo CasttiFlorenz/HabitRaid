@@ -102,8 +102,10 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
             await db.Habits.CountAsync(h => h.AccountId == accountId && h.Status == "Active", ct) >= Habit.ActiveLimit)
             return Error(409, "active_habit_limit_reached");
         var state = archived ? "Archived" : "Active";
-        await db.Habits.Where(h => h.Id == habitId).ExecuteUpdateAsync(s => s.SetProperty(h => h.Status, state)
-            .SetProperty(h => h.ReminderEnabled, h => archived ? false : h.ReminderEnabled), ct);
+        if (habit.Status != state)
+            await RecordAvailabilityAsync(accountId, habitId, !archived, ct);
+        habit.SetArchived(archived);
+        await db.SaveChangesAsync(ct);
         if (archived)
         {
             // Expire unfinished timers so archived time cannot be counted after recovery.
@@ -115,7 +117,7 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         }
         var result = await DetailAsync(habit, ct);
         await transaction.CommitAsync(ct);
-        return new(result with { Status = state });
+        return new(result);
     }
 
     internal async Task<HabitManagementResult> DeleteAsync(Guid accountId, Guid habitId, bool confirmed, CancellationToken ct)
@@ -128,6 +130,8 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         // A model request happens outside the DB transaction. Keep its task until it completes.
         if (await db.AgentTasks.AnyAsync(t => t.HabitId == habitId && t.Status == "Running", ct))
             return Error(409, "habit_generation_in_progress");
+        await RecordAvailabilityAsync(accountId, habitId, false, ct);
+        await db.SaveChangesAsync(ct);
         await db.CheckInTimers.Where(t => t.HabitId == habitId).ExecuteDeleteAsync(ct);
         await db.AgentTasks.Where(t => t.HabitId == habitId).ExecuteDeleteAsync(ct);
         await db.AgentDrafts.Where(d => d.HabitId == habitId).ExecuteDeleteAsync(ct);
@@ -140,6 +144,19 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         await db.Habits.Where(h => h.Id == habitId).ExecuteDeleteAsync(ct);
         await transaction.CommitAsync(ct);
         return new(null, 204);
+    }
+
+    // Under the habit lock, preserve history even when an uncompleted habit is deleted.
+    private async Task RecordAvailabilityAsync(Guid accountId, Guid habitId, bool active, CancellationToken ct)
+    {
+        var plan = active ? await db.CheckInPlans.AsNoTracking().Where(p => p.HabitId == habitId)
+            .OrderByDescending(p => p.Version).FirstOrDefaultAsync(ct) : null;
+        db.HabitTargetRevisions.Add(new HabitTargetRevision
+        {
+            AccountId = accountId, HabitId = habitId, EffectiveAtUtc = clock.GetUtcNow().UtcDateTime,
+            PlanVersion = plan?.WeeklyTargetDays is null ? null : plan.Version,
+            WeeklyTargetDays = plan?.WeeklyTargetDays
+        });
     }
 
     private async Task<Habit?> LockAsync(Guid accountId, Guid habitId, CancellationToken ct)
