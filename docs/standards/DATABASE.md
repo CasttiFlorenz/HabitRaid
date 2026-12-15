@@ -35,6 +35,7 @@
 | #178 | `20261214143855_AlignBeijingCheckInDates` | 北京时间周日 23:59:59 与周一 00:00 并发打卡，各计入当周并各得 1 点。旧记录保留原始时间和流水。 |
 | #183 | `20261214143939_PersistGuardianProfiles` | 重复初始化只有一个模板。发布 v2 后双人困难生命为 30，按 `catalog.FindAsync(templateId, 1, ct)` 读取的旧版与已有场次仍为 24。 |
 | #225 | `20261214144026_AddRaidSettlements` | 同场重复结算返回 `23505`。重建上下文后，`store.UnfinishedAsync(ct)` 排除已完成场次，`store.FindAsync(runId, ct)` 读回两人贡献 7 和 0。 |
+| #204 | `20261215071637_AddRaidActionHistory` | 旧场次保留生命与贡献，StateVersion 从 0 起。RaidActions 按场次和结果版本唯一，按场次、发起人和请求编号去重。回退会丢失行动历史与版本，须先备份。 |
 
 运行 `python scripts/test-raid-storage.py` 复测。见[升级对账](../../server/HabitRaid.Raids.Tests/CheckInUpgradeTests.cs)、[跨周并发](../../server/HabitRaid.Raids.Tests/BeijingCalendarTests.cs)和[经验、流水与结算样例](../../server/HabitRaid.Raids.Tests/RaidPostingTests.cs)。
 
