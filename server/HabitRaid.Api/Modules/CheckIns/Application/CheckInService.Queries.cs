@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json.Serialization;
 using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Modules.Habits.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,10 @@ internal sealed record CheckInPlanSnapshot(Guid Id, Guid HabitId, int Version, s
 internal sealed record CheckInDetailResponse(CheckInResponse CheckIn, CheckInPlanSnapshot Plan);
 internal sealed record PageResponse<T>(T[] Items, int Page, int PageSize, long TotalCount, bool HasMore);
 internal sealed record ActionPointBalanceResponse(long Balance);
-internal sealed record ActionPointLedgerResponse(Guid Id, Guid CheckInId, string Direction, int Amount,
-    int RuleVersion, string Reason, DateTime PostedAtUtc);
+internal sealed record ActionPointLedgerResponse(Guid Id, Guid? CheckInId, string Direction, int Amount,
+    int RuleVersion, string Reason, DateTime PostedAtUtc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RaidRunId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RaidActionId);
 
 internal sealed partial class CheckInService
 {
@@ -74,7 +77,8 @@ internal sealed partial class CheckInService
         var offset = (page - 1) * pageSize;
         var rows = await query.OrderByDescending(value => value.PostedAtUtc).ThenByDescending(value => value.Id)
             .Skip(offset).Take(pageSize).Select(value => new ActionPointLedgerResponse(value.Id,
-                value.CheckInId, value.Direction, value.Amount, value.RuleVersion, value.Reason, value.PostedAtUtc))
+                value.CheckInId, value.Direction, value.Amount, value.RuleVersion, value.Reason, value.PostedAtUtc,
+                value.RaidRunId, value.RaidActionId))
             .ToArrayAsync(ct);
         await transaction.CommitAsync(ct);
         return CheckInResult<PageResponse<ActionPointLedgerResponse>>.Ok(

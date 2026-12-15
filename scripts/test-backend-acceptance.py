@@ -298,18 +298,18 @@ def verify_finances(account, label):
 def verify_week(account, hid, label, anchor=None):
     result = get(f"habits/{hid}/weekly-progress" + (f"?date={anchor}" if anchor else ""), account["token"])
     today = date.fromisoformat(result["today"])
-    check(abs((today - datetime.now(timezone.utc).date()).days) == 0, "Weekly today is not UTC today")
+    check(today == datetime.now(timezone(timedelta(hours=8))).date(), "Weekly today differs from Beijing date")
     day = anchor or today
     start = day - timedelta(days=day.weekday())
     end = start + timedelta(days=7)
-    cutoff = '"CreatedAtUtc" <= now()' if start == today - timedelta(days=today.weekday()) else f'''"CreatedAtUtc" < '{end}T00:00:00Z'::timestamptz'''
+    cutoff = '"CreatedAtUtc" <= now()' if start == today - timedelta(days=today.weekday()) else f'''"CreatedAtUtc" < '{end}T00:00:00+08:00'::timestamptz'''
     plan = json.loads(db.sql(f'''SELECT COALESCE((SELECT json_build_object('version',"Version",'target',"WeeklyTargetDays")
         FROM "CheckInPlans" WHERE "HabitId"='{hid}' AND {cutoff} ORDER BY "Version" DESC LIMIT 1),'null');'''))
     dates = json.loads(db.sql(f'''SELECT COALESCE(json_agg(d),'[]') FROM (SELECT DISTINCT "CheckInDate" AS date
         FROM "DailyCheckIns" WHERE "AccountId"='{account["id"]}' AND "HabitId"='{hid}' AND "Status"='Valid'
         AND "CheckInDate">='{start}' AND "CheckInDate"<'{end}' AND "CheckInDate"<='{today}' ORDER BY date) d;'''))
     target = plan["target"] if plan else None
-    wanted = dict(habitId=hid, start=str(start), endExclusive=str(end), timeZone="UTC",
+    wanted = dict(habitId=hid, start=str(start), endExclusive=str(end), timeZone="Asia/Shanghai",
                   planVersion=plan["version"] if plan else None, targetDays=target, achievedDays=len(dates),
                   targetMet=target is not None and len(dates)>=target, today=str(today),
                   todayAchieved=any(row["date"] == str(today) for row in dates))

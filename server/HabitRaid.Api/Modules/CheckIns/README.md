@@ -21,9 +21,9 @@
 
 计数按单次提交的整数数量判断，范围为 1–100,000。单位去除首尾空白并与方案区分大小写匹配。返回的 `completionRatio` 等于实际值除以目标值，例如 12 页相对于 10 页为 1.2。计数不足，或计时的有效秒数不足，返回 `422 check_in_target_not_met`，带回 `actualValue`、`targetValue` 和 `completionRatio`。此时没有打卡记录或行动点变更，计时会话可继续。
 
-服务端计算时间，暂停区间不累计。一个习惯至多有一个可用计时会话，方案换版后可为新版本重新开始。当前规则在 25 小时后关闭会话，累计运行时间最多为 24 小时，留出提交全天目标的窗口。跨午夜的会话按提交时的 UTC 日期计入。计时完成以提交打卡为准，和有效记录、入账一起提交。
+服务端计算时间，暂停区间不累计。一个习惯至多有一个可用计时会话，方案换版后可为新版本重新开始。当前规则在 25 小时后关闭会话，累计运行时间最多为 24 小时，留出提交全天目标的窗口。跨午夜的会话按提交时的北京日期计入。计时完成以提交打卡为准，和有效记录、入账一起提交。
 
-每日最多记一次有效达标。当前按 UTC 与周一进行周统计，日期范围为周一含当天到下周一不含当天。提交结果包括 `checkInDate`、`submittedAtUtc`、`planVersion`、`method`、`actualValue`、`targetValue`、`completionRatio`、`week { start, endExclusive, targetDays, achievedDays, targetMet }`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。暂行计分规则版本 1 为有效计数或计时各奖励 1 点。成功请求重放保留原周进度和余额快照，避免重新入账。
+每日最多记一次有效达标。按北京时间（UTC+08:00）统计，每周一零点开始新的一周。提交结果包括 `checkInDate`、`submittedAtUtc`、`planVersion`、`method`、`actualValue`、`targetValue`、`completionRatio`、`week { start, endExclusive, targetDays, achievedDays, targetMet }`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。暂行计分规则版本 1 为有效计数或计时各奖励 1 点。成功请求重放保留原周进度和余额快照，避免重新入账。
 
 访问其他账号的习惯或计时会话返回 `404`。同日已达标、新旧方案版本冲突、计时状态版本过旧、或同一请求编号的输入不同均返回 `409`。合法计时转换与新方案修改共用习惯行锁。账号注销清理、数据库余额增加和打卡入账使用事务保护。
 
@@ -31,7 +31,7 @@
 
 ## 每周达标进度（#123）
 
-`GET /api/v1/habits/{habitId}/weekly-progress?date=YYYY-MM-DD` 返回本周或历史周的起止、目标天数、达标天数、是否达到目标、当前 UTC 日期和今日达标状态。只统计本人当前有效记录的不同日期。当前周用查询时生效方案，历史周用结束前最后方案，当前目标改动不覆盖历史周目标。未配置目标返回 null；新周重新计算，撤回后相应减少。
+`GET /api/v1/habits/{habitId}/weekly-progress?date=YYYY-MM-DD` 返回本周或历史周的起止、目标天数、达标天数、是否达到目标、当前北京日期和今日达标状态。只统计本人当前有效记录的不同日期。当前周用查询时生效方案，历史周用结束前最后方案，当前目标改动不覆盖历史周目标。未配置目标返回 null；新周重新计算，撤回后相应减少。
 
 详细规则见[API 契约](../../../../docs/standards/API.md#f06-每周达标进度123)。执行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 和 `python scripts/test-weekly-progress.py`，后者自动创建和清理 PostgreSQL 测试库并运行现有提交与计时回归。可用 `--api-image <本地编译镜像>` 跳过构建，CI 默认从仓库代码构建。
 

@@ -11,7 +11,7 @@ internal static class WeeklyProgressRules
     {
         var (start, end) = CheckInRules.WeekOf(date);
         var days = validDates.Where(day => day >= start && day < end && day <= today).Distinct().ToArray();
-        return new(habitId, start, end, "UTC", planVersion, targetDays, days.Length,
+        return new(habitId, start, end, CheckInCalendar.Zone, planVersion, targetDays, days.Length,
             targetDays.HasValue && days.Length >= targetDays.Value, today, days.Contains(today));
     }
 }

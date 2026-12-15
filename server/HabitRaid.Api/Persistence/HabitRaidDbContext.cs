@@ -22,6 +22,7 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
     {
         model.ConfigureAccountLifecycle();
         ConfigureProfiles(model);
+        ConfigureExperience(model);
         ConfigureSquads(model);
         ConfigureRaids(model);
         ConfigureCheckIns(model);

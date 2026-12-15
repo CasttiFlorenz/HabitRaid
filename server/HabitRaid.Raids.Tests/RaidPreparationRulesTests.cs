@@ -9,7 +9,8 @@ internal static class RaidPreparationRulesTests
     public static void Run()
     {
         var template = new RaidTemplate { Id = Guid.NewGuid(), Code = "habits-guardian", Name = "Habits守护者" };
-        var boss = new RaidBossRule { Id = Guid.NewGuid() };
+        var boss = RaidBalance.InitialBoss(Guid.NewGuid());
+        boss.Difficulties.AddRange(RaidBalance.InitialDifficulties(boss.Id));
         var definition = new RaidDefinition
         {
             Template = template, Boss = boss,

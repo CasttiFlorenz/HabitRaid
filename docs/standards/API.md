@@ -156,17 +156,17 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 成功返回 HTTP 200，示例：
 
 ```json
-{"habitId":"a8f2a567-acab-45ca-b886-eac4de999101","start":"2026-12-07","endExclusive":"2026-12-14","timeZone":"UTC","planVersion":2,"targetDays":3,"achievedDays":2,"targetMet":false,"today":"2026-12-14","todayAchieved":false}
+{"habitId":"a8f2a567-acab-45ca-b886-eac4de999101","start":"2026-12-07","endExclusive":"2026-12-14","timeZone":"Asia/Shanghai","planVersion":2,"targetDays":3,"achievedDays":2,"targetMet":false,"today":"2026-12-14","todayAchieved":false}
 ```
 
-- `start` 包含，`endExclusive` 不包含，按 UTC 自然日、周一开周，与现有打卡提交的日期归属一致。`date` 用于选择周，不是任意时点的历史快照。
+- `start` 包含，`endExclusive` 不包含，按北京时间（UTC+08:00）自然日、周一开周。`date` 用于选择周，不是任意时点的历史快照。
 - `planVersion` 是该周查询采用的正式方案版本。当前周选择查询时已生效的最新版本；周中修改目标沿用正式方案立即生效规则。历史周选该周结束时刻之前的最后版本，后续周的修改不影响历史周目标。
 - `targetDays` 是所选方案的每周目标，1–7。无方案时 `planVersion`、`targetDays` 为 null；初始化方案未配置目标时目标为 null，`targetMet` 为 false。
 - `achievedDays` 是本习惯、本人、该周范围内有效（`Valid`）打卡的不同日期数；不统计撤回（`Withdrawn`）或未来日期。同日重复操作不增加天数。沿用现有完整单次提交规则，不在此查询中累加未达标的次数或时长。
-- `targetMet` 表示目标已配置且 `achievedDays >= targetDays`。`today` 是服务器当前 UTC 日期；`todayAchieved` 表示今天在所查询周内且存在有效打卡，历史周始终为 false。
+- `targetMet` 表示目标已配置且 `achievedDays >= targetDays`。`today` 是服务器按北京时间计算的日期；`todayAchieved` 表示今天在所查询周内且存在有效打卡，历史周始终为 false。
 - 当前周之后的周返回 `400 future_week_not_supported`，格式无效的日期返回 `400`。当前周内的将来日期仍选择当前周。历史周从有效记录实时汇总，撤回会使旧周进度相应减少。
 
-本次沿用仓库已有 UTC、周一和方案立即生效规则；时区来源后续如改为个人资料设置，应同时调整写入与读取契约，不能仅在查询中重新解释已有记录日期。查询在同一可重复读事务内取得方案和达标日期，不修改打卡、方案或行动点。
+按 D08，打卡与副本共享北京时间日界，账号资料时区不改变日期归属。历史周以北京时间下周一 00:00 为排他截止时刻。查询在同一可重复读事务内取得方案和达标日期，不修改打卡、方案或行动点。
 
 单元测试和隔离 PostgreSQL 的实际结果见[每周达标进度验收](../testing/每周达标进度验收/report.md)。
 
@@ -179,11 +179,11 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 | `/api/v1/check-ins/{checkInId}` | `200 { checkIn, plan }`；不存在或属于他人统一返回 `404 check_in_not_found`。 |
 | `/api/v1/check-ins?page=1&pageSize=20&habitId=<可选UUID>` | `200 { items, page, pageSize, totalCount, hasMore }`；每项与详情结构相同。指定不存在或他人的习惯返回 `404 habit_not_found`。 |
 | `/api/v1/action-points/balance` | `200 { "balance": 5 }`，返回当前余额；尚未入账的账号返回 0。 |
-| `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`；每项含 `id`、`checkInId`、`direction`、正整数 `amount`、`ruleVersion`、`reason`、`postedAtUtc`。`direction` 为 `Credit` 或 `Debit`，用方向解释金额，不再对 amount 加符号。 |
+| `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`；每项含 `id`、`checkInId`、`direction`、正整数 `amount`、`ruleVersion`、`reason`、`postedAtUtc`。`direction` 为 `Credit` 或 `Debit`，用方向解释金额，不再对 amount 加符号。打卡收入和冲销沿用原字段。副本支出的 `reason` 为 `RaidAction`，`checkInId` 为 null，额外包含 `raidRunId` 和 `raidActionId`。 |
 
 `checkIn` 保持打卡提交响应的字段：`id`、`habitId`、`planVersion`、`checkInDate`、`submittedAtUtc`、`status`、`method`、`actualValue`、`targetValue`、`unit`、`timerId`、`completionRatio`、`week`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。`week` 含 `start`、`endExclusive`、`targetDays`、`achievedDays` 和 `targetMet`；其中周进度和 `actionPointBalance` 是提交时快照。`status` 返回记录当前状态（`Valid` 或 `Withdrawn`），历史列表保留两种状态。
 
-`plan` 根据记录的 `habitId + planVersion` 关联保存时的正式方案，含 `id`、`habitId`、`version`、`method`、`weeklyTargetDays`、`targetCount`、`targetDurationSeconds`、`unit` 和 `effectiveAtUtc`。方法使用数据库记录值 `Count` / `Timer`。计数方案的时长字段为 null，计时方案的次数和单位为 null；`timerId` 在计数记录中为 null。修改方案后旧记录仍展示原目标、单位、周目标及生效时间。时间点为 UTC，日期遵循现有 UTC 归属规则。
+`plan` 根据记录的 `habitId + planVersion` 关联保存时的正式方案，含 `id`、`habitId`、`version`、`method`、`weeklyTargetDays`、`targetCount`、`targetDurationSeconds`、`unit` 和 `effectiveAtUtc`。方法使用数据库记录值 `Count` / `Timer`。计数方案的时长字段为 null，计时方案的次数和单位为 null；`timerId` 在计数记录中为 null。修改方案后旧记录仍展示原目标、单位、周目标及生效时间。时间点为 UTC。计数和计时均按提交完成时的北京时间确定日期。
 
 分页从 1 开始，默认 `page=1`、`pageSize=20`，大小允许 1–100；页码须为正整数且 `(page-1)*pageSize` 不得超过 32 位有符号整数上限。违反范围返回 `400 invalid_pagination`；非整数、无效 UUID 等参数绑定错误为 `400`。空结果和超出末页均返回 `items: []`、真实 `totalCount` 和 `hasMore: false`。
 

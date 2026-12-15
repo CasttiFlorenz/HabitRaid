@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -11,14 +12,26 @@ if (args is ["--balance"])
     return;
 }
 
+static DbContextOptions<HabitRaidDbContext> TestDatabase(int port, Guid id) =>
+    new DbContextOptionsBuilder<HabitRaidDbContext>()
+        .UseNpgsql($"Host=127.0.0.1;Port={port};Username=postgres;Password=disposable;Database=raid_test_{id:N}")
+        .Options;
+
+if (args is ["--recover", var testPort, var databaseId, var runId])
+{
+    await RaidPostingTests.CheckRecoveryAsync(
+        TestDatabase(int.Parse(testPort), Guid.Parse(databaseId)), Guid.Parse(runId), SettlementPhase.Pending);
+    Console.WriteLine($"Recovered pending settlement {runId} in process {Environment.ProcessId}");
+    return;
+}
+
 RaidPreparationRulesTests.Run();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 foreach (var upgrade in new[] { false, true })
 {
-    var options = new DbContextOptionsBuilder<HabitRaidDbContext>()
-        .UseNpgsql($"Host=127.0.0.1;Port={port};Username=postgres;Password=disposable;Database=raid_test_{Guid.NewGuid():N}")
-        .Options;
+    var databaseIdForTest = Guid.NewGuid();
+    var options = TestDatabase(port, databaseIdForTest);
     await using var db = new HabitRaidDbContext(options);
     if (upgrade)
     {
@@ -27,6 +40,7 @@ foreach (var upgrade in new[] { false, true })
             INSERT INTO "Accounts" ("Id","Email","PasswordHash")
             VALUES (gen_random_uuid(),'legacy@example.test','fixture');
             """);
+        await CheckInUpgradeTests.RunAsync(db);
     }
 
     await db.Database.MigrateAsync();
@@ -34,15 +48,18 @@ foreach (var upgrade in new[] { false, true })
     if (upgrade && !await db.Accounts.AnyAsync(a => a.Email == "legacy@example.test"))
         throw new Exception("Lost legacy account");
 
+    await BeijingCalendarTests.RunAsync(options);
     await RaidSnapshotPostgresTests.RunAsync(options, db, upgrade);
 
     var catalog = new RaidCatalog(db);
     var first = (await catalog.ListAvailableAsync(default)).Single();
     await RaidIncomeTests.RunAsync(options, first);
+    await RaidPostingTests.RunAsync(options, port, databaseIdForTest);
     if (first.Template.Name != "Habits守护者" || first.Rules is not
         { Version: 1, MinimumPlayers: 2, MinimumLevel: 1, DurationMinutes: 1440, AttackCost: 1,
           DefenseCost: 1, SupportCost: 1, RescueCost: 1, VictoryExperience: 10, VictoryItemId: "leaf" }
         || first.Boss is not { MaxHp: 12, Defense: 1, DamagePerMiss: 2, NightDamageCap: 20 }
+        || RaidBalance.Get(first).AssetKey != "habits-guardian" || first.Boss.Difficulties.Count != 2
         || await db.RaidBossRules.CountAsync() != 1 || await db.RaidRuleVersions.CountAsync() != 1)
         throw new Exception("Unexpected seed configuration");
 
@@ -53,6 +70,22 @@ foreach (var upgrade in new[] { false, true })
         throw new Exception($"Expected PostgreSQL error {state}");
     }
 
+    await Reject("""
+        INSERT INTO "RaidTemplates" VALUES (gen_random_uuid(), 'another-boss', 'Another', true)
+        """, "23514");
+    await Reject("""UPDATE "RaidBossDifficulties" SET "BaseHpBonus" = 99""", "23514");
+    var frozen = await db.RaidRuns.AsNoTracking().SingleAsync();
+    var newBoss = new RaidBossRule
+    {
+        Id = Guid.NewGuid(), AssetKey = "habits-guardian-v2", BalanceVersion = 1, NightFormula = "capped-linear-v1",
+        MaxHp = 15, Defense = 1, DamagePerMiss = 3, NightDamageCap = 22,
+        Difficulties = [
+            new() { Code = "normal", BaseHpBonus = 5, HpPerExtraPlayer = 10 },
+            new() { Code = "hard", BaseHpBonus = 15, HpPerExtraPlayer = 12, DefenseBonus = 2 }
+        ]
+    };
+    db.Add(newBoss);
+    await db.SaveChangesAsync();
     const string publish = """
         INSERT INTO "RaidRuleVersions"
         ("Id","RaidTemplateId","RaidBossRuleId","Version","DurationMinutes","MinimumPlayers","MinimumLevel",
@@ -62,7 +95,14 @@ foreach (var upgrade in new[] { false, true })
         """;
     await Reject(publish.Replace("720", "0"), "23514");
     await Reject(publish.Replace(",\"RaidBossRuleId\",2", ",gen_random_uuid(),2"), "23503");
-    await db.Database.ExecuteSqlRawAsync(publish);
+    db.Add(new RaidRuleVersion
+    {
+        Id = Guid.NewGuid(), RaidTemplateId = first.Template.Id, RaidBossRuleId = newBoss.Id,
+        Version = 2, DurationMinutes = 720, MinimumPlayers = 2, MinimumLevel = 1,
+        AttackCost = 1, DefenseCost = 1, SupportCost = 1, RescueCost = 1,
+        VictoryExperience = 15, VictoryItemId = "leaf"
+    });
+    await db.SaveChangesAsync();
     await Reject(publish, "23505");
     await Reject("""UPDATE "RaidBossRules" SET "MaxHp" = 50""", "23514");
     await Reject("""DELETE FROM "RaidRuleVersions" WHERE "Version" = 1""", "23514");
@@ -73,5 +113,12 @@ foreach (var upgrade in new[] { false, true })
     var prior = await catalog.FindAsync(first.Template.Id, 1, default);
     if ((await catalog.ListAvailableAsync(default)).Count != 0 || prior?.Rules.DurationMinutes != 1440)
         throw new Exception("Disabled template selection or history failed");
-    Console.WriteLine($"{(upgrade ? "Upgrade" : "Empty")}: seed, constraints and version history passed");
+    var restored = await db.RaidRuns.AsNoTracking().SingleAsync();
+    var v2 = RaidBalance.Get(latest);
+    var v1 = RaidBalance.Get(prior);
+    if (v2.AssetKey != "habits-guardian-v2" || v2.BossStats("hard", 2) != (30, 3) || v2.NightDamage(3) != 9 ||
+        v1.BossStats("hard", 2) != (24, 2) || v1.NightDamage(3) != 6 || frozen.Rules != restored.Rules ||
+        restored.Rules.RaidRuleVersionId != prior.Rules.Id || restored.Rules.BossMaxHp != 24)
+        throw new Exception("Published v2 overwrote a v1 configuration or run");
+    Console.WriteLine($"{(upgrade ? "Upgrade" : "Empty")}: one template, v2 hard HP 30, v1 and frozen run HP 24");
 }

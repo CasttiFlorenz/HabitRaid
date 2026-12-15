@@ -24,6 +24,20 @@
 
 ## EF Core 迁移基线
 
+### 成长、打卡与副本迁移
+
+升级前备份并停止旧版写入。若同一习惯的有效打卡落在同一北京日期，迁移会报告冲突并回滚。仅在隔离库回退，新增经验、难度和结算记录会丢失。已有副本支出或还原 UTC 日期冲突时，回退会停止。
+
+| Issue | 迁移编号 | PostgreSQL 17 空库与升级验证 |
+| --- | --- | --- |
+| #159 | `20261214143804_AddExperienceSources` | 旧账号保留 47 经验、6 级和 leaf 头像框。按 `ExperienceEntries.SourceId` 可查账号、增量和规则版本，同一账号重复入账被拒。 |
+| #170 | `20261214143832_AddRaidLedgerSources` | 三笔收入、一笔冲销，升级前后余额均为 2。收入和冲销关联打卡，副本支出关联场次和行动。重复行动及无来源支出被拒。 |
+| #178 | `20261214143855_AlignBeijingCheckInDates` | 北京时间周日 23:59:59 与周一 00:00 并发打卡，各计入当周并各得 1 点。旧记录保留原始时间和流水。 |
+| #183 | `20261214143939_PersistGuardianProfiles` | 重复初始化只有一个模板。发布 v2 后双人困难生命为 30，按 `catalog.FindAsync(templateId, 1, ct)` 读取的旧版与已有场次仍为 24。 |
+| #225 | `20261214144026_AddRaidSettlements` | 同场重复结算返回 `23505`。重建上下文后，`store.UnfinishedAsync(ct)` 排除已完成场次，`store.FindAsync(runId, ct)` 读回两人贡献 7 和 0。 |
+
+运行 `python scripts/test-raid-storage.py` 复测。见[升级对账](../../server/HabitRaid.Raids.Tests/CheckInUpgradeTests.cs)、[跨周并发](../../server/HabitRaid.Raids.Tests/BeijingCalendarTests.cs)和[经验、流水与结算样例](../../server/HabitRaid.Raids.Tests/RaidPostingTests.cs)。
+
 ### 账号资料与物品
 
 迁移 `20261214014722_AddAccountProfilesAndItems` 在 Accounts 上增加可空 Nickname、Avatar 与默认 UTC 的 TimeZone。昵称按 PostgreSQL 字符长度限制为 2–20，写入前去除两端空格，生成列 NormalizedNickname 使用 `lower(trim("Nickname"))` 和全局唯一索引，多个未设置昵称的账号可以共存。Avatar 为最多 64 位的小写字母、数字和下划线组成的资源键，首位是字母。时区接受 UTC，或 pg_timezone_names 中大小写精确匹配的 IANA 区域名，排除 posix 和 right 目录。时区写入由触发器校验，不更新历史打卡日期。

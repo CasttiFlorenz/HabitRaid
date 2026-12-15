@@ -78,7 +78,7 @@ def verify(hid, aid, token, anchor=None):
     start = day - timedelta(days=day.weekday())
     end = start + timedelta(days=7)
     current = today - timedelta(days=today.weekday())
-    cutoff = '"CreatedAtUtc" <= now()' if start == current else f'''"CreatedAtUtc" < '{end}T00:00:00Z'::timestamptz'''
+    cutoff = '"CreatedAtUtc" <= now()' if start == current else f'''"CreatedAtUtc" < '{end}T00:00:00+08:00'::timestamptz'''
     plan = json.loads(db.sql(f'''SELECT COALESCE((SELECT json_build_object('version', "Version", 'target', "WeeklyTargetDays")
         FROM "CheckInPlans" WHERE "HabitId" = '{hid}' AND {cutoff} ORDER BY "Version" DESC LIMIT 1), 'null');'''))
     dates = json.loads(db.sql(f'''SELECT COALESCE(json_agg(d), '[]') FROM (SELECT DISTINCT "CheckInDate" AS date
@@ -86,7 +86,7 @@ def verify(hid, aid, token, anchor=None):
         AND "CheckInDate" >= '{start}' AND "CheckInDate" < '{end}' AND "CheckInDate" <= '{today}') d;'''))
     achieved = len(dates)
     target = plan["target"] if plan else None
-    expected = dict(habitId=hid, start=str(start), endExclusive=str(end), timeZone="UTC",
+    expected = dict(habitId=hid, start=str(start), endExclusive=str(end), timeZone="Asia/Shanghai",
                     planVersion=plan["version"] if plan else None, targetDays=target, achievedDays=achieved,
                     targetMet=target is not None and achieved >= target, today=str(today),
                     todayAchieved=any(d["date"] == str(today) for d in dates))

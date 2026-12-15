@@ -25,6 +25,8 @@ internal static class RaidBalanceSimulation
         {
             Template = Seed<RaidTemplate>(), Rules = Seed<RaidRuleVersion>(), Boss = Seed<RaidBossRule>()
         };
+        definition.Boss.Difficulties.AddRange(model.FindEntityType(typeof(RaidBossDifficulty))!.GetSeedData()
+            .Select(row => (RaidBossDifficulty)Activator.CreateInstance(typeof(RaidBossDifficulty))!.WithSeed(row)));
         var balance = RaidBalance.Get(definition);
         foreach (var difficulty in balance.Difficulties)
         {
