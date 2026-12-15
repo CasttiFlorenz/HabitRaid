@@ -13,6 +13,10 @@ import com.habitraid.app.data.SquadMember
 import com.habitraid.app.data.SquadInvitation
 import com.habitraid.app.data.SquadInvitationPreview
 import com.habitraid.app.data.SquadRepository
+import com.habitraid.app.data.RaidPreparationRepository
+import com.habitraid.app.data.RaidPreparationInput
+import com.habitraid.app.data.RaidPreparation
+import com.habitraid.app.data.RaidOption
 import com.habitraid.app.data.ServerRepository
 import com.habitraid.app.data.HabitRepository
 import com.habitraid.app.data.HabitSummary
@@ -57,8 +61,23 @@ data class SquadPanelState(
     val pendingCreateInput: SquadCreationInput? = null,
     val pendingInvitationRequestId: UUID? = null,
     val pendingJoinRequestId: UUID? = null,
-    val memberAction: SquadMemberAction? = null
+    val memberAction: SquadMemberAction? = null,
+    val raid: RaidPreparationState = RaidPreparationState()
 )
+
+data class RaidPreparationState(
+    val squadId: String? = null, val open: Boolean = false, val busy: Boolean = false,
+    val options: List<RaidOption> = emptyList(), val roster: List<SquadMember> = emptyList(),
+    val saved: RaidPreparation? = null, val templateId: String? = null,
+    val participantIds: Set<String> = emptySet(), val objective: String? = null,
+    val durationMinutes: Int? = null, val difficulty: String? = null,
+    val conflict: Boolean = false, val message: String? = null
+) {
+    fun hasChanges(option: RaidOption?): Boolean = option != null && (saved == null ||
+        saved.templateId != option.templateId || saved.templateVersion != option.templateVersion ||
+        saved.members.map { it.membershipId }.toSet() != participantIds ||
+        saved.objective != objective || saved.durationMinutes != durationMinutes || saved.difficulty != difficulty)
+}
 
 data class SquadMemberAction(val type: String, val membershipId: String, val label: String)
 
@@ -112,7 +131,8 @@ class HomeViewModel(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository(),
     private val planRepository: HabitPlanRepository = repository as? HabitPlanRepository ?: ServerRepository(),
-    private val reminderScheduler: HabitReminderScheduler = NoopHabitReminderScheduler
+    private val reminderScheduler: HabitReminderScheduler = NoopHabitReminderScheduler,
+    private val raidRepository: RaidPreparationRepository = repository as? RaidPreparationRepository ?: ServerRepository()
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -1066,12 +1086,181 @@ class HomeViewModel(
             if (error.status == 404 || error.errorCode == "invitation_code_unavailable") null else throw error
         } else null
         mutableSquadPanel.value.copy(open = true, busy = false, selected = team, members = members,
-            invitation = invite, preview = null, message = null)
+            invitation = invite, preview = null, message = null, raid = RaidPreparationState())
     }
 
     fun closeSquadDetail() {
         val panel = mutableSquadPanel.value
-        if (!panel.busy) mutableSquadPanel.value = panel.copy(selected = null, members = SquadMembersPage(), invitation = null)
+        if (!panel.busy) mutableSquadPanel.value = panel.copy(selected = null, members = SquadMembersPage(),
+            invitation = null, raid = RaidPreparationState())
+    }
+
+    fun closeRaidPreparation() {
+        val panel = mutableSquadPanel.value
+        if (!panel.raid.busy) mutableSquadPanel.value = panel.copy(raid = RaidPreparationState())
+    }
+
+    fun openRaidPreparation() {
+        val panel = mutableSquadPanel.value
+        val team = panel.selected ?: return
+        if (panel.busy || panel.raid.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        mutableSquadPanel.value = panel.copy(raid = RaidPreparationState(squadId = team.id, open = true, busy = true))
+        (testScope ?: viewModelScope).launch {
+            try {
+                val options = authenticated { raidRepository.raidOptions(it, team.id) }
+                val saved = authenticated { raidRepository.raidPreparation(it, team.id) }
+                val roster = raidRoster(team.id)
+                if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
+                    mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raidState(team.id, options, roster, saved))
+            } catch (error: ApiFailure) {
+                if (epoch != sessionEpoch) return@launch
+                if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+                if (mutableSquadPanel.value.selected?.id == team.id)
+                    mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = RaidPreparationState(team.id,
+                        open = true, message = "读取备战配置失败（${error.errorCode ?: error.status}），请刷新"))
+            } catch (_: IOException) {
+                if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
+                    mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = RaidPreparationState(team.id,
+                        open = true, message = "网络异常，请刷新备战配置"))
+            } catch (_: JSONException) {
+                if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
+                    mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = RaidPreparationState(team.id,
+                        open = true, message = "备战数据格式无效，请刷新"))
+            }
+        }
+    }
+
+    private suspend fun raidRoster(squadId: String): List<SquadMember> {
+        val roster = mutableListOf<SquadMember>()
+        var page = 1
+        do {
+            val members = authenticated { squadRepository.members(it, squadId, page) }
+            roster += members.items
+            page++
+            if (!members.hasMore) break
+        } while (page <= 10)
+        return roster
+    }
+
+    private fun raidState(squadId: String, options: List<RaidOption>, roster: List<SquadMember>,
+        saved: RaidPreparation?, conflict: Boolean = false): RaidPreparationState {
+        val option = if (saved != null)
+            options.find { it.templateId == saved.templateId && it.templateVersion == saved.templateVersion }
+        else options.firstOrNull { it.selectable }
+        return RaidPreparationState(squadId = squadId, open = true, options = options, roster = roster,
+            saved = saved, templateId = option?.templateId,
+            participantIds = if (saved == null) roster.map { it.membershipId }.toSet()
+                else saved.members.map { it.membershipId }.toSet(),
+            objective = saved?.objective ?: option?.objectives?.firstOrNull(),
+            durationMinutes = saved?.durationMinutes ?: option?.duration?.minimum,
+            difficulty = saved?.difficulty ?: option?.difficulties?.firstOrNull(),
+            conflict = conflict,
+            message = if (conflict) "配置已被队友更新，已加载服务器当前版本；请核对后再保存" else null)
+    }
+
+    fun selectRaidOption(templateId: String) {
+        val panel = mutableSquadPanel.value
+        val raid = panel.raid
+        if (raid.busy) return
+        val option = raid.options.find { it.templateId == templateId && it.selectable } ?: return
+        mutableSquadPanel.value = panel.copy(raid = raid.copy(templateId = templateId,
+            objective = option.objectives.firstOrNull(), durationMinutes = option.duration.minimum,
+            difficulty = option.difficulties.firstOrNull(), message = null))
+    }
+
+    fun acknowledgeRaidConflict() {
+        val panel = mutableSquadPanel.value
+        if (!panel.raid.busy && panel.raid.conflict)
+            mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(conflict = false, message = null))
+    }
+
+    fun setRaidParticipant(membershipId: String, included: Boolean) {
+        val panel = mutableSquadPanel.value
+        val raid = panel.raid
+        if (raid.busy || raid.roster.none { it.membershipId == membershipId }) return
+        mutableSquadPanel.value = panel.copy(raid = raid.copy(participantIds = if (included)
+            raid.participantIds + membershipId else raid.participantIds - membershipId, message = null))
+    }
+
+    fun setRaidObjective(value: String) {
+        val panel = mutableSquadPanel.value
+        if (!panel.raid.busy) mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(objective = value, message = null))
+    }
+
+    fun setRaidDuration(value: Int?) {
+        val panel = mutableSquadPanel.value
+        if (!panel.raid.busy) mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(durationMinutes = value, message = null))
+    }
+
+    fun setRaidDifficulty(value: String) {
+        val panel = mutableSquadPanel.value
+        if (!panel.raid.busy) mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(difficulty = value, message = null))
+    }
+
+    fun saveRaidPreparation() {
+        val panel = mutableSquadPanel.value
+        val team = panel.selected ?: return
+        val raid = panel.raid
+        val option = raid.options.find { it.templateId == raid.templateId } ?: return
+        val objective = raid.objective ?: return
+        val duration = raid.durationMinutes ?: return
+        val difficulty = raid.difficulty ?: return
+        if (team.myRole != "Leader" || raid.squadId != team.id || raid.busy || raid.conflict ||
+            !raid.hasChanges(option) || !option.selectable ||
+            objective !in option.objectives || difficulty !in option.difficulties ||
+            duration !in option.duration.minimum..option.duration.maximum || option.duration.step <= 0 ||
+            (duration - option.duration.minimum) % option.duration.step != 0 ||
+            raid.participantIds.size < option.minimumPlayers ||
+            !raid.participantIds.all { id -> raid.roster.any { it.membershipId == id } }) return
+        val input = RaidPreparationInput(raid.saved?.preparationId, raid.saved?.version,
+            option.templateId, option.templateVersion, raid.participantIds.sorted(), objective, duration, difficulty)
+        val epoch = sessionEpoch
+        mutableSquadPanel.value = panel.copy(raid = raid.copy(busy = true, message = null, conflict = false))
+        (testScope ?: viewModelScope).launch {
+            try {
+                val saved = authenticated { raidRepository.saveRaidPreparation(it, team.id, input) }
+                var readBackOk = true
+                val readBack = try { authenticated { raidRepository.raidPreparation(it, team.id) } ?: saved }
+                    catch (error: ApiFailure) {
+                        if (error.status == 401) throw error
+                        readBackOk = false
+                        saved
+                    } catch (_: IOException) { readBackOk = false; saved }
+                if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
+                    mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raidState(team.id, raid.options,
+                        raid.roster, readBack).copy(message = if (!readBackOk)
+                            "配置已保存，读回失败；请刷新核对" else "备战配置已保存并读回 v${readBack.version}"))
+            } catch (error: ApiFailure) {
+                if (epoch != sessionEpoch) return@launch
+                if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+                if (mutableSquadPanel.value.selected?.id != team.id) return@launch
+                if (error.errorCode == "raid_preparation_stale") {
+                    try {
+                        val current = authenticated { raidRepository.raidPreparation(it, team.id) }
+                        val options = authenticated { raidRepository.raidOptions(it, team.id) }
+                        val roster = raidRoster(team.id)
+                        mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raidState(team.id, options,
+                            roster, current, conflict = true))
+                    } catch (_: Exception) {
+                        mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raid.copy(busy = false,
+                            conflict = true, message = "版本冲突；重新读取失败，请刷新后再编辑"))
+                    }
+                } else mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raid.copy(busy = false,
+                    message = when (error.errorCode) {
+                        "leader_required" -> "仅队长可以保存，请刷新小队权限"
+                        "raid_template_unavailable" -> "副本选项已变化，请刷新后重选"
+                        "raid_requirements_not_met" -> "参战人数或等级不足，请重新选择成员"
+                        "invalid_participant_scope" -> "参战成员已变化，请刷新后重选"
+                        "invalid_raid_configuration" -> "目标、时长或难度无效，请刷新选项"
+                        else -> "保存失败（${error.errorCode ?: error.status}），请刷新核对"
+                    }))
+            } catch (_: IOException) {
+                if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
+                    mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raid.copy(busy = false,
+                        message = "网络异常，保存结果未确认，请刷新核对后再操作"))
+            }
+        }
     }
 
     fun loadSquadMembers(page: Int = 1) {

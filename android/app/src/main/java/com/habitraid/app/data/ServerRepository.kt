@@ -20,6 +20,16 @@ import retrofit2.http.Query
 import java.util.UUID
 
 interface HabitRaidApi {
+    @GET("api/v1/squads/{id}/raid-options")
+    suspend fun raidOptions(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @GET("api/v1/squads/{id}/raid-preparation")
+    suspend fun raidPreparation(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
+    @PUT("api/v1/squads/{id}/raid-preparation")
+    suspend fun saveRaidPreparation(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
     @GET("api/v1/squads")
     suspend fun squads(@Header("Authorization") token: String, @Query("page") page: Int): Response<ResponseBody>
 
@@ -284,7 +294,7 @@ interface HabitPlanRepository {
     suspend fun actionPointBalance(token: String): Long = 0
 }
 
-class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository {
+class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
@@ -492,6 +502,39 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
             result.getInt("page"), result.getBoolean("hasMore"))
     }
 
+    override suspend fun raidOptions(token: String, squadId: String): List<RaidOption> {
+        val result = JSONArray(read(api.raidOptions("Bearer $token", squadId)))
+        return List(result.length()) { index ->
+            val option = result.getJSONObject(index)
+            val duration = option.getJSONObject("duration")
+            val objectives = option.getJSONArray("objectives")
+            val reasons = option.getJSONArray("disabledReasons")
+            val difficulties = option.getJSONArray("difficulties")
+            RaidOption(option.getString("templateId"), option.getInt("templateVersion"), option.getString("name"),
+                option.getBoolean("selectable"), List(reasons.length()) { reasons.getString(it) },
+                option.getInt("minimumPlayers"), List(objectives.length()) { objectives.getString(it) },
+                RaidDuration(duration.getInt("minimum"), duration.getInt("maximum"), duration.getInt("step")),
+                List(difficulties.length()) { difficulties.getJSONObject(it).getString("code") })
+        }
+    }
+
+    override suspend fun raidPreparation(token: String, squadId: String): RaidPreparation? {
+        return try { JSONObject(read(api.raidPreparation("Bearer $token", squadId))).raidPreparation() }
+        catch (error: ApiFailure) {
+            if (error.status == 404 && error.errorCode == "raid_preparation_not_found") null else throw error
+        }
+    }
+
+    override suspend fun saveRaidPreparation(token: String, squadId: String, input: RaidPreparationInput): RaidPreparation {
+        val request = JSONObject().put("preparationId", input.preparationId ?: JSONObject.NULL)
+            .put("expectedVersion", input.expectedVersion ?: JSONObject.NULL)
+            .put("templateId", input.templateId).put("templateVersion", input.templateVersion)
+            .put("participantMembershipIds", JSONArray(input.participantMembershipIds))
+            .put("objective", input.objective).put("durationMinutes", input.durationMinutes)
+            .put("difficulty", input.difficulty)
+        return JSONObject(read(api.saveRaidPreparation("Bearer $token", squadId, body(request)))).raidPreparation()
+    }
+
     override suspend fun squad(token: String, id: String): SquadInfo =
         JSONObject(read(api.squad("Bearer $token", id))).squadInfo()
 
@@ -594,6 +637,17 @@ private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("versio
 private fun JSONObject.habitSummary() = HabitSummary(getString("id"), getString("name"),
     optString("status", "Active"), optString("visibility", "private").lowercase())
 private fun JSONObject.reminder() = HabitReminder(getBoolean("enabled"), if (isNull("time")) null else getString("time"))
+
+private fun JSONObject.raidPreparation(): RaidPreparation {
+    val members = getJSONArray("members")
+    return RaidPreparation(getString("preparationId"), getInt("version"), getString("templateId"),
+        getInt("templateVersion"), getString("objective"), getInt("durationMinutes"),
+        getString("difficulty"), getInt("readyCount"), List(members.length()) { index ->
+            val member = members.getJSONObject(index)
+            RaidPreparationMember(member.getString("membershipId"),
+                if (member.isNull("participating")) null else member.getBoolean("participating"))
+        })
+}
 private fun JSONObject.invitation() = SquadInvitation(getString("id"),
     if (isNull("code")) null else optString("code"), getString("status"),
     if (isNull("expiresAtUtc")) null else optString("expiresAtUtc"))

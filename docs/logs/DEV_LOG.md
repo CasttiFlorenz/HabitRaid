@@ -377,3 +377,10 @@ Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编
 - **更新** 首页显示服务端活跃习惯数量与上限，满额时提示先归档并禁止进入新建流程；恢复和创建的服务端上限错误也明确提示。习惯详情可读取及保存每日提醒开关和 `HH:mm` 时间，本地通过系统通知调度，关闭、归档、删除、退出账号后取消，设备重启后恢复调度。小队成员页支持普通成员离队、队长移除普通成员和转让队长，确认后重新读取小队详情、成员及权限，失败时显示具体原因。
 - **接口与设计** 直接使用 #115 的 `/habits/summary`、`/habits/{id}/reminder` 与 #113 的 `leave`、`remove`、`transfer-leadership` 接口；容量与成员权限以服务端结果为准。未新增后端字段或数据库迁移。
 - **验证** Android `:app:testDebugUnitTest :app:assembleDebug --offline --no-daemon` 通过。新增 `Issue118128Test.kt` 验证容量、提醒读写和取消、满额恢复、成员移除、离队、转让及权限变化。模拟器的通知弹出与双账号小队操作待手动验收。
+
+## 2026-12-15 Android 小队大厅连接副本备战
+
+- **关联** Issue #194；基于 `origin/main` `5e07c03` 的 `feat/194-raid-preparation`。
+- **更新** 小队详情加入备战入口。以当前选中小队的真实 ID 请求副本选项、当前配置和全量成员；队长可选择参战范围、目标、时长和难度并保存。重开页面从服务端读回。保存携带备战标识与预期版本；旧版本冲突时读取最新配置、提示核对，并阻止自动重试。切换小队清空旧选项和草稿。
+- **接口与设计** 直接对接 #188 的 `GET /raid-options`、#189 的 `GET/PUT /raid-preparation`；没有新增后端字段或迁移。沿用 SRS 图 7-6 的选队、备战、保存顺序；把后续参战确认入口留给对应 Issue。
+- **验证** Android 单元测试与 Debug APK 构建通过；`Issue194RaidPreparationTest.kt` 覆盖保存读回重开、旧版本冲突与明确核对、切队隔离和成员不可保存。隔离 Compose 项目运行 `python scripts/test-raid-preparation.py`，带身份 HTTP 测试七组通过，涵盖选项、队长保存、共享配置和旧版本冲突。详见 `docs/testing/ISSUE194_RAID_PREPARATION.md`；模拟器交互仍需验收。
