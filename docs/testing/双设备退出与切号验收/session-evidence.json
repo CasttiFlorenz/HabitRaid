@@ -1,0 +1,298 @@
+{
+  "issue": 158,
+  "project": "habitraid-session158-3f285ee1",
+  "sourceSha": "f06ad0feff25af8d2f588d2f8e2f265add497ac2",
+  "scriptSha256": "3eda4713556535f3152a7f4071ea1f49567a867da07d143e2391eb4edc2b8bdb",
+  "status": "passed",
+  "events": [
+    {
+      "atUtc": "2026-12-15T04:57:27.564272+00:00",
+      "device": "甲",
+      "phase": "same-account-login"
+    },
+    {
+      "atUtc": "2026-12-15T04:57:47.039059+00:00",
+      "device": "乙",
+      "phase": "same-account-login"
+    },
+    {
+      "atUtc": "2026-12-15T04:58:08.373853+00:00",
+      "device": "甲",
+      "phase": "expired-access-rejected",
+      "http": 401
+    },
+    {
+      "atUtc": "2026-12-15T04:58:15.207553+00:00",
+      "device": "甲",
+      "phase": "logout-and-old-refresh-rejected",
+      "oldRefreshHttp": 401,
+      "localCredentialAbsent": true,
+      "accountStateEmpty": true
+    },
+    {
+      "atUtc": "2026-12-15T04:58:18.621794+00:00",
+      "device": "乙",
+      "phase": "real-profile-read-and-refresh",
+      "profileHttp": 200,
+      "refreshHttp": 200
+    },
+    {
+      "atUtc": "2026-12-15T04:58:21.027683+00:00",
+      "device": "甲",
+      "phase": "storage-return-false-and-exception-retry",
+      "checks": [
+        "PASS commit false: hidden -> retry -> cold read empty",
+        "PASS commit exception: hidden -> retry -> cold read empty"
+      ]
+    },
+    {
+      "atUtc": "2026-12-15T04:58:23.028790+00:00",
+      "device": "甲",
+      "phase": "new-process-cold-read",
+      "credentialAbsent": true
+    }
+  ],
+  "apkSha256": "793179593e7634dd3904349eb747f18ec32b7ca46895e9113852ee771f1ac8d6",
+  "testApkSha256": "c7d1606c1569e7490e569537771bac38993374048a538b485a9caca59935f07d",
+  "applicationId": "com.habitraid.app.evidence158",
+  "versionName": "0.1.0-dev",
+  "versionCode": 1,
+  "devices": [
+    "emulator-5556",
+    "emulator-5554"
+  ],
+  "startedAtUtc": "2026-12-15T04:56:50.018909+00:00",
+  "deferred": [
+    "B check-ins",
+    "B balance",
+    "B squads"
+  ],
+  "testSourceHashes": {
+    "android\\app\\build.gradle.kts": "6d1c7ae3c4b77c6df5aa603332816409cc5972cdcf0ea7102bf380f0d265962c",
+    "android\\app\\src\\androidTest\\java\\com\\habitraid\\app\\SignOutStorageInstrumentation.kt": "01a0a01131ab113fe83082c0caec3990b90b05d5d0918180e9fe55d33ae8ef4f"
+  },
+  "existingInstalls": [
+    {
+      "serial": "emulator-5556",
+      "avd": "HabitRaid-A",
+      "apkSha256": "e38dfd94f655483b8dd227ba656b5b75be23ea90bbe75fcf251417a1e1d0b9d2"
+    },
+    {
+      "serial": "emulator-5554",
+      "avd": "HabitRaid-B",
+      "apkSha256": "e38dfd94f655483b8dd227ba656b5b75be23ea90bbe75fcf251417a1e1d0b9d2"
+    }
+  ],
+  "apiImageId": "sha256:3fbc8a6627fb3dc6900639794cd9b7ae75cedb93f905030a66ef78ed45bfc99a",
+  "candidateApiAssemblySha256": "fdf07122288c0d62bb898754eb87b9e1eeda87b6b8b63d7b22be31bf84d2c1d9",
+  "runningUserApiImageId": "sha256:86df61722a8d8b0e6b2ca214d5647a8d856efbc2b4e0656bc8e0a29c3b10f948",
+  "runningUserApiAssemblySha256": "fdf07122288c0d62bb898754eb87b9e1eeda87b6b8b63d7b22be31bf84d2c1d9",
+  "sessionsBefore": [
+    {
+      "Id": "389ecb9c-4c59-4f23-bf2a-eaf8d7cd66ae",
+      "AccountId": "496f7d8b-d071-4b52-b97b-fc2afaafb692",
+      "StartedAtUtc": "2026-12-15T04:57:46+00:00",
+      "EndedAtUtc": null
+    },
+    {
+      "Id": "8cce632c-9d8f-4a8e-832e-06fe76f92bd1",
+      "AccountId": "496f7d8b-d071-4b52-b97b-fc2afaafb692",
+      "StartedAtUtc": "2026-12-15T04:57:26+00:00",
+      "EndedAtUtc": null
+    }
+  ],
+  "stage": "expired-logout",
+  "sessionsAfter": [
+    {
+      "Id": "389ecb9c-4c59-4f23-bf2a-eaf8d7cd66ae",
+      "AccountId": "496f7d8b-d071-4b52-b97b-fc2afaafb692",
+      "StartedAtUtc": "2026-12-15T04:57:46+00:00",
+      "EndedAtUtc": null
+    },
+    {
+      "Id": "8cce632c-9d8f-4a8e-832e-06fe76f92bd1",
+      "AccountId": "496f7d8b-d071-4b52-b97b-fc2afaafb692",
+      "StartedAtUtc": "2026-12-15T04:57:26+00:00",
+      "EndedAtUtc": "2026-12-15T04:58:14.251102+00:00"
+    }
+  ],
+  "unitTests": [
+    {
+      "name": "com.habitraid.app.RegistrationCodeInputTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.HabitListTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.HabitNameRulesTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.HabitSaveTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.HomeViewModelTest",
+      "tests": "9",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue107122125126Test",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue114116Test",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.RegistrationRulesTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.SessionLifecycleTest",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.SessionRefreshTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.SessionRestoreTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.SignOutSafetyTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0"
+    },
+    {
+      "name": "com.habitraid.app.ui.SquadSettingsTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0"
+    }
+  ],
+  "sessionUnitCases": [
+    {
+      "suite": "com.habitraid.app.ui.SessionLifecycleTest",
+      "name": "logoutInvalidatesRefreshResponseAlreadyInFlight",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SessionLifecycleTest",
+      "name": "logoutNetworkFailureKeepsSessionAndRetryCanFinishLogout",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SessionRefreshTest",
+      "name": "networkFailureDuringRefreshKeepsSessionForRetry",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SessionRefreshTest",
+      "name": "concurrentUnauthorizedRequestsShareOneRefreshAndRetryWithRotatedToken",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SessionRefreshTest",
+      "name": "rejectedRefreshClearsActiveSessionAndStoredCredentials",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "pendingRotationResponseLostBeforeLogoutReusesOriginalId",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "coldStartWithUnremovedRevokedCredentialDoesNotRestoreAccount",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "deletionReturningFalseHidesDataAndOffersCleanupRetry",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "revokedRefreshSessionIsSafeToClear",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "revocationFailureAfterRotationRetriesWithNewCredential",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "expiredAccessRefreshesThenRevokesCurrentDevice",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "duplicateSignOutDoesNotSendDuplicateRevocation",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "inFlightRotationIsUsedForRevocationWithoutRestoringLogin",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "deletionThrowingHidesDataAndOffersCleanupRetry",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "expiredSavedSessionWithDeletionFailureOffersCleanup",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "serviceFailureDuringRefreshIsRetryable",
+      "passed": true
+    },
+    {
+      "suite": "com.habitraid.app.ui.SignOutSafetyTest",
+      "name": "failedRefreshKeepsPendingIdAndDoesNotClaimRevocation",
+      "passed": true
+    }
+  ],
+  "cleanupExitCode": 0,
+  "testPackageCleanup": {
+    "emulator-5556": [
+      0,
+      0
+    ],
+    "emulator-5554": [
+      0,
+      0
+    ]
+  },
+  "finishedAtUtc": "2026-12-15T04:58:27.931675+00:00"
+}

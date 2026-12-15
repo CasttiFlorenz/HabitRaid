@@ -12,6 +12,8 @@ import java.lang.reflect.Proxy
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import org.json.JSONObject
+import retrofit2.Retrofit
 
 /** Runs on a disposable emulator; exercises real Keystore encryption and disk reads. */
 class SignOutStorageInstrumentation : Instrumentation() {
@@ -19,12 +21,14 @@ class SignOutStorageInstrumentation : Instrumentation() {
     private var deviceAction: String? = null
     private var testEmail = ""
     private var expiredAccess: String? = null
+    private var testBaseUrl: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         coldReadOnly = arguments?.getString("coldReadOnly") == "true"
         deviceAction = arguments?.getString("deviceAction")
         testEmail = arguments?.getString("testEmail").orEmpty()
         expiredAccess = arguments?.getString("expiredAccess")
+        testBaseUrl = arguments?.getString("testBaseUrl")
         start()
     }
 
@@ -56,7 +60,7 @@ class SignOutStorageInstrumentation : Instrumentation() {
 
     private suspend fun deviceSessionCheck() {
         val store = KeystoreSessionStore(targetContext)
-        val server = ServerRepository()
+        val server = testBaseUrl?.let(::isolatedServer) ?: ServerRepository()
         when (deviceAction) {
             "login" -> {
                 val session = server.login(testEmail, "SignoutPassword123")
@@ -64,6 +68,8 @@ class SignOutStorageInstrumentation : Instrumentation() {
                 // The host expires this disposable ticket using only the test API's keys.
                 // Never emit credentials to instrumentation output.
                 targetContext.cacheDir.resolve("test-access").writeText(session.accessToken)
+                if (testBaseUrl != null)
+                    targetContext.cacheDir.resolve("test-refresh").writeText(session.refreshToken)
             }
             "verify" -> {
                 val saved = checkNotNull(store.read())
@@ -79,13 +85,16 @@ class SignOutStorageInstrumentation : Instrumentation() {
                 }
                 val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
                 try {
-                    val model = HomeViewModel(auth, scope, sessionStore = store)
+                    val model = HomeViewModel(auth, scope, habits = server, sessionStore = store,
+                        squadRepository = server, planRepository = server)
                     model.login(testEmail, "SignoutPassword123")
                     model.state.first { !it.busy }
                     model.signOut()
                     val result = model.state.first { !it.busy }
                     check(result.email == null && result.message == "已退出登录")
                     check(store.read() == null)
+                    check(model.habitList.value.items.isEmpty() && model.habitDetail.value.habit == null &&
+                        model.squadPanel.value.page.items.isEmpty())
                     try {
                         server.refresh(testEmail, saved.session.refreshToken, UUID.randomUUID())
                         error("Revoked session refreshed")
@@ -93,6 +102,15 @@ class SignOutStorageInstrumentation : Instrumentation() {
                 } finally { scope.cancel() }
             }
             else -> error("Unknown device action")
+        }
+    }
+
+    /** Test-only endpoint override: never redirects the user's production app. */
+    private fun isolatedServer(baseUrl: String): ServerRepository {
+        val api = Retrofit.Builder().baseUrl(baseUrl).build().create(HabitRaidApi::class.java)
+        // Inject only the private test client's endpoint; production code/config stays unchanged.
+        return ServerRepository().also { repository ->
+            ServerRepository::class.java.getDeclaredField("api").apply { isAccessible = true }.set(repository, api)
         }
     }
 
