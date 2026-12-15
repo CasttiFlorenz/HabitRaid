@@ -11,7 +11,7 @@ public sealed partial class HabitRaidDbContext
     {
         model.Entity<RaidRun>(run =>
         {
-            run.Property(x => x.StateVersion).IsConcurrencyToken();
+            run.Property(x => x.StateVersion).HasDefaultValue(0).IsConcurrencyToken();
             run.ToTable("RaidRuns", table => table.HasCheckConstraint("CK_RaidRuns_StateVersion",
                 """ "StateVersion" >= 0 """));
         });
