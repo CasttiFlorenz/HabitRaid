@@ -8,7 +8,7 @@ android {
     namespace = "com.habitraid.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.habitraid.app"
+        applicationId = providers.gradleProperty("acceptanceApplicationId").getOrElse("com.habitraid.app")
         minSdk = 26
         targetSdk = 35
         versionCode = 1
