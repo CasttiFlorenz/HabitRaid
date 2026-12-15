@@ -19,7 +19,7 @@ internal static class SettlementOutputTests
     {
         await using var db = new HabitRaidDbContext(options);
         if (upgrade)
-            await db.GetService<IMigrator>().MigrateAsync("20261215070738_AddRaidIncomeAllocations");
+            await db.GetService<IMigrator>().MigrateAsync("20261215072038_AddRaidIncomeAllocations");
 
         // The previous tests leave a second run with one participant. Add a second live member.
         var run = await db.RaidRuns.Include(r => r.Participants).SingleAsync(r => r.Status == "Active");

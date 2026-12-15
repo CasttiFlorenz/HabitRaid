@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: stream=PASS android-save-profile-reminder-deletion-and-persist-session
+
+INSTRUMENTATION_CODE: -1

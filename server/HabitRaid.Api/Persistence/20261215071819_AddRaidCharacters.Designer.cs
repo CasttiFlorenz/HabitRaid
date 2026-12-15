@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace HabitRaid.Api.Persistence
 {
     [DbContext(typeof(HabitRaidDbContext))]
-    [Migration("20261215064819_AddRaidCharacters")]
+    [Migration("20261215071819_AddRaidCharacters")]
     partial class AddRaidCharacters
     {
         /// <inheritdoc />
@@ -665,6 +665,81 @@ namespace HabitRaid.Api.Persistence
                         });
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BossHpAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BossHpBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ContributionAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ContributionBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EffectAmount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("LedgerEntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PointCost")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RaidRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TargetAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VersionAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("VersionBefore")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LedgerEntryId")
+                        .IsUnique();
+
+                    b.HasIndex("RaidRunId", "TargetAccountId");
+
+                    b.HasIndex("RaidRunId", "VersionAfter")
+                        .IsUnique();
+
+                    b.HasIndex("RaidRunId", "AccountId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("RaidActions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RaidActions_Effects", "\"BossHpBefore\" >= 0 AND \"BossHpAfter\" >= 0\nAND \"ContributionBefore\" >= 0 AND \"ContributionAfter\" >= 0 AND \"EffectAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_RaidActions_Posting", "\"PointCost\" > 0 AND \"Id\" <> '00000000-0000-0000-0000-000000000000'\nAND \"RequestId\" <> '00000000-0000-0000-0000-000000000000'\nAND \"LedgerEntryId\" <> '00000000-0000-0000-0000-000000000000'\nAND trim(\"Kind\") <> ''");
+
+                            t.HasCheckConstraint("CK_RaidActions_Version", " \"VersionBefore\" >= 0 AND \"VersionAfter\" - 1 = \"VersionBefore\" ");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidBossDifficulty", b =>
                 {
                     b.Property<Guid>("RaidBossRuleId")
@@ -1014,6 +1089,12 @@ namespace HabitRaid.Api.Persistence
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("StateVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1088,6 +1169,8 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("RaidRuns", null, t =>
                         {
                             t.HasCheckConstraint("CK_RaidRuns_InitialState", " \"EndsAt\" > \"StartedAt\" AND \"BossHp\" >= 0 ");
+
+                            t.HasCheckConstraint("CK_RaidRuns_StateVersion", " \"StateVersion\" >= 0 ");
                         });
                 });
 
@@ -1692,6 +1775,20 @@ namespace HabitRaid.Api.Persistence
                         .HasForeignKey("HabitRaid.Api.Modules.Identity.Domain.PasswordReset", "AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidAction", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidRunParticipant", null)
+                        .WithMany()
+                        .HasForeignKey("RaidRunId", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidRunParticipant", null)
+                        .WithMany()
+                        .HasForeignKey("RaidRunId", "TargetAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidBossDifficulty", b =>

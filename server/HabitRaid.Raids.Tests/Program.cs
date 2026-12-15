@@ -25,6 +25,14 @@ if (args is ["--recover", var testPort, var databaseId, var runId])
     return;
 }
 
+if (args is ["--recover-actions", var actionPort, var actionDatabase, var actionRun])
+{
+    await RaidActionPostgresTests.CheckRecoveryAsync(
+        TestDatabase(int.Parse(actionPort), Guid.Parse(actionDatabase)), Guid.Parse(actionRun));
+    Console.WriteLine($"Recovered raid actions for {actionRun} in process {Environment.ProcessId}");
+    return;
+}
+
 if (args is ["--recover-notifications", var notificationPort, var dbId, var notificationId, var recipient])
 {
     await SettlementOutputTests.RecoverAsync(TestDatabase(int.Parse(notificationPort), Guid.Parse(dbId)),
@@ -38,6 +46,9 @@ if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 foreach (var upgrade in new[] { false, true })
 {
+    var actionDatabaseId = Guid.NewGuid();
+    await RaidActionPostgresTests.RunAsync(TestDatabase(port, actionDatabaseId), port, actionDatabaseId, upgrade);
+
     var databaseIdForTest = Guid.NewGuid();
     var options = TestDatabase(port, databaseIdForTest);
     await using var db = new HabitRaidDbContext(options);

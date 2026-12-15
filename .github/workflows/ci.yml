@@ -20,7 +20,7 @@ jobs:
       - run: python3 scripts/test-raid-preparation.py
 
   raid-catalog:
-    name: Raid catalog, balance and snapshots (181, 182, 185, 186)
+    name: Raid catalog, balance, snapshots and actions (181, 182, 185, 186, 204)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

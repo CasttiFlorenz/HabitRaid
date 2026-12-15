@@ -22,6 +22,7 @@ class SignOutStorageInstrumentation : Instrumentation() {
     private var testEmail = ""
     private var expiredAccess: String? = null
     private var testBaseUrl: String? = null
+    private var readContracts: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         coldReadOnly = arguments?.getString("coldReadOnly") == "true"
@@ -29,12 +30,19 @@ class SignOutStorageInstrumentation : Instrumentation() {
         testEmail = arguments?.getString("testEmail").orEmpty()
         expiredAccess = arguments?.getString("expiredAccess")
         testBaseUrl = arguments?.getString("testBaseUrl")
+        readContracts = arguments?.getString("readContracts")
         start()
     }
 
     override fun onStart() {
         val output = StringBuilder()
         try {
+            if (readContracts != null) {
+                runBlocking { ReadContractsChecks(targetContext, isolatedServer(checkNotNull(testBaseUrl)),
+                    JSONObject(checkNotNull(readContracts)), output).run() }
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", output.toString()) })
+                return
+            }
             if (deviceAction != null) {
                 runBlocking { deviceSessionCheck() }
                 finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "PASS device session: $deviceAction\n") })

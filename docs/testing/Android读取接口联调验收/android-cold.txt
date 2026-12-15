@@ -1,0 +1,9 @@
+INSTRUMENTATION_RESULT: stream=PASS cold-profile-decorations-and-deletion-deadline
+PASS cold-habit-lists-capacity-reminder-plan-week-and-pending-draft
+PASS history-detail-original-plan-balance-ledger-pagination-and-last-page
+PASS cold-timer-state-and-accumulated-seconds-without-draft
+PASS cold-squad-permissions-members-current-invitation-and-empty-last-pages
+PASS empty-account-isolation-and-holder-preview-with-member-permission
+PASS missing-and-cross-account-details-404-pagination-400-session-401
+
+INSTRUMENTATION_CODE: -1

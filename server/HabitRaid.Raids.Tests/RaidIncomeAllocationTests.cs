@@ -171,7 +171,7 @@ internal static class RaidIncomeAllocationTests
         if (upgrade)
         {
             db.ChangeTracker.Clear();
-            await db.GetService<IMigrator>().MigrateAsync("20261215065029_AddRaidDayTargets");
+            await db.GetService<IMigrator>().MigrateAsync("20261215071929_AddRaidDayTargets");
             var invalid = Debit(second, 1, at.AddMinutes(1));
             db.Add(invalid);
             await db.SaveChangesAsync();

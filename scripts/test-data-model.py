@@ -154,6 +154,13 @@ def schema_metadata(database):
 def assert_schema():
     sql("CREATE DATABASE ef_model_reference;")
     sql(ef_script("dbcontext", "script"), database="ef_model_reference")
+    # #226 reserves grants before posting XP or items in the same transaction.
+    # EF does not express the deferred timing. Still compare both FKs in full.
+    sql("""
+        ALTER TABLE "SettlementRewards"
+            ALTER CONSTRAINT "FK_SettlementRewards_Experience" DEFERRABLE INITIALLY DEFERRED,
+            ALTER CONSTRAINT "FK_SettlementRewards_Item" DEFERRABLE INITIALLY DEFERRED;
+    """, database="ef_model_reference")
     reference = expected_schema()
     compare_schema(reference)
     return reference

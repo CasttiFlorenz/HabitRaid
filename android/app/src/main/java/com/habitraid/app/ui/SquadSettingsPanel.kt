@@ -15,7 +15,15 @@ import com.habitraid.app.data.SquadInfo
 
 @Composable
 fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
-    BackHandler { if (state.selected != null) model.closeSquadDetail() else model.closeSquads() }
+    BackHandler { when {
+        state.raid.open -> model.closeRaidPreparation()
+        state.selected != null -> model.closeSquadDetail()
+        else -> model.closeSquads()
+    } }
+    if (state.raid.open) {
+        RaidPreparationPanel(state, model)
+        return
+    }
     Text("小队大厅", style = MaterialTheme.typography.titleLarge)
     Row {
         TextButton(enabled = !state.busy, onClick = { if (state.selected != null) model.closeSquadDetail() else model.closeSquads() }) {
@@ -188,7 +196,83 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
             Text("解散小队", color = MaterialTheme.colorScheme.error)
         }
     }
-    Text("副本入口将在对应功能开放后显示")
+    Button(enabled = !state.busy, onClick = model::openRaidPreparation) { Text("副本备战配置") }
+}
+
+@Composable
+private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
+    val team = state.selected ?: return
+    val raid = state.raid
+    Text("${team.name} · 副本备战", style = MaterialTheme.typography.titleLarge)
+    Row {
+        TextButton(enabled = !raid.busy, onClick = model::closeRaidPreparation) { Text("返回小队") }
+        TextButton(enabled = !raid.busy, onClick = model::openRaidPreparation) { Text("刷新服务器配置") }
+    }
+    if (raid.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    raid.message?.let { Text(it, color = if (raid.conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
+    if (raid.conflict && raid.saved != null) OutlinedButton(enabled = !raid.busy,
+        onClick = model::acknowledgeRaidConflict) { Text("已核对当前版本，继续编辑") }
+    raid.saved?.let { saved ->
+        Text("当前配置 v${saved.version} · 已确认 ${saved.readyCount} 人")
+        Text("目标：${saved.objective} · 时长：${saved.durationMinutes} 分钟 · 难度：${saved.difficulty}")
+    }
+    if (raid.options.isEmpty() && !raid.busy) Text("暂无可用副本选项，请刷新")
+    raid.options.forEach { option ->
+        val selected = option.templateId == raid.templateId
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("${option.name} · 模板 v${option.templateVersion}")
+                Text("至少 ${option.minimumPlayers} 人")
+                if (!option.selectable) Text("暂不可选：${option.disabledReasons.joinToString { reason -> when (reason) {
+                    "insufficient_players" -> "人数不足"
+                    "insufficient_level" -> "等级不足"
+                    else -> reason
+                } }}")
+                RadioButton(selected = selected, onClick = { model.selectRaidOption(option.templateId) },
+                    enabled = team.myRole == "Leader" && option.selectable && !raid.busy)
+            }
+        }
+    }
+    val option = raid.options.find { it.templateId == raid.templateId }
+    if (option != null) {
+        Text("参战成员", style = MaterialTheme.typography.titleMedium)
+        raid.roster.forEach { member ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = member.membershipId in raid.participantIds,
+                    onCheckedChange = { model.setRaidParticipant(member.membershipId, it) },
+                    enabled = team.myRole == "Leader" && !raid.busy)
+                Text(member.nickname?.ifBlank { null } ?: if (member.isMe) "我" else "未设置昵称")
+            }
+        }
+        Text("目标", style = MaterialTheme.typography.titleMedium)
+        option.objectives.forEach { objective ->
+            FilterChip(selected = raid.objective == objective, onClick = { model.setRaidObjective(objective) },
+                enabled = team.myRole == "Leader" && !raid.busy,
+                label = { Text(if (objective == "defeat-boss") "击败 Boss" else objective) })
+        }
+        var durationInput by remember(raid.templateId, raid.saved?.version) { mutableStateOf(raid.durationMinutes?.toString().orEmpty()) }
+        OutlinedTextField(durationInput, { value ->
+            durationInput = value
+            model.setRaidDuration(value.toIntOrNull())
+        }, enabled = team.myRole == "Leader" && !raid.busy, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            label = { Text("时长（分钟）") },
+            supportingText = { Text("${option.duration.minimum}–${option.duration.maximum}，每次增加 ${option.duration.step} 分钟") })
+        Text("难度", style = MaterialTheme.typography.titleMedium)
+        option.difficulties.forEach { difficulty ->
+            FilterChip(selected = raid.difficulty == difficulty, onClick = { model.setRaidDifficulty(difficulty) },
+                enabled = team.myRole == "Leader" && !raid.busy, label = { Text(difficulty) })
+        }
+        val duration = raid.durationMinutes
+        val valid = option.selectable && !raid.conflict && raid.hasChanges(option) &&
+            raid.objective in option.objectives && raid.difficulty in option.difficulties &&
+            duration != null && duration in option.duration.minimum..option.duration.maximum &&
+            option.duration.step > 0 && (duration - option.duration.minimum) % option.duration.step == 0 &&
+            raid.participantIds.size >= option.minimumPlayers
+        if (team.myRole == "Leader") Button(enabled = !raid.busy && valid,
+            onClick = model::saveRaidPreparation) { Text(if (raid.busy) "保存中" else "保存备战配置") }
+        else Text("仅队长可以修改备战配置")
+    }
 }
 
 @Composable

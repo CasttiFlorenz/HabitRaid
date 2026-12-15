@@ -35,6 +35,7 @@
 | #178 | `20261214143855_AlignBeijingCheckInDates` | 北京时间周日 23:59:59 与周一 00:00 并发打卡，各计入当周并各得 1 点。旧记录保留原始时间和流水。 |
 | #183 | `20261214143939_PersistGuardianProfiles` | 重复初始化只有一个模板。发布 v2 后双人困难生命为 30，按 `catalog.FindAsync(templateId, 1, ct)` 读取的旧版与已有场次仍为 24。 |
 | #225 | `20261214144026_AddRaidSettlements` | 同场重复结算返回 `23505`。重建上下文后，`store.UnfinishedAsync(ct)` 排除已完成场次，`store.FindAsync(runId, ct)` 读回两人贡献 7 和 0。 |
+| #204 | `20261215071637_AddRaidActionHistory` | 旧场次保留生命与贡献，StateVersion 从 0 起。RaidActions 按场次和结果版本唯一，按场次、发起人和请求编号去重。回退会丢失行动历史与版本，须先备份。 |
 
 运行 `python scripts/test-raid-storage.py` 复测。见[升级对账](../../server/HabitRaid.Raids.Tests/CheckInUpgradeTests.cs)、[跨周并发](../../server/HabitRaid.Raids.Tests/BeijingCalendarTests.cs)和[经验、流水与结算样例](../../server/HabitRaid.Raids.Tests/RaidPostingTests.cs)。
 
@@ -133,17 +134,17 @@ Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPa
 
 ## 场内角色和每日目标（#184、#179）
 
-迁移 `20261215064819_AddRaidCharacters` 从守护者 v1 数值建立只追加的 PlayerGrowthProfiles。RaidCharacters 以场次、账号为主键并引用参战名单。救援上限随成长版本固定。开战事务同时写入显示名、等级、攻防、生命上限、当前生命及存活状态。RaidCharacterStore 的 MineAsync 和 TeamAsync 使用登录账号查询，不提供客户端修改角色的入口。旧场次缺少历史角色数据，按升级时资料和等级初始化满血，缺失时使用“冒险者”和一级。原账号经验保持不变。
+迁移 `20261215071819_AddRaidCharacters` 从守护者 v1 数值建立只追加的 PlayerGrowthProfiles。RaidCharacters 以场次、账号为主键并引用参战名单。救援上限随成长版本固定。开战事务同时写入显示名、等级、攻防、生命上限、当前生命及存活状态。RaidCharacterStore 的 MineAsync 和 TeamAsync 使用登录账号查询，不提供客户端修改角色的入口。旧场次缺少历史角色数据，按升级时资料和等级初始化满血，缺失时使用“冒险者”和一级。原账号经验保持不变。
 
-迁移 `20261215065029_AddRaidDayTargets` 新增 HabitTargetRevisions 和 RaidDayTargets。正式方案插入触发器写入版本和周目标，归档、恢复、删除随业务事务写入有效期变更。每条记录从生效时间起有效，至下一条记录为止，同一时刻按记录编号取最新。空目标表示停用。退役习惯仅保留计算所需标识、时间与数值。账号删除时级联清除这两表中的个人记录。升级前缺少归档变更时间，仅回填当前活跃习惯已有的正式方案，无法准确重建旧归档区间。
+迁移 `20261215071929_AddRaidDayTargets` 新增 HabitTargetRevisions 和 RaidDayTargets。正式方案插入触发器写入版本和周目标，归档、恢复、删除随业务事务写入有效期变更。每条记录从生效时间起有效，至下一条记录为止，同一时刻按记录编号取最新。空目标表示停用。退役习惯仅保留计算所需标识、时间与数值。账号删除时级联清除这两表中的个人记录。升级前缺少归档变更时间，仅回填当前活跃习惯已有的正式方案，无法准确重建旧归档区间。
 
 RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单，包含习惯编号、方案版本及周目标天数。开战事务调用 FreezeFirstDayAsync，后续日期首次读取时按当日零点补建，空清单同样冻结。CountMissedAsync 供夜袭使用，DetailsAsync 的访问者必须来自认证上下文且等于本人。截止时间为次日 00:00，使用 CheckInWithdrawn 流水的发生时间还原撤回前的有效日期。截止时刻及之后的撤回不改变当晚结果。
 
-升级前停止旧服务写入并备份。回退到 AddRaidSettlements 会丢失角色、成长配置和目标历史，恢复应使用备份。见[验收记录](../testing/副本角色与每日漏打验收/report.md)。
+升级前停止旧服务写入并备份。四项新增迁移均在 `20261215071637_AddRaidActionHistory` 之后执行。回退到 AddRaidActionHistory 会丢失角色、成长配置、目标历史及后续迁移的数据，恢复应使用备份。见[验收记录](../testing/副本角色与每日漏打验收/report.md)。
 
 ## 副本消费与打卡收入分摊（#171）
 
-迁移 `20261215070738_AddRaidIncomeAllocations` 增加 RaidIncomeAllocations。每行用 DebitId、CreditId 引用一条副本支出和一条打卡收入，两道复合外键共用 AccountId。主键为支出与收入编号。Amount 记录本次分摊的点数，CreditOffset 是这笔收入此前已经消费的点数。收入编号和起点唯一。余额仍以 ActionPointAccounts 为准。
+迁移 `20261215072038_AddRaidIncomeAllocations` 增加 RaidIncomeAllocations。每行用 DebitId、CreditId 引用一条副本支出和一条打卡收入，两道复合外键共用 AccountId。主键为支出与收入编号。Amount 记录本次分摊的点数，CreditOffset 是这笔收入此前已经消费的点数。收入编号和起点唯一。余额仍以 ActionPointAccounts 为准。
 
 **写入方 #172** 在同一事务按账号扣减余额并插入 Reason 为 RaidAction 的支出。PostgreSQL 触发器锁定对应余额行，按收入的 PostedAtUtc、Id 先后顺序逐笔取用剩余额度。仅考虑本账号在支出时已入账、状态有效且未冲销的打卡收入。每笔取所需点数和该笔剩余额度中的较小值。收入不足会抛出 `23514 / CK_RaidIncomeAllocations_Funded`，调用方应回滚整个事务。触发器只负责分摊，调用方无需再次写分摊表。已经分摊的流水和明细受写保护。永久删除账号时，同一条删除语句清理该账号的全部流水并级联删除分摊。
 
