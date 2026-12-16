@@ -28,6 +28,7 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         ConfigureRaidActions(model);
         ConfigureSettlementOutputs(model);
         ConfigureCharacters(model);
+        ConfigureRaidNights(model);
         ConfigureCheckIns(model);
         ConfigureRaidTargets(model);
         model.Entity<RegistrationCode>().HasKey(code => code.Email);

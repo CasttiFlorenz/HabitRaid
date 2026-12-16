@@ -5,6 +5,7 @@ using HabitRaid.Api.Modules.Notifications.Infrastructure;
 using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Rewards.Domain;
+using HabitRaid.Api.Modules.Rewards.Application;
 using HabitRaid.Api.Modules.Rewards.Infrastructure;
 using HabitRaid.Api.Modules.Squads.Domain;
 using HabitRaid.Api.Persistence;
@@ -100,13 +101,10 @@ internal static class SettlementOutputTests
                     !await rewards.TryReserveItemAsync(run.Id, player, "leaf", default) ||
                     !await notices.EnqueueAsync(run.Id, player, now, default))
                     throw new Exception("First grant or notification failed");
-                db.Add(new ExperienceEntry
-                {
-                    AccountId = player, SourceId = run.Id, Amount = 10, RuleVersion = 1, PostedAtUtc = now
-                });
-                // Fixture for the downstream posting services, not the production leveling algorithm.
-                await db.UserProgresses.Where(p => p.AccountId == player)
-                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Experience, p => p.Experience + 10));
+                var change = await new ExperienceService(db, TimeProvider.System)
+                    .PostAsync(player, run.Id, 10, 1, default);
+                if (!change.Added || change.After != change.Before + 10 || change.LevelAfter != 2)
+                    throw new Exception("Settlement did not apply the 10 XP grant");
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT INTO "UserItems" ("AccountId","ItemId") VALUES ({player},'leaf')
                     ON CONFLICT ("AccountId","ItemId") DO NOTHING
