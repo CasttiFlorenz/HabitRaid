@@ -1776,7 +1776,7 @@ class HomeViewModel(
             mutableState.value = mutableState.value.copy(message = null, registrationSucceeded = false)
         }
     }
-}
-fun clearRecentAwards() {
-    mutableHabitList.value = mutableHabitList.value.copy(recentAwards = emptyMap())
+    fun clearRecentAwards() {
+        mutableHabitList.value = mutableHabitList.value.copy(recentAwards = emptyMap())
+    }
 }
