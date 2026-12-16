@@ -133,7 +133,9 @@ data class HabitListState(
     val capacity: HabitCapacity? = null
 )
 
-data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder(), val ledger: com.habitraid.app.data.ActionPointLedgerPage? = null)
+data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder(), val ledger: com.habitraid.app.data.ActionPointLedgerPage? = null, val timerLookup: TimerLookup = TimerLookup.Unknown, val balancePending: Boolean = false)
+
+enum class TimerLookup { Unknown, Ready, Failed }
 
 class HomeViewModel(
     private val repository: AuthRepository = ServerRepository(),
@@ -461,7 +463,8 @@ class HomeViewModel(
     fun openHabit(habit: HabitSummary) {
         if (sessionToken == null || mutableHabitDetail.value.busy) return
         val epoch = sessionEpoch
-        mutableHabitDetail.value = HabitDetailState(habit = habit, busy = true)
+        val known = mutableHabitDetail.value.takeIf { it.habit?.id == habit.id }
+        mutableHabitDetail.value = HabitDetailState(habit = habit, timer = known?.timer, busy = true)
         (testScope ?: viewModelScope).launch {
             try {
                 val latest = authenticated { habits.habitDetail(it, habit.id) }
@@ -473,11 +476,9 @@ class HomeViewModel(
                 val plan = authenticated { planRepository.getPlan(it, habit.id) }
                 val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
                 val draft = authenticated { agentRepository.pendingAgentDraft(it, habit.id) }
-                val timer = if (plan.method == "timed") {
-                    try { authenticated { planRepository.currentTimer(it, habit.id) } }
-                    catch (error: ApiFailure) { if (error.status == 401) throw error; null }
-                } else null
-                publishDetail(epoch, habit.id, HabitDetailState(latest, plan, progress, timer = timer, reminder = reminder, agentDraft = draft))
+                val loaded = HabitDetailState(latest, plan, progress, timer = known?.timer, reminder = reminder, agentDraft = draft)
+                publishDetail(epoch, habit.id, if (plan.method == "timed") lookupTimer(loaded) else loaded)
+                if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habit.id) refreshActionPointBalance()
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habit.id, HabitDetailState(habit = habit, message = "读取习惯详情失败，请重试"))
@@ -667,6 +668,7 @@ class HomeViewModel(
     }
 
     fun submitCheckIn(count: Int) {
+        if (mutableHabitDetail.value.balancePending) { refreshActionPointBalance(); return }
         val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
         if (detail.busy || sessionToken == null || count < 1) return
         val epoch = sessionEpoch
@@ -675,10 +677,7 @@ class HomeViewModel(
         (testScope ?: viewModelScope).launch {
             try {
                 val result = authenticated { planRepository.submitCheckIn(it, plan.habitId, plan, count, requestId) }
-                val progress = authenticated { planRepository.weeklyProgress(it, plan.habitId) }
-                publishDetail(epoch, plan.habitId, detail.copy(progress = progress, history = listOf(result) + detail.history,
-                    actionPointBalance = result.actionPointBalance.toLong(), pendingCheckInRequestId = null,
-                    pendingCheckInCount = null, busy = false, message = "打卡成功，获得 ${result.pointsAwarded} 点"))
+                completeCheckIn(epoch, detail, result, timed = false)
             } catch (error: ApiFailure) {
                 val message = when (error.errorCode) {
                     "daily_check_in_exists" -> "今天已经打卡成功，不能重复打卡"
@@ -702,21 +701,73 @@ class HomeViewModel(
         }
     }
 
+    private suspend fun completeCheckIn(epoch: Long, detail: HabitDetailState, result: CheckInRecord, timed: Boolean) {
+        val habitId = detail.habit?.id ?: return
+        val accepted = detail.copy(history = listOf(result) + detail.history.filterNot { it.id == result.id },
+            timer = if (timed) null else detail.timer, pendingCheckInRequestId = null,
+            pendingCheckInCount = null, actionPointBalance = null, balancePending = true,
+            busy = true, message = "打卡成功，获得 ${result.pointsAwarded} 点")
+        publishDetail(epoch, habitId, accepted)
+        val progress = try { authenticated { planRepository.weeklyProgress(it, habitId) } }
+            catch (error: ApiFailure) { if (error.status == 401) { clearSession("登录已失效，请重新登录"); return }; null }
+            catch (_: IOException) { null }
+        publishDetail(epoch, habitId, accepted.copy(progress = progress ?: detail.progress, busy = false,
+            message = accepted.message + if (progress == null) "；周进度待刷新" else ""))
+        if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habitId) refreshActionPointBalance()
+    }
+
+    fun refreshActionPointBalance() {
+        val detail = mutableHabitDetail.value; val habitId = detail.habit?.id ?: return
+        if (detail.busy || sessionToken == null) return
+        val epoch = sessionEpoch
+        mutableHabitDetail.value = detail.copy(busy = true)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val balance = authenticated { planRepository.actionPointBalance(it) }
+                publishDetail(epoch, habitId, detail.copy(actionPointBalance = balance, balancePending = false,
+                    busy = false, message = detail.message?.substringBefore("；余额待刷新")))
+            } catch (error: ApiFailure) {
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else publishDetail(epoch, habitId, detail.copy(actionPointBalance = null, balancePending = true,
+                    busy = false, message = (detail.message?.substringBefore("；余额待刷新") ?: "") + "；余额待刷新，请重试余额查询"))
+            } catch (_: IOException) {
+                publishDetail(epoch, habitId, detail.copy(actionPointBalance = null, balancePending = true,
+                    busy = false, message = (detail.message?.substringBefore("；余额待刷新") ?: "") + "；余额待刷新，请重试余额查询"))
+            }
+        }
+    }
+
     fun startTimer() {
         val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
-        if (detail.busy || sessionToken == null || plan.method != "timed") return
+        if (detail.busy || sessionToken == null || plan.method != "timed" ||
+            detail.timerLookup != TimerLookup.Ready || detail.timer != null) return
         val epoch = sessionEpoch
         val requestId = detail.pendingTimerRequestId ?: UUID.randomUUID()
         mutableHabitDetail.value = detail.copy(pendingTimerRequestId = requestId, busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
                 val timer = authenticated { planRepository.startTimer(it, plan.habitId, plan, requestId) }
-                publishDetail(epoch, plan.habitId, detail.copy(timer = timer, pendingTimerRequestId = null, busy = false, message = "计时已开始"))
+                publishDetail(epoch, plan.habitId, detail.copy(timer = timer, timerLookup = TimerLookup.Ready, pendingTimerRequestId = null, busy = false, message = "计时已开始"))
             } catch (error: ApiFailure) {
                 publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
                     busy = false, message = "计时开始失败（${error.errorCode ?: error.status}）"))
             } catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
                 busy = false, message = "网络不可用，请重试")) }
+        }
+    }
+
+    private suspend fun lookupTimer(detail: HabitDetailState): HabitDetailState {
+        val habitId = detail.habit!!.id
+        return try {
+            detail.copy(timer = authenticated { planRepository.currentTimer(it, habitId) },
+                timerLookup = TimerLookup.Ready, pendingTimerRequestId = null, busy = false)
+        } catch (error: ApiFailure) {
+            if (error.status == 401) throw error
+            if (error.status == 404 && error.errorCode == "timer_not_found")
+                detail.copy(timer = null, timerLookup = TimerLookup.Ready, busy = false, message = "当前没有可用计时")
+            else detail.copy(timerLookup = TimerLookup.Failed, busy = false, message = if (detail.timer == null) "计时查询失败，请重试查询" else "计时查询失败，请重试；已保留上次计时")
+        } catch (_: IOException) {
+            detail.copy(timerLookup = TimerLookup.Failed, busy = false, message = "网络不可用，请重试计时查询")
         }
     }
 
@@ -726,15 +777,14 @@ class HomeViewModel(
         val epoch = sessionEpoch
         mutableHabitDetail.value = detail.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
-            try { publishDetail(epoch, habit.id, detail.copy(timer = authenticated { planRepository.currentTimer(it, habit.id) }, busy = false)) }
-            catch (_: ApiFailure) { publishDetail(epoch, habit.id, detail.copy(timer = null, busy = false, message = "当前没有可用计时")) }
-            catch (_: IOException) { publishDetail(epoch, habit.id, detail.copy(busy = false, message = "网络不可用，请重试")) }
+            try { publishDetail(epoch, habit.id, lookupTimer(detail.copy(message = null))) }
+            catch (error: ApiFailure) { if (error.status == 401) clearSession("登录已失效，请重新登录") else throw error }
         }
     }
 
     fun changeTimer(action: String) {
         val detail = mutableHabitDetail.value; val timer = detail.timer ?: return
-        if (detail.busy || sessionToken == null) return
+        if (detail.busy || sessionToken == null || detail.timerLookup != TimerLookup.Ready) return
         val epoch = sessionEpoch
         mutableHabitDetail.value = detail.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
@@ -747,18 +797,16 @@ class HomeViewModel(
     }
 
     fun submitTimedCheckIn() {
+        if (mutableHabitDetail.value.balancePending) { refreshActionPointBalance(); return }
         val detail = mutableHabitDetail.value; val plan = detail.plan ?: return; val timer = detail.timer ?: return
-        if (detail.busy || sessionToken == null || plan.method != "timed") return
+        if (detail.busy || sessionToken == null || plan.method != "timed" || detail.timerLookup != TimerLookup.Ready) return
         val epoch = sessionEpoch
         val requestId = detail.pendingCheckInRequestId ?: UUID.randomUUID()
         mutableHabitDetail.value = detail.copy(pendingCheckInRequestId = requestId, busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
                 val result = authenticated { planRepository.submitTimedCheckIn(it, plan.habitId, plan, timer, requestId) }
-                val progress = authenticated { planRepository.weeklyProgress(it, plan.habitId) }
-                publishDetail(epoch, plan.habitId, detail.copy(progress = progress, history = listOf(result) + detail.history,
-                    actionPointBalance = result.actionPointBalance.toLong(), timer = null, pendingCheckInRequestId = null,
-                    busy = false, message = "打卡成功，获得 ${result.pointsAwarded} 点"))
+                completeCheckIn(epoch, detail, result, timed = true)
             } catch (error: ApiFailure) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
                 busy = false, message = "计时打卡失败（${error.errorCode ?: error.status}）")) }
             catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
@@ -781,7 +829,7 @@ class HomeViewModel(
                 publishDetail(epoch, habitId, detail.copy(
                     history = if (page == 1) response.items else detail.history + response.items,
                     historyLoaded = true, historyPage = response.page, historyHasMore = response.hasMore,
-                    actionPointBalance = balance, ledger = ledger, busy = false, message = null))
+                    actionPointBalance = balance, balancePending = false, ledger = ledger, busy = false, message = null))
             }
             catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
@@ -825,10 +873,11 @@ class HomeViewModel(
                     catch (_: Exception) { null }
                 publishDetail(epoch, habitId, detail.copy(
                     progress = progress ?: detail.progress,
-                    actionPointBalance = updated.actionPointBalance.toLong(),
+                    actionPointBalance = null, balancePending = true,
                     history = detail.history.map { if (it.id == updated.id)
                         it.copy(status = updated.status, actionPointBalance = updated.actionPointBalance) else it },
                     busy = false, message = if (progress == null) "已撤回打卡；周进度刷新失败，请重新打开习惯" else "已撤回打卡"))
+                if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habitId) refreshActionPointBalance()
             }
             catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")

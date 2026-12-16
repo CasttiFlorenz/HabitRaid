@@ -1,0 +1,243 @@
+package com.habitraid.app.ui
+
+import com.habitraid.app.data.*
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.*
+import org.junit.Test
+
+class Issue166167Test {
+    private val habit = HabitSummary("habit-1", "reading")
+    private val initial = CheckInPlan(habit.id, 1, "count", 3, 5, null, "页")
+
+    @Test fun countReplayUsesCurrentBalanceAndSameRequest() = replay(false)
+    @Test fun timedReplayUsesCurrentBalanceAndSameRequest() = replay(true)
+    private fun replay(timed: Boolean) {
+        val plans = FakePlans(initial.copy(method = if (timed) "timed" else "count"))
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.submitFailure = IOException("response lost")
+        fun submit() { if (timed) model.submitTimedCheckIn() else model.submitCheckIn(5) }
+        submit()
+        val id = model.habitDetail.value.pendingCheckInRequestId
+        plans.balance = 9
+        plans.submitFailure = null
+        submit()
+        assertEquals(listOf(id, id), plans.submitIds)
+        assertEquals(9L, model.habitDetail.value.actionPointBalance)
+        assertEquals(1, model.habitDetail.value.history.single().pointsAwarded)
+        assertNull(model.habitDetail.value.pendingCheckInRequestId)
+    }
+    @Test fun countBalanceRetryDoesNotSubmitAgain() = balanceRetry(false)
+    @Test fun timedBalanceRetryDoesNotSubmitAgain() = balanceRetry(true)
+    private fun balanceRetry(timed: Boolean) {
+        val plans = FakePlans(initial.copy(method = if (timed) "timed" else "count"))
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.balanceFailure = ApiFailure(500)
+        if (timed) model.submitTimedCheckIn() else model.submitCheckIn(5)
+        assertTrue(model.habitDetail.value.balancePending)
+        assertNull(model.habitDetail.value.actionPointBalance)
+        assertNull(model.habitDetail.value.pendingCheckInRequestId)
+        assertEquals(1, model.habitDetail.value.history.size)
+        plans.balanceFailure = null
+        plans.balance = 11
+        if (timed) model.submitTimedCheckIn() else model.submitCheckIn(5)
+        assertEquals(1, plans.submitIds.size)
+        assertEquals(11L, model.habitDetail.value.actionPointBalance)
+        assertFalse(model.habitDetail.value.balancePending)
+    }
+    @Test fun progressFailureStillCommitsAcceptedCheckIn() {
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.progressFailure = IOException()
+        model.submitCheckIn(5)
+        assertNull(model.habitDetail.value.pendingCheckInRequestId)
+        assertEquals(1, model.habitDetail.value.history.size)
+        assertEquals(7L, model.habitDetail.value.actionPointBalance)
+    }
+    @Test fun timerErrorsPreserveKnownTimerAndRecoveryReadsSameId() {
+        for (failure in listOf(ApiFailure(500), ApiFailure(404, "habit_not_found"), IOException())) {
+            val plans = FakePlans(initial.copy(method = "timed"))
+            val model = model(FakeAuth(), FakeHabits(), plans)
+            model.openHabit(habit)
+            val timer = model.habitDetail.value.timer
+            plans.timerFailure = failure
+            model.refreshTimer()
+            assertEquals(timer, model.habitDetail.value.timer)
+            assertEquals(TimerLookup.Failed, model.habitDetail.value.timerLookup)
+            model.startTimer()
+            assertEquals(0, plans.starts)
+            plans.timerFailure = null
+            plans.timerValue = plans.timerValue.copy(status = "Paused", elapsedSeconds = 60, stateVersion = 2)
+            model.refreshTimer()
+            assertEquals(timer!!.id, model.habitDetail.value.timer!!.id)
+            assertEquals(60, model.habitDetail.value.timer!!.elapsedSeconds)
+            assertEquals("Paused", model.habitDetail.value.timer!!.status)
+        }
+    }
+    @Test fun firstLoadFailureBlocksStartUntilDefiniteNotFound() {
+        for (failure in listOf(ApiFailure(500), ApiFailure(404), IOException())) {
+            val plans = FakePlans(initial.copy(method = "timed")).apply { timerFailure = failure }
+            val model = model(FakeAuth(), FakeHabits(), plans)
+            model.openHabit(habit)
+            assertNotNull(model.habitDetail.value.plan)
+            assertEquals(TimerLookup.Failed, model.habitDetail.value.timerLookup)
+            model.startTimer()
+            assertEquals(0, plans.starts)
+            plans.timerFailure = ApiFailure(404, "timer_not_found")
+            model.refreshTimer()
+            assertEquals(TimerLookup.Ready, model.habitDetail.value.timerLookup)
+            model.startTimer()
+            assertEquals(1, plans.starts)
+        }
+    }
+    @Test fun firstLoadOfflineRecoversExistingTimerWithoutStartingAnother() {
+        val plans = FakePlans(initial.copy(method = "timed")).apply { timerFailure = IOException() }
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        model.startTimer()
+        assertEquals(0, plans.starts)
+        plans.timerFailure = null
+        model.refreshTimer()
+        assertEquals(plans.timerValue, model.habitDetail.value.timer)
+        assertEquals(TimerLookup.Ready, model.habitDetail.value.timerLookup)
+        model.startTimer()
+        assertEquals(0, plans.starts)
+    }
+    @Test fun balanceOfflineRetryKeepsAcceptedRecord() {
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.balanceFailure = IOException()
+        model.submitCheckIn(5)
+        assertTrue(model.habitDetail.value.balancePending)
+        assertEquals(1, model.habitDetail.value.history.size)
+        plans.balanceFailure = null
+        model.refreshActionPointBalance()
+        assertEquals(1, plans.submitIds.size)
+        assertEquals(7L, model.habitDetail.value.actionPointBalance)
+    }
+    @Test fun timerUnauthorizedClearsSession() {
+        val plans = FakePlans(initial.copy(method = "timed"))
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.timerFailure = ApiFailure(401)
+        model.refreshTimer()
+        assertNull(model.habitDetail.value.habit)
+    }
+    @Test fun reopeningQueriesLatestBalance() {
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        model.closeHabit()
+        plans.balance = 42
+        model.openHabit(habit)
+        assertEquals(42L, model.habitDetail.value.actionPointBalance)
+    }
+    private fun model(auth: FakeAuth, habits: FakeHabits, plans: FakePlans) =
+        HomeViewModel(auth, CoroutineScope(Dispatchers.Unconfined), habits, planRepository = plans).also {
+            it.login("a@example.com", "password123")
+        }
+
+    private class FakeAuth : AuthRepository, AgentRepository {
+        var showcase = ProfileShowcase("a@example.com")
+        var profileFailure: ApiFailure? = null
+        var updateFailure: ApiFailure? = null
+        var agentFailure: ApiFailure? = null
+        var pendingDraft: AgentDraft? = null
+        var pendingPreview: CompletableDeferred<Unit>? = null
+        override suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String,
+            preferences: String?, preferredMethod: String?, unit: String?): AgentRecommendation {
+            pendingPreview?.await()
+            return generateAgentDraft(token, "", requestId, goal, preferences, preferredMethod, unit).recommendation
+        }
+        override suspend fun pendingAgentDraft(token: String, habitId: String) = pendingDraft
+        val agentRequestIds = mutableListOf<UUID>()
+        override suspend fun sendRegistrationCode(email: String) = Unit
+        override suspend fun register(email: String, password: String, code: String) = Unit
+        override suspend fun login(email: String, password: String) = AuthSession(email, "test-token")
+        override suspend fun currentAccount(accessToken: String) = showcase.email
+        override suspend fun profileShowcase(accessToken: String): ProfileShowcase {
+            profileFailure?.let { throw it }
+            return showcase
+        }
+        override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+            updateFailure?.let { throw it }
+            showcase = showcase.copy(nickname = nickname, avatar = avatar, timeZone = timeZone)
+        }
+        override suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID,
+            goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft {
+            agentRequestIds += requestId
+            agentFailure?.let { throw it }
+            return AgentDraft("draft-1", habitId, 1, "PendingConfirmation",
+                AgentRecommendation("count", 3, 5, null, "页", "完成 5 页", "无", "晚上", "适量", "容易坚持"))
+        }
+        override suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID,
+            confirm: Boolean) = if (confirm) "Confirmed" else "Rejected"
+        override suspend fun logout(accessToken: String) = Unit
+    }
+
+    private inner class FakeHabits : HabitRepository {
+        var createCalls = 0
+        override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) { createCalls++ }
+        override suspend fun createHabitAndReturn(accessToken: String, name: String, requestId: UUID): HabitSummary {
+            createCalls++
+            return habit
+        }
+        override suspend fun listHabits(accessToken: String) = listOf(habit)
+    }
+
+    private inner class FakePlans(var plan: CheckInPlan) : HabitPlanRepository {
+        var timerFailure: Exception? = null
+        var balanceFailure: Exception? = null
+        var progressFailure: Exception? = null
+        var timerValue = CheckInTimer("timer-1", habit.id, 1, "Running", 1, 30, null)
+        var starts = 0
+        var saveFailure: ApiFailure? = null
+        var submitFailure: IOException? = null
+        var withdrawFailure: ApiFailure? = null
+        var pendingSubmit: CompletableDeferred<Unit>? = null
+        val submitIds = mutableListOf<UUID>()
+        var history = emptyList<CheckInRecord>()
+        var balance = 7L
+        var ledgerFailure: ApiFailure? = null
+        override suspend fun actionPointLedger(token: String, page: Int, pageSize: Int): ActionPointLedgerPage {
+            ledgerFailure?.let { throw it }
+            return ActionPointLedgerPage(listOf(ActionPointEntry("ledger-$page", null, "Credit", 1,
+                "CheckIn", "2026-12-15T00:00:00Z", 1)), page, 1, 2, page == 1)
+        }
+        var progress = WeeklyProgress(1, 3, false, true)
+        override suspend fun getPlan(token: String, habitId: String) = plan
+        override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
+            saveFailure?.let { throw it }
+            this.plan = plan.copy(version = plan.version + 1)
+            return this.plan
+        }
+        override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress { progressFailure?.let { throw it }; return progress }
+        override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan,
+            count: Int, requestId: UUID): CheckInRecord {
+            submitIds += requestId
+            pendingSubmit?.await()
+            submitFailure?.let { throw it }
+            return CheckInRecord("record-1", habitId, "Valid", count, 1, 7)
+        }
+        override suspend fun startTimer(token: String, habitId: String, plan: CheckInPlan, requestId: UUID): CheckInTimer { starts++; return timerValue }
+        override suspend fun currentTimer(token: String, habitId: String): CheckInTimer { timerFailure?.let { throw it }; return timerValue }
+        override suspend fun changeTimer(token: String, habitId: String, timer: CheckInTimer, action: String) = timer
+        override suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan,
+            timer: CheckInTimer, requestId: UUID): CheckInRecord = submitCheckIn(token, habitId, plan, 1800, requestId)
+        override suspend fun listCheckIns(token: String, habitId: String, page: Int) = history
+        override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord {
+            withdrawFailure?.let { throw it }
+            progress = WeeklyProgress(0, 3, false, false)
+            balance = 6
+            return CheckInRecord(id, "", "Withdrawn", null, -1, 6)
+        }
+        override suspend fun actionPointBalance(token: String): Long { balanceFailure?.let { throw it }; return balance }
+    }
+}
