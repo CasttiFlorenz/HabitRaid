@@ -96,7 +96,7 @@ def run_checks():
         request(path, 401, body)
         unchanged(f"51-anonymous-{'POST' if body else 'GET'}-{path}", before, http_status=401)
 
-    for invalid in (None, "", "  ", "a", "a" * 31, "ab\0cd"):
+    for invalid in (None, "", "  ", "a", "a" * 101, "ab\0cd"):
         before = snapshot()
         result = request("habits", 400, {"name": invalid, "requestId": str(uuid4())}, token)
         check(result["errorCode"] == "invalid_habit_name", "Unexpected validation error")

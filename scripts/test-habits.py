@@ -38,13 +38,14 @@ if __name__ == "__main__":
     _, b = create_account()
     habits(401)
     assert habits(200, a) == []
-    payload = {"name": "  Read daily  ", "requestId": str(uuid4())}
-    for invalid in (" ", "a", "a" * 31):
+    valid_name = "阅" * 100
+    payload = {"name": "  " + valid_name + "  ", "requestId": str(uuid4())}
+    for invalid in (" ", "a", "a" * 101, "阅" * 101):
         habits(400, a, {**payload, "name": invalid})
     assert habits(200, a) == []
     with ThreadPoolExecutor(max_workers=2) as pool:
         first, replay = pool.map(lambda _: habits(201, a, payload), range(2))
-    assert first == replay and first["name"] == "Read daily"
+    assert first == replay and first["name"] == valid_name
     habit_id = UUID(first["id"])
     plans = accounts["test_db_sql"](
         f'SELECT "Version", "Method" FROM "CheckInPlans" WHERE "HabitId" = \'{habit_id}\';'

@@ -3,6 +3,7 @@ namespace HabitRaid.Api.Modules.Habits.Domain;
 public sealed class Habit
 {
     public const int ActiveLimit = 20;
+    public const int NameMaxLength = 100;
     public Guid Id { get; init; }
     public Guid AccountId { get; init; }
     public required string Name { get; set; }

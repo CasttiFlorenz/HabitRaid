@@ -80,7 +80,8 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
     Text("创建或加入小队", style = MaterialTheme.typography.titleMedium)
     CreateSquadForm(state.busy, model::createSquad)
     OutlinedTextField(value = state.joinCode, onValueChange = model::updateJoinCode,
-        enabled = !state.busy, singleLine = true, label = { Text("邀请码") }, modifier = Modifier.fillMaxWidth())
+        enabled = !state.busy, singleLine = true, label = { Text("邀请码") }, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
     Button(enabled = !state.busy && state.joinCode.isNotBlank(), onClick = model::previewSquadInvitation) { Text("预览小队") }
     state.preview?.let { preview ->
         OutlinedCard(Modifier.fillMaxWidth()) {

@@ -23,7 +23,7 @@ internal sealed class HabitService(IHabitRepository repository)
     public async Task<HabitCreationResult> CreateAsync(Guid accountId, string? rawName, Guid? requestId, CancellationToken ct)
     {
         var name = rawName?.Trim();
-        if (name is null || name.EnumerateRunes().Count() is < 2 or > 30 || name.Contains('\0'))
+        if (name is null || name.EnumerateRunes().Count() is < 2 or > Habit.NameMaxLength || name.Contains('\0'))
             return new(HabitCreationStatus.InvalidName);
         if (requestId is null || requestId == Guid.Empty)
             return new(HabitCreationStatus.InvalidRequestId);
