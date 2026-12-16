@@ -501,6 +501,14 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
+                                Button(enabled = !habitList.loading && (habitList.capacity?.let { it.activeCount < it.activeLimit } ?: true), onClick = {
+                                    model.clearMessage()
+                                    model.clearHabitForm()
+                                    agentPreferences = ""
+                                    creatingHabit = true
+                                }) {
+                                    Text("创建习惯")
+                                }
                                 Text("我的习惯", style = MaterialTheme.typography.titleLarge)
                                 habitList.capacity?.let { capacity ->
                                     Text("活跃习惯 ${capacity.activeCount}/${capacity.activeLimit}")
@@ -527,14 +535,6 @@ class MainActivity : ComponentActivity() {
                                     habitList.archived.forEach { habit ->
                                         TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
                                     }
-                                }
-                                Button(enabled = !habitList.loading && (habitList.capacity?.let { it.activeCount < it.activeLimit } ?: true), onClick = {
-                                    model.clearMessage()
-                                    model.clearHabitForm()
-                                    agentPreferences = ""
-                                    creatingHabit = true
-                                }) {
-                                    Text("创建习惯")
                                 }
                                 Button(enabled = !state.busy, onClick = {
                                     val profile = state.showcase
