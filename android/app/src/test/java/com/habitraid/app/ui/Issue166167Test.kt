@@ -13,6 +13,74 @@ class Issue166167Test {
     private val habit = HabitSummary("habit-1", "reading")
     private val initial = CheckInPlan(habit.id, 1, "count", 3, 5, null, "页")
 
+    @Test fun homeCardUsesPlanProgressAndTimerState() {
+        val configured = habit.copy(currentPlan = PlanReference("plan-1", 1))
+        val waiting = WeeklyProgress(0, 3, false, false)
+        assertEquals(HabitHomeAction.Configure, habitHomeAction(habit, null))
+        assertEquals(HabitHomeAction.Count, habitHomeAction(configured, HabitHomeCard(initial, waiting)))
+        val timed = initial.copy(method = "timed", targetDurationSeconds = 120)
+        assertEquals(HabitHomeAction.StartTimer, habitHomeAction(configured,
+            HabitHomeCard(timed, waiting, timerLookup = TimerLookup.Ready)))
+        assertEquals(HabitHomeAction.ContinueTimer, habitHomeAction(configured,
+            HabitHomeCard(timed, waiting, CheckInTimer("timer", habit.id, 1, "Paused", 2, 60, null), TimerLookup.Ready)))
+        assertEquals(HabitHomeAction.Completed, habitHomeAction(configured,
+            HabitHomeCard(timed, waiting.copy(todayAchieved = true))))
+    }
+
+    @Test fun acceptedCheckInShowsSeparateAwardAndBalanceAfterReturningHome() {
+        val habits = FakeHabits().apply { shownPlan = PlanReference("plan-1", 1) }
+        val plans = FakePlans(initial).apply { progress = WeeklyProgress(0, 3, false, false) }
+        val model = model(FakeAuth(), habits, plans)
+        model.refreshHabits()
+        assertEquals(HabitHomeAction.Count,
+            habitHomeAction(model.habitList.value.items.single(), model.habitList.value.cards[habit.id]))
+        model.openHabit(habit)
+        model.submitCheckIn(5)
+        model.submitCheckIn(5)
+        assertEquals(1, plans.submitIds.size)
+        assertEquals(1, model.habitDetail.value.successfulCheckIn?.pointsAwarded)
+        plans.progress = WeeklyProgress(1, 3, false, true)
+        model.closeHabit()
+        assertEquals(HabitHomeAction.Completed,
+            habitHomeAction(model.habitList.value.items.single(), model.habitList.value.cards[habit.id]))
+        assertEquals(1, model.habitList.value.recentAwards[habit.id])
+        assertEquals(7L, model.habitList.value.actionPointBalance)
+    }
+
+    @Test fun pausedTimerKeepsElapsedSecondsAcrossHomeNavigation() {
+        val habits = FakeHabits().apply { shownPlan = PlanReference("plan-1", 1) }
+        val plans = FakePlans(initial.copy(method = "timed", targetDurationSeconds = 120)).apply {
+            progress = WeeklyProgress(0, 3, false, false)
+        }
+        val model = model(FakeAuth(), habits, plans)
+        model.openHabit(habit)
+        model.changeTimer("pause")
+        assertEquals("Paused", model.habitDetail.value.timer?.status)
+        assertEquals(30, model.habitDetail.value.timer?.elapsedSeconds)
+        model.closeHabit()
+        assertEquals(HabitHomeAction.ContinueTimer,
+            habitHomeAction(model.habitList.value.items.single(), model.habitList.value.cards[habit.id]))
+        model.openHabit(habit)
+        assertEquals(30, model.habitDetail.value.timer?.elapsedSeconds)
+        model.changeTimer("resume")
+        assertEquals("Running", model.habitDetail.value.timer?.status)
+        assertEquals(30, model.habitDetail.value.timer?.elapsedSeconds)
+    }
+
+    @Test fun timedTargetFailureRetainsTimerForContinuation() {
+        val plans = FakePlans(initial.copy(method = "timed", targetDurationSeconds = 120)).apply {
+            progress = WeeklyProgress(0, 3, false, false)
+            submitApiFailure = ApiFailure(422, "check_in_target_not_met")
+        }
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        model.submitTimedCheckIn()
+        assertEquals("计时未达标，继续计时后再提交", model.habitDetail.value.message)
+        assertEquals(30, model.habitDetail.value.timer?.elapsedSeconds)
+        assertEquals("Running", model.habitDetail.value.timer?.status)
+        assertNull(model.habitDetail.value.successfulCheckIn)
+    }
+
     @Test fun countReplayUsesCurrentBalanceAndSameRequest() = replay(false)
     @Test fun timedReplayUsesCurrentBalanceAndSameRequest() = replay(true)
     private fun replay(timed: Boolean) {
@@ -184,12 +252,13 @@ class Issue166167Test {
 
     private inner class FakeHabits : HabitRepository {
         var createCalls = 0
+        var shownPlan: PlanReference? = null
         override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) { createCalls++ }
         override suspend fun createHabitAndReturn(accessToken: String, name: String, requestId: UUID): HabitSummary {
             createCalls++
             return habit
         }
-        override suspend fun listHabits(accessToken: String) = listOf(habit)
+        override suspend fun listHabits(accessToken: String) = listOf(habit.copy(currentPlan = shownPlan))
     }
 
     private inner class FakePlans(var plan: CheckInPlan) : HabitPlanRepository {
@@ -200,6 +269,7 @@ class Issue166167Test {
         var starts = 0
         var saveFailure: ApiFailure? = null
         var submitFailure: IOException? = null
+        var submitApiFailure: ApiFailure? = null
         var withdrawFailure: ApiFailure? = null
         var pendingSubmit: CompletableDeferred<Unit>? = null
         val submitIds = mutableListOf<UUID>()
@@ -223,12 +293,17 @@ class Issue166167Test {
             count: Int, requestId: UUID): CheckInRecord {
             submitIds += requestId
             pendingSubmit?.await()
+            submitApiFailure?.let { throw it }
             submitFailure?.let { throw it }
             return CheckInRecord("record-1", habitId, "Valid", count, 1, 7)
         }
         override suspend fun startTimer(token: String, habitId: String, plan: CheckInPlan, requestId: UUID): CheckInTimer { starts++; return timerValue }
         override suspend fun currentTimer(token: String, habitId: String): CheckInTimer { timerFailure?.let { throw it }; return timerValue }
-        override suspend fun changeTimer(token: String, habitId: String, timer: CheckInTimer, action: String) = timer
+        override suspend fun changeTimer(token: String, habitId: String, timer: CheckInTimer, action: String): CheckInTimer {
+            timerValue = timer.copy(status = if (action == "pause") "Paused" else "Running",
+                stateVersion = timer.stateVersion + 1)
+            return timerValue
+        }
         override suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan,
             timer: CheckInTimer, requestId: UUID): CheckInRecord = submitCheckIn(token, habitId, plan, 1800, requestId)
         override suspend fun listCheckIns(token: String, habitId: String, page: Int) = history

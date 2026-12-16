@@ -29,6 +29,7 @@ import com.habitraid.app.ui.ProfileDecorations
 import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
+import com.habitraid.app.ui.HabitHomeCardView
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
@@ -156,6 +157,8 @@ class MainActivity : ComponentActivity() {
                             if (detailHabit != null) {
                                 Text("习惯：${detailHabit.name}", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("返回首页") }
+                                val todayCompleted = habitDetail.progress?.todayAchieved == true ||
+                                    habitDetail.successfulCheckIn != null
                                 Text("状态：${if (detailHabit.status == "Archived") "已归档" else "活跃"}")
                                 Text("每日提醒", style = MaterialTheme.typography.titleMedium)
                                 var reminderEnabled by remember(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.enabled) }
@@ -233,7 +236,7 @@ class MainActivity : ComponentActivity() {
                                             OutlinedTextField(value = count, onValueChange = { count = it }, label = { Text("每日次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                                             OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("单位") }, singleLine = true)
                                         } else OutlinedTextField(value = durationMinutes, onValueChange = { durationMinutes = it }, label = { Text("每日目标分钟数（1–1440）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                        Button(enabled = !habitDetail.busy, onClick = { model.savePlan(editMethod, days.toIntOrNull(), if (editMethod == "count") count.toIntOrNull() else null, if (editMethod == "timed") durationMinutes.toIntOrNull()?.times(60) else null, if (editMethod == "count") unit.ifBlank { null } else null) }) { Text("保存方案") }
+                                        Button(enabled = !habitDetail.busy, modifier = Modifier.fillMaxWidth(), onClick = { model.savePlan(editMethod, days.toIntOrNull(), if (editMethod == "count") count.toIntOrNull() else null, if (editMethod == "timed") durationMinutes.toIntOrNull()?.times(60) else null, if (editMethod == "count") unit.ifBlank { null } else null) }) { Text("保存方案") }
                                         OutlinedTextField(value = habitAgentPreferences,
                                             onValueChange = { habitAgentPreferences = it },
                                             label = { Text("Agent 偏好（可选）") })
@@ -262,29 +265,38 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         Text("当前方案：${if (plan.method == "count") "次数" else "计时"}，每周 ${plan.weeklyTargetDays ?: "未设置"} 天")
                                         plan.targetCount?.let { Text("每日目标：$it ${plan.unit ?: "次"}") }
-                                        Button(enabled = !habitDetail.busy, onClick = { editingHabitPlan = true }) { Text("修改方案") }
                                         var actual by remember(plan) { mutableStateOf((plan.targetCount ?: 1).toString()) }
                                         if (plan.method == "count") {
                                             OutlinedTextField(value = actual, onValueChange = { actual = it }, label = { Text("本次完成数量") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                            Button(enabled = !habitDetail.busy && !habitDetail.balancePending, onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
+                                            if (todayCompleted) Text("今日已达标，可查看本次到账与打卡历史")
+                                            else Button(enabled = !habitDetail.busy && !habitDetail.balancePending && actual.toIntOrNull()?.let { it > 0 } == true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
                                         } else {
                                             val timer = habitDetail.timer
                                             Text("计时目标：${plan.targetDurationSeconds ?: 0} 秒")
                                             Text("当前计时：${timer?.elapsedSeconds ?: 0} 秒（${timer?.status ?: if (habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready) "未开始" else "待查询"}）")
-                                            if (habitDetail.timerLookup != com.habitraid.app.ui.TimerLookup.Ready) {
+                                            if (timer != null && (plan.targetDurationSeconds ?: 0) > 0)
+                                                LinearProgressIndicator(progress = { (timer.elapsedSeconds.toFloat() /
+                                                    plan.targetDurationSeconds!!.toFloat()).coerceIn(0f, 1f) },
+                                                    modifier = Modifier.fillMaxWidth())
+                                            if (todayCompleted) Text("今日已达标，可查看本次到账与打卡历史")
+                                            else if (habitDetail.timerLookup != com.habitraid.app.ui.TimerLookup.Ready) {
                                                 Button(enabled = !habitDetail.busy, onClick = model::refreshTimer) { Text("重试计时查询") }
                                             } else if (timer == null) {
-                                                Button(enabled = !habitDetail.busy, onClick = model::startTimer) { Text("开始计时") }
+                                                Button(enabled = !habitDetail.busy, modifier = Modifier.fillMaxWidth(), onClick = model::startTimer) { Text("开始计时") }
                                             } else {
                                                 Button(enabled = !habitDetail.busy, onClick = model::refreshTimer) { Text("刷新计时") }
                                                 if (timer.status == "Running") Button(enabled = !habitDetail.busy, onClick = { model.changeTimer("pause") }) { Text("暂停计时") }
                                                 if (timer.status == "Paused") Button(enabled = !habitDetail.busy, onClick = { model.changeTimer("resume") }) { Text("继续计时") }
-                                                Button(enabled = !habitDetail.busy, onClick = model::submitTimedCheckIn) { Text("提交计时打卡") }
+                                                Button(enabled = !habitDetail.busy, modifier = Modifier.fillMaxWidth(), onClick = model::submitTimedCheckIn) { Text("提交计时打卡") }
                                             }
                                         }
+                                        OutlinedButton(enabled = !habitDetail.busy, onClick = { editingHabitPlan = true }) { Text("修改方案") }
                                     }
                                 }
                                 habitDetail.progress?.let { Text("本周进度：${it.achievedDays}/${it.targetDays ?: "-"}，今日${if (it.todayAchieved) "已达标" else "未达标"}") }
+                                habitDetail.successfulCheckIn?.let { Text("本次所得：+${it.pointsAwarded} 行动点") }
                                 habitDetail.actionPointBalance?.let { Text("当前行动点余额：$it") }
                                 if (habitDetail.balancePending) {
                                     Text("当前行动点余额：待刷新")
@@ -497,8 +509,11 @@ class MainActivity : ComponentActivity() {
                                 if (!habitList.loading && habitList.items.isEmpty() && habitList.message == null) {
                                     Text("还没有习惯")
                                 }
+                                habitList.actionPointBalance?.let { Text("当前行动点余额：$it") }
+                                if (habitList.balancePending) Text("当前行动点余额：待刷新")
                                 habitList.items.forEach { habit ->
-                                    TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
+                                    HabitHomeCardView(habit, habitList.cards[habit.id], habitList.recentAwards[habit.id],
+                                        enabled = !habitList.loading, onOpen = { model.openHabit(habit) })
                                 }
                                 if (habitList.archived.isNotEmpty()) {
                                     Text("已归档习惯", style = MaterialTheme.typography.titleMedium)

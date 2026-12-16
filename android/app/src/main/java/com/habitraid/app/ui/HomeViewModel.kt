@@ -130,10 +130,31 @@ data class HabitListState(
     val archived: List<HabitSummary> = emptyList(),
     val loading: Boolean = false,
     val message: String? = null,
-    val capacity: HabitCapacity? = null
+    val capacity: HabitCapacity? = null,
+    val cards: Map<String, HabitHomeCard> = emptyMap(),
+    val recentAwards: Map<String, Int> = emptyMap(),
+    val actionPointBalance: Long? = null,
+    val balancePending: Boolean = false
 )
 
-data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder(), val ledger: com.habitraid.app.data.ActionPointLedgerPage? = null, val timerLookup: TimerLookup = TimerLookup.Unknown, val balancePending: Boolean = false)
+data class HabitHomeCard(val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null,
+    val timer: CheckInTimer? = null, val timerLookup: TimerLookup = TimerLookup.Unknown)
+
+enum class HabitHomeAction { Configure, Count, StartTimer, ContinueTimer, Completed, Review }
+
+fun habitHomeAction(habit: HabitSummary, card: HabitHomeCard?): HabitHomeAction = when {
+    habit.currentPlan == null || card?.plan?.weeklyTargetDays == null && card?.plan != null -> HabitHomeAction.Configure
+    card?.plan == null -> HabitHomeAction.Review
+    card.progress?.todayAchieved == true -> HabitHomeAction.Completed
+    card.progress == null -> HabitHomeAction.Review
+    card.plan.method == "count" -> HabitHomeAction.Count
+    card.plan.method == "timed" && card.timerLookup != TimerLookup.Ready -> HabitHomeAction.Review
+    card.plan.method == "timed" && card.timer == null -> HabitHomeAction.StartTimer
+    card.plan.method == "timed" -> HabitHomeAction.ContinueTimer
+    else -> HabitHomeAction.Review
+}
+
+data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder(), val ledger: com.habitraid.app.data.ActionPointLedgerPage? = null, val timerLookup: TimerLookup = TimerLookup.Unknown, val balancePending: Boolean = false, val successfulCheckIn: CheckInRecord? = null)
 
 enum class TimerLookup { Unknown, Ready, Failed }
 
@@ -310,6 +331,7 @@ class HomeViewModel(
                     ?: HabitCapacity(items.size, 20)
                 val scheduled = mutableListOf<ScheduledHabitReminder>()
                 var reminderReadFailed = false
+                val cards = mutableMapOf<String, HabitHomeCard>()
                 for (habit in items) {
                     try {
                         val reminder = authenticated { refreshedToken -> habits.habitReminder(refreshedToken, habit.id) }
@@ -319,11 +341,39 @@ class HomeViewModel(
                         if (error.status == 401) throw error
                         reminderReadFailed = true
                     } catch (_: IOException) { reminderReadFailed = true }
+                    if (habit.currentPlan != null) cards[habit.id] = try {
+                        val plan = authenticated { planRepository.getPlan(it, habit.id) }
+                        if (plan.weeklyTargetDays == null) HabitHomeCard(plan = plan)
+                        else {
+                            val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
+                            if (plan.method == "timed" && !progress.todayAchieved) {
+                                try {
+                                    HabitHomeCard(plan, progress,
+                                        authenticated { planRepository.currentTimer(it, habit.id) }, TimerLookup.Ready)
+                                } catch (error: ApiFailure) {
+                                    if (error.status == 401) throw error
+                                    if (error.status == 404 && error.errorCode == "timer_not_found")
+                                        HabitHomeCard(plan, progress, timerLookup = TimerLookup.Ready)
+                                    else HabitHomeCard(plan, progress, timerLookup = TimerLookup.Failed)
+                                } catch (_: IOException) {
+                                    HabitHomeCard(plan, progress, timerLookup = TimerLookup.Failed)
+                                }
+                            } else HabitHomeCard(plan, progress, timerLookup = TimerLookup.Ready)
+                        }
+                    } catch (error: ApiFailure) {
+                        if (error.status == 401) throw error
+                        HabitHomeCard()
+                    } catch (_: IOException) { HabitHomeCard() }
+                    catch (_: UnsupportedOperationException) { HabitHomeCard() }
                 }
                 if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version) {
                     if (!reminderReadFailed) runCatching { reminderScheduler.reconcile(scheduled) }
                     mutableHabitList.value = HabitListState(items = items, archived = archived, capacity = capacity,
+                        cards = cards, balancePending = true,
+                        recentAwards = mutableHabitList.value.recentAwards.filterKeys { id ->
+                            items.any { it.id == id } && cards[id]?.progress?.todayAchieved != false },
                         message = if (reminderReadFailed) "部分提醒读取失败，请刷新重试" else null)
+                    refreshHomeBalance(epoch, version)
                 }
             } catch (error: ApiFailure) {
                 if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version) {
@@ -339,6 +389,20 @@ class HomeViewModel(
                 if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
                     mutableHabitList.value = mutableHabitList.value.copy(loading = false, message = "习惯数据无效")
             }
+        }
+    }
+
+    private fun refreshHomeBalance(epoch: Long, version: Int) {
+        (testScope ?: viewModelScope).launch {
+            val balance = try { authenticated { planRepository.actionPointBalance(it) } }
+                catch (error: ApiFailure) {
+                    if (error.status == 401) { if (sessionEpoch == epoch) clearSession("登录已失效，请重新登录"); return@launch }
+                    null
+                } catch (_: IOException) { null }
+                catch (_: UnsupportedOperationException) { null }
+            if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
+                mutableHabitList.value = mutableHabitList.value.copy(actionPointBalance = balance,
+                    balancePending = balance == null)
         }
     }
 
@@ -548,7 +612,19 @@ class HomeViewModel(
         }
     }
 
-    fun closeHabit() { if (!mutableHabitDetail.value.busy) mutableHabitDetail.value = HabitDetailState() }
+    fun closeHabit() {
+        val detail = mutableHabitDetail.value
+        if (detail.busy) return
+        detail.habit?.let { habit ->
+            val list = mutableHabitList.value
+            mutableHabitList.value = list.copy(cards = list.cards + (habit.id to HabitHomeCard(
+                detail.plan, detail.progress, detail.timer, detail.timerLookup)),
+                actionPointBalance = if (detail.balancePending) null else detail.actionPointBalance ?: list.actionPointBalance,
+                balancePending = detail.balancePending)
+        }
+        mutableHabitDetail.value = HabitDetailState()
+        refreshHabits()
+    }
 
     fun updateHabit(name: String, visibility: String) = changeHabit("习惯资料已保存") { token, habit ->
         require(HabitNameRules.isValid(name) && visibility in setOf("private", "summary", "detail"))
@@ -670,7 +746,7 @@ class HomeViewModel(
     fun submitCheckIn(count: Int) {
         if (mutableHabitDetail.value.balancePending) { refreshActionPointBalance(); return }
         val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
-        if (detail.busy || sessionToken == null || count < 1) return
+        if (detail.busy || sessionToken == null || count < 1 || detail.successfulCheckIn != null) return
         val epoch = sessionEpoch
         val requestId = if (detail.pendingCheckInCount == count) detail.pendingCheckInRequestId ?: UUID.randomUUID() else UUID.randomUUID()
         mutableHabitDetail.value = detail.copy(pendingCheckInRequestId = requestId, pendingCheckInCount = count, busy = true, message = null)
@@ -704,14 +780,22 @@ class HomeViewModel(
     private suspend fun completeCheckIn(epoch: Long, detail: HabitDetailState, result: CheckInRecord, timed: Boolean) {
         val habitId = detail.habit?.id ?: return
         val accepted = detail.copy(history = listOf(result) + detail.history.filterNot { it.id == result.id },
+            successfulCheckIn = result,
+            progress = detail.progress?.let { previous -> previous.copy(
+                achievedDays = previous.achievedDays + if (previous.todayAchieved) 0 else 1,
+                todayAchieved = true) },
             timer = if (timed) null else detail.timer, pendingCheckInRequestId = null,
             pendingCheckInCount = null, actionPointBalance = null, balancePending = true,
             busy = true, message = "打卡成功，获得 ${result.pointsAwarded} 点")
         publishDetail(epoch, habitId, accepted)
+        if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habitId)
+            mutableHabitList.value = mutableHabitList.value.copy(recentAwards =
+                mutableHabitList.value.recentAwards + (habitId to result.pointsAwarded),
+                actionPointBalance = null, balancePending = true)
         val progress = try { authenticated { planRepository.weeklyProgress(it, habitId) } }
             catch (error: ApiFailure) { if (error.status == 401) { clearSession("登录已失效，请重新登录"); return }; null }
             catch (_: IOException) { null }
-        publishDetail(epoch, habitId, accepted.copy(progress = progress ?: detail.progress, busy = false,
+        publishDetail(epoch, habitId, accepted.copy(progress = progress ?: accepted.progress, busy = false,
             message = accepted.message + if (progress == null) "；周进度待刷新" else ""))
         if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habitId) refreshActionPointBalance()
     }
@@ -726,6 +810,9 @@ class HomeViewModel(
                 val balance = authenticated { planRepository.actionPointBalance(it) }
                 publishDetail(epoch, habitId, detail.copy(actionPointBalance = balance, balancePending = false,
                     busy = false, message = detail.message?.substringBefore("；余额待刷新")))
+                if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habitId)
+                    mutableHabitList.value = mutableHabitList.value.copy(actionPointBalance = balance,
+                        balancePending = false)
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habitId, detail.copy(actionPointBalance = null, balancePending = true,
@@ -799,7 +886,8 @@ class HomeViewModel(
     fun submitTimedCheckIn() {
         if (mutableHabitDetail.value.balancePending) { refreshActionPointBalance(); return }
         val detail = mutableHabitDetail.value; val plan = detail.plan ?: return; val timer = detail.timer ?: return
-        if (detail.busy || sessionToken == null || plan.method != "timed" || detail.timerLookup != TimerLookup.Ready) return
+        if (detail.busy || sessionToken == null || plan.method != "timed" || detail.timerLookup != TimerLookup.Ready ||
+            detail.successfulCheckIn != null) return
         val epoch = sessionEpoch
         val requestId = detail.pendingCheckInRequestId ?: UUID.randomUUID()
         mutableHabitDetail.value = detail.copy(pendingCheckInRequestId = requestId, busy = true, message = null)
@@ -808,7 +896,11 @@ class HomeViewModel(
                 val result = authenticated { planRepository.submitTimedCheckIn(it, plan.habitId, plan, timer, requestId) }
                 completeCheckIn(epoch, detail, result, timed = true)
             } catch (error: ApiFailure) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
-                busy = false, message = "计时打卡失败（${error.errorCode ?: error.status}）")) }
+                busy = false, message = when (error.errorCode) {
+                    "check_in_target_not_met" -> "计时未达标，继续计时后再提交"
+                    "daily_check_in_exists" -> "今天已经打卡成功，不能重复打卡"
+                    else -> "计时打卡失败（${error.errorCode ?: error.status}）"
+                })) }
             catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
                 busy = false, message = "网络不可用，请重试")) }
         }
