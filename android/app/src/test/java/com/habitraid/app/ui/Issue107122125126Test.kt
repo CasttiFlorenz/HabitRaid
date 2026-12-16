@@ -51,22 +51,76 @@ class Issue107122125126Test {
     @Test fun agentTimeoutKeepsManualFallbackAndNewRetryCanBeRejected() {
         val auth = FakeAuth()
         val plans = FakePlans(initial)
-        val model = model(auth, FakeHabits(), plans)
+        val habits = FakeHabits()
+        val model = model(auth, habits, plans)
         model.updateHabitName("reading")
         model.previewHabit()
         auth.agentFailure = ApiFailure(503, "model_timeout")
         model.requestAgentSuggestion()
         assertTrue(model.habitForm.value.manualMode)
-        assertEquals(habit, model.habitForm.value.createdHabit)
+        assertNull(model.habitForm.value.createdHabit)
+        assertEquals(0, habits.createCalls)
         auth.agentFailure = null
         model.requestAgentSuggestion()
         assertNotEquals(auth.agentRequestIds[0], auth.agentRequestIds[1])
-        assertNotNull(model.habitForm.value.agentDraft)
+        assertNotNull(model.habitForm.value.agentSuggestion)
         model.decideAgentSuggestion(false)
         assertTrue(model.habitForm.value.manualMode)
         assertFalse(model.habitForm.value.saved)
+        assertEquals(0, habits.createCalls)
         model.saveCreatedHabitPlan(3, 5, "页")
         assertTrue(model.habitForm.value.saved)
+        assertEquals(1, habits.createCalls)
+    }
+
+    @Test fun leavingNameManualOrAgentPreviewDoesNotCreateAHabit() {
+        val habits = FakeHabits()
+        val model = model(FakeAuth(), habits, FakePlans(initial))
+        model.updateHabitName("reading")
+        model.previewHabit()
+        model.clearHabitForm()
+        model.updateHabitName("reading")
+        model.previewHabit()
+        model.chooseManualConfiguration()
+        model.clearHabitForm()
+        model.updateHabitName("reading")
+        model.previewHabit()
+        model.requestAgentSuggestion()
+        assertNotNull(model.habitForm.value.agentSuggestion)
+        model.clearHabitForm()
+        assertEquals(0, habits.createCalls)
+        assertNull(model.habitForm.value.createdHabit)
+    }
+
+    @Test fun acceptingAgentPreviewCreatesOnceAndSavesItsPlan() {
+        val habits = FakeHabits()
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), habits, plans)
+        model.updateHabitName("reading")
+        model.previewHabit()
+        model.requestAgentSuggestion()
+        assertEquals(0, habits.createCalls)
+        model.decideAgentSuggestion(true)
+        model.decideAgentSuggestion(true)
+        assertEquals(1, habits.createCalls)
+        assertTrue(model.habitForm.value.saved)
+        assertEquals(5, plans.plan.targetCount)
+        assertEquals(3, plans.plan.weeklyTargetDays)
+        assertEquals("习惯和 Agent 方案已保存", model.habitForm.value.message)
+    }
+
+    @Test fun latePreviewAfterLeavingCannotRestoreAnUnsavedForm() {
+        val auth = FakeAuth().apply { pendingPreview = CompletableDeferred() }
+        val habits = FakeHabits()
+        val model = model(auth, habits, FakePlans(initial))
+        model.updateHabitName("reading")
+        model.previewHabit()
+        model.requestAgentSuggestion()
+        model.clearHabitForm()
+        auth.pendingPreview!!.complete(Unit)
+        assertEquals("", model.habitForm.value.name)
+        assertNull(model.habitForm.value.agentSuggestion)
+        assertEquals(0, habits.createCalls)
     }
 
     @Test fun existingHabitCanPreviewAndRejectAgentDraftWithoutChangingPlan() {
@@ -196,6 +250,12 @@ class Issue107122125126Test {
         var updateFailure: ApiFailure? = null
         var agentFailure: ApiFailure? = null
         var pendingDraft: AgentDraft? = null
+        var pendingPreview: CompletableDeferred<Unit>? = null
+        override suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String,
+            preferences: String?, preferredMethod: String?, unit: String?): AgentRecommendation {
+            pendingPreview?.await()
+            return generateAgentDraft(token, "", requestId, goal, preferences, preferredMethod, unit).recommendation
+        }
         override suspend fun pendingAgentDraft(token: String, habitId: String) = pendingDraft
         val agentRequestIds = mutableListOf<UUID>()
         override suspend fun sendRegistrationCode(email: String) = Unit

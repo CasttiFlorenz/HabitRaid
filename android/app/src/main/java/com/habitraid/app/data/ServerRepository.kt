@@ -176,6 +176,9 @@ interface HabitRaidApi {
     @POST("api/v1/habits/{id}/agent-drafts")
     suspend fun generateAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
+    @POST("api/v1/agent-drafts/preview")
+    suspend fun previewAgentPlan(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
     @GET("api/v1/habits/{id}/agent-drafts/pending")
     suspend fun pendingAgentDraft(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
@@ -295,6 +298,8 @@ data class AgentRecommendation(val method: String, val weeklyTargetDays: Int, va
 data class AgentDraft(val id: String, val habitId: String, val habitVersion: Int, val status: String, val recommendation: AgentRecommendation)
 
 interface AgentRepository {
+    suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String, preferences: String?,
+        preferredMethod: String?, unit: String?): AgentRecommendation = throw UnsupportedOperationException()
     suspend fun pendingAgentDraft(token: String, habitId: String): AgentDraft? = null
     suspend fun agentDraft(token: String, draftId: String): AgentDraft = throw UnsupportedOperationException()
     suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft
@@ -407,6 +412,13 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
             .put("unit", unit ?: JSONObject.NULL)))))
         return json.agentDraft()
     }
+
+    override suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String,
+        preferences: String?, preferredMethod: String?, unit: String?): AgentRecommendation =
+        JSONObject(read(api.previewAgentPlan("Bearer $token", body(JSONObject()
+            .put("requestId", requestId.toString()).put("goal", goal)
+            .put("preferences", preferences ?: JSONObject.NULL).put("preferredMethod", preferredMethod ?: JSONObject.NULL)
+            .put("unit", unit ?: JSONObject.NULL))))).getJSONObject("recommendation").agentRecommendation()
 
     override suspend fun pendingAgentDraft(token: String, habitId: String): AgentDraft? {
         val response = api.pendingAgentDraft("Bearer $token", habitId)
@@ -720,11 +732,12 @@ private fun JSONObject.timer() = CheckInTimer(
     getInt("stateVersion"), optInt("elapsedSeconds"), if (isNull("expiresAtUtc")) null else optString("expiresAtUtc")
 )
 
-private fun JSONObject.agentDraft(): AgentDraft {
-    val recommendation = getJSONObject("recommendation")
-    return AgentDraft(
+private fun JSONObject.agentDraft(): AgentDraft = AgentDraft(
         id = getString("id"), habitId = getString("habitId"), habitVersion = getInt("habitVersion"),
-        status = getString("status"), recommendation = AgentRecommendation(
+        status = getString("status"), recommendation = getJSONObject("recommendation").agentRecommendation())
+
+private fun JSONObject.agentRecommendation(): AgentRecommendation =
+    let { recommendation -> AgentRecommendation(
             method = recommendation.getString("method"),
             weeklyTargetDays = recommendation.getInt("weeklyTargetDays"),
             targetCount = if (recommendation.isNull("targetCount")) null else recommendation.optInt("targetCount"),
@@ -735,6 +748,4 @@ private fun JSONObject.agentDraft(): AgentDraft {
             reminderRecommendation = recommendation.getString("reminderRecommendation"),
             riskNotice = recommendation.getString("riskNotice"),
             rationale = recommendation.getString("rationale")
-        )
-    )
-}
+        ) }

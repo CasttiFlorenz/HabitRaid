@@ -8,6 +8,7 @@ internal static class AgentEndpoints
     internal static void MapAgentEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/v1").RequireAuthorization();
+        group.MapPost("/agent-drafts/preview", Preview).RequireRateLimiting("agent");
         group.MapPost("/habits/{habitId:guid}/agent-drafts", Generate).RequireRateLimiting("agent");
         group.MapGet("/habits/{habitId:guid}/agent-drafts/pending", GetPending);
         group.MapGet("/agent-drafts/{draftId:guid}", Get);
@@ -43,7 +44,23 @@ internal static class AgentEndpoints
         if (result.Draft is { } draft)
             return result.Created ? Results.Created($"/api/v1/agent-drafts/{draft.Id}", draft)
                 : Results.Ok(draft);
-        var error = new { errorCode = result.ErrorCode, message = result.ErrorCode switch
+        return GenerationFailure(result.ErrorCode, result.Status, input.RequestId);
+    }
+
+    private static async Task<IResult> Preview(GenerateDraftRequest input, ClaimsPrincipal user,
+        AgentPreviewService service, CancellationToken ct)
+    {
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out _))
+            return Results.Unauthorized();
+        var result = await service.PreviewAsync(input, ct);
+        return result.Recommendation is { } recommendation
+            ? Results.Ok(new { recommendation })
+            : GenerationFailure(result.ErrorCode, result.Status, input.RequestId);
+    }
+
+    private static IResult GenerationFailure(string? code, int status, Guid requestId)
+    {
+        var error = new { errorCode = code, message = code switch
         {
             "generation_in_progress" => "建议正在生成，请稍后读取。",
             "model_timeout" => "建议生成超时，请重试或手动配置方案。",
@@ -53,8 +70,8 @@ internal static class AgentEndpoints
             "model_unavailable" => "建议暂不可用，请使用模板或手动配置。",
             "invalid_output" => "建议不符合规则，请重试或手动配置。",
             _ => "无法生成建议，请检查输入或稍后重试。"
-        }, fallback = "manual_or_template", requestId = input.RequestId };
-        return Results.Json(error, statusCode: result.Status);
+        }, fallback = "manual_or_template", requestId };
+        return Results.Json(error, statusCode: status);
     }
 
     private static async Task<IResult> Get(Guid draftId, ClaimsPrincipal user,

@@ -55,6 +55,7 @@ builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddHttpClient<IPlanCandidateProvider, OpenAiPlanCandidateProvider>(client =>
     client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddScoped<AgentDraftService>();
+builder.Services.AddScoped<AgentPreviewService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

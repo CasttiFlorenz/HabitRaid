@@ -28,7 +28,7 @@ internal static class HabitEndpoints
             HabitCreationStatus.LimitReached => Results.Conflict(new
                 { errorCode = "active_habit_limit_reached", activeLimit = Habit.ActiveLimit }),
             HabitCreationStatus.InvalidName => Results.BadRequest(new
-                { errorCode = "invalid_habit_name", message = "Habit name must contain 2–30 characters." }),
+                { errorCode = "invalid_habit_name", message = $"Habit name must contain 2–{Habit.NameMaxLength} characters." }),
             HabitCreationStatus.InvalidRequestId => Results.BadRequest(new
                 { errorCode = "invalid_request_id", message = "Provide a non-empty requestId UUID." }),
             _ => Results.Conflict(new

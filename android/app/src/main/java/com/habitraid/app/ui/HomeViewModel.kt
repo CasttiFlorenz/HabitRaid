@@ -32,6 +32,7 @@ import com.habitraid.app.data.WeeklyProgress
 import com.habitraid.app.data.CheckInRecord
 import com.habitraid.app.data.CheckInTimer
 import com.habitraid.app.data.AgentDraft
+import com.habitraid.app.data.AgentRecommendation
 import com.habitraid.app.data.AgentRepository
 import com.habitraid.app.data.SessionStore
 import com.habitraid.app.data.EmptySessionStore
@@ -107,9 +108,8 @@ data class HabitFormState(
     val saved: Boolean = false,
     val createdHabit: HabitSummary? = null,
     val manualMode: Boolean = false,
-    val agentDraft: AgentDraft? = null,
+    val agentSuggestion: AgentRecommendation? = null,
     val agentRequestId: UUID? = null,
-    val agentDecisionRequestId: UUID? = null,
     val message: String? = null
 )
 
@@ -356,22 +356,21 @@ class HomeViewModel(
         val name = current.previewName ?: return
         if (sessionToken == null || current.saving || current.saved) return
         val epoch = sessionEpoch
-        val createRequestId = habitRequestId ?: UUID.randomUUID().also { habitRequestId = it }
         val agentRequestId = current.agentRequestId ?: UUID.randomUUID()
         mutableHabitForm.value = current.copy(saving = true, agentRequestId = agentRequestId, message = null)
+        fun isCurrentForm() = epoch == sessionEpoch && sessionToken != null &&
+            mutableHabitForm.value.agentRequestId == agentRequestId
         (testScope ?: viewModelScope).launch {
-            var createdHabit: HabitSummary? = null
             try {
-                val habit = authenticated { token -> habits.createHabitAndReturn(token, name, createRequestId) }
-                    ?: authenticated { token -> habits.listHabits(token).lastOrNull { it.name == name } }
-                    ?: throw ApiFailure(500, "habit_not_found")
-                createdHabit = habit
-                val draft = authenticated { token -> agentRepository.generateAgentDraft(token, habit.id, agentRequestId, name, preferences, preferredMethod, unit) }
-                if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit, agentDraft = draft, agentRequestId = agentRequestId, agentDecisionRequestId = null, message = "Agent 已生成建议，请确认方案")
+                val suggestion = authenticated { token ->
+                    agentRepository.previewAgentPlan(token, agentRequestId, name, preferences, preferredMethod, unit)
+                }
+                if (isCurrentForm())
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, agentSuggestion = suggestion,
+                        message = "Agent 已生成建议，确认后才会保存习惯和方案")
             } catch (error: ApiFailure) {
-                if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = createdHabit,
+                if (isCurrentForm())
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false,
                         manualMode = true, agentRequestId = null, message = when (error.errorCode) {
                         "model_unavailable", "model_timeout", "model_key_invalid", "model_network_forbidden" -> "Agent 建议暂不可用，请手动配置方案"
                         "model_forbidden" -> "模型平台拒绝访问（403），请检查 API Key、模型权限和所属工作空间"
@@ -380,36 +379,25 @@ class HomeViewModel(
                         else -> "Agent 建议生成失败，请手动配置方案"
                     })
             } catch (_: IOException) {
-                if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = createdHabit, manualMode = true, message = "无法连接服务，请手动配置方案")
+                if (isCurrentForm())
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, manualMode = true, message = "无法连接服务，请手动配置方案")
             } catch (_: JSONException) {
-                if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = createdHabit, manualMode = true, message = "Agent 暂未返回有效建议，请手动配置方案")
+                if (isCurrentForm())
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, manualMode = true, message = "Agent 暂未返回有效建议，请手动配置方案")
             }
         }
     }
 
     fun decideAgentSuggestion(confirm: Boolean) {
         val current = mutableHabitForm.value
-        val draft = current.agentDraft ?: return
+        val suggestion = current.agentSuggestion ?: return
         if (sessionToken == null || current.saving) return
-        val epoch = sessionEpoch
-        val decisionRequestId = current.agentDecisionRequestId ?: UUID.randomUUID()
-        mutableHabitForm.value = current.copy(saving = true, agentDecisionRequestId = decisionRequestId, message = null)
-        (testScope ?: viewModelScope).launch {
-            try {
-                authenticated { token -> agentRepository.decideAgentDraft(token, draft, decisionRequestId, confirm) }
-                if (epoch == sessionEpoch && sessionToken != null) {
-                    if (confirm) mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true, agentDraft = null, agentDecisionRequestId = null, message = "习惯和 Agent 方案已保存")
-                    else mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, agentDraft = null, manualMode = true, agentDecisionRequestId = null, message = "已拒绝建议，请手动配置方案")
-                }
-            } catch (error: ApiFailure) {
-                if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = "方案确认失败，请重试")
-            } catch (_: IOException) {
-                if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, message = "无法连接服务，请重试")
-            }
+        if (confirm) {
+            saveCreatedHabitPlan(suggestion.method, suggestion.weeklyTargetDays, suggestion.targetCount,
+                suggestion.targetDurationSeconds, suggestion.unit)
+        } else {
+            mutableHabitForm.value = current.copy(agentSuggestion = null, manualMode = true,
+                agentRequestId = null, message = "已拒绝建议，请手动配置方案")
         }
     }
 
@@ -444,7 +432,8 @@ class HomeViewModel(
                         unit = if (method == "count") unit?.trim() else null))
                 }
                 if (epoch == sessionEpoch && sessionToken != null)
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true, message = "习惯和手动方案已保存")
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true, agentSuggestion = null,
+                        message = if (current.agentSuggestion != null) "习惯和 Agent 方案已保存" else "习惯和手动方案已保存")
             } catch (error: ApiFailure) {
                 if (epoch == sessionEpoch && sessionToken != null)
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, createdHabit = habit,

@@ -168,7 +168,8 @@ class MainActivity : ComponentActivity() {
                                 }
                                 OutlinedTextField(value = reminderTime, onValueChange = { reminderTime = it },
                                     label = { Text("提醒时间（HH:mm，例如 20:30）") },
-                                    enabled = !habitDetail.busy, singleLine = true)
+                                    enabled = !habitDetail.busy, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                                 Button(enabled = !habitDetail.busy && HabitReminder(reminderEnabled, reminderTime.ifBlank { null }).valid() &&
                                     (reminderEnabled != habitDetail.reminder.enabled || reminderTime.ifBlank { null } != habitDetail.reminder.time),
                                     onClick = {
@@ -342,9 +343,11 @@ class MainActivity : ComponentActivity() {
                                 OutlinedTextField(value = nickname, onValueChange = { nickname = it },
                                     enabled = !state.busy, label = { Text("昵称（2–20 个字符）") }, singleLine = true)
                                 OutlinedTextField(value = avatar, onValueChange = { avatar = it },
-                                    enabled = !state.busy, label = { Text("头像资源键（可选）") }, singleLine = true)
+                                    enabled = !state.busy, label = { Text("头像资源键（可选）") }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                                 OutlinedTextField(value = timeZone, onValueChange = { timeZone = it },
-                                    enabled = !state.busy, label = { Text("时区") }, singleLine = true)
+                                    enabled = !state.busy, label = { Text("时区") }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
                                 Button(enabled = !state.busy && (nickname.isBlank() ||
                                     nickname.trim().codePointCount(0, nickname.trim().length) in 2..20) && timeZone.isNotBlank(),
                                     onClick = { model.updateProfile(nickname, avatar, timeZone) }) { Text("保存资料") }
@@ -385,7 +388,6 @@ class MainActivity : ComponentActivity() {
                             } else if (creatingHabit) {
                                 Text("创建习惯", style = MaterialTheme.typography.titleLarge)
                                 TextButton(enabled = !habitForm.saving, onClick = {
-                                    if (habitForm.createdHabit != null && !habitForm.saved) model.setMessage("习惯已创建但方案未完成，可在首页打开该习惯继续修改方案")
                                     creatingHabit = false
                                     agentPreferences = ""
                                     model.clearHabitForm()
@@ -397,7 +399,7 @@ class MainActivity : ComponentActivity() {
                                     onValueChange = model::updateHabitName,
                                     enabled = !habitForm.saving && habitForm.createdHabit == null,
                                     label = { Text("习惯名称") },
-                                    supportingText = { Text("请输入 2–30 个字符；首尾空格不计入名称") },
+                                    supportingText = { Text("请输入 2–${HabitNameRules.MAX_LENGTH} 个字符；首尾空格不计入名称") },
                                     isError = habitForm.name.isNotEmpty() && !HabitNameRules.isValid(habitForm.name),
                                     singleLine = true
                                 )
@@ -421,11 +423,10 @@ class MainActivity : ComponentActivity() {
                                     Button(enabled = !habitForm.saving, onClick = { model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null }) }) {
                                         Text(if (habitForm.saving) "处理中" else "获取 Agent 建议")
                                     }
-                                    OutlinedButton(enabled = !habitForm.saving && habitForm.agentDraft == null, onClick = model::chooseManualConfiguration) {
+                                    OutlinedButton(enabled = !habitForm.saving && habitForm.agentSuggestion == null, onClick = model::chooseManualConfiguration) {
                                         Text("跳过建议，手动配置")
                                     }
-                                    habitForm.agentDraft?.let { draft ->
-                                        val recommendation = draft.recommendation
+                                    habitForm.agentSuggestion?.let { recommendation ->
                                         Text("Agent 建议", style = MaterialTheme.typography.titleMedium)
                                         Text("方式：${if (recommendation.method == "count") "次数" else "计时"}")
                                         Text("每周目标：${recommendation.weeklyTargetDays} 天")
@@ -441,9 +442,9 @@ class MainActivity : ComponentActivity() {
                                             OutlinedButton(enabled = !habitForm.saving, onClick = { model.decideAgentSuggestion(false) }) { Text("拒绝建议") }
                                         }
                                     }
-                                    if (habitForm.manualMode && habitForm.agentDraft == null) {
+                                    if (habitForm.manualMode && habitForm.agentSuggestion == null) {
                                         Text("手动配置方案", style = MaterialTheme.typography.titleMedium)
-                                        if (habitForm.createdHabit != null) Text("此习惯已创建；返回首页后可打开它继续修改方案")
+                                        Text("点击保存后才会创建习惯和打卡方案")
                                         var manualMethod by remember(habitForm.previewName) { mutableStateOf("count") }
                                         var manualDays by remember(habitForm.previewName) { mutableStateOf("") }
                                         var manualCount by remember(habitForm.previewName) { mutableStateOf("") }
@@ -541,7 +542,8 @@ class MainActivity : ComponentActivity() {
                             }
                             OutlinedTextField(
                                 value = resetToken, enabled = !state.busy, onValueChange = { resetToken = it },
-                                label = { Text("重置链接中的 token") }, singleLine = true
+                                label = { Text("重置链接中的 token") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                             )
                             OutlinedTextField(
                                 value = password, enabled = !state.busy, onValueChange = { password = it },
