@@ -63,7 +63,8 @@ data class SquadPanelState(
     val pendingInvitationRequestId: UUID? = null,
     val pendingJoinRequestId: UUID? = null,
     val memberAction: SquadMemberAction? = null,
-    val raid: RaidPreparationState = RaidPreparationState()
+    val raid: RaidPreparationState = RaidPreparationState(),
+    val leaderNames: Map<String, String> = emptyMap()
 )
 
 data class RaidPreparationState(
@@ -78,6 +79,17 @@ data class RaidPreparationState(
         saved.templateId != option.templateId || saved.templateVersion != option.templateVersion ||
         saved.members.map { it.membershipId }.toSet() != participantIds ||
         saved.objective != objective || saved.durationMinutes != durationMinutes || saved.difficulty != difficulty)
+
+    fun canSave(role: String?): Boolean {
+        val option = options.find { it.templateId == templateId } ?: return false
+        val duration = durationMinutes ?: return false
+        return role == "Leader" && open && !busy && !conflict && option.selectable && hasChanges(option) &&
+            objective in option.objectives && difficulty in option.difficulties &&
+            option.duration.step > 0 && duration in option.duration.minimum..option.duration.maximum &&
+            (duration - option.duration.minimum) % option.duration.step == 0 &&
+            participantIds.size >= option.minimumPlayers &&
+            participantIds.all { id -> roster.any { it.membershipId == id } }
+    }
 }
 
 data class SquadMemberAction(val type: String, val membershipId: String, val label: String)
@@ -1066,7 +1078,20 @@ class HomeViewModel(
     }
 
     fun loadSquads(page: Int = 1) = squadAction {
-        SquadPanelState(open = true, page = authenticated { squadRepository.squads(it, page) })
+        val squads = authenticated { squadRepository.squads(it, page) }
+        val leaders = mutableMapOf<String, String>()
+        squads.items.forEach { team ->
+            try {
+                val member = authenticated { squadRepository.members(it, team.id, 1) }
+                    .items.firstOrNull { it.role == "Leader" }
+                leaders[team.id] = member?.nickname?.ifBlank { null } ?: "未设置昵称"
+            } catch (error: ApiFailure) {
+                if (error.status == 401) throw error
+                leaders[team.id] = "待刷新"
+            } catch (_: IOException) { leaders[team.id] = "待刷新" }
+            catch (_: UnsupportedOperationException) { leaders[team.id] = "待刷新" }
+        }
+        SquadPanelState(open = true, page = squads, leaderNames = leaders)
     }
 
     fun createSquad(input: SquadCreationInput) {
@@ -1085,11 +1110,16 @@ class HomeViewModel(
             val members = authenticated { squadRepository.members(it, current.id) }
             val page = authenticated { squadRepository.squads(it, 1) }
             SquadPanelState(open = true, page = page, selected = current, members = members,
+                leaderNames = mapOf(current.id to (members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称")),
                 message = "小队已创建，请核对设置")
         }
     }
 
-    fun openSquad(id: String) = squadAction {
+    fun openSquad(id: String) = openSquadInternal(id, false)
+
+    fun openSquadRaid(id: String) = openSquadInternal(id, true)
+
+    private fun openSquadInternal(id: String, showRaid: Boolean) = squadAction {
         val team = authenticated { squadRepository.squad(it, id) }
         val members = authenticated { squadRepository.members(it, id) }
         val invite = if (team.myRole == "Leader") try {
@@ -1097,8 +1127,15 @@ class HomeViewModel(
         } catch (error: ApiFailure) {
             if (error.status == 404 || error.errorCode == "invitation_code_unavailable") null else throw error
         } else null
+        val raid = if (showRaid) {
+            val options = authenticated { raidRepository.raidOptions(it, id) }
+            val saved = authenticated { raidRepository.raidPreparation(it, id) }
+            raidState(id, options, raidRoster(id), saved)
+        } else RaidPreparationState()
+        val leaderName = members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称"
         mutableSquadPanel.value.copy(open = true, busy = false, selected = team, members = members,
-            invitation = invite, preview = null, message = null, raid = RaidPreparationState())
+            leaderNames = mutableSquadPanel.value.leaderNames + (team.id to leaderName),
+            invitation = invite, preview = null, message = null, raid = raid)
     }
 
     fun closeSquadDetail() {
@@ -1218,13 +1255,7 @@ class HomeViewModel(
         val objective = raid.objective ?: return
         val duration = raid.durationMinutes ?: return
         val difficulty = raid.difficulty ?: return
-        if (team.myRole != "Leader" || raid.squadId != team.id || raid.busy || raid.conflict ||
-            !raid.hasChanges(option) || !option.selectable ||
-            objective !in option.objectives || difficulty !in option.difficulties ||
-            duration !in option.duration.minimum..option.duration.maximum || option.duration.step <= 0 ||
-            (duration - option.duration.minimum) % option.duration.step != 0 ||
-            raid.participantIds.size < option.minimumPlayers ||
-            !raid.participantIds.all { id -> raid.roster.any { it.membershipId == id } }) return
+        if (raid.squadId != team.id || !raid.canSave(team.myRole)) return
         val input = RaidPreparationInput(raid.saved?.preparationId, raid.saved?.version,
             option.templateId, option.templateVersion, raid.participantIds.sorted(), objective, duration, difficulty)
         val epoch = sessionEpoch
@@ -1324,7 +1355,8 @@ class HomeViewModel(
                 if (epoch != sessionEpoch) return@launch
                 val page = authenticated { squadRepository.squads(it, panel.page.page) }
                 if (action.type == "leave") {
-                    mutableSquadPanel.value = SquadPanelState(open = true, page = page, message = "已退出「${team.name}」")
+                    mutableSquadPanel.value = SquadPanelState(open = true, page = page,
+                        leaderNames = panel.leaderNames - team.id, message = "已退出「${team.name}」")
                 } else {
                     val updated = authenticated { squadRepository.squad(it, team.id) }
                     val members = authenticated { squadRepository.members(it, team.id, panel.members.page) }
@@ -1335,6 +1367,8 @@ class HomeViewModel(
                     } else null
                     mutableSquadPanel.value = panel.copy(busy = false, memberAction = null, page = page,
                         selected = updated, members = members, invitation = invitation,
+                        leaderNames = panel.leaderNames + (team.id to
+                            (members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称")),
                         message = if (action.type == "remove") "已移除成员" else "队长已转让")
                 }
             } catch (error: ApiFailure) {
@@ -1420,6 +1454,7 @@ class HomeViewModel(
             val members = authenticated { squadRepository.members(it, joinedId) }
             val page = authenticated { squadRepository.squads(it, 1) }
             SquadPanelState(open = true, page = page, selected = team, members = members,
+                leaderNames = mapOf(team.id to (members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称")),
                 message = "已加入「${team.name}」")
         }
     }

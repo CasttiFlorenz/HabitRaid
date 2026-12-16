@@ -53,6 +53,30 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
         SquadDisbandDialog(state, model)
         return
     }
+    Text("我的小队", style = MaterialTheme.typography.titleMedium)
+    if (state.page.items.isEmpty() && !state.busy)
+        Text("尚未加入小队。可以创建小队，或使用邀请码加入。")
+    state.page.items.forEach { team ->
+        key(team.id) {
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(team.name, style = MaterialTheme.typography.titleMedium)
+                    Text("${team.memberCount} / ${team.memberLimit} 人 · 队长：${state.leaderNames[team.id] ?: "待刷新"}")
+                    Text(if (team.myRole == "Leader") "我是队长，可选择和保存副本" else "我是成员，可查看副本配置")
+                    Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                        onClick = { model.openSquadRaid(team.id) }) { Text("选择副本") }
+                    OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                        onClick = { model.openSquad(team.id) }) { Text("成员与邀请") }
+                    if (team.canEdit) SquadForm(team, state.busy, model::saveSquad)
+                    else Text(team.description.ifEmpty { "暂无简介" })
+                    if (team.canDisband) TextButton(enabled = !state.busy,
+                        onClick = { model.askDisband(team.id) }) {
+                        Text("解散小队", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
     Text("创建或加入小队", style = MaterialTheme.typography.titleMedium)
     CreateSquadForm(state.busy, model::createSquad)
     OutlinedTextField(value = state.joinCode, onValueChange = model::updateJoinCode,
@@ -69,30 +93,6 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
                 Button(enabled = !state.busy && preview.memberCount < preview.memberLimit,
                     onClick = model::joinSquad) { Text("确认加入") }
                 TextButton(onClick = { model.updateJoinCode("") }) { Text("取消，返回大厅") }
-            }
-        }
-    }
-    Text("我的小队", style = MaterialTheme.typography.titleMedium)
-    if (state.page.items.isEmpty() && !state.busy && state.message == null) Text("本页没有活跃小队")
-    state.page.items.forEach { team ->
-        key(team.id) {
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(team.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${team.memberCount} / ${team.memberLimit} 人 · " +
-                        if (team.visibility == "public") "公开" else "私密")
-                    Button(enabled = !state.busy, onClick = { model.openSquad(team.id) }) { Text("查看成员与邀请") }
-                    if (team.canEdit) {
-                        SquadForm(team, state.busy, model::saveSquad)
-                    } else {
-                        Text(team.description.ifEmpty { "暂无简介" })
-                    }
-                    if (team.canDisband) {
-                        TextButton(enabled = !state.busy, onClick = { model.askDisband(team.id) }) {
-                            Text("解散小队", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
             }
         }
     }
@@ -156,6 +156,9 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
     Text(team.name, style = MaterialTheme.typography.titleMedium)
     Text(team.description.ifEmpty { "暂无简介" })
     Text("${team.memberCount} / ${team.memberLimit} 人 · ${if (team.visibility == "public") "公开" else "私密"}")
+    Text("队长：${state.members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: state.leaderNames[team.id] ?: "待刷新"}")
+    Text("副本入口", style = MaterialTheme.typography.titleMedium)
+    Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = model::openRaidPreparation) { Text("选择副本与备战配置") }
     Text("队长与成员", style = MaterialTheme.typography.titleMedium)
     state.members.items.forEach { member ->
         Column {
@@ -166,8 +169,6 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
                     Text("移除成员", color = MaterialTheme.colorScheme.error)
                 }
             }
-            if (member.isMe && team.myRole == "Member")
-                TextButton(enabled = !state.busy, onClick = { model.askSquadMemberAction("leave", member) }) { Text("退出小队") }
         }
     }
     if (state.members.page > 1 || state.members.hasMore) Row {
@@ -192,19 +193,25 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
         Button(enabled = !state.busy, onClick = model::createSquadInvitation) { Text("生成邀请码") }
     }
     if (team.canEdit) SquadForm(team, state.busy, model::saveSquad)
+    if (team.myRole == "Member") {
+        Text("离开小队", style = MaterialTheme.typography.titleMedium)
+        state.members.items.firstOrNull { it.isMe }?.let { me ->
+            TextButton(enabled = !state.busy, onClick = { model.askSquadMemberAction("leave", me) }) { Text("退出小队") }
+        }
+    }
     if (team.canDisband) {
         TextButton(enabled = !state.busy, onClick = { model.askDisband(team.id) }) {
             Text("解散小队", color = MaterialTheme.colorScheme.error)
         }
     }
-    Button(enabled = !state.busy, onClick = model::openRaidPreparation) { Text("副本备战配置") }
 }
 
 @Composable
 private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
     val team = state.selected ?: return
     val raid = state.raid
-    Text("${team.name} · 副本备战", style = MaterialTheme.typography.titleLarge)
+    Text("${team.name} · 副本选择", style = MaterialTheme.typography.titleLarge)
+    Text(if (team.myRole == "Leader") "队长可选择副本并保存配置" else "普通成员可查看配置，只有队长可以保存")
     Row {
         TextButton(enabled = !raid.busy, onClick = model::closeRaidPreparation) { Text("返回小队") }
         TextButton(enabled = !raid.busy, onClick = model::openRaidPreparation) { Text("刷新服务器配置") }
@@ -215,22 +222,27 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
         onClick = model::acknowledgeRaidConflict) { Text("已核对当前版本，继续编辑") }
     raid.saved?.let { saved ->
         Text("当前配置 v${saved.version} · 已确认 ${saved.readyCount} 人")
-        Text("目标：${saved.objective} · 时长：${saved.durationMinutes} 分钟 · 难度：${saved.difficulty}")
+        Text("已保存：${raidObjectiveLabel(saved.objective)} · ${saved.durationMinutes} 分钟 · ${raidDifficultyLabel(saved.difficulty)}")
     }
     if (raid.options.isEmpty() && !raid.busy) Text("暂无可用副本选项，请刷新")
     raid.options.forEach { option ->
         val selected = option.templateId == raid.templateId
         OutlinedCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp)) {
-                Text("${option.name} · 模板 v${option.templateVersion}")
-                Text("至少 ${option.minimumPlayers} 人")
-                if (!option.selectable) Text("暂不可选：${option.disabledReasons.joinToString { reason -> when (reason) {
-                    "insufficient_players" -> "人数不足"
-                    "insufficient_level" -> "等级不足"
-                    else -> reason
-                } }}")
-                RadioButton(selected = selected, onClick = { model.selectRaidOption(option.templateId) },
-                    enabled = team.myRole == "Leader" && option.selectable && !raid.busy)
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${option.name} · 模板 v${option.templateVersion}", style = MaterialTheme.typography.titleMedium)
+                Text("最低条件：${option.minimumPlayers} 人 · 等级 ${option.minimumLevel}")
+                Text("消耗（${if (option.costs.unit == "action_points") "行动点" else option.costs.unit}）：攻击 ${option.costs.attack}、防御 ${option.costs.defense}、支援 ${option.costs.support}、救援 ${option.costs.rescue}")
+                Text("可选时长：${option.duration.minimum}–${option.duration.maximum} 分钟，每 ${option.duration.step} 分钟一档")
+                if (selected) Text("已选择", color = MaterialTheme.colorScheme.primary)
+                if (raid.saved?.templateId == option.templateId) Text("当前已保存的副本")
+                if (!option.selectable) Text("暂不可选：${option.disabledReasons.joinToString { raidDisabledReasonLabel(it) }}",
+                    color = MaterialTheme.colorScheme.error)
+                if (team.myRole == "Leader") OutlinedButton(
+                    enabled = option.selectable && !raid.busy && !selected,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { model.selectRaidOption(option.templateId) }) {
+                    Text(if (selected) "已选择" else "选择此副本")
+                }
             }
         }
     }
@@ -249,7 +261,7 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
         option.objectives.forEach { objective ->
             FilterChip(selected = raid.objective == objective, onClick = { model.setRaidObjective(objective) },
                 enabled = team.myRole == "Leader" && !raid.busy,
-                label = { Text(if (objective == "defeat-boss") "击败 Boss" else objective) })
+                label = { Text(raidObjectiveLabel(objective)) })
         }
         var durationInput by remember(raid.templateId, raid.saved?.version) { mutableStateOf(raid.durationMinutes?.toString().orEmpty()) }
         OutlinedTextField(durationInput, { value ->
@@ -262,18 +274,33 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
         Text("难度", style = MaterialTheme.typography.titleMedium)
         option.difficulties.forEach { difficulty ->
             FilterChip(selected = raid.difficulty == difficulty, onClick = { model.setRaidDifficulty(difficulty) },
-                enabled = team.myRole == "Leader" && !raid.busy, label = { Text(difficulty) })
+                enabled = team.myRole == "Leader" && !raid.busy, label = { Text(raidDifficultyLabel(difficulty)) })
         }
-        val duration = raid.durationMinutes
-        val valid = option.selectable && !raid.conflict && raid.hasChanges(option) &&
-            raid.objective in option.objectives && raid.difficulty in option.difficulties &&
-            duration != null && duration in option.duration.minimum..option.duration.maximum &&
-            option.duration.step > 0 && (duration - option.duration.minimum) % option.duration.step == 0 &&
-            raid.participantIds.size >= option.minimumPlayers
-        if (team.myRole == "Leader") Button(enabled = !raid.busy && valid,
-            onClick = model::saveRaidPreparation) { Text(if (raid.busy) "保存中" else "保存备战配置") }
-        else Text("仅队长可以修改备战配置")
+        Text("本次选择：${option.name} · ${raid.objective?.let(::raidObjectiveLabel) ?: "未选目标"} · ${raid.durationMinutes?.let { "$it 分钟" } ?: "未选时长"} · ${raid.difficulty?.let(::raidDifficultyLabel) ?: "未选难度"}")
+        if (team.myRole == "Leader") Button(enabled = raid.canSave(team.myRole),
+            modifier = Modifier.fillMaxWidth(), onClick = model::saveRaidPreparation) {
+            Text(if (raid.busy) "保存中" else "保存副本配置")
+        }
+        else Text("仅队长可以保存。当前配置可供查看。")
     }
+}
+
+internal fun raidObjectiveLabel(value: String): String = when (value) {
+    "defeat-boss" -> "击败 Boss"
+    else -> value
+}
+
+internal fun raidDifficultyLabel(value: String): String = when (value) {
+    "normal" -> "普通"
+    "hard" -> "困难"
+    else -> value
+}
+
+internal fun raidDisabledReasonLabel(value: String): String = when (value) {
+    "insufficient_players" -> "人数不足"
+    "insufficient_level" -> "等级不足"
+    "insufficient_action_points" -> "行动点不足"
+    else -> value
 }
 
 @Composable

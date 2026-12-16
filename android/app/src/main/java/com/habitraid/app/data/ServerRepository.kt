@@ -571,11 +571,14 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
             val objectives = option.getJSONArray("objectives")
             val reasons = option.getJSONArray("disabledReasons")
             val difficulties = option.getJSONArray("difficulties")
+            val costs = option.getJSONObject("costs")
             RaidOption(option.getString("templateId"), option.getInt("templateVersion"), option.getString("name"),
                 option.getBoolean("selectable"), List(reasons.length()) { reasons.getString(it) },
                 option.getInt("minimumPlayers"), List(objectives.length()) { objectives.getString(it) },
                 RaidDuration(duration.getInt("minimum"), duration.getInt("maximum"), duration.getInt("step")),
-                List(difficulties.length()) { difficulties.getJSONObject(it).getString("code") })
+                List(difficulties.length()) { difficulties.getJSONObject(it).getString("code") },
+                option.getInt("minimumLevel"), RaidCosts(costs.getInt("attack"), costs.getInt("defense"),
+                    costs.getInt("support"), costs.getInt("rescue"), costs.getString("unit")))
         }
     }
 
