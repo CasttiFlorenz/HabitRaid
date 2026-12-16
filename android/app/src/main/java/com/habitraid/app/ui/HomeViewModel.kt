@@ -1777,3 +1777,6 @@ class HomeViewModel(
         }
     }
 }
+fun clearRecentAwards() {
+    mutableHabitList.value = mutableHabitList.value.copy(recentAwards = emptyMap())
+}

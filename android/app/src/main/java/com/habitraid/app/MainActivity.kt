@@ -485,6 +485,12 @@ class MainActivity : ComponentActivity() {
                                     habitForm.message?.let { Text(it) }
                                 }
                             } else {
+                                val latestAwards by rememberUpdatedState(habitList.recentAwards)
+                                    DisposableEffect(Unit) {
+                                        onDispose {
+                                            if (latestAwards.isNotEmpty()) model.clearRecentAwards()
+                                        }
+                                    }
                                 Text("已登录 $signedInEmail")
                                 Button(enabled = !state.busy, onClick = { profileViewing = true; model.refreshProfile() }) {
                                     Text("查看本人资料")
@@ -504,6 +510,7 @@ class MainActivity : ComponentActivity() {
                                 Button(enabled = !habitList.loading, onClick = model::refreshHabits) {
                                     Text("刷新习惯")
                                 }
+                                
                                 if (habitList.loading) CircularProgressIndicator()
                                 habitList.message?.let { Text(it) }
                                 if (!habitList.loading && habitList.items.isEmpty() && habitList.message == null) {
