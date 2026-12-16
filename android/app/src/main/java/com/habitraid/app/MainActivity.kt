@@ -266,12 +266,14 @@ class MainActivity : ComponentActivity() {
                                         var actual by remember(plan) { mutableStateOf((plan.targetCount ?: 1).toString()) }
                                         if (plan.method == "count") {
                                             OutlinedTextField(value = actual, onValueChange = { actual = it }, label = { Text("本次完成数量") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                            Button(enabled = !habitDetail.busy, onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
+                                            Button(enabled = !habitDetail.busy && !habitDetail.balancePending, onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
                                         } else {
                                             val timer = habitDetail.timer
                                             Text("计时目标：${plan.targetDurationSeconds ?: 0} 秒")
-                                            Text("当前计时：${timer?.elapsedSeconds ?: 0} 秒（${timer?.status ?: "未开始"}）")
-                                            if (timer == null) {
+                                            Text("当前计时：${timer?.elapsedSeconds ?: 0} 秒（${timer?.status ?: if (habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready) "未开始" else "待查询"}）")
+                                            if (habitDetail.timerLookup != com.habitraid.app.ui.TimerLookup.Ready) {
+                                                Button(enabled = !habitDetail.busy, onClick = model::refreshTimer) { Text("重试计时查询") }
+                                            } else if (timer == null) {
                                                 Button(enabled = !habitDetail.busy, onClick = model::startTimer) { Text("开始计时") }
                                             } else {
                                                 Button(enabled = !habitDetail.busy, onClick = model::refreshTimer) { Text("刷新计时") }
@@ -284,6 +286,10 @@ class MainActivity : ComponentActivity() {
                                 }
                                 habitDetail.progress?.let { Text("本周进度：${it.achievedDays}/${it.targetDays ?: "-"}，今日${if (it.todayAchieved) "已达标" else "未达标"}") }
                                 habitDetail.actionPointBalance?.let { Text("当前行动点余额：$it") }
+                                if (habitDetail.balancePending) {
+                                    Text("当前行动点余额：待刷新")
+                                    Button(enabled = !habitDetail.busy, onClick = model::refreshActionPointBalance) { Text("重试余额查询") }
+                                }
                                 if (!showingHistory) Button(enabled = !habitDetail.busy, onClick = {
                                     showingHistory = true
                                     model.loadHistory()
