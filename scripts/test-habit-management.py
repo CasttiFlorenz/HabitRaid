@@ -167,14 +167,14 @@ def checks():
         action(hid,token,"restore",status)
         delete(hid,token,status)
     passed("detail-and-all-management-operations-enforce-owner")
-    for fields in ({}, {"name":None}, {"name":7}, {"name":"a"}, {"name":"x"*31}, {"name":"ab\0cd"},
+    for fields in ({}, {"name":None}, {"name":7}, {"name":"a"}, {"name":"x"*101}, {"name":"ab\0cd"},
                    {"visibility":"public"}, {"visibility":None}, {"name":"Valid rename","visibility":"bad"}):
         before=snapshot(hid)
         patch(hid,owner,fields,400)
         check(snapshot(hid)==before,"Invalid PATCH partially saved")
     check(patch(hid,owner,{"name":"  阅读 daily  "})["name"]=="阅读 daily","Trimmed rename")
     check(patch(hid,owner,{"name":"📚🏃"})["name"]=="📚🏃","Unicode characters")
-    check(patch(hid,owner,{"name":"x"*30})["name"]=="x"*30,"30 character boundary")
+    check(patch(hid,owner,{"name":"阅"*100})["name"]=="阅"*100,"100 character Chinese boundary")
     for value in ("private","summary","detail"):
         check(patch(hid,owner,{"visibility":value})["visibility"]==value,"Visibility write")
         check(details(hid,owner)["visibility"]==value,"Visibility read back")

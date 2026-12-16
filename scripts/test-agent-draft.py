@@ -104,7 +104,33 @@ def run(override):
     else:
         raise RuntimeError("API did not become ready")
 
-    verify(base, lambda statement: sql(override, statement))
+    query = lambda statement: sql(override, statement)
+    if "--preview-only" in sys.argv:
+        verify_preview(base, query)
+    else:
+        verify(base, query)
+
+
+def verify_preview(base, query):
+    account = {"email": f"preview-{uuid4().hex}@example.test", "password": "ValidPass123", "code": "042731"}
+    seed_code(account["email"], account["code"], write_sql=query, key=ENV["RESEND_API_KEY"])
+    call(base, "auth/register", 201, account)
+    token = call(base, "auth/login", 200, account)["accessToken"]
+    payload = {"requestId": str(uuid4()), "goal": "Read every day"}
+    snapshot = lambda: query('''SELECT json_build_array((SELECT count(*) FROM "Habits"),
+        (SELECT count(*) FROM "CheckInPlans"),(SELECT count(*) FROM "AgentTasks"),
+        (SELECT count(*) FROM "AgentDrafts"));''')
+    before = snapshot()
+    call(base, "agent-drafts/preview", 401, payload)
+    preview = call(base, "agent-drafts/preview", 200, payload, token)
+    assert preview["recommendation"]["method"] == "count"
+    assert preview["recommendation"]["targetCount"] == 20
+    assert snapshot() == before, "Preview persisted an unconfirmed habit/plan/task/draft"
+    invalid = call(base, "agent-drafts/preview", 503, {**payload, "preferences": "invalid"}, token)
+    assert invalid["errorCode"] == "invalid_weekly_target"
+    call(base, "agent-drafts/preview", 400, {**payload, "goal": " "}, token)
+    assert snapshot() == before, "Failed or abandoned previews persisted data"
+    print("Preview HTTP auth, validation, success, failure and zero persistence passed.", flush=True)
 
 
 def verify(base, query):

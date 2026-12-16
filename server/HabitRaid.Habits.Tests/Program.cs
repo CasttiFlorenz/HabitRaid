@@ -7,7 +7,7 @@ var account = Guid.NewGuid();
 var request = Guid.NewGuid();
 var ct = CancellationToken.None;
 
-foreach (var invalid in new[] { "", "  ", "a", new string('a', 31) })
+foreach (var invalid in new[] { "", "  ", "a", new string('a', 101), new string('阅', 101) })
     Check((await service.CreateAsync(account, invalid, request, ct)).Status == HabitCreationStatus.InvalidName, "invalid name");
 Check(repository.Rows.Count == 0, "invalid names do not persist");
 Check((await service.CreateAsync(account, "Read", Guid.Empty, ct)).Status == HabitCreationStatus.InvalidRequestId, "empty request UUID");
@@ -19,6 +19,10 @@ Check(await service.CreateAsync(account, "Read", request, ct) == created, "repla
 Check((await service.CreateAsync(account, "Walk", request, ct)).Status == HabitCreationStatus.Conflict, "changed payload conflicts");
 Check(repository.Rows.Count == 1, "retry creates no extra records");
 Check((await service.ListAsync(Guid.NewGuid(), ct)).Length == 0, "other account sees empty list");
+Check((await service.CreateAsync(Guid.NewGuid(), new string('阅', 100), Guid.NewGuid(), ct)).Status ==
+    HabitCreationStatus.Created, "100 Chinese characters are accepted");
+Check((await service.CreateAsync(Guid.NewGuid(), string.Concat(Enumerable.Repeat("📚", 100)), Guid.NewGuid(), ct)).Status ==
+    HabitCreationStatus.Created, "100 Unicode code points are accepted");
 var count = new SavePlanRequest(Guid.NewGuid(), 1, "count", 3, 10, null, "pages");
 var timed = new SavePlanRequest(Guid.NewGuid(), 2, "timed", 4, null, 600, null);
 Check(count.Validate() is null && timed.Validate() is null, "valid count and timed targets");

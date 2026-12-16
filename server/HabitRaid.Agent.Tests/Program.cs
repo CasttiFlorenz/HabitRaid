@@ -25,6 +25,19 @@ Check(PlanCandidateValidator.Validate(valid with { Rationale = "" }) ==
 Check(PlanCandidateValidator.Validate(valid with { Method = "evidence" }) ==
       "unsupported_method", "unsupported method");
 
+var previewInput = new GenerateDraftRequest(Guid.NewGuid(), "Read books", null, "count", "pages");
+var previews = new AgentPreviewService(new StubProvider(valid));
+var preview = await previews.PreviewAsync(previewInput, CancellationToken.None);
+Check(preview.Status == 200 && preview.Recommendation == valid, "new-habit preview without persistence dependencies");
+Check((await previews.PreviewAsync(previewInput with { Goal = " " }, CancellationToken.None)).Status == 400,
+    "preview requires a goal");
+Check((await previews.PreviewAsync(previewInput with { RequestId = Guid.Empty }, CancellationToken.None)).Status == 400,
+    "preview validates request id");
+Check((await new AgentPreviewService(new StubProvider(valid with { WeeklyTargetDays = 8 }))
+    .PreviewAsync(previewInput, CancellationToken.None)).ErrorCode == "invalid_weekly_target", "preview validates model output");
+Check((await new AgentPreviewService(new FailingProvider("model_network_forbidden"))
+    .PreviewAsync(previewInput, CancellationToken.None)).ErrorCode == "model_network_forbidden", "preview preserves model failures");
+
 var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
 {
     ["Agent:ApiKey"] = "test-key", ["Agent:Model"] = "test-model"

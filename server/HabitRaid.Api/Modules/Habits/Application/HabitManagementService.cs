@@ -71,7 +71,7 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         {
             if (input.Name.ValueKind != JsonValueKind.String) return Error(400, "invalid_habit_name");
             name = input.Name.GetString()!.Trim();
-            if (name.EnumerateRunes().Count() is < 2 or > 30 || name.Contains('\0'))
+            if (name.EnumerateRunes().Count() is < 2 or > Habit.NameMaxLength || name.Contains('\0'))
                 return Error(400, "invalid_habit_name");
         }
         if (hasVisibility)

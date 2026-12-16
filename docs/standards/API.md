@@ -78,7 +78,7 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
 | `POST /api/v1/habits` | `201`，返回下方习惯对象。一次提交同时保存习惯和第 1 版手动确认方案。同账号同一 UUID、同一规范化名称重试仍返回 `201` 和同一个对象。 |
 | `GET /api/v1/habits` | `200`，响应体为习惯对象数组，例如 `[{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每天读书"}]`。没有习惯时返回 `[]`。 |
 
-创建请求示例。名称去除首尾空白后须为 2–30 个 Unicode 字符，`requestId` 须为非空 UUID。
+创建请求示例。名称去除首尾空白后须为 2–100 个 Unicode 字符，`requestId` 须为非空 UUID。
 
 ```json
 {"name":"每天读书","requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111"}
@@ -92,7 +92,7 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
 
 | 失败场景 | 状态及响应 |
 | --- | --- |
-| 名称不合规 | `400`，`{"errorCode":"invalid_habit_name","message":"Habit name must contain 2–30 characters."}` |
+| 名称不合规 | `400`，`{"errorCode":"invalid_habit_name","message":"Habit name must contain 2–100 characters."}` |
 | 缺少 requestId 或使用全零 UUID | `400`，`{"errorCode":"invalid_request_id","message":"Provide a non-empty requestId UUID."}` |
 | JSON 或 UUID 格式无法解析 | `400`，先按状态码处理 |
 | 缺少或持有无效凭据 | `401`，响应体为空 |
@@ -128,6 +128,8 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 验证顺序为登录（`200`）→ 退出（`204`）→ 用原令牌请求 `GET /api/v1/auth/me`（`401`）→ 再登录并用新令牌请求本人资料（`200`）。原令牌访问习惯列表或创建接口也会收到 `401`。新会话仍能看到该账号原有习惯。
 
 ## Agent 草稿生成与确认（#105、#106）
+
+新建习惯尚未保存时使用 `POST /api/v1/agent-drafts/preview`，携带 Bearer、非空 `requestId`、必填 `goal`，以及可选 preferences/preferredMethod/unit。成功为 `200 {recommendation}`，字段与已有草稿建议相同；输入无效 400，无效会话 401，模型失败或输出不合规 503，沿用 errorCode 和手动配置回退。此预览不写入习惯、方案、任务或草稿。Android 只在用户点击保存手动方案或确认建议时创建习惯并保存方案，拒绝或退出预览不保存。已有习惯仍使用下列持久化草稿与确认接口。
 
 本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。
 
@@ -219,7 +221,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 {"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每日阅读","status":"Active","visibility":"summary","currentPlan":{"id":"a8f2a567-acab-45ca-b886-eac4de999102","version":2}}
 ```
 
-`currentPlan` 引用读取时最新生效的正式方案，无生效方案为 null；详情内方案引用与习惯由同一可重复读事务查询。`status` 为 Active / Archived；`visibility` 为 private / summary / detail。旧习惯默认 private。改名沿用创建时规则：去除首尾空白，2–30 个 Unicode 字符，不含 NUL。显式 null、非字符串或未知可见性值均拒绝。多个字段中任何一个非法，全部不保存。
+`currentPlan` 引用读取时最新生效的正式方案，无生效方案为 null；详情内方案引用与习惯由同一可重复读事务查询。`status` 为 Active / Archived；`visibility` 为 private / summary / detail。旧习惯默认 private。改名沿用创建时规则：去除首尾空白，2–100 个 Unicode 字符，不含 NUL。显式 null、非字符串或未知可见性值均拒绝。多个字段中任何一个非法，全部不保存。
 
 归档后从活跃列表移除，禁止新打卡、新计时和保存正式方案；原有记录、方案版本和行动点保留，历史查询仍可使用。归档同时使未完成计时会话过期，恢复后不继续累计归档期间的时间，可新开计时。既有成功打卡的幂等重放仍读取原结果，不产生新记录。
 
