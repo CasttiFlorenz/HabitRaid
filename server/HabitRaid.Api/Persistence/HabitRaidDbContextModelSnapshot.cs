@@ -1019,6 +1019,66 @@ namespace HabitRaid.Api.Persistence
                         });
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidNight", b =>
+                {
+                    b.Property<Guid>("RaidRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("RaidRunId", "BusinessDate");
+
+                    b.ToTable("RaidNights");
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidNightResult", b =>
+                {
+                    b.Property<Guid>("RaidRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("HpAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HpBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Missed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Mitigated")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RawDamage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RuleVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WeeklyExempt")
+                        .HasColumnType("integer");
+
+                    b.HasKey("RaidRunId", "BusinessDate", "AccountId");
+
+                    b.HasIndex("RaidRunId", "AccountId");
+
+                    b.ToTable("RaidNightResults", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RaidNightResults_Attendance", "\"RuleVersion\" > 0 AND \"Missed\" >= 0 AND \"WeeklyExempt\" >= 0\nAND (\"Missed\" > 0 OR \"RawDamage\" = 0)");
+
+                            t.HasCheckConstraint("CK_RaidNightResults_Damage", "\"Mitigated\" BETWEEN 0 AND \"RawDamage\" AND \"HpBefore\" >= 0\nAND \"HpAfter\" = CASE WHEN \"RawDamage\" - \"Mitigated\" >= \"HpBefore\" THEN 0 ELSE \"HpBefore\" - (\"RawDamage\" - \"Mitigated\") END");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidPreparation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2030,6 +2090,30 @@ namespace HabitRaid.Api.Persistence
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidNight", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidRun", null)
+                        .WithMany()
+                        .HasForeignKey("RaidRunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidNightResult", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidCharacter", null)
+                        .WithMany()
+                        .HasForeignKey("RaidRunId", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Raids.Domain.RaidNight", null)
+                        .WithMany("Results")
+                        .HasForeignKey("RaidRunId", "BusinessDate")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidPreparation", b =>
                 {
                     b.HasOne("HabitRaid.Api.Modules.Squads.Domain.Squad", null)
@@ -2267,6 +2351,11 @@ namespace HabitRaid.Api.Persistence
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidBossRule", b =>
                 {
                     b.Navigation("Difficulties");
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidNight", b =>
+                {
+                    b.Navigation("Results");
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidRun", b =>

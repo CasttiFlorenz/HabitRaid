@@ -1,0 +1,24 @@
+namespace HabitRaid.Api.Modules.Raids.Domain;
+
+// BusinessDate is the day just completed in Beijing, even when recovery runs later.
+internal sealed class RaidNight
+{
+    public Guid RaidRunId { get; init; }
+    public DateOnly BusinessDate { get; init; }
+    public DateTimeOffset RecordedAtUtc { get; init; }
+    public List<RaidNightResult> Results { get; init; } = [];
+}
+
+internal sealed class RaidNightResult
+{
+    public Guid RaidRunId { get; init; }
+    public DateOnly BusinessDate { get; init; }
+    public Guid AccountId { get; init; }
+    public int RuleVersion { get; init; }
+    public int Missed { get; init; }
+    public int WeeklyExempt { get; init; }
+    public int RawDamage { get; init; }
+    public int Mitigated { get; init; }
+    public int HpBefore { get; init; }
+    public int HpAfter { get; init; }
+}

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using HabitRaid.Api.Modules.CheckIns.Application;
-using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Modules.Raids.Domain;
@@ -135,6 +134,9 @@ internal static class RaidActionPostgresTests
         }) ?? throw new InvalidOperationException("Could not start action recovery process");
         await recovery.WaitForExitAsync();
         Require(recovery.ExitCode == 0, "A new process failed to recover the raid action history");
+        await PostingServiceTests.DebitsAsync(options, run, first, new Clock(Start.AddMinutes(2)));
+        var parallelRun = await SeedAsync(db, "night");
+        await RaidNightTests.RunAsync(options, port, databaseId, run, first, parallelRun.Run, upgrade);
 
         await db.SquadMemberships.Where(m => m.AccountId == first).ExecuteUpdateAsync(set =>
             set.SetProperty(m => m.EndedAtUtc, Start.AddHours(1).UtcDateTime)
@@ -184,17 +186,8 @@ internal static class RaidActionPostgresTests
 
     private static async Task<Guid?> PostAsync(HabitRaidDbContext db, Guid action, RaidActionWrite write, CancellationToken ct)
     {
-        var debited = await db.ActionPointAccounts.Where(row => row.AccountId == write.AccountId && row.Balance >= write.PointCost)
-            .ExecuteUpdateAsync(update => update.SetProperty(row => row.Balance, row => row.Balance - write.PointCost), ct);
-        if (debited != 1) return null;
-        var posting = new ActionPointLedgerEntry
-        {
-            Id = Guid.NewGuid(), AccountId = write.AccountId, RaidRunId = write.RaidRunId, RaidActionId = action,
-            Amount = write.PointCost, RuleVersion = 1, Direction = "Debit", Reason = "RaidAction",
-            PostedAtUtc = Start.AddMinutes(1).UtcDateTime
-        };
-        db.Add(posting);
-        return posting.Id;
+        var service = new CheckInService(db, new Clock(Start.AddMinutes(1)));
+        return (await service.DebitRaidAsync(write.AccountId, write.RaidRunId, action, write.PointCost, ct)).LedgerEntryId;
     }
 
     private static Task<Guid?> UnexpectedPosting(HabitRaidDbContext db, Guid action, RaidActionWrite write, CancellationToken ct) =>
@@ -222,7 +215,7 @@ internal static class RaidActionPostgresTests
         }
     }
 
-    private static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db)
+    private static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db, string prefix = "actions")
     {
         var definition = (await new RaidCatalog(db).ListAvailableAsync(default)).Single();
         var rule = definition.Rules;
@@ -236,7 +229,7 @@ internal static class RaidActionPostgresTests
         });
         var owners = Enumerable.Range(0, 2).Select(index => new Account
         {
-            Id = Guid.NewGuid(), Email = $"actions-{index}@example.test", PasswordHash = "fixture"
+            Id = Guid.NewGuid(), Email = $"{prefix}-{index}@example.test", PasswordHash = "fixture"
         }).ToArray();
         db.AddRange(owners);
         var roster = owners.Select((owner, i) => new SquadMembership
