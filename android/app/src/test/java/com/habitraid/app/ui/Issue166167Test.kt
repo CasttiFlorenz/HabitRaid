@@ -16,7 +16,9 @@ class Issue166167Test {
     @Test fun homeCardUsesPlanProgressAndTimerState() {
         val configured = habit.copy(currentPlan = PlanReference("plan-1", 1))
         val waiting = WeeklyProgress(0, 3, false, false)
-        assertEquals(HabitHomeAction.Configure, habitHomeAction(habit, null))
+        assertEquals(HabitHomeAction.Review, habitHomeAction(habit, null))
+        assertEquals(HabitHomeAction.Configure, habitHomeAction(habit,
+            HabitHomeCard(initial.copy(weeklyTargetDays = null))))
         assertEquals(HabitHomeAction.Count, habitHomeAction(configured, HabitHomeCard(initial, waiting)))
         val timed = initial.copy(method = "timed", targetDurationSeconds = 120)
         assertEquals(HabitHomeAction.StartTimer, habitHomeAction(configured,
@@ -27,8 +29,26 @@ class Issue166167Test {
             HabitHomeCard(timed, waiting.copy(todayAchieved = true))))
     }
 
+    @Test fun savedPlanAppearsOnHomeWhenHabitListHasNoPlanReference() {
+        val plans = FakePlans(initial.copy(weeklyTargetDays = null, targetCount = null)).apply {
+            progress = WeeklyProgress(0, 3, false, false)
+        }
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.refreshHabits()
+        val listed = model.habitList.value.items.single()
+        assertNull(listed.currentPlan)
+        assertEquals(HabitHomeAction.Configure,
+            habitHomeAction(listed, model.habitList.value.cards[habit.id]))
+        model.openHabit(listed)
+        model.savePlan("count", 3, 5, null, "页")
+        model.closeHabit()
+        assertNull(model.habitList.value.items.single().currentPlan)
+        assertEquals(HabitHomeAction.Count,
+            habitHomeAction(model.habitList.value.items.single(), model.habitList.value.cards[habit.id]))
+    }
+
     @Test fun acceptedCheckInShowsSeparateAwardAndBalanceAfterReturningHome() {
-        val habits = FakeHabits().apply { shownPlan = PlanReference("plan-1", 1) }
+        val habits = FakeHabits()
         val plans = FakePlans(initial).apply { progress = WeeklyProgress(0, 3, false, false) }
         val model = model(FakeAuth(), habits, plans)
         model.refreshHabits()
@@ -48,7 +68,7 @@ class Issue166167Test {
     }
 
     @Test fun pausedTimerKeepsElapsedSecondsAcrossHomeNavigation() {
-        val habits = FakeHabits().apply { shownPlan = PlanReference("plan-1", 1) }
+        val habits = FakeHabits()
         val plans = FakePlans(initial.copy(method = "timed", targetDurationSeconds = 120)).apply {
             progress = WeeklyProgress(0, 3, false, false)
         }

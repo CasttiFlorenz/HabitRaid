@@ -138,20 +138,24 @@ data class HabitListState(
 )
 
 data class HabitHomeCard(val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null,
-    val timer: CheckInTimer? = null, val timerLookup: TimerLookup = TimerLookup.Unknown)
+    val timer: CheckInTimer? = null, val timerLookup: TimerLookup = TimerLookup.Unknown,
+    val planLoaded: Boolean = plan != null)
 
 enum class HabitHomeAction { Configure, Count, StartTimer, ContinueTimer, Completed, Review }
 
-fun habitHomeAction(habit: HabitSummary, card: HabitHomeCard?): HabitHomeAction = when {
-    habit.currentPlan == null || card?.plan?.weeklyTargetDays == null && card?.plan != null -> HabitHomeAction.Configure
-    card?.plan == null -> HabitHomeAction.Review
-    card.progress?.todayAchieved == true -> HabitHomeAction.Completed
-    card.progress == null -> HabitHomeAction.Review
-    card.plan.method == "count" -> HabitHomeAction.Count
-    card.plan.method == "timed" && card.timerLookup != TimerLookup.Ready -> HabitHomeAction.Review
-    card.plan.method == "timed" && card.timer == null -> HabitHomeAction.StartTimer
-    card.plan.method == "timed" -> HabitHomeAction.ContinueTimer
-    else -> HabitHomeAction.Review
+fun habitHomeAction(habit: HabitSummary, card: HabitHomeCard?): HabitHomeAction {
+    if (habit.status == "Archived" || card == null || !card.planLoaded) return HabitHomeAction.Review
+    val plan = card.plan
+    if (plan?.weeklyTargetDays == null) return HabitHomeAction.Configure
+    return when {
+        card.progress?.todayAchieved == true -> HabitHomeAction.Completed
+        card.progress == null -> HabitHomeAction.Review
+        plan.method == "count" -> HabitHomeAction.Count
+        plan.method == "timed" && card.timerLookup != TimerLookup.Ready -> HabitHomeAction.Review
+        plan.method == "timed" && card.timer == null -> HabitHomeAction.StartTimer
+        plan.method == "timed" -> HabitHomeAction.ContinueTimer
+        else -> HabitHomeAction.Review
+    }
 }
 
 data class HabitDetailState(val habit: HabitSummary? = null, val plan: CheckInPlan? = null, val progress: WeeklyProgress? = null, val history: List<CheckInRecord> = emptyList(), val timer: CheckInTimer? = null, val pendingCheckInRequestId: UUID? = null, val pendingCheckInCount: Int? = null, val pendingTimerRequestId: UUID? = null, val busy: Boolean = false, val message: String? = null, val actionPointBalance: Long? = null, val historyLoaded: Boolean = false, val historyPage: Int = 0, val historyHasMore: Boolean = false, val agentDraft: AgentDraft? = null, val agentRequestId: UUID? = null, val agentDecisionRequestId: UUID? = null, val showArchiveSuggestion: Boolean = false, val reminder: HabitReminder = HabitReminder(), val ledger: com.habitraid.app.data.ActionPointLedgerPage? = null, val timerLookup: TimerLookup = TimerLookup.Unknown, val balancePending: Boolean = false, val successfulCheckIn: CheckInRecord? = null)
@@ -331,7 +335,6 @@ class HomeViewModel(
                     ?: HabitCapacity(items.size, 20)
                 val scheduled = mutableListOf<ScheduledHabitReminder>()
                 var reminderReadFailed = false
-                val cards = mutableMapOf<String, HabitHomeCard>()
                 for (habit in items) {
                     try {
                         val reminder = authenticated { refreshedToken -> habits.habitReminder(refreshedToken, habit.id) }
@@ -341,38 +344,16 @@ class HomeViewModel(
                         if (error.status == 401) throw error
                         reminderReadFailed = true
                     } catch (_: IOException) { reminderReadFailed = true }
-                    if (habit.currentPlan != null) cards[habit.id] = try {
-                        val plan = authenticated { planRepository.getPlan(it, habit.id) }
-                        if (plan.weeklyTargetDays == null) HabitHomeCard(plan = plan)
-                        else {
-                            val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
-                            if (plan.method == "timed" && !progress.todayAchieved) {
-                                try {
-                                    HabitHomeCard(plan, progress,
-                                        authenticated { planRepository.currentTimer(it, habit.id) }, TimerLookup.Ready)
-                                } catch (error: ApiFailure) {
-                                    if (error.status == 401) throw error
-                                    if (error.status == 404 && error.errorCode == "timer_not_found")
-                                        HabitHomeCard(plan, progress, timerLookup = TimerLookup.Ready)
-                                    else HabitHomeCard(plan, progress, timerLookup = TimerLookup.Failed)
-                                } catch (_: IOException) {
-                                    HabitHomeCard(plan, progress, timerLookup = TimerLookup.Failed)
-                                }
-                            } else HabitHomeCard(plan, progress, timerLookup = TimerLookup.Ready)
-                        }
-                    } catch (error: ApiFailure) {
-                        if (error.status == 401) throw error
-                        HabitHomeCard()
-                    } catch (_: IOException) { HabitHomeCard() }
-                    catch (_: UnsupportedOperationException) { HabitHomeCard() }
                 }
                 if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version) {
                     if (!reminderReadFailed) runCatching { reminderScheduler.reconcile(scheduled) }
+                    val previousCards = mutableHabitList.value.cards.filterKeys { id -> items.any { it.id == id } }
                     mutableHabitList.value = HabitListState(items = items, archived = archived, capacity = capacity,
-                        cards = cards, balancePending = true,
+                        cards = previousCards, balancePending = true,
                         recentAwards = mutableHabitList.value.recentAwards.filterKeys { id ->
-                            items.any { it.id == id } && cards[id]?.progress?.todayAchieved != false },
+                            items.any { it.id == id } },
                         message = if (reminderReadFailed) "部分提醒读取失败，请刷新重试" else null)
+                    items.forEach { loadHomeCard(it, epoch, version) }
                     refreshHomeBalance(epoch, version)
                 }
             } catch (error: ApiFailure) {
@@ -388,6 +369,45 @@ class HomeViewModel(
             } catch (_: JSONException) {
                 if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version)
                     mutableHabitList.value = mutableHabitList.value.copy(loading = false, message = "习惯数据无效")
+            }
+        }
+    }
+
+    private fun loadHomeCard(habit: HabitSummary, epoch: Long, version: Int) {
+        (testScope ?: viewModelScope).launch {
+            val card = try {
+                val plan = authenticated { planRepository.getPlan(it, habit.id) }
+                if (plan.weeklyTargetDays == null) HabitHomeCard(plan = plan)
+                else {
+                    val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
+                    if (plan.method == "timed" && !progress.todayAchieved) {
+                        try {
+                            HabitHomeCard(plan, progress,
+                                authenticated { planRepository.currentTimer(it, habit.id) }, TimerLookup.Ready)
+                        } catch (error: ApiFailure) {
+                            if (error.status == 401) throw error
+                            if (error.status == 404 && error.errorCode == "timer_not_found")
+                                HabitHomeCard(plan, progress, timerLookup = TimerLookup.Ready)
+                            else HabitHomeCard(plan, progress, timerLookup = TimerLookup.Failed)
+                        } catch (_: IOException) { HabitHomeCard(plan, progress, timerLookup = TimerLookup.Failed) }
+                    } else HabitHomeCard(plan, progress, timerLookup = TimerLookup.Ready)
+                }
+            } catch (error: ApiFailure) {
+                if (error.status == 401) {
+                    if (sessionEpoch == epoch) clearSession("登录已失效，请重新登录")
+                    return@launch
+                }
+                if (error.status == 404 && error.errorCode == "plan_not_found") HabitHomeCard(planLoaded = true)
+                else HabitHomeCard()
+            } catch (_: IOException) { HabitHomeCard() }
+            catch (_: UnsupportedOperationException) { HabitHomeCard() }
+            catch (_: JSONException) { HabitHomeCard() }
+            if (sessionEpoch == epoch && sessionToken != null && listRequestVersion == version &&
+                mutableHabitList.value.items.any { it.id == habit.id }) {
+                val list = mutableHabitList.value
+                mutableHabitList.value = list.copy(cards = list.cards + (habit.id to card),
+                    recentAwards = if (card.progress?.todayAchieved == false) list.recentAwards - habit.id
+                        else list.recentAwards)
             }
         }
     }
