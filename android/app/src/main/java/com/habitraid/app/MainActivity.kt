@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitraid.app.ui.HomeViewModel
 import com.habitraid.app.ui.ProfileDecorations
 import com.habitraid.app.ui.SquadSettingsPanel
+import com.habitraid.app.ui.RaidLobbyPanel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.ui.HabitHomeCardView
@@ -386,7 +387,8 @@ class MainActivity : ComponentActivity() {
                                 if (habitDetail.busy) CircularProgressIndicator()
                                 habitDetail.message?.let { Text(it) }
                             } else if (squadPanel.open) {
-                                SquadSettingsPanel(squadPanel, model)
+                                if (raidEntry) RaidLobbyPanel(squadPanel, model)
+                                else SquadSettingsPanel(squadPanel, model)
                             } else if (profileViewing) {
                                 Text("我的", style = MaterialTheme.typography.headlineMedium)
                                 TextButton(onClick = { profileViewing = false; model.clearMessage() }) { Text("返回首页") }
@@ -635,16 +637,17 @@ class MainActivity : ComponentActivity() {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text("团队副本", style = MaterialTheme.typography.titleLarge,
                                         modifier = Modifier.weight(1f))
-                                    TextButton(onClick = model::loadSquads) { Text("查看详情 ›") }
+                                    TextButton(onClick = { raidEntry = true; model.loadSquads() }) { Text("查看详情 ›") }
                                 }
                                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
                                     color = MaterialTheme.colorScheme.surface) {
                                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text("和小队一起开启冒险", style = MaterialTheme.typography.titleMedium)
-                                        Text("查看队伍、邀请成员及选择副本",
+                                        Text("查看可用副本和小队备战配置",
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Button(onClick = model::loadSquads, modifier = Modifier.fillMaxWidth()) {
-                                            Text("进入小队")
+                                        Button(onClick = { raidEntry = true; model.loadSquads() },
+                                            modifier = Modifier.fillMaxWidth()) {
+                                            Text("查看团队副本")
                                         }
                                     }
                                 }
@@ -763,7 +766,8 @@ class MainActivity : ComponentActivity() {
                         !profileEditing && !deletionView && !squadPanel.raid.open) {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             NavigationBarItem(selected = !squadPanel.open && !profileViewing && !recordsViewing,
-                                onClick = { model.closeSquads(); profileViewing = false; recordsViewing = false },
+                                onClick = { model.closeSquads(); raidEntry = false;
+                                    profileViewing = false; recordsViewing = false },
                                 icon = { Text("⌂") }, label = { Text("今日") })
                             NavigationBarItem(selected = squadPanel.open && !raidEntry,
                                 onClick = { profileViewing = false; recordsViewing = false;
