@@ -24,7 +24,7 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
         RaidPreparationPanel(state, model)
         return
     }
-    Text("小队大厅", style = MaterialTheme.typography.titleLarge)
+    Text("我的小队", style = MaterialTheme.typography.headlineMedium)
     Row {
         TextButton(enabled = !state.busy, onClick = { if (state.selected != null) model.closeSquadDetail() else model.closeSquads() }) {
             Text(if (state.selected != null) "返回大厅" else "返回首页")
@@ -53,20 +53,29 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
         SquadDisbandDialog(state, model)
         return
     }
-    Text("我的小队", style = MaterialTheme.typography.titleMedium)
     if (state.page.items.isEmpty() && !state.busy)
         Text("尚未加入小队。可以创建小队，或使用邀请码加入。")
     state.page.items.forEach { team ->
         key(team.id) {
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(team.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${team.memberCount} / ${team.memberLimit} 人 · 队长：${state.leaderNames[team.id] ?: "待刷新"}")
-                    Text(if (team.myRole == "Leader") "我是队长，可选择和保存副本" else "我是成员，可查看副本配置")
-                    Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                        onClick = { model.openSquadRaid(team.id) }) { Text("选择副本") }
-                    OutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                        onClick = { model.openSquad(team.id) }) { Text("成员与邀请") }
+            OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(color = MaterialTheme.colorScheme.primary,
+                        shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("SQUAD", color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text(team.name, color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.titleLarge)
+                            Text("队长 ${state.leaderNames[team.id] ?: "待刷新"} · 成员 ${team.memberCount}/${team.memberLimit}",
+                                color = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !state.busy, modifier = Modifier.weight(1f),
+                            onClick = { model.openSquadRaid(team.id) }) { Text("选择副本") }
+                        OutlinedButton(enabled = !state.busy, modifier = Modifier.weight(1f),
+                            onClick = { model.openSquad(team.id) }) { Text("成员与邀请") }
+                    }
                     if (team.canEdit) SquadForm(team, state.busy, model::saveSquad)
                     else Text(team.description.ifEmpty { "暂无简介" })
                     if (team.canDisband) TextButton(enabled = !state.busy,
