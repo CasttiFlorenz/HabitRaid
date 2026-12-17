@@ -118,21 +118,7 @@
 
 [双账号 HTTP 与 PostgreSQL 复核结果](account-verification.json)
 
-## 6. 后续测试队伍交接
-
-保留上述小队及两位玩家。后续测试从人物乙的小队大厅进入“选择副本与备战配置”，选择参战成员人物甲、人物乙，由人物乙保存配置；人物甲从同一队伍进入查看。
-
-队伍编号、成员编号、账号标识和当前角色保存在复核结果文件中，账号密码仍使用本机私有账号文件。
-
-在仓库根目录复核现有队伍：
-
-```powershell
-python scripts/test-squad-preparation-readback.py --accounts artifacts/issue169/20261216T104742522079Z/accounts.private.json --output artifacts/squad-preparation/results.json
-```
-
-[复核脚本](../../../scripts/test-squad-preparation-readback.py)只读取双方队伍数据并与数据库比较，登录凭据不写入结果。
-
-## 7. 验收结论
+## 6. 验收结论
 
 **建队、邀请加入、队长交接及双端角色与配置权限同步通过。** 两端页面与后端均确认人物乙为队长、人物甲为普通成员；两名玩家属于同一支有效小队，各保留 1 点行动点，可以继续用于后续备战测试。失效邀请码场景复用既有验收记录。
 
