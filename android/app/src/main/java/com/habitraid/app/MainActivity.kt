@@ -14,12 +14,16 @@ import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -30,6 +34,8 @@ import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.ui.HabitHomeCardView
+import com.habitraid.app.ui.HabitRaidTheme
+import com.habitraid.app.ui.HomeBalancePanel
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
@@ -66,6 +72,8 @@ class MainActivity : ComponentActivity() {
             var deletionView by remember { mutableStateOf(false) }
             var profileEditing by remember { mutableStateOf(false) }
             var profileViewing by remember { mutableStateOf(false) }
+            var recordsViewing by remember { mutableStateOf(false) }
+            var raidEntry by remember { mutableStateOf(false) }
             var nickname by remember { mutableStateOf("") }
             var avatar by remember { mutableStateOf("") }
             var timeZone by remember { mutableStateOf("Asia/Shanghai") }
@@ -88,6 +96,8 @@ class MainActivity : ComponentActivity() {
                     deletionView = false
                     profileEditing = false
                     profileViewing = false
+                    recordsViewing = false
+                    raidEntry = false
                     creatingHabit = false
                     editingHabitPlan = false
                                     agentPreferences = ""
@@ -95,6 +105,13 @@ class MainActivity : ComponentActivity() {
                 previousSignedInEmail = state.email
             }
             BackHandler(enabled = !state.restoring && state.email == null && !registering && !recovering) { finish() }
+            BackHandler(enabled = state.email != null && habitDetail.habit == null &&
+                !squadPanel.open && (recordsViewing || profileViewing || profileEditing || creatingHabit)) {
+                recordsViewing = false
+                profileViewing = false
+                profileEditing = false
+                creatingHabit = false
+            }
             LaunchedEffect(habitForm.saved) {
                 if (habitForm.saved) {
                     creatingHabit = false
@@ -140,15 +157,17 @@ class MainActivity : ComponentActivity() {
                     confirmation = ""
                 }
             }
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
+            HabitRaidTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                  Column(Modifier.fillMaxSize().systemBarsPadding()) {
                     Column(
-                        modifier = Modifier.systemBarsPadding().imePadding()
-                            .verticalScroll(rememberScrollState()).padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.imePadding()
+                            .weight(1f).verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
                         val signedInEmail = state.email
+                        if (signedInEmail == null) Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
                         if (state.restoring) {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
@@ -335,12 +354,32 @@ class MainActivity : ComponentActivity() {
                             } else if (squadPanel.open) {
                                 SquadSettingsPanel(squadPanel, model)
                             } else if (profileViewing) {
-                                Text("本人资料", style = MaterialTheme.typography.titleLarge)
+                                Text("我的", style = MaterialTheme.typography.headlineMedium)
                                 TextButton(onClick = { profileViewing = false; model.clearMessage() }) { Text("返回首页") }
                                 if (state.busy) CircularProgressIndicator()
                                 state.showcase?.let { profile ->
-                                    Text("邮箱：${profile.email}")
-                                    Text("时区：${profile.timeZone}")
+                                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.surface) {
+                                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(56.dp)) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text((profile.nickname ?: profile.email).take(1).uppercase(),
+                                                            color = MaterialTheme.colorScheme.onPrimary,
+                                                            style = MaterialTheme.typography.titleLarge)
+                                                    }
+                                                }
+                                                Column {
+                                                    Text(profile.nickname ?: "冒险者", style = MaterialTheme.typography.titleLarge)
+                                                    Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                            Text("时区：${profile.timeZone}",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                     ProfileDecorations(profile)
                                     Button(enabled = !state.busy, onClick = {
                                         nickname = profile.nickname.orEmpty()
@@ -352,6 +391,11 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("编辑资料") }
                                 }
                                 if (state.showcase == null && !state.busy) Button(onClick = model::refreshProfile) { Text("重试加载") }
+                                TextButton(enabled = !state.busy, onClick = {
+                                    deletionView = true; profileViewing = false
+                                    model.clearMessage(); model.loadDeletionStatus()
+                                }) { Text("账号注销") }
+                                TextButton(enabled = !state.busy, onClick = model::signOut) { Text("退出登录") }
                                 state.message?.let { Text(it) }
                             } else if (profileEditing) {
                                 Text("编辑本人资料", style = MaterialTheme.typography.titleLarge)
@@ -484,48 +528,66 @@ class MainActivity : ComponentActivity() {
                                     if (habitForm.saving) CircularProgressIndicator()
                                     habitForm.message?.let { Text(it) }
                                 }
+                            } else if (recordsViewing) {
+                                Text("打卡记录", style = MaterialTheme.typography.headlineMedium)
+                                Text("选择习惯查看打卡历史", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (habitList.items.isEmpty()) Text("暂无习惯记录")
+                                habitList.items.forEach { habit ->
+                                    OutlinedButton(onClick = { model.openHabit(habit) },
+                                        modifier = Modifier.fillMaxWidth()) { Text(habit.name) }
+                                }
                             } else {
                                 val latestAwards by rememberUpdatedState(habitList.recentAwards)
-                                    DisposableEffect(Unit) {
-                                        onDispose {
-                                            if (latestAwards.isNotEmpty()) model.clearRecentAwards()
+                                DisposableEffect(Unit) {
+                                    onDispose {
+                                        if (latestAwards.isNotEmpty()) model.clearRecentAwards()
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Surface(onClick = { profileViewing = true; model.refreshProfile() },
+                                        shape = CircleShape, color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(52.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text((state.showcase?.nickname ?: signedInEmail).take(1).uppercase(),
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                Text("已登录 $signedInEmail")
-                                Button(enabled = !state.busy, onClick = { profileViewing = true; model.refreshProfile() }) {
-                                    Text("查看本人资料")
-                                }
-                                state.showcase?.let { ProfileDecorations(it) }
-                                Button(enabled = !state.busy, onClick = { model.loadSquads() }) {
-                                    Text("小队大厅")
+                                    Column(Modifier.weight(1f)) {
+                                        Text("你好，${state.showcase?.nickname ?: signedInEmail.substringBefore('@')}",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("准备开始今天的冒险？", style = MaterialTheme.typography.titleLarge)
+                                    }
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
-                                Button(enabled = !habitList.loading && (habitList.capacity?.let { it.activeCount < it.activeLimit } ?: true), onClick = {
-                                    model.clearMessage()
-                                    model.clearHabitForm()
-                                    agentPreferences = ""
-                                    creatingHabit = true
-                                }) {
-                                    Text("创建习惯")
+                                HomeBalancePanel(habitList.actionPointBalance, habitList.balancePending)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("今日习惯", style = MaterialTheme.typography.titleLarge,
+                                        modifier = Modifier.weight(1f))
+                                    habitList.capacity?.let { capacity ->
+                                    Text("${capacity.activeCount}/${capacity.activeLimit}",
+                                            color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    TextButton(enabled = !habitList.loading &&
+                                        (habitList.capacity?.let { it.activeCount < it.activeLimit } ?: true),
+                                        onClick = {
+                                            model.clearMessage(); model.clearHabitForm()
+                                            agentPreferences = ""; creatingHabit = true
+                                        }) { Text("＋ 新建") }
                                 }
-                                Text("我的习惯", style = MaterialTheme.typography.titleLarge)
                                 habitList.capacity?.let { capacity ->
-                                    Text("活跃习惯 ${capacity.activeCount}/${capacity.activeLimit}")
                                     if (capacity.activeCount >= capacity.activeLimit)
                                         Text("活跃习惯已满，请先归档一个习惯再创建或恢复")
                                 }
-                                Button(enabled = !habitList.loading, onClick = model::refreshHabits) {
-                                    Text("刷新习惯")
-                                }
+                                TextButton(enabled = !habitList.loading, onClick = model::refreshHabits) { Text("刷新习惯") }
                                 
                                 if (habitList.loading) CircularProgressIndicator()
                                 habitList.message?.let { Text(it) }
                                 if (!habitList.loading && habitList.items.isEmpty() && habitList.message == null) {
                                     Text("还没有习惯")
                                 }
-                                habitList.actionPointBalance?.let { Text("当前行动点余额：$it") }
-                                if (habitList.balancePending) Text("当前行动点余额：待刷新")
                                 habitList.items.forEach { habit ->
                                     HabitHomeCardView(habit, habitList.cards[habit.id], habitList.recentAwards[habit.id],
                                         enabled = !habitList.loading, onOpen = { model.openHabit(habit) })
@@ -536,23 +598,22 @@ class MainActivity : ComponentActivity() {
                                         TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
                                     }
                                 }
-                                Button(enabled = !state.busy, onClick = {
-                                    val profile = state.showcase
-                                    nickname = profile?.nickname.orEmpty()
-                                    avatar = profile?.avatar.orEmpty()
-                                    timeZone = profile?.timeZone ?: "UTC"
-                                    profileEditing = true
-                                    model.clearMessage()
-                                }) { Text("编辑本人资料") }
-                                Button(enabled = !state.busy, onClick = {
-                                    deletionView = true
-                                    model.clearMessage()
-                                    model.loadDeletionStatus()
-                                }) { Text("账号注销") }
-                                Button(enabled = !state.busy, onClick = {
-                                    creatingHabit = false
-                                    model.signOut()
-                                }) { Text("退出登录") }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("团队副本", style = MaterialTheme.typography.titleLarge,
+                                        modifier = Modifier.weight(1f))
+                                    TextButton(onClick = model::loadSquads) { Text("查看详情 ›") }
+                                }
+                                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surface) {
+                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text("和小队一起开启冒险", style = MaterialTheme.typography.titleMedium)
+                                        Text("查看队伍、邀请成员及选择副本",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Button(onClick = model::loadSquads, modifier = Modifier.fillMaxWidth()) {
+                                            Text("进入小队")
+                                        }
+                                    }
+                                }
                             }
                         } else if (state.cleanupRequired) {
                             Text("本机登录状态清理失败，请重试清理")
@@ -664,6 +725,30 @@ class MainActivity : ComponentActivity() {
                             state.message?.let { Text(it) }
                         }
                     }
+                    if (state.email != null && habitDetail.habit == null && !creatingHabit &&
+                        !profileEditing && !deletionView && !squadPanel.raid.open) {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                            NavigationBarItem(selected = !squadPanel.open && !profileViewing && !recordsViewing,
+                                onClick = { model.closeSquads(); profileViewing = false; recordsViewing = false },
+                                icon = { Text("⌂") }, label = { Text("今日") })
+                            NavigationBarItem(selected = squadPanel.open && !raidEntry,
+                                onClick = { profileViewing = false; recordsViewing = false;
+                                    raidEntry = false; model.loadSquads() },
+                                icon = { Text("♧") }, label = { Text("小队") })
+                            NavigationBarItem(selected = squadPanel.open && raidEntry,
+                                onClick = { profileViewing = false; recordsViewing = false;
+                                    raidEntry = true; model.loadSquads() },
+                                icon = { Text("◇") }, label = { Text("副本") })
+                            NavigationBarItem(selected = recordsViewing,
+                                onClick = { model.closeSquads(); profileViewing = false; recordsViewing = true },
+                                icon = { Text("▤") }, label = { Text("记录") })
+                            NavigationBarItem(selected = profileViewing,
+                                onClick = { model.closeSquads(); recordsViewing = false;
+                                    profileViewing = true; model.refreshProfile() },
+                                icon = { Text("○") }, label = { Text("我的") })
+                        }
+                    }
+                  }
                 }
             }
         }
