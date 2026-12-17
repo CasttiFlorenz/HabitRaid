@@ -1,0 +1,1021 @@
+{
+  "issue": 169,
+  "status": "passed",
+  "cases": [
+    "auto-count: below target / award / replay / daily duplicate / ledger conservation",
+    "auto-timed: below target / award / replay / daily duplicate / ledger conservation",
+    "two-account ownership and unauthenticated access",
+    "week-count: below target / award / replay / daily duplicate / ledger conservation",
+    "week-count: Sunday/Monday partition + fresh current-week submission",
+    "week-timed: below target / award / replay / daily duplicate / ledger conservation",
+    "week-timed: Sunday/Monday partition + fresh current-week submission",
+    "two untouched manual accounts prepared; zero initial balance"
+  ],
+  "startedAtUtc": "2026-12-16T10:47:42.615766+00:00",
+  "api": "http://127.0.0.1:8080",
+  "project": "habitraid",
+  "finishedAtUtc": "2026-12-16T10:48:11.112243+00:00",
+  "httpRequests": 118,
+  "snapshots": [
+    {
+      "label": "auto-count-initial",
+      "accountId": "3bcba54a-2b10-4b37-b8e9-a83e2104b887",
+      "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "auto-count-below-target",
+      "accountId": "3bcba54a-2b10-4b37-b8e9-a83e2104b887",
+      "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "auto-count-accepted",
+      "accountId": "3bcba54a-2b10-4b37-b8e9-a83e2104b887",
+      "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "auto-count-retry",
+      "accountId": "3bcba54a-2b10-4b37-b8e9-a83e2104b887",
+      "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "auto-timed-initial",
+      "accountId": "6e46ff37-8f98-4b13-8fe1-18f5efa52fc4",
+      "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "auto-timed-below-target",
+      "accountId": "6e46ff37-8f98-4b13-8fe1-18f5efa52fc4",
+      "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "auto-timed-accepted",
+      "accountId": "6e46ff37-8f98-4b13-8fe1-18f5efa52fc4",
+      "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "auto-timed-retry",
+      "accountId": "6e46ff37-8f98-4b13-8fe1-18f5efa52fc4",
+      "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "auto-count-isolation",
+      "accountId": "3bcba54a-2b10-4b37-b8e9-a83e2104b887",
+      "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "auto-timed-isolation",
+      "accountId": "6e46ff37-8f98-4b13-8fe1-18f5efa52fc4",
+      "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-count-initial",
+      "accountId": "1f118514-25e5-4f26-9d18-98468f29ac1d",
+      "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "week-count-below-target",
+      "accountId": "1f118514-25e5-4f26-9d18-98468f29ac1d",
+      "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "week-count-accepted",
+      "accountId": "1f118514-25e5-4f26-9d18-98468f29ac1d",
+      "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-count-retry",
+      "accountId": "1f118514-25e5-4f26-9d18-98468f29ac1d",
+      "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-count-new-week-empty",
+      "accountId": "1f118514-25e5-4f26-9d18-98468f29ac1d",
+      "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-count-new-week-accepted",
+      "accountId": "1f118514-25e5-4f26-9d18-98468f29ac1d",
+      "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+      "balance": 2,
+      "ledgerCount": 2,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 2,
+        "credits": 2,
+        "net": 2,
+        "checkIns": 2
+      }
+    },
+    {
+      "label": "week-timed-initial",
+      "accountId": "bbdf33c4-b3b9-43b1-9f29-0df57491f08f",
+      "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "week-timed-below-target",
+      "accountId": "bbdf33c4-b3b9-43b1-9f29-0df57491f08f",
+      "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "week-timed-accepted",
+      "accountId": "bbdf33c4-b3b9-43b1-9f29-0df57491f08f",
+      "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-timed-retry",
+      "accountId": "bbdf33c4-b3b9-43b1-9f29-0df57491f08f",
+      "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-timed-new-week-empty",
+      "accountId": "bbdf33c4-b3b9-43b1-9f29-0df57491f08f",
+      "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+      "balance": 1,
+      "ledgerCount": 1,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 1,
+        "credits": 1,
+        "net": 1,
+        "checkIns": 1
+      }
+    },
+    {
+      "label": "week-timed-new-week-accepted",
+      "accountId": "bbdf33c4-b3b9-43b1-9f29-0df57491f08f",
+      "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+      "balance": 2,
+      "ledgerCount": 2,
+      "achievedDays": 1,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 2,
+        "credits": 2,
+        "net": 2,
+        "checkIns": 2
+      }
+    },
+    {
+      "label": "manual-count-ready",
+      "accountId": "60fb366e-aa7a-447b-a6a3-7bdbdb9888b7",
+      "habitId": "bd9418f0-add7-2c9b-ab58-82ce6c17b4fa",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    },
+    {
+      "label": "manual-timed-ready",
+      "accountId": "ffb5fc55-561a-4dda-b080-5d4ed5760307",
+      "habitId": "5cf1157c-32d2-191e-5a9d-2302ce1188c4",
+      "balance": 0,
+      "ledgerCount": 0,
+      "achievedDays": 0,
+      "today": "2026-12-16",
+      "start": "2026-12-14",
+      "database": {
+        "balance": 0,
+        "credits": 0,
+        "net": 0,
+        "checkIns": 0
+      }
+    }
+  ],
+  "weekQueries": [
+    {
+      "method": "GET",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/weekly-progress?date=2026-12-13",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+        "start": "2026-12-07",
+        "endExclusive": "2026-12-14",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2026-12-16",
+        "todayAchieved": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/weekly-progress?date=2026-12-14",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+        "start": "2026-12-14",
+        "endExclusive": "2026-12-21",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 0,
+        "targetMet": false,
+        "today": "2026-12-16",
+        "todayAchieved": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/weekly-progress?date=2026-12-13",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+        "start": "2026-12-07",
+        "endExclusive": "2026-12-14",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2026-12-16",
+        "todayAchieved": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/weekly-progress?date=2026-12-13",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+        "start": "2026-12-07",
+        "endExclusive": "2026-12-14",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2026-12-16",
+        "todayAchieved": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/weekly-progress?date=2026-12-14",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+        "start": "2026-12-14",
+        "endExclusive": "2026-12-21",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 0,
+        "targetMet": false,
+        "today": "2026-12-16",
+        "todayAchieved": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/weekly-progress?date=2026-12-13",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+        "start": "2026-12-07",
+        "endExclusive": "2026-12-14",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2026-12-16",
+        "todayAchieved": false
+      }
+    }
+  ],
+  "submissionResults": [
+    {
+      "method": "POST",
+      "path": "habits/7af7a8ec-62a7-7dd9-c5a9-16381859060e/check-ins",
+      "request": {
+        "requestId": "834affc3-b78a-4cdf-8d6d-9eb403cf2c66",
+        "planVersion": 2,
+        "count": 9,
+        "unit": "pages"
+      },
+      "status": 422,
+      "response": {
+        "errorCode": "check_in_target_not_met",
+        "actualValue": 9,
+        "targetValue": 10,
+        "completionRatio": 0.9
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/7af7a8ec-62a7-7dd9-c5a9-16381859060e/check-ins",
+      "request": {
+        "requestId": "834affc3-b78a-4cdf-8d6d-9eb403cf2c66",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 201,
+      "response": {
+        "id": "688eb97f-0a21-49b6-998d-34a1b410e6ac",
+        "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:47.607042Z",
+        "status": "Valid",
+        "method": "Count",
+        "actualValue": 10,
+        "targetValue": 10,
+        "unit": "pages",
+        "timerId": null,
+        "completionRatio": 1,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/7af7a8ec-62a7-7dd9-c5a9-16381859060e/check-ins",
+      "request": {
+        "requestId": "834affc3-b78a-4cdf-8d6d-9eb403cf2c66",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 200,
+      "response": {
+        "id": "688eb97f-0a21-49b6-998d-34a1b410e6ac",
+        "habitId": "7af7a8ec-62a7-7dd9-c5a9-16381859060e",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:47.607042Z",
+        "status": "Valid",
+        "method": "Count",
+        "actualValue": 10,
+        "targetValue": 10,
+        "unit": "pages",
+        "timerId": null,
+        "completionRatio": 1,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/7af7a8ec-62a7-7dd9-c5a9-16381859060e/check-ins",
+      "request": {
+        "requestId": "02e02ac8-910f-456b-a2f3-5567d85e225b",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 409,
+      "response": {
+        "errorCode": "daily_check_in_exists",
+        "actualValue": null,
+        "targetValue": null,
+        "completionRatio": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/76814b55-c7c7-b7a9-f774-9fe6b854a1df/check-ins",
+      "request": {
+        "requestId": "fc5eaf59-a170-4c68-971b-9ac4233864d9",
+        "planVersion": 2,
+        "timerId": "3d371028-dbfa-4792-b776-ff0033535bf3"
+      },
+      "status": 422,
+      "response": {
+        "errorCode": "check_in_target_not_met",
+        "actualValue": 0,
+        "targetValue": 60,
+        "completionRatio": 0
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/76814b55-c7c7-b7a9-f774-9fe6b854a1df/check-ins",
+      "request": {
+        "requestId": "fc5eaf59-a170-4c68-971b-9ac4233864d9",
+        "planVersion": 2,
+        "timerId": "3d371028-dbfa-4792-b776-ff0033535bf3"
+      },
+      "status": 201,
+      "response": {
+        "id": "8cce1693-a020-429f-83a0-ca2c92a2b6ec",
+        "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:51.489237Z",
+        "status": "Valid",
+        "method": "Timer",
+        "actualValue": 61,
+        "targetValue": 60,
+        "unit": null,
+        "timerId": "3d371028-dbfa-4792-b776-ff0033535bf3",
+        "completionRatio": 1.0166666666666666,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/76814b55-c7c7-b7a9-f774-9fe6b854a1df/check-ins",
+      "request": {
+        "requestId": "fc5eaf59-a170-4c68-971b-9ac4233864d9",
+        "planVersion": 2,
+        "timerId": "3d371028-dbfa-4792-b776-ff0033535bf3"
+      },
+      "status": 200,
+      "response": {
+        "id": "8cce1693-a020-429f-83a0-ca2c92a2b6ec",
+        "habitId": "76814b55-c7c7-b7a9-f774-9fe6b854a1df",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:51.489237Z",
+        "status": "Valid",
+        "method": "Timer",
+        "actualValue": 61,
+        "targetValue": 60,
+        "unit": null,
+        "timerId": "3d371028-dbfa-4792-b776-ff0033535bf3",
+        "completionRatio": 1.0166666666666666,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/76814b55-c7c7-b7a9-f774-9fe6b854a1df/check-ins",
+      "request": {
+        "requestId": "c9847299-6b12-46b8-91c8-a57b7d16a165",
+        "planVersion": 2,
+        "timerId": "3d371028-dbfa-4792-b776-ff0033535bf3"
+      },
+      "status": 409,
+      "response": {
+        "errorCode": "daily_check_in_exists",
+        "actualValue": null,
+        "targetValue": null,
+        "completionRatio": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/7af7a8ec-62a7-7dd9-c5a9-16381859060e/check-ins",
+      "request": {
+        "requestId": "a600f511-ac5e-422f-b66e-c59860a330eb",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 404,
+      "response": {
+        "errorCode": "habit_not_found",
+        "actualValue": null,
+        "targetValue": null,
+        "completionRatio": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/check-ins",
+      "request": {
+        "requestId": "59ba650a-66d5-4dcd-83d7-902d5848d174",
+        "planVersion": 2,
+        "count": 9,
+        "unit": "pages"
+      },
+      "status": 422,
+      "response": {
+        "errorCode": "check_in_target_not_met",
+        "actualValue": 9,
+        "targetValue": 10,
+        "completionRatio": 0.9
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/check-ins",
+      "request": {
+        "requestId": "59ba650a-66d5-4dcd-83d7-902d5848d174",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 201,
+      "response": {
+        "id": "c176475d-7347-40dc-8f73-e59b44f596ec",
+        "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:56.837114Z",
+        "status": "Valid",
+        "method": "Count",
+        "actualValue": 10,
+        "targetValue": 10,
+        "unit": "pages",
+        "timerId": null,
+        "completionRatio": 1,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/check-ins",
+      "request": {
+        "requestId": "59ba650a-66d5-4dcd-83d7-902d5848d174",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 200,
+      "response": {
+        "id": "c176475d-7347-40dc-8f73-e59b44f596ec",
+        "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:56.837114Z",
+        "status": "Valid",
+        "method": "Count",
+        "actualValue": 10,
+        "targetValue": 10,
+        "unit": "pages",
+        "timerId": null,
+        "completionRatio": 1,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/check-ins",
+      "request": {
+        "requestId": "7e97afaa-1fc4-4669-8c88-c911d4131853",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 409,
+      "response": {
+        "errorCode": "daily_check_in_exists",
+        "actualValue": null,
+        "targetValue": null,
+        "completionRatio": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/2beb4d31-c0d0-dff2-a77a-48e76bea5874/check-ins",
+      "request": {
+        "requestId": "9b7bb947-4adf-4ca0-b7a0-0cc3f0f26944",
+        "planVersion": 2,
+        "count": 10,
+        "unit": "pages"
+      },
+      "status": 201,
+      "response": {
+        "id": "a0b4e151-dba0-451b-a46e-943b44a78493",
+        "habitId": "2beb4d31-c0d0-dff2-a77a-48e76bea5874",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:47:59.813982Z",
+        "status": "Valid",
+        "method": "Count",
+        "actualValue": 10,
+        "targetValue": 10,
+        "unit": "pages",
+        "timerId": null,
+        "completionRatio": 1,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 2,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/check-ins",
+      "request": {
+        "requestId": "7f3cd7bc-07f6-477a-93f5-eacaccbc4982",
+        "planVersion": 2,
+        "timerId": "3b0dc68e-a454-4ce7-898a-8ddc97fcb99d"
+      },
+      "status": 422,
+      "response": {
+        "errorCode": "check_in_target_not_met",
+        "actualValue": 0,
+        "targetValue": 60,
+        "completionRatio": 0
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/check-ins",
+      "request": {
+        "requestId": "7f3cd7bc-07f6-477a-93f5-eacaccbc4982",
+        "planVersion": 2,
+        "timerId": "3b0dc68e-a454-4ce7-898a-8ddc97fcb99d"
+      },
+      "status": 201,
+      "response": {
+        "id": "1311c1f1-93b4-4f79-b9d9-eb47132fa9fc",
+        "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:48:03.70622Z",
+        "status": "Valid",
+        "method": "Timer",
+        "actualValue": 61,
+        "targetValue": 60,
+        "unit": null,
+        "timerId": "3b0dc68e-a454-4ce7-898a-8ddc97fcb99d",
+        "completionRatio": 1.0166666666666666,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/check-ins",
+      "request": {
+        "requestId": "7f3cd7bc-07f6-477a-93f5-eacaccbc4982",
+        "planVersion": 2,
+        "timerId": "3b0dc68e-a454-4ce7-898a-8ddc97fcb99d"
+      },
+      "status": 200,
+      "response": {
+        "id": "1311c1f1-93b4-4f79-b9d9-eb47132fa9fc",
+        "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:48:03.70622Z",
+        "status": "Valid",
+        "method": "Timer",
+        "actualValue": 61,
+        "targetValue": 60,
+        "unit": null,
+        "timerId": "3b0dc68e-a454-4ce7-898a-8ddc97fcb99d",
+        "completionRatio": 1.0166666666666666,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 1,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/check-ins",
+      "request": {
+        "requestId": "7707c110-ff94-4106-b061-04e923c748c7",
+        "planVersion": 2,
+        "timerId": "3b0dc68e-a454-4ce7-898a-8ddc97fcb99d"
+      },
+      "status": 409,
+      "response": {
+        "errorCode": "daily_check_in_exists",
+        "actualValue": null,
+        "targetValue": null,
+        "completionRatio": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "habits/147c88ef-14ce-66f4-ca25-811c81152f4e/check-ins",
+      "request": {
+        "requestId": "8cf38cdd-2cca-4f7e-b4f4-d3a360ea3d61",
+        "planVersion": 2,
+        "timerId": "a413d99c-4805-4359-a5e1-197188d43de2"
+      },
+      "status": 201,
+      "response": {
+        "id": "9383d921-5b10-4e40-b0d9-f5b760d47dc7",
+        "habitId": "147c88ef-14ce-66f4-ca25-811c81152f4e",
+        "planVersion": 2,
+        "checkInDate": "2026-12-16",
+        "submittedAtUtc": "2026-12-16T10:48:07.214044Z",
+        "status": "Valid",
+        "method": "Timer",
+        "actualValue": 61,
+        "targetValue": 60,
+        "unit": null,
+        "timerId": "a413d99c-4805-4359-a5e1-197188d43de2",
+        "completionRatio": 1.0166666666666666,
+        "week": {
+          "start": "2026-12-14",
+          "endExclusive": "2026-12-21",
+          "targetDays": 3,
+          "achievedDays": 1,
+          "targetMet": false
+        },
+        "pointsAwarded": 1,
+        "actionPointBalance": 2,
+        "ruleVersion": 1,
+        "visibility": "private"
+      }
+    }
+  ]
+}

@@ -1,0 +1,490 @@
+{
+  "issue": 180,
+  "status": "passed",
+  "checkedAtUtc": "2026-12-17T03:37:04.214754+00:00",
+  "squadId": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+  "players": [
+    {
+      "accountId": "60fb366e-aa7a-447b-a6a3-7bdbdb9888b7",
+      "accountLabel": "manual-count",
+      "nickname": "人物乙",
+      "squad": {
+        "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+        "name": "打卡副本测试队",
+        "description": "",
+        "visibility": "private",
+        "memberLimit": 3,
+        "memberCount": 2,
+        "status": "Active",
+        "version": 2,
+        "myRole": "Leader",
+        "permissions": {
+          "canViewMembers": true,
+          "canEdit": true,
+          "canDisband": true
+        }
+      },
+      "members": {
+        "items": [
+          {
+            "membershipId": "70b335b2-d629-45af-9c66-f52c27e9d976",
+            "role": "Leader",
+            "nickname": "人物乙",
+            "avatar": null,
+            "isMe": true
+          },
+          {
+            "membershipId": "f58a7149-5975-4d31-9d73-9f82d093fc91",
+            "role": "Member",
+            "nickname": "人物甲",
+            "avatar": null,
+            "isMe": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "hasMore": false
+      },
+      "raidOptions": [
+        {
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "code": "habits-guardian",
+          "name": "Habits守护者",
+          "minimumPlayers": 2,
+          "minimumLevel": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "selectable": true,
+          "disabledReasons": [],
+          "objectives": [
+            "defeat-boss"
+          ],
+          "duration": {
+            "minimum": 1440,
+            "maximum": 10080,
+            "step": 1440,
+            "unit": "minutes"
+          },
+          "difficulties": [
+            {
+              "code": "normal",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            },
+            {
+              "code": "hard",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            }
+          ]
+        }
+      ],
+      "raidPreparation": {
+        "errorCode": "raid_preparation_not_found"
+      },
+      "balance": 1
+    },
+    {
+      "accountId": "ffb5fc55-561a-4dda-b080-5d4ed5760307",
+      "accountLabel": "manual-timed",
+      "nickname": "人物甲",
+      "squad": {
+        "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+        "name": "打卡副本测试队",
+        "description": "",
+        "visibility": "private",
+        "memberLimit": 3,
+        "memberCount": 2,
+        "status": "Active",
+        "version": 2,
+        "myRole": "Member",
+        "permissions": {
+          "canViewMembers": true,
+          "canEdit": false,
+          "canDisband": false
+        }
+      },
+      "members": {
+        "items": [
+          {
+            "membershipId": "70b335b2-d629-45af-9c66-f52c27e9d976",
+            "role": "Leader",
+            "nickname": "人物乙",
+            "avatar": null,
+            "isMe": false
+          },
+          {
+            "membershipId": "f58a7149-5975-4d31-9d73-9f82d093fc91",
+            "role": "Member",
+            "nickname": "人物甲",
+            "avatar": null,
+            "isMe": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "hasMore": false
+      },
+      "raidOptions": [
+        {
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "code": "habits-guardian",
+          "name": "Habits守护者",
+          "minimumPlayers": 2,
+          "minimumLevel": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "selectable": true,
+          "disabledReasons": [],
+          "objectives": [
+            "defeat-boss"
+          ],
+          "duration": {
+            "minimum": 1440,
+            "maximum": 10080,
+            "step": 1440,
+            "unit": "minutes"
+          },
+          "difficulties": [
+            {
+              "code": "normal",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            },
+            {
+              "code": "hard",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            }
+          ]
+        }
+      ],
+      "raidPreparation": {
+        "errorCode": "raid_preparation_not_found"
+      },
+      "balance": 1
+    }
+  ],
+  "database": {
+    "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+    "name": "打卡副本测试队",
+    "status": "Active",
+    "version": 2,
+    "members": [
+      {
+        "membershipId": "70b335b2-d629-45af-9c66-f52c27e9d976",
+        "accountId": "60fb366e-aa7a-447b-a6a3-7bdbdb9888b7",
+        "role": "Leader",
+        "nickname": "人物乙"
+      },
+      {
+        "membershipId": "f58a7149-5975-4d31-9d73-9f82d093fc91",
+        "accountId": "ffb5fc55-561a-4dda-b080-5d4ed5760307",
+        "role": "Member",
+        "nickname": "人物甲"
+      }
+    ]
+  },
+  "requests": [
+    {
+      "path": "auth/me",
+      "status": 200,
+      "response": {
+        "id": "60fb366e-aa7a-447b-a6a3-7bdbdb9888b7",
+        "email": "issue169-manual-count-58ae16c9b7e0@example.test",
+        "nickname": "人物乙",
+        "avatar": null,
+        "timeZone": "UTC",
+        "level": 1,
+        "avatarFrame": {
+          "id": "default",
+          "name": "基础头像框",
+          "resource": "frame_default"
+        },
+        "medals": []
+      }
+    },
+    {
+      "path": "squads",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+            "name": "打卡副本测试队",
+            "description": "",
+            "visibility": "private",
+            "memberLimit": 3,
+            "memberCount": 2,
+            "status": "Active",
+            "version": 2,
+            "myRole": "Leader",
+            "permissions": {
+              "canViewMembers": true,
+              "canEdit": true,
+              "canDisband": true
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "hasMore": false
+      }
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79",
+      "status": 200,
+      "response": {
+        "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+        "name": "打卡副本测试队",
+        "description": "",
+        "visibility": "private",
+        "memberLimit": 3,
+        "memberCount": 2,
+        "status": "Active",
+        "version": 2,
+        "myRole": "Leader",
+        "permissions": {
+          "canViewMembers": true,
+          "canEdit": true,
+          "canDisband": true
+        }
+      }
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79/members",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "membershipId": "70b335b2-d629-45af-9c66-f52c27e9d976",
+            "role": "Leader",
+            "nickname": "人物乙",
+            "avatar": null,
+            "isMe": true
+          },
+          {
+            "membershipId": "f58a7149-5975-4d31-9d73-9f82d093fc91",
+            "role": "Member",
+            "nickname": "人物甲",
+            "avatar": null,
+            "isMe": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "hasMore": false
+      }
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79/raid-options",
+      "status": 200,
+      "response": [
+        {
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "code": "habits-guardian",
+          "name": "Habits守护者",
+          "minimumPlayers": 2,
+          "minimumLevel": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "selectable": true,
+          "disabledReasons": [],
+          "objectives": [
+            "defeat-boss"
+          ],
+          "duration": {
+            "minimum": 1440,
+            "maximum": 10080,
+            "step": 1440,
+            "unit": "minutes"
+          },
+          "difficulties": [
+            {
+              "code": "normal",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            },
+            {
+              "code": "hard",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79/raid-preparation",
+      "status": 404,
+      "response": {
+        "errorCode": "raid_preparation_not_found"
+      }
+    },
+    {
+      "path": "action-points/balance",
+      "status": 200,
+      "response": {
+        "balance": 1
+      }
+    },
+    {
+      "path": "auth/me",
+      "status": 200,
+      "response": {
+        "id": "ffb5fc55-561a-4dda-b080-5d4ed5760307",
+        "email": "issue169-manual-timed-671a4b5f8a0c@example.test",
+        "nickname": "人物甲",
+        "avatar": null,
+        "timeZone": "UTC",
+        "level": 1,
+        "avatarFrame": {
+          "id": "default",
+          "name": "基础头像框",
+          "resource": "frame_default"
+        },
+        "medals": []
+      }
+    },
+    {
+      "path": "squads",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+            "name": "打卡副本测试队",
+            "description": "",
+            "visibility": "private",
+            "memberLimit": 3,
+            "memberCount": 2,
+            "status": "Active",
+            "version": 2,
+            "myRole": "Member",
+            "permissions": {
+              "canViewMembers": true,
+              "canEdit": false,
+              "canDisband": false
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "hasMore": false
+      }
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79",
+      "status": 200,
+      "response": {
+        "id": "b34cdde6-16f6-4e38-a943-0effb6d11f79",
+        "name": "打卡副本测试队",
+        "description": "",
+        "visibility": "private",
+        "memberLimit": 3,
+        "memberCount": 2,
+        "status": "Active",
+        "version": 2,
+        "myRole": "Member",
+        "permissions": {
+          "canViewMembers": true,
+          "canEdit": false,
+          "canDisband": false
+        }
+      }
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79/members",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "membershipId": "70b335b2-d629-45af-9c66-f52c27e9d976",
+            "role": "Leader",
+            "nickname": "人物乙",
+            "avatar": null,
+            "isMe": false
+          },
+          {
+            "membershipId": "f58a7149-5975-4d31-9d73-9f82d093fc91",
+            "role": "Member",
+            "nickname": "人物甲",
+            "avatar": null,
+            "isMe": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "hasMore": false
+      }
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79/raid-options",
+      "status": 200,
+      "response": [
+        {
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "code": "habits-guardian",
+          "name": "Habits守护者",
+          "minimumPlayers": 2,
+          "minimumLevel": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "selectable": true,
+          "disabledReasons": [],
+          "objectives": [
+            "defeat-boss"
+          ],
+          "duration": {
+            "minimum": 1440,
+            "maximum": 10080,
+            "step": 1440,
+            "unit": "minutes"
+          },
+          "difficulties": [
+            {
+              "code": "normal",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            },
+            {
+              "code": "hard",
+              "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "squads/b34cdde6-16f6-4e38-a943-0effb6d11f79/raid-preparation",
+      "status": 404,
+      "response": {
+        "errorCode": "raid_preparation_not_found"
+      }
+    },
+    {
+      "path": "action-points/balance",
+      "status": 200,
+      "response": {
+        "balance": 1
+      }
+    }
+  ]
+}
