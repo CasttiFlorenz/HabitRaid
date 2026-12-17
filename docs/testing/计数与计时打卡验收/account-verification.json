@@ -1,0 +1,150 @@
+{
+  "issue": 169,
+  "status": "passed",
+  "cases": [
+    "manual-count: manual results agree with HTTP/PostgreSQL",
+    "manual-timed: manual results agree with HTTP/PostgreSQL"
+  ],
+  "steps": [
+    {
+      "method": "GET",
+      "path": "action-points/balance",
+      "request": null,
+      "status": 200,
+      "response": {
+        "balance": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "action-points/ledger?page=1&pageSize=100",
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "ccdb6a4a-36a4-4e62-a873-d4f4b5e41ae5",
+            "checkInId": "d66340d1-bfe5-47da-870b-1d1fadbc6b35",
+            "direction": "Credit",
+            "amount": 1,
+            "ruleVersion": 1,
+            "reason": "CheckInCompleted",
+            "postedAtUtc": "2026-12-17T02:33:45.832628Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 100,
+        "totalCount": 1,
+        "hasMore": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/bd9418f0-add7-2c9b-ab58-82ce6c17b4fa/weekly-progress",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "bd9418f0-add7-2c9b-ab58-82ce6c17b4fa",
+        "start": "2026-12-14",
+        "endExclusive": "2026-12-21",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2026-12-17",
+        "todayAchieved": true
+      }
+    },
+    {
+      "snapshot": {
+        "label": "manual-count-after-device",
+        "accountId": "60fb366e-aa7a-447b-a6a3-7bdbdb9888b7",
+        "habitId": "bd9418f0-add7-2c9b-ab58-82ce6c17b4fa",
+        "balance": 1,
+        "ledgerCount": 1,
+        "achievedDays": 1,
+        "today": "2026-12-17",
+        "start": "2026-12-14",
+        "database": {
+          "balance": 1,
+          "credits": 1,
+          "net": 1,
+          "checkIns": 1
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "action-points/balance",
+      "request": null,
+      "status": 200,
+      "response": {
+        "balance": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "action-points/ledger?page=1&pageSize=100",
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "e24c3372-230d-4442-9be4-8259a8cbd815",
+            "checkInId": "95eb5733-0771-4e17-8b76-4ae0ee68a929",
+            "direction": "Credit",
+            "amount": 1,
+            "ruleVersion": 1,
+            "reason": "CheckInCompleted",
+            "postedAtUtc": "2026-12-17T02:41:34.674614Z"
+          }
+        ],
+        "page": 1,
+        "pageSize": 100,
+        "totalCount": 1,
+        "hasMore": false
+      }
+    },
+    {
+      "method": "GET",
+      "path": "habits/5cf1157c-32d2-191e-5a9d-2302ce1188c4/weekly-progress",
+      "request": null,
+      "status": 200,
+      "response": {
+        "habitId": "5cf1157c-32d2-191e-5a9d-2302ce1188c4",
+        "start": "2026-12-14",
+        "endExclusive": "2026-12-21",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2026-12-17",
+        "todayAchieved": true
+      }
+    },
+    {
+      "snapshot": {
+        "label": "manual-timed-after-device",
+        "accountId": "ffb5fc55-561a-4dda-b080-5d4ed5760307",
+        "habitId": "5cf1157c-32d2-191e-5a9d-2302ce1188c4",
+        "balance": 1,
+        "ledgerCount": 1,
+        "achievedDays": 1,
+        "today": "2026-12-17",
+        "start": "2026-12-14",
+        "database": {
+          "balance": 1,
+          "credits": 1,
+          "net": 1,
+          "checkIns": 1
+        }
+      }
+    }
+  ],
+  "startedAtUtc": "2026-12-17T02:45:03.598213+00:00",
+  "api": "http://127.0.0.1:8080",
+  "project": "habitraid",
+  "finishedAtUtc": "2026-12-17T02:45:06.214958+00:00"
+}
