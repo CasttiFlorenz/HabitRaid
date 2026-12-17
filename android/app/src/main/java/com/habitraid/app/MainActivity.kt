@@ -30,6 +30,8 @@ import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RegistrationRules
 import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.ui.HabitHomeCardView
+import com.habitraid.app.ui.HabitRaidTheme
+import com.habitraid.app.ui.HomeBalancePanel
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
@@ -140,15 +142,15 @@ class MainActivity : ComponentActivity() {
                     confirmation = ""
                 }
             }
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
+            HabitRaidTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
                         modifier = Modifier.systemBarsPadding().imePadding()
-                            .verticalScroll(rememberScrollState()).padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
                         val signedInEmail = state.email
+                        if (signedInEmail == null) Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
                         if (state.restoring) {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
@@ -486,11 +488,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else {
                                 val latestAwards by rememberUpdatedState(habitList.recentAwards)
-                                    DisposableEffect(Unit) {
-                                        onDispose {
-                                            if (latestAwards.isNotEmpty()) model.clearRecentAwards()
-                                        }
+                                DisposableEffect(Unit) {
+                                    onDispose {
+                                        if (latestAwards.isNotEmpty()) model.clearRecentAwards()
                                     }
+                                }
+                                Text("准备开始今天的冒险？", style = MaterialTheme.typography.headlineMedium)
                                 Text("已登录 $signedInEmail")
                                 Button(enabled = !state.busy, onClick = { profileViewing = true; model.refreshProfile() }) {
                                     Text("查看本人资料")
@@ -501,6 +504,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
+                                HomeBalancePanel(habitList.actionPointBalance, habitList.balancePending)
                                 Button(enabled = !habitList.loading && (habitList.capacity?.let { it.activeCount < it.activeLimit } ?: true), onClick = {
                                     model.clearMessage()
                                     model.clearHabitForm()
@@ -524,8 +528,6 @@ class MainActivity : ComponentActivity() {
                                 if (!habitList.loading && habitList.items.isEmpty() && habitList.message == null) {
                                     Text("还没有习惯")
                                 }
-                                habitList.actionPointBalance?.let { Text("当前行动点余额：$it") }
-                                if (habitList.balancePending) Text("当前行动点余额：待刷新")
                                 habitList.items.forEach { habit ->
                                     HabitHomeCardView(habit, habitList.cards[habit.id], habitList.recentAwards[habit.id],
                                         enabled = !habitList.loading, onOpen = { model.openHabit(habit) })
