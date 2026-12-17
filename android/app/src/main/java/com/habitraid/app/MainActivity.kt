@@ -174,11 +174,32 @@ class MainActivity : ComponentActivity() {
                         } else if (signedInEmail != null) {
                             val detailHabit = habitDetail.habit
                             if (detailHabit != null) {
-                                Text("习惯：${detailHabit.name}", style = MaterialTheme.typography.titleLarge)
-                                TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("返回首页") }
+                                TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("‹ 返回首页") }
                                 val todayCompleted = habitDetail.progress?.todayAchieved == true ||
                                     habitDetail.successfulCheckIn != null
-                                Text("状态：${if (detailHabit.status == "Archived") "已归档" else "活跃"}")
+                                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surface) {
+                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("今日打卡", color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.titleMedium)
+                                        Text(detailHabit.name, style = MaterialTheme.typography.headlineMedium)
+                                        Text(if (detailHabit.status == "Archived") "已归档" else if (todayCompleted)
+                                            "今日已完成" else "今天还未达标",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        habitDetail.progress?.let { progress ->
+                                            Text("本周已完成 ${progress.achievedDays}/${progress.targetDays ?: "—"} 天")
+                                            val target = progress.targetDays
+                                            if (target != null && target > 0) LinearProgressIndicator(
+                                                progress = { (progress.achievedDays.toFloat() / target).coerceIn(0f, 1f) },
+                                                modifier = Modifier.fillMaxWidth())
+                                        }
+                                    }
+                                }
+                                var showHabitSettings by remember(detailHabit.id) { mutableStateOf(false) }
+                                TextButton(onClick = { showHabitSettings = !showHabitSettings }) {
+                                    Text(if (showHabitSettings) "收起习惯设置" else "管理习惯与提醒")
+                                }
+                                if (showHabitSettings) {
                                 Text("每日提醒", style = MaterialTheme.typography.titleMedium)
                                 var reminderEnabled by remember(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.enabled) }
                                 var reminderTime by remember(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.time.orEmpty()) }
@@ -231,6 +252,7 @@ class MainActivity : ComponentActivity() {
                                     text = { Text("只有没有打卡历史的习惯可以删除。已有历史时请归档，以保留记录。") },
                                     confirmButton = { TextButton(onClick = { confirmingHabitDelete = false; model.deleteHabit() }) { Text("确认删除") } },
                                     dismissButton = { TextButton(onClick = { confirmingHabitDelete = false }) { Text("取消") } })
+                                }
                                 if (showingHistory) {
                                     Text("打卡历史", style = MaterialTheme.typography.titleMedium)
                                     TextButton(onClick = { showingHistory = false }) { Text("返回打卡") }
@@ -238,6 +260,9 @@ class MainActivity : ComponentActivity() {
                                 } else if (detailHabit.status == "Archived") {
                                     Text("已归档习惯不能打卡或修改方案；仍可查看历史")
                                 } else habitDetail.plan?.let { plan ->
+                                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.surface) {
+                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     if (editingHabitPlan || plan.weeklyTargetDays == null) {
                                         Text("编辑习惯方案", style = MaterialTheme.typography.titleMedium)
                                         if (plan.weeklyTargetDays == null) Text("此习惯尚未设置打卡方案，请先选择次数或计时并保存")
@@ -282,7 +307,10 @@ class MainActivity : ComponentActivity() {
                                         }
                                         if (plan.weeklyTargetDays != null) TextButton(enabled = !habitDetail.busy, onClick = { editingHabitPlan = false }) { Text("返回打卡") }
                                     } else {
-                                        Text("当前方案：${if (plan.method == "count") "次数" else "计时"}，每周 ${plan.weeklyTargetDays ?: "未设置"} 天")
+                                        Text(if (plan.method == "count") "次数打卡" else "计时打卡",
+                                            style = MaterialTheme.typography.titleLarge)
+                                        Text("每周目标 ${plan.weeklyTargetDays ?: "未设置"} 天",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         plan.targetCount?.let { Text("每日目标：$it ${plan.unit ?: "次"}") }
                                         var actual by remember(plan) { mutableStateOf((plan.targetCount ?: 1).toString()) }
                                         if (plan.method == "count") {
@@ -294,7 +322,11 @@ class MainActivity : ComponentActivity() {
                                         } else {
                                             val timer = habitDetail.timer
                                             Text("计时目标：${plan.targetDurationSeconds ?: 0} 秒")
-                                            Text("当前计时：${timer?.elapsedSeconds ?: 0} 秒（${timer?.status ?: if (habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready) "未开始" else "待查询"}）")
+                                            Text("${(timer?.elapsedSeconds ?: 0) / 60}:${((timer?.elapsedSeconds ?: 0) % 60).toString().padStart(2, '0')}",
+                                                style = MaterialTheme.typography.headlineMedium,
+                                                color = MaterialTheme.colorScheme.primary)
+                                            Text("${timer?.status ?: if (habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready) "未开始" else "待查询"}",
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             if (timer != null && (plan.targetDurationSeconds ?: 0) > 0)
                                                 LinearProgressIndicator(progress = { (timer.elapsedSeconds.toFloat() /
                                                     plan.targetDurationSeconds!!.toFloat()).coerceIn(0f, 1f) },
@@ -312,6 +344,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         OutlinedButton(enabled = !habitDetail.busy, onClick = { editingHabitPlan = true }) { Text("修改方案") }
+                                    }
+                                    }
                                     }
                                 }
                                 habitDetail.progress?.let { Text("本周进度：${it.achievedDays}/${it.targetDays ?: "-"}，今日${if (it.todayAchieved) "已达标" else "未达标"}") }
