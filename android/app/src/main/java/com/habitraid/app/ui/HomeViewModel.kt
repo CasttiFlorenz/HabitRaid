@@ -9,6 +9,11 @@ import com.habitraid.app.data.ProfileShowcase
 import com.habitraid.app.data.ActionPointListItem
 import com.habitraid.app.data.toListItem
 import com.habitraid.app.data.RaidReadiness
+import com.habitraid.app.data.RaidLobby
+import com.habitraid.app.data.RaidRunOverview
+import com.habitraid.app.data.RaidContinuityRepository
+import com.habitraid.app.data.RaidSelectionStore
+import com.habitraid.app.data.EmptyRaidSelectionStore
 import com.habitraid.app.data.SquadInfo
 import com.habitraid.app.data.SquadPage
 import com.habitraid.app.data.SquadMembersPage
@@ -67,7 +72,9 @@ data class SquadPanelState(
     val pendingJoinRequestId: UUID? = null,
     val memberAction: SquadMemberAction? = null,
     val raid: RaidPreparationState = RaidPreparationState(),
-    val leaderNames: Map<String, String> = emptyMap()
+    val leaderNames: Map<String, String> = emptyMap(),
+    val lobby: RaidLobby? = null, val cancelPreparation: RaidLobby? = null,
+    val runOverview: RaidRunOverview? = null
 )
 
 data class RaidPreparationState(
@@ -103,9 +110,9 @@ data class RaidPreparationState(
     }
 }
 
-enum class RaidPreparationOperation { Loading, Saving, Confirming, Cancelling, Refreshing, Starting, RecoveringStart }
+enum class RaidPreparationOperation { Loading, Saving, Confirming, Cancelling, Refreshing, Starting, RecoveringStart, CancellingPreparation }
 
-data class BattleTarget(val squadId: String, val runId: String)
+data class BattleTarget(val squadId: String, val runId: String, val phase: String = "active")
 
 data class SquadMemberAction(val type: String, val membershipId: String, val label: String)
 
@@ -192,7 +199,9 @@ class HomeViewModel(
     private val squadRepository: SquadRepository = repository as? SquadRepository ?: ServerRepository(),
     private val planRepository: HabitPlanRepository = repository as? HabitPlanRepository ?: ServerRepository(),
     private val reminderScheduler: HabitReminderScheduler = NoopHabitReminderScheduler,
-    private val raidRepository: RaidPreparationRepository = repository as? RaidPreparationRepository ?: ServerRepository()
+    private val raidRepository: RaidPreparationRepository = repository as? RaidPreparationRepository ?: ServerRepository(),
+    private val continuityRepository: RaidContinuityRepository? = repository as? RaidContinuityRepository,
+    private val raidSelectionStore: RaidSelectionStore = EmptyRaidSelectionStore
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -205,6 +214,10 @@ class HomeViewModel(
     val habitDetail = mutableHabitDetail.asStateFlow()
     private val mutableSquadPanel = MutableStateFlow(SquadPanelState())
     val squadPanel = mutableSquadPanel.asStateFlow()
+    private val mutableRaidHome = MutableStateFlow(RaidHomeState())
+    val raidHome = mutableRaidHome.asStateFlow()
+    private var raidHomeRequest = 0
+    private var raidNavigationRequest = 0
     private val mutableActionPointLedger = MutableStateFlow(ActionPointLedgerState())
     val actionPointLedger = mutableActionPointLedger.asStateFlow()
     private val mutableLedgerRecord = MutableStateFlow(LedgerRecordState())
@@ -345,6 +358,7 @@ class HomeViewModel(
         if (newEpoch) {
             sessionEpoch++
             mutableSquadPanel.value = SquadPanelState()
+            mutableRaidHome.value = RaidHomeState(selectedSquadId = runCatching { raidSelectionStore.read(session.email) }.getOrNull())
             mutableActionPointLedger.value = ActionPointLedgerState()
             mutableLedgerRecord.value = LedgerRecordState()
         }
@@ -1255,6 +1269,8 @@ class HomeViewModel(
     private fun clearSession(message: String? = null) {
         runCatching { reminderScheduler.clearAll() }
         mutableSquadPanel.value = SquadPanelState()
+        mutableRaidHome.value = RaidHomeState()
+        runCatching { raidSelectionStore.clear() }
         mutableHabitDetail.value = HabitDetailState()
         mutableActionPointLedger.value = ActionPointLedgerState()
         mutableLedgerRecord.value = LedgerRecordState()
@@ -1273,8 +1289,244 @@ class HomeViewModel(
         )
     }
 
+    private fun saveRaidSelection(id: String) {
+        activeSession?.email?.let { email -> runCatching { raidSelectionStore.write(email, id) } }
+    }
+
+    private fun continuityError(error: Exception): String = when (error) {
+        is IOException -> "网络异常，请刷新队伍状态"
+        is JSONException -> "队伍数据无效，请刷新核对"
+        is ApiFailure -> if (error.status == 404) "队伍或场次已无法访问，请刷新" else "操作未确认，请刷新队伍状态"
+        else -> "队伍状态读取失败，请重试"
+    }
+
+    fun refreshRaidHome() {
+        val source = continuityRepository ?: return
+        if (sessionToken == null || logoutInProgress) return
+        val epoch = sessionEpoch
+        val request = ++raidHomeRequest
+        mutableRaidHome.value = mutableRaidHome.value.copy(loading = true, lobby = null, message = null)
+        (testScope ?: viewModelScope).launch {
+            fun current() = epoch == sessionEpoch && request == raidHomeRequest
+            try {
+                val teams = mutableListOf<SquadInfo>()
+                var page = 1
+                do {
+                    val response = authenticated { squadRepository.squads(it, page) }
+                    if (!current()) return@launch
+                    teams += response.items
+                    page++
+                } while (response.hasMore)
+                val selected = mutableRaidHome.value.selectedSquadId?.takeIf { id -> teams.any { it.id == id } }
+                    ?: teams.firstOrNull()?.id
+                val lobby = selected?.let { id -> authenticated { source.raidLobby(it, id) } }
+                if (!current()) return@launch
+                if (selected != null) saveRaidSelection(selected)
+                mutableRaidHome.value = RaidHomeState(teams.distinctBy { it.id }, selected, lobby, loaded = true)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (!current()) return@launch
+                if (error is ApiFailure && error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableRaidHome.value = mutableRaidHome.value.copy(loading = false, lobby = null, message = continuityError(error))
+            }
+        }
+    }
+
+    fun selectRaidSquad(id: String) {
+        val source = continuityRepository ?: return
+        if (sessionToken == null || logoutInProgress || mutableRaidHome.value.squads.none { it.id == id }) return
+        val epoch = sessionEpoch
+        val request = ++raidHomeRequest
+        saveRaidSelection(id)
+        mutableRaidHome.value = mutableRaidHome.value.copy(selectedSquadId = id, lobby = null, loading = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            try {
+                val lobby = authenticated { source.raidLobby(it, id) }
+                if (epoch == sessionEpoch && request == raidHomeRequest)
+                    mutableRaidHome.value = mutableRaidHome.value.copy(lobby = lobby, loading = false)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (epoch != sessionEpoch || request != raidHomeRequest) return@launch
+                if (error is ApiFailure && error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableRaidHome.value = mutableRaidHome.value.copy(loading = false, message = continuityError(error))
+            }
+        }
+    }
+
+    fun openRaidFromLobby(id: String, createNew: Boolean = false) {
+        val source = continuityRepository ?: return
+        if (sessionToken == null || logoutInProgress) return
+        val epoch = sessionEpoch
+        val request = ++raidNavigationRequest
+        readinessRequestVersion++
+        raidHomeRequest++
+        mutableSquadPanel.value = SquadPanelState(open = true, busy = true)
+        (testScope ?: viewModelScope).launch {
+            fun current() = epoch == sessionEpoch && request == raidNavigationRequest
+            try {
+                val team = authenticated { squadRepository.squad(it, id) }
+                val lobby = authenticated { source.raidLobby(it, id) }
+                if (!current()) return@launch
+                saveRaidSelection(id)
+                var raid = RaidPreparationState()
+                var overview: RaidRunOverview? = null
+                var message: String? = null
+                when {
+                    createNew && (!lobby.canCreate || lobby.phase !in setOf("none", "completed")) -> message = "当前阶段不能另开一场，请先处理本队原场次"
+                    createNew || (lobby.phase == "none" && lobby.canCreate) -> {
+                        val options = authenticated { raidRepository.raidOptions(it, id) }
+                        raid = raidState(id, options, raidRoster(id), null)
+                    }
+                    lobby.phase == "preparing" && lobby.preparationId != null -> {
+                        val options = authenticated { raidRepository.raidOptions(it, id) }
+                        val ready = authenticated { raidRepository.raidReadiness(it, id) }
+                        raid = raidState(id, options, raidRoster(id), ready.preparation).copy(readiness = ready,
+                            battleTarget = ready.runId?.let { BattleTarget(id, it) })
+                    }
+                    lobby.runId != null && lobby.phase in setOf("active", "settling", "completed") -> {
+                        raid = RaidPreparationState(squadId = id, open = true,
+                            battleTarget = BattleTarget(id, lobby.runId, lobby.phase))
+                        try {
+                            overview = authenticated { source.raidRunOverview(it, id, lobby.runId) }
+                            if (overview.runId != lobby.runId || overview.phase !in setOf("active", "settling", "completed")) throw JSONException("Run mismatch")
+                            raid = raid.copy(battleTarget = BattleTarget(id, lobby.runId, overview.phase))
+                        } catch (error: Exception) {
+                            if (error is kotlinx.coroutines.CancellationException || error is ApiFailure && error.status == 401) throw error
+                            overview = null
+                            message = "已找回场次，详情读取失败，请刷新"
+                        }
+                    }
+                }
+                if (!current()) return@launch
+                mutableRaidHome.value = mutableRaidHome.value.copy(selectedSquadId = id, lobby = lobby, loading = false)
+                mutableSquadPanel.value = SquadPanelState(open = true, selected = team, lobby = lobby, raid = raid,
+                    runOverview = overview, message = message)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (!current()) return@launch
+                if (error is ApiFailure && error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+                mutableSquadPanel.value = SquadPanelState(open = true, message = continuityError(error))
+                mutableRaidHome.value = mutableRaidHome.value.copy(lobby = null, loading = false, message = continuityError(error))
+            }
+        }
+    }
+
+    fun reloadRaidConfiguration() {
+        val id = mutableSquadPanel.value.selected?.id ?: return
+        if (continuityRepository != null) openRaidFromLobby(id) else openRaidPreparation()
+    }
+
+    fun refreshSelectedRaidLobby() {
+        val source = continuityRepository ?: return
+        val previous = mutableSquadPanel.value
+        val id = previous.selected?.id ?: return
+        if (previous.busy || previous.raid.busy || sessionToken == null || logoutInProgress) return
+        val epoch = sessionEpoch
+        val request = ++raidNavigationRequest
+        mutableSquadPanel.value = previous.copy(busy = true,
+            raid = previous.raid.copy(busy = previous.raid.open, operation = RaidPreparationOperation.Refreshing))
+        (testScope ?: viewModelScope).launch {
+            try {
+                val team = authenticated { squadRepository.squad(it, id) }
+                val lobby = authenticated { source.raidLobby(it, id) }
+                if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
+                val keep = lobby.phase == "preparing" && lobby.preparationId == previous.raid.saved?.preparationId
+                val target = previous.raid.battleTarget?.takeIf { lobby.runId == it.runId }?.copy(phase = lobby.phase)
+                var overview: RaidRunOverview? = null
+                if (target != null) {
+                    try {
+                        overview = authenticated { source.raidRunOverview(it, id, target.runId) }
+                        if (overview.runId != target.runId || overview.phase !in setOf("active", "settling", "completed")) throw JSONException("Run mismatch")
+                    } catch (error: Exception) {
+                        if (error is kotlinx.coroutines.CancellationException || error is ApiFailure && error.status == 401) throw error
+                        overview = null
+                    }
+                }
+                if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
+                val raid = if (keep) previous.raid.copy(busy = false, operation = null) else
+                    RaidPreparationState(squadId = id, open = target != null, battleTarget = target)
+                mutableSquadPanel.value = previous.copy(busy = false, selected = team, lobby = lobby,
+                    raid = raid, cancelPreparation = null, message = null, runOverview = overview)
+                if (mutableRaidHome.value.selectedSquadId == id)
+                    mutableRaidHome.value = mutableRaidHome.value.copy(lobby = lobby, loading = false, message = null)
+                if (keep && raid.open) updateRaidParticipation(null)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
+                if (error is ApiFailure && error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableSquadPanel.value = previous.copy(busy = false, lobby = null,
+                    raid = RaidPreparationState(), message = continuityError(error))
+            }
+        }
+    }
+
+    fun askCancelRaidPreparation(show: Boolean) {
+        val panel = mutableSquadPanel.value
+        if (panel.busy || panel.raid.busy) return
+        val lobby = panel.lobby
+        mutableSquadPanel.value = panel.copy(cancelPreparation = if (show && lobby?.canCancel == true &&
+            panel.selected?.myRole == "Leader" && lobby.preparationId != null && lobby.version != null) lobby else null)
+    }
+
+    fun confirmCancelRaidPreparation() {
+        val source = continuityRepository ?: return
+        val panel = mutableSquadPanel.value
+        val id = panel.selected?.id ?: return
+        val approved = panel.cancelPreparation ?: return
+        val prepId = approved.preparationId ?: return
+        val version = approved.version ?: return
+        if (panel.busy || panel.raid.busy || panel.selected.myRole != "Leader" || sessionToken == null) return
+        val epoch = sessionEpoch
+        val request = ++raidNavigationRequest
+        readinessRequestVersion++
+        raidHomeRequest++
+        mutableSquadPanel.value = panel.copy(busy = true, cancelPreparation = null,
+            raid = panel.raid.copy(busy = true, operation = RaidPreparationOperation.CancellingPreparation))
+        (testScope ?: viewModelScope).launch {
+            var failure: Exception? = null
+            try { authenticated { source.cancelRaidPreparation(it, id, prepId, version) } }
+            catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                failure = error
+            }
+            if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
+            if (failure is ApiFailure && failure.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+            try {
+                val lobby = authenticated { source.raidLobby(it, id) }
+                if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
+                mutableSquadPanel.value = panel.copy(busy = false, lobby = lobby, cancelPreparation = null,
+                    raid = RaidPreparationState(), runOverview = null, message =
+                    when {
+                        lobby.phase in setOf("active", "settling") -> "本队已启动，请返回原场次；不能取消进行中的副本"
+                        lobby.phase == "preparing" && lobby.preparationId != prepId -> "备战配置已更新，请核对新版本"
+                        lobby.preparationId != prepId -> "原备战已取消或结束，双方旧确认已失效"
+                        else -> "备战尚未取消，请核对后重试"
+                    })
+                if (mutableRaidHome.value.selectedSquadId == id)
+                    mutableRaidHome.value = mutableRaidHome.value.copy(lobby = lobby, loading = false)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
+                if (error is ApiFailure && error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+                mutableSquadPanel.value = panel.copy(busy = false, lobby = null, raid = RaidPreparationState(),
+                    cancelPreparation = null, message = "取消结果未确认，请先刷新队伍状态")
+                if (mutableRaidHome.value.selectedSquadId == id)
+                    mutableRaidHome.value = mutableRaidHome.value.copy(lobby = null, loading = false)
+            }
+        }
+    }
+
+    fun returnToCheckIns() {
+        raidNavigationRequest++
+        readinessRequestVersion++
+        mutableSquadPanel.value = SquadPanelState()
+        refreshRaidHome()
+        refreshHabits()
+    }
+
     fun closeSquads() {
         if (!mutableSquadPanel.value.busy) {
+            raidNavigationRequest++
             readinessRequestVersion++
             mutableSquadPanel.value = SquadPanelState()
         }
@@ -1320,11 +1572,15 @@ class HomeViewModel(
 
     fun openSquad(id: String) = openSquadInternal(id, false)
 
-    fun openSquadRaid(id: String) = openSquadInternal(id, true)
+    fun openSquadRaid(id: String) {
+        if (continuityRepository != null) openRaidFromLobby(id) else openSquadInternal(id, true)
+    }
 
     private fun openSquadInternal(id: String, showRaid: Boolean) = squadAction {
         val team = authenticated { squadRepository.squad(it, id) }
         val members = authenticated { squadRepository.members(it, id) }
+        val lobby = if (!showRaid && continuityRepository != null)
+            authenticated { continuityRepository.raidLobby(it, id) } else null
         val invite = if (team.myRole == "Leader") try {
             authenticated { squadRepository.currentInvitation(it, id) }
         } catch (error: ApiFailure) {
@@ -1339,15 +1595,16 @@ class HomeViewModel(
         val leaderName = members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称"
         mutableSquadPanel.value.copy(open = true, busy = false, selected = team, members = members,
             leaderNames = mutableSquadPanel.value.leaderNames + (team.id to leaderName),
-            invitation = invite, preview = null, message = null, raid = raid)
+            invitation = invite, preview = null, message = null, raid = raid, lobby = lobby, runOverview = null)
     }
 
     fun closeSquadDetail() {
         val panel = mutableSquadPanel.value
         if (!panel.busy) {
+            raidNavigationRequest++
             readinessRequestVersion++
             mutableSquadPanel.value = panel.copy(selected = null, members = SquadMembersPage(),
-                invitation = null, raid = RaidPreparationState())
+                invitation = null, raid = RaidPreparationState(), lobby = null, runOverview = null, cancelPreparation = null)
         }
     }
 
@@ -1499,6 +1756,7 @@ class HomeViewModel(
                     mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = raidState(team.id, raid.options,
                         raid.roster, readBack).copy(requiresReconfirmation = raid.saved != null, message = if (!readBackOk)
                             "配置已保存，读回失败；请刷新核对" else "备战配置已保存并读回 v${readBack.version}"))
+                if (epoch == sessionEpoch && continuityRepository != null) refreshSelectedRaidLobby()
             } catch (error: ApiFailure) {
                 if (epoch != sessionEpoch) return@launch
                 if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
@@ -1851,7 +2109,8 @@ class HomeViewModel(
 
     fun closeBattleEntry() {
         val panel = mutableSquadPanel.value
-        mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(battleTarget = null, battleEntryDismissed = true))
+        mutableSquadPanel.value = panel.copy(raid = if (continuityRepository != null && panel.lobby?.phase != "preparing")
+            RaidPreparationState() else panel.raid.copy(battleTarget = null, battleEntryDismissed = true))
     }
 
     fun enterCurrentRaid() {
@@ -1887,6 +2146,7 @@ class HomeViewModel(
                     busy = false, starting = false, operation = null, startUncertain = false, readiness = latest,
                     requiresReconfirmation = changed || raid.requiresReconfirmation,
                     battleTarget = latest.runId?.let { BattleTarget(team.id, it) }, battleEntryDismissed = false, message = message))
+                if (latest.runId != null && continuityRepository != null) refreshSelectedRaidLobby()
             }
             suspend fun recover(uncertain: Boolean, reason: String) {
                 if (!current()) return
@@ -1923,6 +2183,7 @@ class HomeViewModel(
                 mutableSquadPanel.value = mutableSquadPanel.value.copy(raid =
                     mutableSquadPanel.value.raid.copy(busy = false, starting = false, operation = null, startUncertain = false,
                         readiness = null, battleTarget = BattleTarget(team.id, receipt.runId), battleEntryDismissed = false, message = null))
+                if (continuityRepository != null) refreshSelectedRaidLobby()
             } catch (error: ApiFailure) {
                 if (!current()) return@launch
                 if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
@@ -1936,10 +2197,15 @@ class HomeViewModel(
     }
 
     fun onForeground() {
-        if (mutableSquadPanel.value.raid.open) refreshRaidReadiness()
+        if (continuityRepository != null) {
+            refreshRaidHome()
+            if (mutableSquadPanel.value.selected != null) refreshSelectedRaidLobby()
+        } else if (mutableSquadPanel.value.raid.open) refreshRaidReadiness()
     }
 
-    fun refreshRaidReadiness() = updateRaidParticipation(null)
+    fun refreshRaidReadiness() {
+        if (continuityRepository != null) refreshSelectedRaidLobby() else updateRaidParticipation(null)
+    }
 
     fun chooseRaidParticipation(participating: Boolean) = updateRaidParticipation(participating)
 

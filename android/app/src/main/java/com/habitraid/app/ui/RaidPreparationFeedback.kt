@@ -117,6 +117,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
             RaidPreparationOperation.Saving -> "正在保存配置"
             RaidPreparationOperation.Confirming -> "正在确认参战"
             RaidPreparationOperation.Cancelling -> "正在取消参战"
+            RaidPreparationOperation.CancellingPreparation -> "正在取消本轮备战"
             RaidPreparationOperation.Starting -> "正在启动副本"
             RaidPreparationOperation.RecoveringStart -> "正在查询当前场次"
             else -> "正在核对备战状态"
@@ -227,7 +228,7 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
             }
             if (state.battleTarget == null) OutlinedButton(enabled = feedback.refresh.enabled,
                 modifier = Modifier.fillMaxWidth(), onClick = {
-                    if (state.saved == null) model.openRaidPreparation() else model.refreshRaidReadiness()
+                    if (state.saved == null) model.reloadRaidConfiguration() else model.refreshRaidReadiness()
                 }) { Text(feedback.refresh.label) }
         }
     }

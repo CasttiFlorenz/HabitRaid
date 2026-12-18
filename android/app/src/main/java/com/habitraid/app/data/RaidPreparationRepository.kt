@@ -33,8 +33,19 @@ data class RaidCharacter(val membershipId: String, val level: Int, val maxHp: In
     val attack: Int, val defense: Int)
 data class RaidRisk(val missedHabits: Int, val nightDamage: Int, val shield: Int)
 data class RaidPreview(val bossMaxHp: Int, val bossDefense: Int, val characters: List<RaidCharacter>,
-    val nextMidnight: String?, val myRisk: RaidRisk?)
+    val nextMidnight: String?, val myRisk: RaidRisk?, val endsAt: String? = null)
 data class RaidAffordability(val attack: Boolean, val defense: Boolean, val support: Boolean, val rescue: Boolean)
 data class RaidReadiness(val preparation: RaidPreparation, val canStart: Boolean,
     val blockers: List<String>, val canConfigure: Boolean, val canChoose: Boolean,
     val runId: String?, val preview: RaidPreview?, val canAfford: RaidAffordability?)
+
+data class RaidLobby(val phase: String, val preparationId: String?, val version: Int?, val runId: String?,
+    val canCreate: Boolean, val canConfigure: Boolean, val canChoose: Boolean, val canStart: Boolean, val canCancel: Boolean)
+data class RaidRunOverview(val runId: String, val phase: String, val endsAt: String, val endReason: String?,
+    val bossName: String, val bossHp: Int, val bossMaxHp: Int)
+
+interface RaidContinuityRepository {
+    suspend fun raidLobby(token: String, squadId: String): RaidLobby
+    suspend fun cancelRaidPreparation(token: String, squadId: String, preparationId: String, version: Int)
+    suspend fun raidRunOverview(token: String, squadId: String, runId: String): RaidRunOverview
+}

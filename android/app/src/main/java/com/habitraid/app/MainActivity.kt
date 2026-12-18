@@ -38,6 +38,8 @@ import com.habitraid.app.ui.HabitNameRules
 import com.habitraid.app.ui.HabitHomeCardView
 import com.habitraid.app.ui.HabitRaidTheme
 import com.habitraid.app.ui.HomeBalancePanel
+import com.habitraid.app.ui.RaidHomePanel
+import com.habitraid.app.data.AndroidRaidSelectionStore
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
@@ -49,7 +51,8 @@ class MainActivity : ComponentActivity() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext),
-                    reminderScheduler = AndroidHabitReminderScheduler(applicationContext)) as T
+                    reminderScheduler = AndroidHabitReminderScheduler(applicationContext),
+                    raidSelectionStore = AndroidRaidSelectionStore(applicationContext)) as T
         }
     }
 
@@ -66,6 +69,7 @@ class MainActivity : ComponentActivity() {
             val habitForm by model.habitForm.collectAsStateWithLifecycle()
             val habitList by model.habitList.collectAsStateWithLifecycle()
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
+            val raidHome by model.raidHome.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
             val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
             val ledgerRecord by model.ledgerRecord.collectAsStateWithLifecycle()
@@ -99,6 +103,11 @@ class MainActivity : ComponentActivity() {
             var agentPreferences by remember { mutableStateOf("") }
             var habitAgentPreferences by remember { mutableStateOf("") }
             var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
+            val returnToCheckIns = {
+                profileViewing = false; recordsViewing = false; ledgerViewing = false
+                raidEntry = false; creatingHabit = false; profileEditing = false
+                model.returnToCheckIns()
+            }
             LaunchedEffect(state.email) {
                 if (previousSignedInEmail != null && state.email == null) {
                     email = ""
@@ -144,6 +153,7 @@ class MainActivity : ComponentActivity() {
                 if (state.email != null && !creatingHabit) {
                     model.refreshHabits()
                     model.refreshProfile()
+                    model.refreshRaidHome()
                 }
             }
             LaunchedEffect(habitDetail.habit?.id) {
@@ -402,8 +412,8 @@ class MainActivity : ComponentActivity() {
                                 if (habitDetail.busy) CircularProgressIndicator()
                                 habitDetail.message?.let { Text(it) }
                             } else if (squadPanel.open) {
-                                if (raidEntry) RaidLobbyPanel(squadPanel, model)
-                                else SquadSettingsPanel(squadPanel, model)
+                                if (raidEntry) RaidLobbyPanel(squadPanel, model, returnToCheckIns)
+                                else SquadSettingsPanel(squadPanel, model, returnToCheckIns)
                             } else if (ledgerViewing) {
                                 ActionPointLedgerPanel(ledgerState, ledgerRecord, model) {
                                     ledgerViewing = false
@@ -602,6 +612,13 @@ class MainActivity : ComponentActivity() {
                                 HomeBalancePanel(habitList.actionPointBalance, habitList.balancePending) {
                                     model.closeLedgerRecord(); ledgerViewing = true
                                 }
+                                RaidHomePanel(raidHome, model, onOpen = { id, createNew ->
+                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = true
+                                    model.openRaidFromLobby(id, createNew)
+                                }, onSquads = {
+                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = false
+                                    model.loadSquads()
+                                })
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text("今日习惯", style = MaterialTheme.typography.titleLarge,
                                         modifier = Modifier.weight(1f))
