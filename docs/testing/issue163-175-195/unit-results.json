@@ -1,0 +1,10 @@
+{
+  "command": ".\\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PacceptanceApplicationId=com.habitraid.app.evidence163175195 --offline",
+  "tests": 109,
+  "newTests": 12,
+  "failures": 0,
+  "errors": 0,
+  "apkBuild": "passed",
+  "instrumentationBuild": "passed",
+  "instrumentationRun": "incomplete; first ledger assertion failed, later attempts blocked by offline emulator"
+}

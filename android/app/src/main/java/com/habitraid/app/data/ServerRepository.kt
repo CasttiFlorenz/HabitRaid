@@ -30,6 +30,13 @@ interface HabitRaidApi {
     suspend fun saveRaidPreparation(@Header("Authorization") token: String, @Path("id") id: String,
         @Body request: RequestBody): Response<ResponseBody>
 
+    @PUT("api/v1/squads/{id}/raid-preparation/participation")
+    suspend fun chooseRaidParticipation(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/squads/{id}/raid-preparation/readiness")
+    suspend fun raidReadiness(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+
     @GET("api/v1/squads")
     suspend fun squads(@Header("Authorization") token: String, @Query("page") page: Int): Response<ResponseBody>
 
@@ -225,7 +232,12 @@ data class ProfileShowcase(
     val timeZone: String = "UTC",
     val level: Int = 1,
     val frame: DisplayItem = DisplayItem("基础头像框", "frame_default"),
-    val medals: List<DisplayItem> = emptyList()
+    val medals: List<DisplayItem> = emptyList(),
+    val experience: Long = 0,
+    val experienceInLevel: Long = 0,
+    val experienceRequiredForLevelUp: Long? = null,
+    val experienceRemainingForLevelUp: Long? = null,
+    val isMaxLevel: Boolean = false
 )
 
 interface AuthRepository {
@@ -352,18 +364,7 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         JSONObject(read(api.currentAccount("Bearer $accessToken"))).getString("email")
 
     override suspend fun profileShowcase(accessToken: String): ProfileShowcase {
-        val account = JSONObject(read(api.currentAccount("Bearer $accessToken")))
-        fun item(json: JSONObject) = DisplayItem(json.getString("name"), json.getString("resource"))
-        val medals = account.optJSONArray("medals")
-        return ProfileShowcase(
-            email = account.getString("email"),
-            nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
-            avatar = if (account.isNull("avatar")) null else account.getString("avatar"),
-            timeZone = account.optString("timeZone", "UTC"),
-            level = account.optInt("level", 1),
-            frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
-            medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
-        )
+        return parseProfileShowcase(read(api.currentAccount("Bearer $accessToken")))
     }
 
     override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
@@ -546,14 +547,7 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
         JSONObject(read(api.checkInDetail("Bearer $token", id))).checkIn()
 
     override suspend fun actionPointLedger(token: String, page: Int, pageSize: Int): ActionPointLedgerPage {
-        val json = JSONObject(read(api.actionPointLedger("Bearer $token", page, pageSize)))
-        val items = json.getJSONArray("items")
-        return ActionPointLedgerPage(List(items.length()) { index ->
-            val row = items.getJSONObject(index)
-            ActionPointEntry(row.getString("id"), row.nullableString("checkInId"), row.getString("direction"),
-                row.getLong("amount"), row.getString("reason"), row.getString("postedAtUtc"), row.getInt("ruleVersion"),
-                row.nullableString("raidRunId"), row.nullableString("raidActionId"))
-        }, json.getInt("page"), json.getInt("pageSize"), json.getInt("totalCount"), json.getBoolean("hasMore"))
+        return parseActionPointLedger(read(api.actionPointLedger("Bearer $token", page, pageSize)))
     }
 
     override suspend fun squads(token: String, page: Int): SquadPage {
@@ -581,6 +575,15 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
                     costs.getInt("support"), costs.getInt("rescue"), costs.getString("unit")))
         }
     }
+
+    override suspend fun chooseRaidParticipation(token: String, squadId: String, preparationId: String,
+        version: Int, participating: Boolean) {
+        read(api.chooseRaidParticipation("Bearer $token", squadId, body(JSONObject()
+            .put("preparationId", preparationId).put("version", version).put("participating", participating))))
+    }
+
+    override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
+        parseRaidReadiness(read(api.raidReadiness("Bearer $token", squadId)))
 
     override suspend fun raidPreparation(token: String, squadId: String): RaidPreparation? {
         return try { JSONObject(read(api.raidPreparation("Bearer $token", squadId))).raidPreparation() }
@@ -752,3 +755,58 @@ private fun JSONObject.agentRecommendation(): AgentRecommendation =
             riskNotice = recommendation.getString("riskNotice"),
             rationale = recommendation.getString("rationale")
         ) }
+
+internal fun parseProfileShowcase(raw: String): ProfileShowcase {
+    val account = JSONObject(raw)
+    fun item(json: JSONObject) = DisplayItem(json.getString("name"), json.getString("resource"))
+    val medals = account.optJSONArray("medals")
+    return ProfileShowcase(
+        email = account.getString("email"),
+        nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
+        avatar = if (account.isNull("avatar")) null else account.getString("avatar"),
+        timeZone = account.optString("timeZone", "UTC"),
+        level = account.getInt("level"),
+        experience = account.getLong("experience"),
+        experienceInLevel = account.getLong("experienceInLevel"),
+        experienceRequiredForLevelUp = account.nullableLong("experienceRequiredForLevelUp"),
+        experienceRemainingForLevelUp = account.nullableLong("experienceRemainingForLevelUp"),
+        isMaxLevel = account.getBoolean("isMaxLevel"),
+        frame = account.optJSONObject("avatarFrame")?.let(::item) ?: DisplayItem("基础头像框", "frame_default"),
+        medals = medals?.let { array -> List(array.length()) { item(array.getJSONObject(it)) } }.orEmpty()
+    )
+}
+
+internal fun parseActionPointLedger(raw: String): ActionPointLedgerPage {
+    val json = JSONObject(raw)
+    val items = json.getJSONArray("items")
+    return ActionPointLedgerPage(List(items.length()) { index ->
+        val row = items.getJSONObject(index)
+        ActionPointEntry(row.getString("id"), row.nullableString("checkInId"), row.getString("direction"),
+            row.getLong("amount"), row.getString("reason"), row.getString("postedAtUtc"), row.getInt("ruleVersion"),
+            row.nullableString("raidRunId"), row.nullableString("raidActionId"))
+    }, json.getInt("page"), json.getInt("pageSize"), json.getInt("totalCount"), json.getBoolean("hasMore"))
+}
+
+
+private fun JSONObject.nullableLong(key: String): Long? = if (isNull(key)) null else getLong(key)
+
+internal fun parseRaidReadiness(raw: String): RaidReadiness {
+    val json = JSONObject(raw)
+    val blockers = json.getJSONArray("blockers")
+    val preview = json.optJSONObject("preview")?.let { value ->
+        val characters = value.getJSONArray("characters")
+        RaidPreview(value.getInt("bossMaxHp"), value.getInt("bossDefense"),
+            List(characters.length()) { index ->
+                val c = characters.getJSONObject(index)
+                RaidCharacter(c.getString("membershipId"), c.getInt("level"), c.getInt("maxHp"),
+                    c.getInt("attack"), c.getInt("defense"))
+            }, value.nullableString("nextMidnight"), value.optJSONObject("myRisk")?.let {
+                RaidRisk(it.getInt("missedHabits"), it.getInt("nightDamage"), it.getInt("shield"))
+            })
+    }
+    return RaidReadiness(json.getJSONObject("preparation").raidPreparation(), json.getBoolean("canStart"),
+        List(blockers.length()) { blockers.getString(it) }, json.getBoolean("canConfigure"),
+        json.getBoolean("canChoose"), json.nullableString("runId"), preview,
+        json.optJSONObject("canAfford")?.let { RaidAffordability(it.getBoolean("attack"),
+            it.getBoolean("defense"), it.getBoolean("support"), it.getBoolean("rescue")) })
+}

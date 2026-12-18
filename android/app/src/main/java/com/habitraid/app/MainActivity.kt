@@ -40,6 +40,7 @@ import com.habitraid.app.ui.HomeBalancePanel
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
+import com.habitraid.app.data.toListItem
 
 class MainActivity : ComponentActivity() {
     private val model: HomeViewModel by viewModels {
@@ -51,6 +52,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        model.onForeground()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         model.restoreSession()
@@ -60,6 +66,7 @@ class MainActivity : ComponentActivity() {
             val habitList by model.habitList.collectAsStateWithLifecycle()
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
+            val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted) model.refreshHabits()
             }
@@ -378,7 +385,7 @@ class MainActivity : ComponentActivity() {
                                         Text("行动点流水", style = MaterialTheme.typography.titleMedium)
                                         if (ledger.items.isEmpty()) Text("暂无行动点流水")
                                         ledger.items.forEach { entry ->
-                                            Text("${entry.postedAtUtc} · ${if (entry.direction == "Credit") "+" else "-"}${entry.amount} 点 · ${entry.reason}")
+                                            Text("${entry.postedAtUtc} · ${if (entry.direction == "Credit") "+" else "-"}${entry.amount} 点 · ${entry.toListItem().displayName}")
                                         }
                                         if (ledger.hasMore) Button(enabled = !habitDetail.busy,
                                             onClick = model::loadMoreLedger) { Text("加载更多流水") }
@@ -565,6 +572,24 @@ class MainActivity : ComponentActivity() {
                                     habitForm.message?.let { Text(it) }
                                 }
                             } else if (recordsViewing) {
+                                LaunchedEffect(Unit) { model.loadActionPointLedger() }
+                                Text("行动点流水", style = MaterialTheme.typography.headlineMedium)
+                                if (ledgerState.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                ledgerState.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                if (ledgerState.isEmpty) Text("暂无行动点流水")
+                                ledgerState.items.forEach { entry ->
+                                    Text("${entry.displayName} ${if (entry.direction == "Credit") "+" else "−"}${entry.amount} · ${entry.postedAtUtc}")
+                                }
+                                Row {
+                                    TextButton(enabled = !ledgerState.loading,
+                                        onClick = { model.loadActionPointLedger() }) { Text("刷新流水") }
+                                    if (ledgerState.hasMore || ledgerState.message != null) TextButton(
+                                        enabled = !ledgerState.loading,
+                                        onClick = { model.loadActionPointLedger(if (ledgerState.message != null)
+                                            ledgerState.retryLoadMore else true) }) {
+                                        Text(if (ledgerState.message != null) "重试" else "加载更多流水")
+                                    }
+                                }
                                 Text("打卡记录", style = MaterialTheme.typography.headlineMedium)
                                 Text("选择习惯查看打卡历史", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (habitList.items.isEmpty()) Text("暂无习惯记录")
