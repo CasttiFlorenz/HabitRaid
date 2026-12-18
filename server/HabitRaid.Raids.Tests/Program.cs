@@ -53,11 +53,21 @@ if (args is ["--recover-notifications", var notificationPort, var dbId, var noti
     return;
 }
 
+if (args is ["--recover-settlement", var settlementPort, var settlementDb, var settlementRun])
+{
+    await using var db = new HabitRaidDbContext(TestDatabase(int.Parse(settlementPort), Guid.Parse(settlementDb)));
+    var completed = await RaidSettlementFlowTests.Service(db, TimeProvider.System)
+        .ProcessAsync(Guid.Parse(settlementRun), default);
+    Console.WriteLine($"Settlement worker {Environment.ProcessId}: {(completed ? "completed" : "already claimed")}");
+    return;
+}
+
 LevelProgressTests.Run();
 PostingServiceTests.Rules();
 RaidPreparationRulesTests.Run();
 RaidOpeningRulesTests.Run();
 RaidRiskTests.Rules();
+RaidSettlementFlowTests.Rules();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 await RaidRiskTests.RunAsync(TestDatabase(port, Guid.NewGuid()));

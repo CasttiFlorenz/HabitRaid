@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Rewards.Infrastructure;
+using HabitRaid.Api.Modules.Rewards.Application;
 using HabitRaid.Api.Modules.Notifications.Infrastructure;
 using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Presentation;
@@ -109,6 +110,10 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<RaidSettlementStore>();
     builder.Services.AddScoped<SettlementRewardStore>();
     builder.Services.AddScoped<SettlementNotificationStore>();
+    builder.Services.AddScoped<ExperienceService>();
+    builder.Services.AddScoped<RaidSettlementService>();
+    builder.Services.AddScoped<RaidSettlementQueries>();
+    builder.Services.AddHostedService<RaidSettlementWorker>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
@@ -159,6 +164,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapInvitationEndpoints();
     app.MapSquadJoinEndpoints();
     app.MapRaidPreparationEndpoints();
+    app.MapRaidSettlementEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

@@ -51,8 +51,10 @@ internal sealed class ExperienceService(HabitRaidDbContext db, TimeProvider cloc
                 "Experience" = EXCLUDED."Experience", "Level" = EXCLUDED."Level"
             """, ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "ExperienceEntries" ("AccountId", "SourceId", "Amount", "RuleVersion", "PostedAtUtc")
-            VALUES ({accountId}, {sourceId}, {amount}, {ruleVersion}, {clock.GetUtcNow()})
+            INSERT INTO "ExperienceEntries" ("AccountId", "SourceId", "Amount", "RuleVersion", "PostedAtUtc",
+                "ExperienceBefore", "LevelBefore", "LevelAfter")
+            VALUES ({accountId}, {sourceId}, {amount}, {ruleVersion}, {clock.GetUtcNow()},
+                {change.Before}, {change.LevelBefore}, {change.LevelAfter})
             """, ct);
         return change;
     }

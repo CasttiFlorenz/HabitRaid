@@ -49,8 +49,20 @@ internal static class SettlementOutputTests
         db.ChangeTracker.Clear();
         var ended = (await new RaidSnapshotStore(db, TimeProvider.System).FindAsync(run.Id, default))!;
         var now = run.EndsAt;
-        new RaidSettlementStore(db).Stage(ended, RaidEndReason.Victory, now);
-        await db.SaveChangesAsync();
+        if (upgrade)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "RaidSettlements" ("RaidRunId", "Reason", "EndedAtUtc", "FinalBossHp", "Phase")
+                VALUES ({run.Id}, 'Victory', {now}, 0, 'Pending');
+                INSERT INTO "RaidSettlementContributions" ("RaidRunId", "AccountId", "Contribution")
+                SELECT "RaidRunId", "AccountId", "Contribution" FROM "RaidRunParticipants" WHERE "RaidRunId" = {run.Id};
+                """);
+        }
+        else
+        {
+            new RaidSettlementStore(db).Stage(ended, RaidEndReason.Victory, now);
+            await db.SaveChangesAsync();
+        }
         db.ChangeTracker.Clear();
 
         if (upgrade)

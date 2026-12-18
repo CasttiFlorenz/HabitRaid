@@ -24,6 +24,12 @@ internal sealed class RaidNightStore(HabitRaidDbContext db)
         {
             RaidRunId = run.Id, BusinessDate = date, RecordedAtUtc = recordedAtUtc.ToUniversalTime(), Results = [.. results]
         });
+        if (run.Status == "Active" && results.All(r => r.HpAfter == 0))
+        {
+            new RaidSettlementStore(db).Stage(run, RaidEndReason.Wipe, midnight,
+                results.ToDictionary(r => r.AccountId, r => r.HpAfter));
+            db.Entry(run).Property(r => r.Status).IsModified = true;
+        }
     }
 
     internal Task<RaidNight?> FindAsync(Guid runId, DateOnly date, CancellationToken ct) =>

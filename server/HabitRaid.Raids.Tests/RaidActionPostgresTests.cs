@@ -153,6 +153,7 @@ internal static partial class RaidActionPostgresTests
             !await db.ActionPointLedgerEntries.AnyAsync(e => e.AccountId == first), "Personal records were retained");
         await CheckWithdrawalAsync(options, db);
         Console.WriteLine($"Raid actions {(upgrade ? "legacy upgrade" : "empty database")}: two debits, version 0→1→2, HP 24→20→17, replay and rollback verified");
+        await RaidSettlementFlowTests.RunAsync(options, port, databaseId);
 
         async Task RejectAsync(string state, FormattableString sql)
         {
@@ -264,7 +265,7 @@ internal static partial class RaidActionPostgresTests
         throw new InvalidOperationException("Replay or stale write invoked posting");
 
     // #171 requires each action debit to draw from real check-in income.
-    private static async Task FundAsync(DbContextOptions<HabitRaidDbContext> options, Guid account)
+    internal static async Task FundAsync(DbContextOptions<HabitRaidDbContext> options, Guid account)
     {
         var habit = Guid.NewGuid();
         var created = Start.AddDays(-2).UtcDateTime;
@@ -285,7 +286,7 @@ internal static partial class RaidActionPostgresTests
         }
     }
 
-    private static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db, string prefix = "actions")
+    internal static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db, string prefix = "actions")
     {
         var definition = (await new RaidCatalog(db).ListAvailableAsync(default)).Single();
         var rule = definition.Rules;

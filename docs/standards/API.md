@@ -297,6 +297,61 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 已结算优先返回结算错误。未结算时，已消费优先返回消费错误。所有拒绝均保留原打卡、余额与流水。撤回与副本扣点争用最后一点时只有一个操作入账。
 
+## F10 结算报告、副本历史和本人库存（#232、#237、#238）
+
+所有接口使用有效 Bearer 会话。身份由会话确定，查询参数中的其他账号编号不会改变可见范围。无效登录返回 `401`。
+
+| 方法与路径 | 响应 |
+| --- | --- |
+| `GET /api/v1/raids/{runId}/settlement` | `200`，返回结算报告。未参战或不存在结算均为 `404 {"errorCode":"raid_settlement_not_found"}`。 |
+| `GET /api/v1/raids/history?pageSize=20&cursor=<可选>` | `200 {items,nextCursor}`。默认 20 条，允许 1 到 100。非法游标或页大小返回 `400 invalid_pagination`。 |
+| `GET /api/v1/auth/me/items` | `200 {items}`。查询本人已获得的装饰及奖励场次来源。 |
+
+结算报告的 `raid` 为场次摘要，含 `raidRunId`、`squadId`、开战时冻结的 `squadName`、`endedAtUtc`、`outcome` 和 `phase`。结果有 `Victory`（击败 Boss）、`Wipe`（团灭）、`Timeout`（超时）。当 `phase` 为 `Pending`、`Processing` 或 `Failed`，`myRewards` 和 `completedAtUtc` 均为 null，可继续刷新。完成时两者都有值，客户端可以停止轮询。
+
+胜利示例（UUID 和名称为测试样例）。`team` 展示冻结的场内名称、贡献及最终生命，`isMe` 标识本人。`myRewards` 仅含当前登录人的经验和物品。
+
+```json
+{
+  "raid": {
+    "raidRunId": "10000000-0000-4000-8000-000000000001",
+    "squadId": "20000000-0000-4000-8000-000000000001",
+    "squadName": "阅读小队",
+    "endedAtUtc": "2026-12-18T08:00:00Z",
+    "outcome": "Victory",
+    "phase": "Completed"
+  },
+  "finalBossHp": 0,
+  "completedAtUtc": "2026-12-18T08:00:10Z",
+  "team": [
+    {"displayName":"甲","isMe":true,"contribution":12,"finalHp":0},
+    {"displayName":"乙","isMe":false,"contribution":0,"finalHp":9}
+  ],
+  "myRewards": {
+    "experience": {"amount":10,"experienceBefore":0,"experienceAfter":10,"levelBefore":1,"levelAfter":2},
+    "items": [{"id":"leaf","category":"avatarFrame","name":"新叶","resource":"frame_leaf"}],
+    "noRewardReason": null
+  }
+}
+```
+
+同场乙读到 `myRewards: {"experience":null,"items":[],"noRewardReason":"no_contribution"}`。团灭和超时分别返回 `raid_wipe` 和 `raid_timeout`，Boss 最终生命可能大于零。历史已完成却没有保存原始发放记录时使用 `no_recorded_reward`。升级前的旧经验记录没有等级快照，相关前后值为 null；旧角色未冻结最终生命或姓名时，相应字段也为 null。
+
+历史按结束时间、场次 UUID 倒序。首次省略 cursor；后续原样传回上页 `nextCursor`，无需解析。空页或末页的 `nextCursor` 为 null。历史仅返回 `raid` 摘要；点击条目用场次编号调用结算报告接口。以冻结参战名单判定权限，退队后保留本人记录，后来入队的人无权读取前一场。相同时间的场次使用 UUID 断点，新增较新的场次不会导致向后翻页重复。
+
+库存示例（本人新获得新叶、已有并佩戴潮汐）。重复取得同一物品仍只有一个库存条目，`sourceRaidRunIds` 列出有发放来源的各场次。旧库存无来源时为 []，免费基础框继续由 `GET /api/v1/auth/me` 返回。类别为 `avatarFrame` 或 `medal`，已有勋章均展示，`equipped` 仅表示当前选择的头像框。
+
+```json
+{
+  "items": [
+    {"id":"leaf","category":"avatarFrame","name":"新叶","resource":"frame_leaf","equipped":false,"sourceRaidRunIds":["10000000-0000-4000-8000-000000000001"]},
+    {"id":"tide","category":"avatarFrame","name":"潮汐","resource":"frame_tide","equipped":true,"sourceRaidRunIds":[]}
+  ]
+}
+```
+
+新账号及无库存账号返回 `{"items":[]}`，任何已拥有装备的变化由现有发放事务负责。
+
 ## F03 习惯详情、编辑、归档和删除（#115）
 
 以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。设置可见性不开放跨账号读取接口，共享展示规则留待后续。

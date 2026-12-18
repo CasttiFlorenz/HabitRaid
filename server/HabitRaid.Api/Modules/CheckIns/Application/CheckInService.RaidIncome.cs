@@ -31,7 +31,23 @@ internal sealed partial class CheckInService
         IncomeForRun(runId).Where(x => x.AccountId == accountId && x.RaidActionId == actionId)
             .OrderBy(x => x.CreditId).ToArrayAsync(ct);
 
-    // Settlement rechecks validity and takes the row locks in its own transaction.
     internal Task<Guid[]> UsedCheckInIdsAsync(Guid runId, CancellationToken ct) =>
         IncomeForRun(runId).Select(x => x.CheckInId).Distinct().Order().ToArrayAsync(ct);
+
+    internal async Task LockForSettlementAsync(Guid runId, DateTimeOffset settledAt, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Check-in settlement requires a transaction.");
+
+        var ids = await UsedCheckInIdsAsync(runId, ct);
+        if (ids.Length == 0) return;
+        // Match withdrawal's row lock and order it by ID when two settlements share a check-in.
+        var locked = await db.DailyCheckIns.FromSqlInterpolated($"""
+            SELECT * FROM "DailyCheckIns" WHERE "Id" = ANY({ids}) ORDER BY "Id" FOR UPDATE
+            """).AsNoTracking().ToArrayAsync(ct);
+        if (locked.Length != ids.Length || locked.Any(c => c.Status != "Valid"))
+            throw new InvalidOperationException("A raid contains invalid check-in income.");
+        await db.DailyCheckIns.Where(c => ids.Contains(c.Id) && c.SettledAtUtc == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.SettledAtUtc, settledAt.UtcDateTime), ct);
+    }
 }

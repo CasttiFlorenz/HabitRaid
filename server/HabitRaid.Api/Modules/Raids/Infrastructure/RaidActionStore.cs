@@ -27,9 +27,8 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
         Action<RaidRun>? stageSettlement = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var run = (await db.RaidRuns.FromSqlInterpolated($"""
-            SELECT * FROM "RaidRuns" WHERE "Id" = {write.RaidRunId} FOR UPDATE
-            """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        var settlements = new RaidSettlementStore(db);
+        var run = await settlements.LockRunAsync(write.RaidRunId, ct);
         if (run is null) return null;
 
         var existing = await FindByRequestAsync(write.RaidRunId, write.AccountId, write.RequestId, ct);
@@ -88,6 +87,8 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
             actor.Contribution = action.ContributionAfter;
             db.RaidActions.Add(action);
             stageSettlement?.Invoke(run);
+            if (run.BossHp == 0 && run.Status == "Active")
+                settlements.Stage(run, RaidEndReason.Victory, now, await settlements.ReadFinalHpAsync(run.Id, ct));
             await db.SaveChangesAsync(ct);
 
             // Account erasure can delete the debit later while keeping the action history.
