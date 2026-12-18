@@ -1,0 +1,4966 @@
+{
+  "status": "passed",
+  "cases": [
+    "two-independent-actions-with-stale-version-refresh",
+    "concurrent-and-sequential-same-request-replay",
+    "forged-power-cost-actor-and-nonparticipant-rejected",
+    "post-debit-battle-write-failure-rollback-and-retry",
+    "two-player-final-hit-clamped-and-single-charge"
+  ],
+  "states": [
+    {
+      "stage": "independent-before",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 16,
+          "version": 0,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 1
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 14,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 0
+          }
+        ],
+        "actions": [],
+        "ledger": [
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          }
+        ],
+        "allocations": [],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 0,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 16,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 14,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 0,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 0,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 0,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 0,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 16,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 14,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 0,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 0,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 0,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": true,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "independent-first-writer",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 16,
+          "version": 1,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 1,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 16,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 0,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 2,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 1,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 16,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 0,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 2,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "independent-after",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 11,
+          "version": 2,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 5
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 2,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 11,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 5,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 7,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 2,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 11,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 5,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 7,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "duplicate-before",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 11,
+          "version": 2,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 5
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 2,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 11,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 5,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 7,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 2,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 11,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 5,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 7,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "duplicate-after",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 6,
+          "version": 3,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 10
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "forgery-before",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 6,
+          "version": 3,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 10
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "forgery-after",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 6,
+          "version": 3,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 10
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "failure-before",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 6,
+          "version": 3,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 10
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "de692416-d4cf-48a2-827e-6b9be5c9844a",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:25.751771+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "failure-rollback",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 6,
+          "version": 3,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 10
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "de692416-d4cf-48a2-827e-6b9be5c9844a",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:25.751771+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 3,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 6,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 10,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 12,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "failure-retry-after",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 1,
+          "version": 4,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 0
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 15
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          },
+          {
+            "Id": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+            "Kind": "attack",
+            "VersionBefore": 3,
+            "VersionAfter": 4,
+            "BossHpBefore": 6,
+            "BossHpAfter": 1,
+            "ContributionBefore": 10,
+            "ContributionAfter": 15,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "CreatedAt": "2026-12-18T15:07:29.584557+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "de692416-d4cf-48a2-827e-6b9be5c9844a",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:25.751771+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:29.58729+00:00",
+            "RaidActionId": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "CreditId": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 4,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 1,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 15,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 17,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:29.584557+00:00",
+              "version": 4,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 4,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 1,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 15,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 17,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:29.584557+00:00",
+              "version": 4,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "last-hit-before",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 1,
+          "version": 4,
+          "status": "Active"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 1
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 15
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 2
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          },
+          {
+            "Id": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+            "Kind": "attack",
+            "VersionBefore": 3,
+            "VersionAfter": 4,
+            "BossHpBefore": 6,
+            "BossHpAfter": 1,
+            "ContributionBefore": 10,
+            "ContributionAfter": 15,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "CreatedAt": "2026-12-18T15:07:29.584557+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "de692416-d4cf-48a2-827e-6b9be5c9844a",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:25.751771+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4109522f-0c6b-4774-829f-b1d5a05297f0",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "5889969d-eb49-43c3-9a7e-46b1d64563ed",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:31.11506+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:29.58729+00:00",
+            "RaidActionId": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "8f872450-d7c0-43d2-840a-378f2a10220c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5233c819-001c-4633-9342-5607ddce6f63",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:30.682855+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "CreditId": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 0
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 4,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 1,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 15,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 17,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:29.584557+00:00",
+              "version": 4,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 4,
+          "phase": "active",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": null,
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 1,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 15,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 2,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 17,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": true,
+            "defense": true,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "baseDamage": 0,
+            "shield": 0,
+            "expectedDamage": 0
+          },
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:29.584557+00:00",
+              "version": 4,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": "last-hit-after",
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "database": {
+        "run": {
+          "hp": 0,
+          "version": 5,
+          "status": "Ended"
+        },
+        "balances": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Balance": 1
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Balance": 0
+          }
+        ],
+        "characters": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CurrentHp": 16,
+            "MaxHp": 16,
+            "Alive": true
+          }
+        ],
+        "participants": [
+          {
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "Contribution": 15
+          },
+          {
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "Contribution": 3
+          }
+        ],
+        "actions": [
+          {
+            "Id": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+            "Kind": "support",
+            "VersionBefore": 0,
+            "VersionAfter": 1,
+            "BossHpBefore": 16,
+            "BossHpAfter": 16,
+            "ContributionBefore": 0,
+            "ContributionAfter": 2,
+            "TargetAccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "EffectAmount": 2,
+            "PointCost": 1,
+            "LedgerEntryId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreatedAt": "2026-12-18T15:07:19.824767+00:00"
+          },
+          {
+            "Id": "44661876-34d7-4e1f-b996-b783e21ea7eb",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "RequestId": "112197d2-51b5-446b-bd95-e9bba3799ecc",
+            "Kind": "attack",
+            "VersionBefore": 4,
+            "VersionAfter": 5,
+            "BossHpBefore": 1,
+            "BossHpAfter": 0,
+            "ContributionBefore": 2,
+            "ContributionAfter": 3,
+            "TargetAccountId": null,
+            "EffectAmount": 1,
+            "PointCost": 1,
+            "LedgerEntryId": "72a416ef-6a03-463b-ad32-6c01001ecece",
+            "CreatedAt": "2026-12-18T15:07:32.120108+00:00"
+          },
+          {
+            "Id": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "82450a06-a80b-4647-a417-2a6638004ced",
+            "Kind": "attack",
+            "VersionBefore": 2,
+            "VersionAfter": 3,
+            "BossHpBefore": 11,
+            "BossHpAfter": 6,
+            "ContributionBefore": 5,
+            "ContributionAfter": 10,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreatedAt": "2026-12-18T15:07:22.821593+00:00"
+          },
+          {
+            "Id": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+            "Kind": "attack",
+            "VersionBefore": 1,
+            "VersionAfter": 2,
+            "BossHpBefore": 16,
+            "BossHpAfter": 11,
+            "ContributionBefore": 0,
+            "ContributionAfter": 5,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreatedAt": "2026-12-18T15:07:20.758268+00:00"
+          },
+          {
+            "Id": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "RequestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+            "Kind": "attack",
+            "VersionBefore": 3,
+            "VersionAfter": 4,
+            "BossHpBefore": 6,
+            "BossHpAfter": 1,
+            "ContributionBefore": 10,
+            "ContributionAfter": 15,
+            "TargetAccountId": null,
+            "EffectAmount": 5,
+            "PointCost": 1,
+            "LedgerEntryId": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "CreatedAt": "2026-12-18T15:07:29.584557+00:00"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:20.761671+00:00",
+            "RaidActionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "de692416-d4cf-48a2-827e-6b9be5c9844a",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:25.751771+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "01288366-ce6d-4495-ac3a-dc63d663078d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:21.819694+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4109522f-0c6b-4774-829f-b1d5a05297f0",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "5889969d-eb49-43c3-9a7e-46b1d64563ed",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:31.11506+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5daba422-7502-4e68-b113-b18a5ad5a63d",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.206498+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:29.58729+00:00",
+            "RaidActionId": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "72a416ef-6a03-463b-ad32-6c01001ecece",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:32.123622+00:00",
+            "RaidActionId": "44661876-34d7-4e1f-b996-b783e21ea7eb",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:22.824736+00:00",
+            "RaidActionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          },
+          {
+            "Id": "8f872450-d7c0-43d2-840a-378f2a10220c",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CheckInId": "5233c819-001c-4633-9342-5607ddce6f63",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:30.682855+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": "f751accb-6553-4bec-a9dd-a1d63fc2637e",
+            "Direction": "Credit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "CheckInCompleted",
+            "PostedAtUtc": "2026-12-18T15:07:16.780486+00:00",
+            "RaidActionId": null,
+            "RaidRunId": null,
+            "RaidBalanceAfter": null
+          },
+          {
+            "Id": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CheckInId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "RuleVersion": 1,
+            "Reason": "RaidAction",
+            "PostedAtUtc": "2026-12-18T15:07:19.858811+00:00",
+            "RaidActionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+            "RaidRunId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+            "RaidBalanceAfter": 0
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "2095534d-ab6f-42dc-a5d3-fafc348badf9",
+            "CreditId": "4e5df02b-960e-416f-87b1-a3c93d0214e0",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "6721f55a-ea7c-423a-b67b-d182c9fee290",
+            "CreditId": "24205284-3864-4e73-ae32-da157912ff88",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "72a416ef-6a03-463b-ad32-6c01001ecece",
+            "CreditId": "4109522f-0c6b-4774-829f-b1d5a05297f0",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "73ec365a-8494-4ff0-976b-3c2b1a163731",
+            "CreditId": "35d94311-5807-4287-a16c-9f0548e102bc",
+            "AccountId": "3897a6d2-9055-40d7-8253-abe6f26bdf67",
+            "CreditOffset": 0,
+            "Amount": 1
+          },
+          {
+            "DebitId": "ef3a457a-62fa-46ab-8dd1-6337952b96b1",
+            "CreditId": "ba49a1ed-c0a4-4ee0-8d83-4d2f82561a9b",
+            "AccountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "settlements": 1
+      },
+      "battle": [
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 5,
+          "phase": "settling",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": "Victory",
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 0,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 15,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 3,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 18,
+          "myBalance": 1,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": null,
+          "myRisk": null,
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:32.120108+00:00",
+              "version": 5,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": null,
+              "amount": 1
+            },
+            {
+              "kind": "ended",
+              "at": "2026-12-18T15:07:32.116934+00:00",
+              "version": 5,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:29.584557+00:00",
+              "version": 4,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        },
+        {
+          "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+          "version": 5,
+          "phase": "settling",
+          "endsAt": "2026-12-19T15:07:17.539578+00:00",
+          "endReason": "Victory",
+          "boss": {
+            "name": "Habits守护者",
+            "currentHp": 0,
+            "maxHp": 16,
+            "defense": 1
+          },
+          "members": [
+            {
+              "membershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "displayName": "冒险者",
+              "isMe": false,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 15,
+              "shield": 0
+            },
+            {
+              "membershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "displayName": "冒险者",
+              "isMe": true,
+              "currentHp": 16,
+              "maxHp": 16,
+              "down": false,
+              "canRescue": false,
+              "contribution": 3,
+              "shield": 0
+            }
+          ],
+          "teamContribution": 18,
+          "myBalance": 0,
+          "costs": {
+            "attack": 1,
+            "defense": 1,
+            "support": 1,
+            "rescue": 1,
+            "unit": "action_points"
+          },
+          "actions": {
+            "attack": false,
+            "defense": false,
+            "support": false,
+            "rescue": false
+          },
+          "nextMidnight": null,
+          "myRisk": null,
+          "recentEvents": [
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:32.120108+00:00",
+              "version": 5,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": null,
+              "amount": 1
+            },
+            {
+              "kind": "ended",
+              "at": "2026-12-18T15:07:32.116934+00:00",
+              "version": 5,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:29.584557+00:00",
+              "version": 4,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:22.821593+00:00",
+              "version": 3,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "attack",
+              "at": "2026-12-18T15:07:20.758268+00:00",
+              "version": 2,
+              "actorMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "targetMembershipId": null,
+              "amount": 5
+            },
+            {
+              "kind": "support",
+              "at": "2026-12-18T15:07:19.824767+00:00",
+              "version": 1,
+              "actorMembershipId": "a2b5b17e-1b99-4b74-9fda-9d90691a97e7",
+              "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+              "amount": 2
+            },
+            {
+              "kind": "started",
+              "at": "2026-12-18T15:07:17.539578+00:00",
+              "version": 0,
+              "actorMembershipId": null,
+              "targetMembershipId": null,
+              "amount": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+        "expectedVersion": 0,
+        "kind": "attack"
+      },
+      "status": 409,
+      "response": {
+        "errorCode": "raid_version_stale"
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "B",
+      "request": {
+        "requestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+        "expectedVersion": 0,
+        "kind": "support",
+        "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "313550fd-ea40-4577-b495-a869eee08cd1",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "9b062a77-ff83-4b30-bd19-006188762f9d",
+        "kind": "support",
+        "charged": 1,
+        "balance": 0,
+        "damage": 0,
+        "bossHp": 16,
+        "contribution": 2,
+        "version": 1,
+        "targetMembershipId": "535c5900-f809-40c5-aaa0-740f79928049",
+        "healed": 2
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+        "expectedVersion": 1,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "ebb1e03b-19fb-41c3-a24a-e60aa82b2b20",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "76dfe58e-2a6b-4fc3-a91e-4b335056c03b",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 5,
+        "bossHp": 11,
+        "contribution": 5,
+        "version": 2
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "82450a06-a80b-4647-a417-2a6638004ced",
+        "expectedVersion": 2,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "82450a06-a80b-4647-a417-2a6638004ced",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 5,
+        "bossHp": 6,
+        "contribution": 10,
+        "version": 3
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "82450a06-a80b-4647-a417-2a6638004ced",
+        "expectedVersion": 2,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "82450a06-a80b-4647-a417-2a6638004ced",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 5,
+        "bossHp": 6,
+        "contribution": 10,
+        "version": 3
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "82450a06-a80b-4647-a417-2a6638004ced",
+        "expectedVersion": 2,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "c7af243e-cf21-4361-964e-92d44d1a6c40",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "82450a06-a80b-4647-a417-2a6638004ced",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 5,
+        "bossHp": 6,
+        "contribution": 10,
+        "version": 3
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "17678243-5a18-4473-a1b0-82e299ff6a61",
+        "expectedVersion": 3,
+        "kind": "attack",
+        "attack": 999
+      },
+      "status": 400,
+      "response": null
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "17678243-5a18-4473-a1b0-82e299ff6a61",
+        "expectedVersion": 3,
+        "kind": "attack",
+        "damage": 999
+      },
+      "status": 400,
+      "response": null
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "17678243-5a18-4473-a1b0-82e299ff6a61",
+        "expectedVersion": 3,
+        "kind": "attack",
+        "pointCost": 0
+      },
+      "status": 400,
+      "response": null
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "17678243-5a18-4473-a1b0-82e299ff6a61",
+        "expectedVersion": 3,
+        "kind": "attack",
+        "accountId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1"
+      },
+      "status": 400,
+      "response": null
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "17678243-5a18-4473-a1b0-82e299ff6a61",
+        "expectedVersion": 3,
+        "kind": "attack",
+        "actorId": "e2abc5a1-29a8-4c86-8d1d-17029d8324f1"
+      },
+      "status": 400,
+      "response": null
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "outsider",
+      "request": {
+        "requestId": "17678243-5a18-4473-a1b0-82e299ff6a61",
+        "expectedVersion": 3,
+        "kind": "attack"
+      },
+      "status": 404,
+      "response": {
+        "errorCode": "raid_run_not_found"
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+        "expectedVersion": 3,
+        "kind": "attack"
+      },
+      "status": 500,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+        "title": "An error occurred while processing your request.",
+        "status": 500,
+        "traceId": "00-0fe2786aacba028cad8e5034abac5999-f811baeca036dde8-00"
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+        "expectedVersion": 3,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 5,
+        "bossHp": 1,
+        "contribution": 15,
+        "version": 4
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+        "expectedVersion": 3,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "fdbc0e13-5be4-432a-9f28-3029369d208c",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "026bdcfa-2432-4fc6-a6e6-022bb7499016",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 5,
+        "bossHp": 1,
+        "contribution": 15,
+        "version": 4
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "B",
+      "request": {
+        "requestId": "112197d2-51b5-446b-bd95-e9bba3799ecc",
+        "expectedVersion": 4,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "44661876-34d7-4e1f-b996-b783e21ea7eb",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "112197d2-51b5-446b-bd95-e9bba3799ecc",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 1,
+        "bossHp": 0,
+        "contribution": 3,
+        "version": 5
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "A",
+      "request": {
+        "requestId": "14dc4619-bb8d-467b-9278-d45121bc6c01",
+        "expectedVersion": 4,
+        "kind": "attack"
+      },
+      "status": 409,
+      "response": {
+        "errorCode": "raid_ended"
+      }
+    },
+    {
+      "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+      "actor": "B",
+      "request": {
+        "requestId": "112197d2-51b5-446b-bd95-e9bba3799ecc",
+        "expectedVersion": 4,
+        "kind": "attack"
+      },
+      "status": 200,
+      "response": {
+        "actionId": "44661876-34d7-4e1f-b996-b783e21ea7eb",
+        "runId": "68c72f94-1b7a-45f1-ae13-37a7caccc75c",
+        "requestId": "112197d2-51b5-446b-bd95-e9bba3799ecc",
+        "kind": "attack",
+        "charged": 1,
+        "balance": 0,
+        "damage": 1,
+        "bossHp": 0,
+        "contribution": 3,
+        "version": 5
+      }
+    }
+  ]
+}
