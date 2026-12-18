@@ -32,6 +32,24 @@ internal sealed class RaidAttendance(HabitRaidDbContext db, TimeProvider clock)
         return (await EvaluateTargetsAsync(accountId, targets, date, now, ct)).Count(x => x.Missed);
     }
 
+    // Read frozen responsibilities when available, otherwise reconstruct the day boundary without writing.
+    internal async Task<RaidAttendanceItem[]> RiskDetailsAsync(Guid accountId, DateTimeOffset startedAt,
+        DateOnly date, DateTimeOffset asOf, CancellationToken ct)
+    {
+        var start = startedAt.UtcDateTime;
+        var now = asOf.UtcDateTime;
+        if (start > now || date < CheckInCalendar.DateAt(start) || date > CheckInCalendar.DateAt(now))
+            throw new ArgumentOutOfRangeException(nameof(date));
+        var json = await db.RaidDayTargets.AsNoTracking()
+            .Where(x => x.AccountId == accountId && x.StartedAtUtc == start && x.BusinessDate == date)
+            .Select(x => x.Targets).SingleOrDefaultAsync(ct);
+        var midnight = CheckInCalendar.StartUtc(date);
+        var targets = json is null
+            ? await ReadTargetsAsync(accountId, start > midnight ? start : midnight, ct)
+            : JsonSerializer.Deserialize<RaidTarget[]>(json) ?? throw new InvalidDataException("Missing raid targets");
+        return await EvaluateTargetsAsync(accountId, targets, date, now, ct);
+    }
+
     private async Task<RaidAttendanceItem[]> EvaluateAsync(Guid accountId, DateTimeOffset startedAt,
         DateOnly date, CancellationToken ct)
     {

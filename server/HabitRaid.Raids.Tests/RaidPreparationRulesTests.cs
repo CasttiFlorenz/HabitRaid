@@ -39,6 +39,22 @@ internal static class RaidPreparationRulesTests
         Check(!RaidPreparationService.MatchesCurrent(preparation, Guid.NewGuid(), 1), "previous preparation v1");
         Check(!RaidPreparationService.MatchesCurrent(preparation, preparation.Id, 2), "stale version");
 
+        RaidPreparationMember ready = new() { Participating = true };
+        RaidPreparationMember pending = new();
+        RaidPreparationMember declined = new() { Participating = false };
+        Check(RaidPreparationService.StartBlockers(2, [ready, pending], true, true)
+            .SequenceEqual(["pending_confirmation", "insufficient_players"]), "pending member and quorum");
+        Check(RaidPreparationService.StartBlockers(2, [ready, ready, declined], true, true).Length == 0,
+            "decline is a decision, not a missing confirmation");
+        Check(RaidPreparationService.StartBlockers(2, [ready, ready], false, false)
+            .SequenceEqual(["raid_template_unavailable", "insufficient_level"]), "template and level");
+        var prices = new RaidRuleVersion { AttackCost = 1, DefenseCost = 2, SupportCost = 3, RescueCost = 4,
+            VictoryItemId = "leaf" };
+        Check(RaidPreparationService.Affordable(2, prices) == new RaidAffordability(true, true, false, false),
+            "action prices and exact balance");
+        Check(RaidPreparationService.Affordable(0, prices) == new RaidAffordability(false, false, false, false),
+            "zero balance cannot pay for an action");
+
         var account = Guid.NewGuid();
         var priorMembership = new RaidPreparationMember { AccountId = account, MembershipId = Guid.NewGuid(), Participating = true };
         var currentMembership = new SquadMembership { AccountId = account, Id = Guid.NewGuid(), Role = "Member" };

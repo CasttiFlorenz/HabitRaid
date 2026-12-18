@@ -57,8 +57,10 @@ LevelProgressTests.Run();
 PostingServiceTests.Rules();
 RaidPreparationRulesTests.Run();
 RaidOpeningRulesTests.Run();
+RaidRiskTests.Rules();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
+await RaidRiskTests.RunAsync(TestDatabase(port, Guid.NewGuid()));
 await RaidOpeningTests.RunAsync(TestDatabase(port, Guid.NewGuid()));
 foreach (var upgrade in new[] { false, true })
 {

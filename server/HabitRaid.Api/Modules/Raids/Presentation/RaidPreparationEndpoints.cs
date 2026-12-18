@@ -12,6 +12,9 @@ internal static class RaidPreparationEndpoints
             CancellationToken ct) => Response(await service.OptionsAsync(squadId, Actor(user), ct)));
         squad.MapGet("/raid-preparation", async (Guid squadId, ClaimsPrincipal user, RaidPreparationService service,
             CancellationToken ct) => Response(await service.GetAsync(squadId, Actor(user), ct)));
+        squad.MapGet("/raid-preparation/readiness", async (Guid squadId, ClaimsPrincipal user,
+            RaidPreparationService service, CancellationToken ct) =>
+            Response(await service.ReadinessAsync(squadId, Actor(user), ct)));
         squad.MapPut("/raid-preparation", async (Guid squadId, SaveRaidPreparation input, ClaimsPrincipal user,
             RaidPreparationService service, CancellationToken ct) =>
             Response(await service.SaveAsync(squadId, Actor(user), input, ct)));

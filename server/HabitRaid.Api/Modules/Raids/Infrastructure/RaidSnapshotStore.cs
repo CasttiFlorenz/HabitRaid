@@ -51,13 +51,22 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             && db.RaidPreparations.Any(p => p.SquadId == s.Id && p.Id == preparationId
                 && p.CurrentVersion == version && !p.IsClosed), ct);
         if (squad is null) return null;
+        var preview = await PreviewInSnapshotAsync(squad, preparationId, version, viewerId, ct);
+        return preview?.Characters.Any(c => c.AccountId == viewerId) == true ? preview : null;
+    }
+
+    // Caller has verified squad and preparation in the same repeatable-read transaction.
+    internal async Task<RaidOpeningPreview?> PreviewInSnapshotAsync(Squad squad, Guid preparationId,
+        int version, Guid viewerId, CancellationToken ct)
+    {
         var opening = await BuildAsync(squad, preparationId, version, preview: true, ct);
-        if (opening is null || !opening.Characters.Any(c => c.AccountId == viewerId)) return null;
+        if (opening is null) return null;
         var run = opening.Run;
-        var missed = await new RaidAttendance(db, clock).PreviewMissedAsync(viewerId, run.StartedAt, ct);
-        await tx.CommitAsync(ct);
+        var midnight = RaidOpening.NextMidnight(run.StartedAt);
+        var missed = midnight < run.EndsAt && opening.Characters.Any(c => c.AccountId == viewerId)
+            ? await new RaidAttendance(db, clock).PreviewMissedAsync(viewerId, run.StartedAt, ct) : 0;
         return new RaidOpeningPreview(run.Rules.BossMaxHp, run.Rules.BossDefense,
-            RaidOpening.NextMidnight(run.StartedAt), missed, opening.Balance.NightDamage(missed), opening.Characters);
+            midnight < run.EndsAt ? midnight : null, missed, opening.Balance.NightDamage(missed), opening.Characters);
     }
 
     private sealed record Opening(RaidRun Run, RaidBalance Balance, RaidCharacter[] Characters);

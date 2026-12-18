@@ -1,4 +1,4 @@
-"""Authenticated API regression for #188–190. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–191. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
@@ -54,7 +54,7 @@ def race(*calls):
 
 
 def exercise():
-    _, owner = inv.account()
+    owner_account, owner = inv.account()
     _, peer = inv.account()
     _, outsider = inv.account()
     team = inv.team(owner)
@@ -68,6 +68,10 @@ def exercise():
     options = base + "/raid-options"
     config = base + "/raid-preparation"
     choice = config + "/participation"
+    readiness = config + "/readiness"
+    request(readiness, expected=401)
+    request(readiness, outsider, 404)
+    request(readiness, owner, 404)
     request(options, expected=401)
     request(options, outsider, 404)
     request(config, outsider, 404)
@@ -125,9 +129,33 @@ def exercise():
     put(peer, yes | dict(accountId=str(uuid4())), 400, choice)
     check(put(peer, yes, url=choice)["readyCount"] == 1, "First choice was lost")
     check(put(peer, yes, url=choice)["readyCount"] == 1, "Duplicate counted twice")
+    pending = request(readiness, owner)
+    check(not pending["canStart"] and "pending_confirmation" in pending["blockers"],
+          "An unconfirmed member must block starting")
+    check(pending["preparation"]["preparationId"] == prep, "Readiness returned wrong preparation")
+    check(pending["canConfigure"] and pending["canChoose"], "Leader permissions missing")
     check(put(peer, yes | dict(participating=False), url=choice)["readyCount"] == 0, "Cancel failed")
     race(lambda: put(owner, yes, url=choice), lambda: put(peer, yes, url=choice))
     check(request(config, owner)["readyCount"] == 2, "Concurrent choices lost")
+    ready = request(readiness, owner)
+    peer_ready = request(readiness, peer)
+    check(ready["canStart"] and not ready["blockers"], "Confirmed squad cannot start")
+    check(not peer_ready["canStart"] and not peer_ready["canConfigure"] and peer_ready["canChoose"],
+          "A selected member must not receive leader permissions")
+    preview = ready["preview"]
+    check(preview["bossMaxHp"] > 0 and preview["bossDefense"] >= 0 and preview["nextMidnight"],
+          "Missing combat preview")
+    check({c["membershipId"] for c in preview["characters"]} == {leader_id, peer_id},
+          "Combat preview does not match confirmed members")
+    check(all(set(c) == {"membershipId", "level", "maxHp", "attack", "defense"}
+              for c in preview["characters"]), "Unexpected character detail exposed")
+    check(preview["myRisk"] == {"missedHabits": 0, "nightDamage": 0, "shield": 0}, "Unexpected private risk details")
+    check(set(ready["canAfford"]) == {"attack", "defense", "support", "rescue"}
+          and ready["canAfford"]["attack"], "Missing opening action affordability")
+    check(owner_account not in json.dumps(ready) and '"balance"' not in json.dumps(ready),
+          "Readiness leaked a raw account identifier or balance")
+    request(readiness, outsider, 404)
+    inv.passed("authenticated-readiness-permissions-preview-and-privacy")
     inv.restart_api()
     check(request(config, peer)["readyCount"] == 2, "Restart lost confirmations")
     inv.passed("self-only-confirm-cancel-concurrent-and-restart")
@@ -155,6 +183,10 @@ def exercise():
     put(peer, current, url=choice)
     request(base + "/leave", peer, 204, dict(membershipId=peer_id))
     check(request(config, owner)["readyCount"] == 0, "Departed member still counts")
+    departed = request(readiness, owner)
+    check(not departed["canStart"] and "insufficient_players" in departed["blockers"],
+          "Departed member must not count toward the starting quorum")
+    request(readiness, peer, 404)
     new_peer_id = join()
     check(new_peer_id != peer_id, "Expected new membership")
     put(peer, current, 403, choice)
@@ -166,6 +198,32 @@ def exercise():
                                            participantMembershipIds=[leader_id, new_peer_id]), 409)
     check(rejected["errorCode"] == "raid_template_unavailable", "Wrong disabled template error")
     inv.passed("disabled-template-rechecked-on-write")
+
+    # Populate the closed preparation and its run in the disposable database.
+    run_id = str(uuid4())
+    db.sql(f'''
+        INSERT INTO "RaidRuns" ("Id","RaidPreparationId","PreparationVersion","StartedAt",
+                                "EndsAt","BossHp","Status","Rules")
+        SELECT '{run_id}', '{prep}', "Version", NOW(), NOW() + interval '1 day',
+               24, 'Active', jsonb_build_object(
+               'SquadId','{team}','SquadName','Private readers','RaidTemplateId','{item["templateId"]}',
+               'TemplateCode','fixture','TemplateName','Fixture','RaidRuleVersionId',"RaidRuleVersionId",
+               'RuleVersion',1,'Objective','defeat-boss','Difficulty','normal','DurationMinutes',1440,
+               'MinimumPlayers',2,'MinimumLevel',1,'BossMaxHp',24,'BossDefense',2,'DamagePerMiss',1,
+               'NightDamageCap',5,'AttackCost',1,'DefenseCost',1,'SupportCost',1,'RescueCost',1,
+               'VictoryExperience',1,'VictoryItemId','fixture')
+        FROM "RaidPreparationVersions"
+        WHERE "RaidPreparationId" = '{prep}' AND "Version" = {v2["version"]};
+        INSERT INTO "RaidRunParticipants" ("RaidRunId","AccountId","MembershipId","Contribution")
+        VALUES ('{run_id}','{owner_account}','{leader_id}',0);
+        UPDATE "RaidPreparations" SET "IsClosed" = true WHERE "Id" = '{prep}';
+    ''')
+    started = request(readiness, owner)
+    check(started["runId"] == run_id and not started["canStart"] and
+          not started["canConfigure"] and not started["canChoose"], "Started preparation permissions incorrect")
+    check(request(readiness, peer).get("runId") is None, "New membership must not inherit run access")
+    request(readiness, outsider, 404)
+    inv.passed("started-run-readback-and-membership-privacy")
 
 
 if __name__ == "__main__":
