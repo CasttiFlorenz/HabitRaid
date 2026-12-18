@@ -40,7 +40,7 @@ fun ProfileGrowthCard(profile: ProfileShowcase, busy: Boolean, onEdit: () -> Uni
                 Text("编辑资料")
             }
             TextButton(onClick = { decorationsOpen = !decorationsOpen }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (decorationsOpen) "收起头像框与勋章" else "查看头像框与勋章")
+                Text(if (decorationsOpen) "收起勋章" else "查看勋章")
             }
             Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("时区：${profile.timeZone}", color = MaterialTheme.colorScheme.onSurfaceVariant)
