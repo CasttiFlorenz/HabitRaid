@@ -8,6 +8,16 @@ internal static class RaidPreparationEndpoints
     public static void MapRaidPreparationEndpoints(this WebApplication app)
     {
         var squad = app.MapGroup("/api/v1/squads/{squadId:guid}").RequireAuthorization();
+        squad.MapGet("/raid-lobby", async (Guid squadId, ClaimsPrincipal user, RaidPreparationService service,
+            CancellationToken ct) => Response(await service.LobbyAsync(squadId, Actor(user), ct)));
+        squad.MapGet("/raid-runs/current", async (Guid squadId, ClaimsPrincipal user, RaidPreparationService service,
+            CancellationToken ct) => Response(await service.BattleAsync(squadId, Actor(user), null, ct)));
+        squad.MapGet("/raid-runs/{runId:guid}", async (Guid squadId, Guid runId, ClaimsPrincipal user,
+            RaidPreparationService service, CancellationToken ct) =>
+            Response(await service.BattleAsync(squadId, Actor(user), runId, ct)));
+        squad.MapPost("/raid-preparation/cancel", async (Guid squadId, CancelRaidPreparation input,
+            ClaimsPrincipal user, RaidPreparationService service, CancellationToken ct) =>
+            Response(await service.CancelAsync(squadId, Actor(user), input, ct)));
         squad.MapGet("/raid-options", async (Guid squadId, ClaimsPrincipal user, RaidPreparationService service,
             CancellationToken ct) => Response(await service.OptionsAsync(squadId, Actor(user), ct)));
         squad.MapGet("/raid-preparation", async (Guid squadId, ClaimsPrincipal user, RaidPreparationService service,
@@ -34,9 +44,9 @@ internal static class RaidPreparationEndpoints
         return errorCode switch
         {
             null => Results.Ok(result.Value),
-            "squad_not_found" or "raid_preparation_not_found" => Results.NotFound(new { errorCode }),
+            "raid_run_not_found" or "squad_not_found" or "raid_preparation_not_found" => Results.NotFound(new { errorCode }),
             "leader_required" or "raid_participant_required" => Results.Json(new { errorCode }, statusCode: 403),
-            "invalid_raid_start" or "invalid_raid_configuration" or "invalid_participant_scope" or "invalid_raid_participation" =>
+            "invalid_raid_cancel" or "invalid_raid_start" or "invalid_raid_configuration" or "invalid_participant_scope" or "invalid_raid_participation" =>
                 Results.BadRequest(new { errorCode }),
             _ => Results.Conflict(new { errorCode })
         };

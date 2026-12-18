@@ -166,6 +166,12 @@ internal static class RaidOpeningTests
                 .ExecuteUpdateAsync(set => set.SetProperty(c => c.CurrentHp, 0).SetProperty(c => c.Alive, false));
         }
 
+        var reader = new RaidPreparationService(db, new RaidCatalog(db), clock);
+        var battle = (await reader.BattleAsync(squad.Id, owners[1].Id, null, default)).Value;
+        Require(battle is { Phase: "active", Version: 0, MyRisk.MissedHabits: 0 } && battle.RunId == run.Id &&
+            battle.Members.Single(m => !m.IsMe) is { Down: true, CanRescue: true, CurrentHp: 0 } &&
+            !battle.Actions.Rescue && battle.NextMidnight == first.NextMidnight,
+            "Reentry must show live HP, target eligibility and private risk independently of balance");
         var retry = await LaunchAsync();
         Require(retry?.RunId == run.Id && retry.Participants.SequenceEqual(receipt.Participants) &&
             retry.Participants.All(p => p.CurrentHp == p.MaxHp), "Retry returned live instead of initial HP");
@@ -189,10 +195,17 @@ internal static class RaidOpeningTests
             await RaidRosterLock.BlocksAsync(db, squad.Id, roster[1].Id, default) &&
             !await RaidRosterLock.BlocksAsync(db, squad.Id, Guid.NewGuid(), default) &&
             (await ReadinessAsync(owners[0].Id))?.RunId == nextRun.Id, "Settlement lost the roster lock");
+        Require((await reader.LobbyAsync(squad.Id, owners[0].Id, default)).Value is
+            { Phase: "settling", CanCreate: false }, "No new raid before settlement");
         settlement.Phase = SettlementPhase.Completed;
         settlement.CompletedAtUtc = nextRun.EndsAt;
         await db.SaveChangesAsync();
         Require(!await RaidRosterLock.BlocksAsync(db, squad.Id, null, default), "Completed settlement left roster locked");
+
+        Require((await reader.LobbyAsync(squad.Id, owners[0].Id, default)).Value is
+            { Phase: "completed", CanCreate: true } &&
+            (await reader.BattleAsync(squad.Id, owners[1].Id, nextRun.Id, default)).Value is
+            { Phase: "completed", EndReason: "Timeout", NextMidnight: null }, "Settlement history unavailable");
 
         async Task RequireEmptyAsync()
         {

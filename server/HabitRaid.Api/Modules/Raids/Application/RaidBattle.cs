@@ -1,0 +1,97 @@
+using System.Data;
+using HabitRaid.Api.Modules.CheckIns.Application;
+using HabitRaid.Api.Modules.Raids.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace HabitRaid.Api.Modules.Raids.Application;
+
+internal sealed record BattleBoss(string Name, int CurrentHp, int MaxHp, int Defense);
+internal sealed record BattleMember(Guid MembershipId, string DisplayName, bool IsMe, int CurrentHp, int MaxHp,
+    bool Down, bool CanRescue, int Contribution);
+internal sealed record BattleEvent(string Kind, DateTimeOffset At, int? Version = null,
+    Guid? ActorMembershipId = null, Guid? TargetMembershipId = null, int? Amount = null);
+internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
+internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
+    BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
+    BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents);
+
+internal sealed partial class RaidPreparationService
+{
+    internal static BattleActions AvailableActions(bool live, long balance, RaidCosts costs, bool night,
+        BattleMember[] members)
+    {
+        var able = live && members.Any(m => m.IsMe && !m.Down);
+        return new(able && balance >= costs.Attack, able && night && balance >= costs.Defense,
+            able && balance >= costs.Support && members.Any(m => !m.IsMe && !m.Down && m.CurrentHp < m.MaxHp),
+            able && balance >= costs.Rescue && members.Any(m => !m.IsMe && m.CanRescue));
+    }
+
+    public async Task<RaidPreparationResult<RaidBattle>> BattleAsync(
+        Guid squadId, Guid actorId, Guid? runId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        if (runId is null)
+        {
+            var lobby = await LobbyInSnapshotAsync(squadId, actorId, ct);
+            runId = lobby.Value?.RunId;
+            if (runId is null) return new(null, "raid_run_not_found");
+        }
+
+        // Historical access follows the frozen participant list, even after the squad changes.
+        var run = await db.RaidRuns.AsNoTracking().Include(r => r.Participants).SingleOrDefaultAsync(r =>
+            r.Id == runId && r.Participants.Any(p => p.AccountId == actorId) &&
+            db.RaidPreparations.Any(p => p.Id == r.RaidPreparationId && p.SquadId == squadId), ct);
+        if (run is null) return new(null, "raid_run_not_found");
+        var settlement = await db.RaidSettlements.AsNoTracking().SingleOrDefaultAsync(s => s.RaidRunId == run.Id, ct);
+        var phase = run.Status == "Active" ? "active" : settlement?.CompletedAtUtc != null ? "completed" : "settling";
+        var characters = await db.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == run.Id)
+            .ToDictionaryAsync(c => c.AccountId, ct);
+        var now = clock.GetUtcNow();
+        var live = phase == "active" && now >= run.StartedAt && now < run.EndsAt && run.BossHp > 0 &&
+            characters.Values.Any(c => c.Alive);
+        var members = run.Participants.OrderBy(p => p.MembershipId).Select(p =>
+        {
+            var c = characters[p.AccountId];
+            return new BattleMember(p.MembershipId, c.DisplayName, p.AccountId == actorId, c.CurrentHp, c.MaxHp,
+                !c.Alive, live && !c.Alive && c.RescuesUsed < c.RescueLimit, p.Contribution);
+        }).ToArray();
+        var balance = await db.ActionPointAccounts.Where(a => a.AccountId == actorId)
+            .Select(a => a.Balance).SingleOrDefaultAsync(ct);
+        var rules = run.Rules;
+        var costs = new RaidCosts(rules.AttackCost, rules.DefenseCost, rules.SupportCost, rules.RescueCost, "action_points");
+        RaidPersonalRisk? risk = null;
+        if (live && RaidOpening.NextMidnight(now) < run.EndsAt)
+        {
+            var today = CheckInCalendar.StartUtc(CheckInCalendar.DateAt(now.UtcDateTime));
+            var shield = await db.RaidActions.Where(a => a.RaidRunId == run.Id && a.Kind == "defense" &&
+                (a.TargetAccountId ?? a.AccountId) == actorId && a.CreatedAt >= today && a.CreatedAt <= now)
+                .SumAsync(a => a.EffectAmount, ct);
+            risk = await new RaidRiskService(db, clock).MineAsync(run.Id, actorId, shield, ct);
+        }
+        var actions = AvailableActions(live, balance, costs, risk != null, members);
+        var events = await RecentEventsAsync(run, settlement, ct);
+        return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),
+            new(rules.TemplateName, run.BossHp, rules.BossMaxHp, rules.BossDefense),
+            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, risk?.NextMidnight,
+            characters[actorId].Alive ? risk?.Damage : null, events));
+    }
+
+    private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, CancellationToken ct)
+    {
+        const int limit = 10;
+        var ids = run.Participants.ToDictionary(p => p.AccountId, p => p.MembershipId);
+        var actions = await db.RaidActions.Where(a => a.RaidRunId == run.Id)
+            .OrderByDescending(a => a.VersionAfter).Take(limit)
+            .Select(a => new { a.Kind, a.CreatedAt, a.VersionAfter, a.AccountId, a.TargetAccountId, a.EffectAmount })
+            .ToListAsync(ct);
+        var nights = await db.RaidNights.Where(n => n.RaidRunId == run.Id)
+            .OrderByDescending(n => n.RecordedAtUtc).ThenByDescending(n => n.BusinessDate)
+            .Take(limit).Select(n => n.RecordedAtUtc).ToListAsync(ct);
+        List<BattleEvent> events = [new("started", run.StartedAt, 0)];
+        events.AddRange(actions.Select(a => new BattleEvent(a.Kind, a.CreatedAt, a.VersionAfter, ids[a.AccountId],
+            a.TargetAccountId is Guid target ? ids[target] : null, a.EffectAmount)));
+        events.AddRange(nights.Select(at => new BattleEvent("night", at)));
+        if (settlement != null) events.Add(new("ended", settlement.EndedAtUtc, run.StateVersion));
+        return events.OrderByDescending(e => e.At).ThenByDescending(e => e.Version).Take(limit).ToArray();
+    }
+}

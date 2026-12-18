@@ -1,5 +1,7 @@
 # 副本备战 HTTP API
 
+重登、取消、开下一场及查询战况见[副本大厅与战况](RAID_BATTLE.md)。
+
 以下路径相对于 `/api/v1/squads/{squadId}`。所有请求携带
 `Authorization: Bearer <access-token>`，写请求携带 `Content-Type: application/json`。
 示例中的标识为脱敏值。通过小队成员接口读取当前 `membershipId`。

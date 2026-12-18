@@ -58,6 +58,25 @@ internal static class RaidPreparationRulesTests
         Check(RaidPreparationService.Affordable(0, prices) == new RaidAffordability(false, false, false, false),
             "zero balance cannot pay for an action");
 
+        foreach (var phase in new[] { "none", "active", "settling", "completed" })
+        {
+            Check(RaidPreparationService.RunLobby(phase, null, true).CanCreate == (phase is "none" or "completed")
+                && !RaidPreparationService.RunLobby(phase, null, false).CanCreate, "leader-only creation between runs");
+        }
+        RaidCosts costs = new(1, 2, 3, 4, "action_points");
+        BattleMember me = new(Guid.NewGuid(), "me", true, 8, 16, false, false, 0);
+        BattleMember ally = new(Guid.NewGuid(), "ally", false, 0, 16, true, true, 0);
+        Check(RaidPreparationService.AvailableActions(true, 4, costs, false, [me, ally])
+            == new BattleActions(true, false, false, true), "rescue without night or support");
+        Check(RaidPreparationService.AvailableActions(true, 3, costs, true,
+            [me, ally with { Down = false, CanRescue = false, CurrentHp = 3 }])
+            == new BattleActions(true, true, true, false), "support injured teammate");
+        BattleActions none = new(false, false, false, false);
+        Check(RaidPreparationService.AvailableActions(false, 5, costs, true, [me, ally]) == none &&
+            RaidPreparationService.AvailableActions(true, 5, costs, true, [me with { Down = true }, ally]) == none &&
+            RaidPreparationService.AvailableActions(true, 0, costs, true, [me, ally]) == none,
+            "ended, down or unable to pay");
+
         var account = Guid.NewGuid();
         var priorMembership = new RaidPreparationMember { AccountId = account, MembershipId = Guid.NewGuid(), Participating = true };
         var currentMembership = new SquadMembership { AccountId = account, Id = Guid.NewGuid(), Role = "Member" };
