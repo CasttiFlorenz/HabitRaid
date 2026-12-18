@@ -13,7 +13,7 @@ internal sealed class RaidNightStore(HabitRaidDbContext db)
     internal void Stage(RaidRun run, DateOnly date, DateTimeOffset recordedAtUtc, IReadOnlyList<RaidNightResult> results)
     {
         var midnight = CheckInCalendar.StartUtc(date.AddDays(1));
-        if (midnight <= run.StartedAt || midnight > run.EndsAt || recordedAtUtc < midnight)
+        if (midnight <= run.StartedAt || midnight >= run.EndsAt || recordedAtUtc < midnight)
             throw new ArgumentException("Expected a completed Beijing day ending during the run.", nameof(date));
         if (run.Participants.Count == 0 || results.Count != run.Participants.Count ||
             !run.Participants.Select(p => p.AccountId).ToHashSet().SetEquals(results.Select(r => r.AccountId)) ||

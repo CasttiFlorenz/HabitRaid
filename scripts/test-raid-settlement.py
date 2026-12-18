@@ -19,11 +19,19 @@ def join(squad_id, leader, member):
                    {"code": invite["code"], "requestId": str(uuid4())})["membershipId"]
 
 
-def stage(squad_id, first, second, outcome):
-    """Fixture for an already-ended run, with the same frozen data as RaidSettlementStore."""
+def stage(squad_id, first, second, outcome, active=False):
+    """Fixture for a frozen raid, or an expired active run for the worker to end."""
     preparation, run = uuid4(), uuid4()
     end = "2026-12-01T08:00:00Z"
     boss_hp = 0 if outcome == "Victory" else 20
+    status = "Active" if active else "Ended"
+    settlement = "" if active else f"""
+        INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
+        VALUES ('{run}', '{outcome}', '{end}', {boss_hp}, 'Pending');
+        INSERT INTO "RaidSettlementContributions" ("RaidRunId","AccountId","Contribution","FinalHp")
+        SELECT "RaidRunId","AccountId","Contribution", CASE WHEN "AccountId" = '{first}' THEN 0 ELSE 9 END
+        FROM "RaidRunParticipants" WHERE "RaidRunId" = '{run}';
+    """
     db.sql(f"""
         BEGIN;
         INSERT INTO "RaidPreparations" ("Id","SquadId","CurrentVersion","IsClosed")
@@ -33,7 +41,7 @@ def stage(squad_id, first, second, outcome):
         SELECT '{preparation}', 1, "Id", '{end}'::timestamptz - interval '1 day', 'defeat-boss', 1440, 'normal'
         FROM "RaidRuleVersions" WHERE "Version" = 1;
         INSERT INTO "RaidRuns" ("Id","RaidPreparationId","PreparationVersion","StartedAt","EndsAt","BossHp","Status","Rules")
-        SELECT '{run}', '{preparation}', 1, '{end}'::timestamptz - interval '1 day', '{end}', {boss_hp}, 'Ended',
+        SELECT '{run}', '{preparation}', 1, '{end}'::timestamptz - interval '1 day', '{end}', {boss_hp}, '{status}',
             jsonb_build_object('SquadId', s."Id", 'SquadName', s."Name", 'RaidTemplateId', r."RaidTemplateId",
             'TemplateCode', t."Code", 'TemplateName', t."Name", 'RaidRuleVersionId', r."Id", 'RuleVersion', r."Version",
             'Objective', 'defeat-boss', 'Difficulty', 'normal', 'DurationMinutes', 1440, 'MinimumPlayers', 2,
@@ -46,21 +54,25 @@ def stage(squad_id, first, second, outcome):
         SELECT '{run}', "AccountId", "Id", CASE WHEN "AccountId" = '{first}' THEN 12 ELSE 0 END
         FROM "SquadMemberships" WHERE "SquadId" = '{squad_id}' AND "AccountId" IN ('{first}', '{second}')
         AND "EndedAtUtc" IS NULL;
-        INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
-        VALUES ('{run}', '{outcome}', '{end}', {boss_hp}, 'Pending');
-        INSERT INTO "RaidSettlementContributions" ("RaidRunId","AccountId","Contribution","FinalHp")
-        SELECT "RaidRunId","AccountId","Contribution", CASE WHEN "AccountId" = '{first}' THEN 0 ELSE 9 END
+        INSERT INTO "RaidCharacters" ("RaidRunId","AccountId","DisplayName","GrowthVersion","Level","MaxHp",
+            "CurrentHp","Attack","Defense","Alive","RescuesUsed","RescueLimit")
+        SELECT "RaidRunId", "AccountId", CASE WHEN "AccountId" = '{first}' THEN '甲' ELSE '乙' END,
+            1, 1, 16, CASE WHEN "AccountId" = '{first}' THEN 0 ELSE 9 END, 6, 4, "AccountId" <> '{first}', 0, 1
         FROM "RaidRunParticipants" WHERE "RaidRunId" = '{run}';
+        {settlement}
         COMMIT;
     """)
     return str(run)
 
 
 def wait_complete(path, token):
+    run_id = path.split("/")[1]
     for _ in range(60):
-        report = request(path, token)
-        if report["raid"]["phase"] == "Completed":
-            return report
+        # An expired active fixture acquires its first settlement row in the worker.
+        if db.sql(f"""SELECT EXISTS (SELECT 1 FROM "RaidSettlements" WHERE "RaidRunId" = '{run_id}');""") == "t":
+            report = request(path, token)
+            if report["raid"]["phase"] == "Completed":
+                return report
         time.sleep(1)
     raise AssertionError("Settlement worker did not complete the report")
 
@@ -85,7 +97,7 @@ def exercise():
         ALTER TABLE "SettlementNotifications" ADD CONSTRAINT "TestHttpSettlementHold" CHECK (false) NOT VALID;
     """)
     victory = stage(squad, first, second, "Victory")
-    timeout = stage(squad, first, second, "Timeout")
+    timeout = stage(squad, first, second, "Timeout", active=True)
     first_path = f"raids/{victory}/settlement"
     second_path = f"raids/{timeout}/settlement"
     assert request(first_path, owner)["myRewards"] is None
@@ -100,7 +112,7 @@ def exercise():
     lost = wait_complete(second_path, owner)
     personal = report["myRewards"]
     assert report["raid"]["outcome"] == "Victory" and report["finalBossHp"] == 0
-    assert any(row["isMe"] and row["contribution"] == 12 and row["finalHp"] == 0 for row in report["team"])
+    assert any(row["isMe"] and row["displayName"] == "甲" and row["contribution"] == 12 and row["finalHp"] == 0 for row in report["team"])
     assert personal["experience"] == dict(amount=10, experienceBefore=0, experienceAfter=10, levelBefore=1, levelAfter=2)
     assert [item["id"] for item in personal["items"]] == ["leaf"]
     assert request(first_path, member)["myRewards"] == dict(experience=None, items=[], noRewardReason="no_contribution")
