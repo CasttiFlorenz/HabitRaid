@@ -1446,11 +1446,14 @@ namespace HabitRaid.Api.Persistence
                     b.Property<int>("Contribution")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FinalHp")
+                        .HasColumnType("integer");
+
                     b.HasKey("RaidRunId", "AccountId");
 
                     b.ToTable("RaidSettlementContributions", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RaidSettlementContributions_Value", " \"Contribution\" >= 0 ");
+                            t.HasCheckConstraint("CK_RaidSettlementContributions_Value", " \"Contribution\" >= 0 AND (\"FinalHp\" IS NULL OR \"FinalHp\" >= 0) ");
                         });
                 });
 

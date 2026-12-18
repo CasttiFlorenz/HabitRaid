@@ -36,7 +36,7 @@ internal static class RaidRiskTests
         Require(RaidBalance.CalculateNightDamage(int.MaxValue, 2, 20).ExpectedDamage == 20, "Overflow-safe cap");
     }
 
-    internal static async Task RunAsync(DbContextOptions<HabitRaidDbContext> options)
+    internal static async Task RunAsync(DbContextOptions<HabitRaidDbContext> options, bool raceDeadline = false)
     {
         await using var db = new HabitRaidDbContext(options);
         await db.Database.MigrateAsync();
@@ -110,6 +110,30 @@ internal static class RaidRiskTests
         var checkedToday = new Guid[counts.Length];
         for (var i = 0; i < counts.Length; i++) checkedToday[i] = await Submit(i, 1);
         db.ChangeTracker.Clear();
+        if (raceDeadline)
+        {
+            var deadline = launch.AddMinutes(5);
+            await db.RaidRuns.ExecuteUpdateAsync(r => r.SetProperty(x => x.BossHp, 1)
+                .SetProperty(x => x.EndsAt, deadline));
+            await using var attacker = new HabitRaidDbContext(options);
+            await using var timer = new HabitRaidDbContext(options);
+            var attackClock = new Clock(deadline.AddSeconds(-1));
+            var actions = new RaidActionService(attacker, attackClock, new CheckInService(attacker, attackClock));
+            var hit = actions.SubmitAsync(squad.Id, run.Id, accounts[0].Id, new(Guid.NewGuid(), "attack", 0), default);
+            var expiry = new RaidNightService(timer, new Clock(deadline))
+                .ResolveThroughAsync(run.Id, DateOnly.MaxValue, default);
+            await Task.WhenAll(hit, expiry);
+            var end = await new RaidSettlementStore(db).FindAsync(run.Id, default);
+            var won = hit.Result.Value != null;
+            Require(end != null && end.Contributions.Count == 3 && end.Contributions.All(c => c.FinalHp > 0) &&
+                (won ? end.Reason == RaidEndReason.Victory && end.FinalBossHp == 0 :
+                    hit.Result.Error == "raid_ended" && end.Reason == RaidEndReason.Timeout && end.FinalBossHp == 1) &&
+                await db.RaidActions.CountAsync() == (won ? 1 : 0) &&
+                await db.ActionPointLedgerEntries.CountAsync(e => e.RaidRunId == run.Id) == (won ? 1 : 0) &&
+                await db.RaidSettlements.CountAsync() == 1, "Deadline race lost atomicity");
+            Console.WriteLine($"Deadline race: one {end!.Reason}, matching debit and three frozen HP values");
+            return;
+        }
         var service = new RaidRiskService(db, clock);
         async Task<int[]> Observe()
         {
@@ -194,6 +218,7 @@ internal static class RaidRiskTests
             "Wrong weekly cutoff, shield expiry or damage");
         var wipe = await new RaidSettlementStore(db).FindAsync(run.Id, default);
         Require(wipe?.Reason == RaidEndReason.Wipe && wipe.EndedAtUtc == midnight.AddDays(1) &&
+            wipe.Contributions.All(c => c.FinalHp == 0) &&
             wipe.Contributions.Single(c => c.AccountId == accounts[1].Id).Contribution == 4 &&
             !await db.RaidCharacters.AnyAsync(c => c.Alive) && await db.ActionPointLedgerEntries.CountAsync() == initial[4],
             "Wrong wipe, contribution or point balance");

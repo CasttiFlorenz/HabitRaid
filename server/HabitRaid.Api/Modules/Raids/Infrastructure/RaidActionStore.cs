@@ -45,7 +45,7 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
 
     // The caller locks the run before calculating effects and owns the commit.
     internal async Task<RaidAction?> AppendLockedAsync(RaidRun run, RaidActionWrite write,
-        RaidActionPosting post, CancellationToken ct, Action<RaidRun>? stageSettlement = null)
+        RaidActionPosting post, CancellationToken ct, Action<RaidRun>? stageSettlement = null, DateTimeOffset? acceptedAt = null)
     {
         if (db.Database.CurrentTransaction is null || run.Id != write.RaidRunId)
             throw new InvalidOperationException("Expected the locked run in the current transaction.");
@@ -53,7 +53,7 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
         if (existing is not null)
             return Matches(existing, write) ? existing : null;
 
-        var now = clock.GetUtcNow();
+        var now = acceptedAt ?? clock.GetUtcNow();
         if (run.Status != "Active" || run.BossHp <= 0 || now < run.StartedAt || now >= run.EndsAt ||
             run.StateVersion != write.ExpectedVersion || run.StateVersion == int.MaxValue ||
             write.RequestId == Guid.Empty || write.PointCost <= 0 ||

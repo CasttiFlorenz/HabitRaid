@@ -6,6 +6,20 @@ internal static class RaidOpeningRulesTests
 {
     internal static void Run()
     {
+        var subscriptions = new HabitRaid.Api.Realtime.RaidSubscriptions();
+        var subscriptionId = Guid.NewGuid();
+        subscriptions.Entries[("first", subscriptionId)] = (subscriptionId, subscriptionId);
+        subscriptions.Entries[("first", Guid.NewGuid())] = (subscriptionId, subscriptionId);
+        subscriptions.Entries[("another", subscriptionId)] = (subscriptionId, subscriptionId);
+        subscriptions.Remove("first");
+        if (subscriptions.Entries.Single().Key.Connection != "another")
+            throw new Exception("Disconnect did not isolate subscriptions");
+        var deadline = DateTimeOffset.UnixEpoch.AddDays(1);
+        if (RaidEnd.Decide(deadline.AddTicks(-1), deadline, 0, true) != RaidEndReason.Victory ||
+            RaidEnd.Decide(deadline, deadline, 0, true) != RaidEndReason.Timeout ||
+            RaidEnd.Decide(deadline.AddSeconds(-1), deadline, 5, false) != RaidEndReason.Wipe ||
+            RaidEnd.Decide(deadline.AddSeconds(-1), deadline, 5, true) != null)
+            throw new Exception("Invalid end precedence");
         var attack = new SubmitRaidAction(Guid.NewGuid(), "attack", 0);
         if (RaidActionService.Validate(attack) != null ||
             RaidActionService.Validate(attack with { ExpectedVersion = null }) == null ||

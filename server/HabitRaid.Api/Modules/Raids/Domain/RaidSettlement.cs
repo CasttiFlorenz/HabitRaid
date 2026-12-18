@@ -18,5 +18,6 @@ internal sealed class RaidSettlementContribution
 {
     public Guid RaidRunId { get; init; }
     public Guid AccountId { get; init; }
+    public int? FinalHp { get; init; }
     public int Contribution { get; init; }
 }
