@@ -1,0 +1,315 @@
+{
+  "verificationScope": "Partial real HTTP reads; Android instrumentation acceptance incomplete",
+  "startedAtUtc": "2026-12-18T13:30:51.064906+00:00",
+  "responses": {
+    "profileBefore": {
+      "id": "f3375ec9-39d9-4db8-98e3-3aa03681c119",
+      "email": "invite-f408f3d6c4dd4fb1a8cb91557c092e22@example.test",
+      "nickname": null,
+      "avatar": null,
+      "timeZone": "UTC",
+      "level": 1,
+      "avatarFrame": {
+        "id": "default",
+        "name": "基础头像框",
+        "resource": "frame_default"
+      },
+      "medals": [],
+      "experience": 0,
+      "experienceInLevel": 0,
+      "experienceRequiredForLevelUp": 10,
+      "experienceRemainingForLevelUp": 10,
+      "isMaxLevel": false
+    },
+    "ledgerPage1": {
+      "items": [
+        {
+          "id": "f8cd2f31-e708-4272-8524-74372a676fe0",
+          "checkInId": null,
+          "direction": "Debit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "RaidAction",
+          "postedAtUtc": "2026-12-18T13:31:25.030167Z",
+          "raidRunId": "ef2ac27a-0e6e-44ec-b5ea-5b89a2cf62c8",
+          "raidActionId": "71b6dc87-f990-4b2b-ba49-c8afe1672388",
+          "sourceId": "71b6dc87-f990-4b2b-ba49-c8afe1672388"
+        },
+        {
+          "id": "76789185-5447-4a56-9fad-8340566e28b5",
+          "checkInId": "c67f24ce-3cff-476b-ac1b-c3944a247db6",
+          "direction": "Debit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInWithdrawn",
+          "postedAtUtc": "2026-12-18T13:31:24.554649Z",
+          "sourceId": "c67f24ce-3cff-476b-ac1b-c3944a247db6"
+        },
+        {
+          "id": "ebb5562b-4ec9-47e2-8262-d114ae481b56",
+          "checkInId": "c67f24ce-3cff-476b-ac1b-c3944a247db6",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:24.459027Z",
+          "sourceId": "c67f24ce-3cff-476b-ac1b-c3944a247db6"
+        },
+        {
+          "id": "7864b65f-2979-4d2f-baba-b36015f55a96",
+          "checkInId": "f1856ba3-b4f5-4312-ac67-c81117214027",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:23.952656Z",
+          "sourceId": "f1856ba3-b4f5-4312-ac67-c81117214027"
+        },
+        {
+          "id": "446b02dd-03d6-4bc4-aed7-2be2191f7be7",
+          "checkInId": "736caeaf-9bb8-4e77-8dac-7fb41f00a9a6",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:23.432062Z",
+          "sourceId": "736caeaf-9bb8-4e77-8dac-7fb41f00a9a6"
+        },
+        {
+          "id": "8184eb62-53ed-4acf-ab3f-8ff0f5f7e2d4",
+          "checkInId": "2dc7e01c-2c2d-4af5-83a4-8bb8a8479886",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:22.911766Z",
+          "sourceId": "2dc7e01c-2c2d-4af5-83a4-8bb8a8479886"
+        },
+        {
+          "id": "1fa37101-38eb-4796-a03b-ae965a51d325",
+          "checkInId": "d7dbce3b-09d9-40e9-a1ca-fd6d3d3ddf46",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:22.328561Z",
+          "sourceId": "d7dbce3b-09d9-40e9-a1ca-fd6d3d3ddf46"
+        },
+        {
+          "id": "a2559074-8525-4889-8a1c-8f70fc236d57",
+          "checkInId": "b286424d-b119-4c17-a625-3e4ee0a794fa",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:21.745863Z",
+          "sourceId": "b286424d-b119-4c17-a625-3e4ee0a794fa"
+        },
+        {
+          "id": "09b064b9-df97-4993-b3e0-a1b4c2e04fb9",
+          "checkInId": "9bd752bb-f4de-44aa-96d9-da72514568a3",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:21.110324Z",
+          "sourceId": "9bd752bb-f4de-44aa-96d9-da72514568a3"
+        },
+        {
+          "id": "5ad1013e-b614-4542-b8c5-d184560ea1b8",
+          "checkInId": "83135366-18bb-4ace-b447-95a562c255cb",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:20.398189Z",
+          "sourceId": "83135366-18bb-4ace-b447-95a562c255cb"
+        },
+        {
+          "id": "647a3923-8324-45e4-a2ca-b3bf608fc3fa",
+          "checkInId": "4dcbc3ce-038b-4126-9a41-8e131c697e9a",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:19.85247Z",
+          "sourceId": "4dcbc3ce-038b-4126-9a41-8e131c697e9a"
+        },
+        {
+          "id": "fc5a32b9-cea9-41bb-89ad-e23b1e2d36b5",
+          "checkInId": "a35a3ef3-ceb7-4f9e-a54c-4d0fc662a05a",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:19.296829Z",
+          "sourceId": "a35a3ef3-ceb7-4f9e-a54c-4d0fc662a05a"
+        },
+        {
+          "id": "af87c6d9-cf83-43a4-b8b9-53166fff80f8",
+          "checkInId": "630b9111-b259-4e5e-a997-938154ee6ffc",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:18.689608Z",
+          "sourceId": "630b9111-b259-4e5e-a997-938154ee6ffc"
+        },
+        {
+          "id": "985bb48f-5a6c-4eac-b653-76dccc7e46dd",
+          "checkInId": "41ba4ada-e27b-4278-8bfa-5c8825cafbe0",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:18.010251Z",
+          "sourceId": "41ba4ada-e27b-4278-8bfa-5c8825cafbe0"
+        },
+        {
+          "id": "1b70d416-5115-44b1-8715-b3cf3eaa203f",
+          "checkInId": "9d8acc37-3e32-4bdb-b2b4-2ecec3cfc00e",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:17.352426Z",
+          "sourceId": "9d8acc37-3e32-4bdb-b2b4-2ecec3cfc00e"
+        },
+        {
+          "id": "9263a7a3-af19-4525-998d-7a3b0709a0df",
+          "checkInId": "a66b2c6a-51b0-4191-816a-73183b959224",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:16.812971Z",
+          "sourceId": "a66b2c6a-51b0-4191-816a-73183b959224"
+        },
+        {
+          "id": "70b729bf-9c82-4e9c-955c-411313d10188",
+          "checkInId": "6d58374d-99a8-45cd-8d99-43dc979b3a28",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:16.255948Z",
+          "sourceId": "6d58374d-99a8-45cd-8d99-43dc979b3a28"
+        },
+        {
+          "id": "23559934-a94f-4d63-b81c-45c5f39133d6",
+          "checkInId": "2e5fd6d9-0b50-4e9e-9b70-fd86b185daf2",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:15.702095Z",
+          "sourceId": "2e5fd6d9-0b50-4e9e-9b70-fd86b185daf2"
+        },
+        {
+          "id": "5e535143-e6cd-4a87-92de-af2ee5537af9",
+          "checkInId": "d31d38fc-10bb-4a4a-8274-7b7df95be596",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:15.132276Z",
+          "sourceId": "d31d38fc-10bb-4a4a-8274-7b7df95be596"
+        },
+        {
+          "id": "5ee29fe8-9cd2-40a6-8087-bde81232356a",
+          "checkInId": "93fa6916-b5df-4044-a7ed-2f083cf5a9a9",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:14.560477Z",
+          "sourceId": "93fa6916-b5df-4044-a7ed-2f083cf5a9a9"
+        }
+      ],
+      "page": 1,
+      "pageSize": 20,
+      "totalCount": 23,
+      "hasMore": true
+    },
+    "ledgerPage2": {
+      "items": [
+        {
+          "id": "c8b27dac-82a8-4a9c-ae44-dcc59a90a70c",
+          "checkInId": "af533aa7-2432-4fcc-a466-9efd793715ee",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:13.991445Z",
+          "sourceId": "af533aa7-2432-4fcc-a466-9efd793715ee"
+        },
+        {
+          "id": "29390ec8-6263-44de-a3b7-a26935ecd880",
+          "checkInId": "eafc467b-2254-4f9b-a721-807779d05553",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:13.416328Z",
+          "sourceId": "eafc467b-2254-4f9b-a721-807779d05553"
+        },
+        {
+          "id": "e2abb2f1-1dbe-4d87-bef6-f418b7c35c2f",
+          "checkInId": "83975620-6459-4cda-ad85-930dc7584da8",
+          "direction": "Credit",
+          "amount": 1,
+          "ruleVersion": 1,
+          "reason": "CheckInCompleted",
+          "postedAtUtc": "2026-12-18T13:31:12.676301Z",
+          "sourceId": "83975620-6459-4cda-ad85-930dc7584da8"
+        }
+      ],
+      "page": 2,
+      "pageSize": 20,
+      "totalCount": 23,
+      "hasMore": false
+    },
+    "readinessBefore": {
+      "preparation": {
+        "preparationId": "25e05414-d189-4a2c-9456-3500f11172af",
+        "version": 1,
+        "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+        "templateVersion": 1,
+        "objective": "defeat-boss",
+        "durationMinutes": 1440,
+        "difficulty": "normal",
+        "readyCount": 0,
+        "members": [
+          {
+            "membershipId": "7f487216-e564-426a-9b41-b23ce94cf0b8",
+            "participating": null
+          },
+          {
+            "membershipId": "b683b67c-3e98-422c-8225-b0b12953ed52",
+            "participating": null
+          }
+        ]
+      },
+      "canStart": false,
+      "blockers": [
+        "pending_confirmation",
+        "insufficient_players"
+      ],
+      "canConfigure": true,
+      "canChoose": true,
+      "runId": null,
+      "preview": null,
+      "canAfford": {
+        "attack": true,
+        "defense": true,
+        "support": true,
+        "rescue": true
+      }
+    }
+  },
+  "fixtureLimitations": [
+    "Check-in dates shifted in disposable DB to exercise pagination.",
+    "Raid expense seeded with existing raid_spend SQL fixture and real FIFO trigger; no public action endpoint.",
+    "Upgrade seeded in UserProgresses; tests real auth/me and Android mapping, not settlement awarding."
+  ]
+}

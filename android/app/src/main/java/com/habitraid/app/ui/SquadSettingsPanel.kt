@@ -305,6 +305,9 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
 private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
     val team = state.selected ?: return
     val raid = state.raid
+    LaunchedEffect(team.id, raid.saved?.preparationId, raid.saved?.version) {
+        if (raid.saved != null && raid.readiness == null) model.refreshRaidReadiness()
+    }
     Text("选择副本", style = MaterialTheme.typography.headlineMedium)
     Text(team.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row {
@@ -325,6 +328,20 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
             }
         }
     }
+    raid.readiness?.let { readiness ->
+        val me = raid.roster.firstOrNull { it.isMe }?.membershipId
+        val choice = readiness.preparation.members.firstOrNull { it.membershipId == me }?.participating
+        Text(when (choice) { true -> "本人已确认参战"; false -> "本人已取消参战"; null -> "本人尚未确认参战" })
+        Row {
+            Button(enabled = !raid.busy && readiness.canChoose && choice != true,
+                onClick = { model.chooseRaidParticipation(true) }) { Text("确认参战") }
+            TextButton(enabled = !raid.busy && readiness.canChoose && choice != false,
+                onClick = { model.chooseRaidParticipation(false) }) { Text("取消参战") }
+        }
+    }
+    if (raid.saved != null && raid.readiness == null) Text("准备状态待刷新确认")
+    TextButton(enabled = !raid.busy && raid.saved != null,
+        onClick = model::refreshRaidReadiness) { Text("刷新准备状态") }
     if (raid.options.isEmpty() && !raid.busy) Text("暂无可用副本选项，请刷新")
     raid.options.forEach { option ->
         val selected = option.templateId == raid.templateId
