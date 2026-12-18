@@ -3,7 +3,7 @@ using HabitRaid.Api.Modules.CheckIns.Application;
 namespace HabitRaid.Api.Modules.Raids.Domain;
 
 internal sealed record RaidOpeningPreview(int BossMaxHp, int BossDefense, DateTimeOffset? NextMidnight,
-    int MissedHabits, int NightDamage, RaidCharacter[] Characters);
+    int MissedHabits, int NightDamage, RaidCharacter[] Characters, DateTimeOffset EndsAt);
 
 internal static class RaidOpening
 {

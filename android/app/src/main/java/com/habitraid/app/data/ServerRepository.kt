@@ -20,6 +20,14 @@ import retrofit2.http.Query
 import java.util.UUID
 
 interface HabitRaidApi {
+    @GET("api/v1/squads/{id}/raid-lobby")
+    suspend fun raidLobby(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
+    @POST("api/v1/squads/{id}/raid-preparation/cancel")
+    suspend fun cancelRaidPreparation(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+    @GET("api/v1/squads/{id}/raid-runs/{runId}")
+    suspend fun raidRunOverview(@Header("Authorization") token: String, @Path("id") id: String,
+        @Path("runId") runId: String): Response<ResponseBody>
     @POST("api/v1/squads/{id}/raid-preparation/start")
     suspend fun startRaid(@Header("Authorization") token: String, @Path("id") id: String,
         @Body request: RequestBody): Response<ResponseBody>
@@ -339,7 +347,7 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository {
+class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository {
     private val api = Retrofit.Builder()
         .baseUrl("http://10.0.2.2:8080/")
         .build()
@@ -588,6 +596,17 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
     override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
         parseRaidReadiness(read(api.raidReadiness("Bearer $token", squadId)))
 
+    override suspend fun raidLobby(token: String, squadId: String): RaidLobby =
+        parseRaidLobby(read(api.raidLobby("Bearer $token", squadId)))
+
+    override suspend fun cancelRaidPreparation(token: String, squadId: String, preparationId: String, version: Int) {
+        read(api.cancelRaidPreparation("Bearer $token", squadId, body(JSONObject()
+            .put("preparationId", preparationId).put("version", version))))
+    }
+
+    override suspend fun raidRunOverview(token: String, squadId: String, runId: String): RaidRunOverview =
+        parseRaidRunOverview(read(api.raidRunOverview("Bearer $token", squadId, runId)))
+
     override suspend fun startRaid(token: String, squadId: String, preparationId: String, version: Int): RaidStartReceipt =
         parseRaidStartReceipt(read(api.startRaid("Bearer $token", squadId, body(JSONObject()
             .put("preparationId", preparationId).put("version", version)))))
@@ -809,7 +828,7 @@ internal fun parseRaidReadiness(raw: String): RaidReadiness {
                     c.getInt("attack"), c.getInt("defense"))
             }, value.nullableString("nextMidnight"), value.optJSONObject("myRisk")?.let {
                 RaidRisk(it.getInt("missedHabits"), it.getInt("nightDamage"), it.getInt("shield"))
-            })
+            }, value.nullableString("endsAt"))
     }
     return RaidReadiness(json.getJSONObject("preparation").raidPreparation(), json.getBoolean("canStart"),
         List(blockers.length()) { blockers.getString(it) }, json.getBoolean("canConfigure"),
@@ -821,4 +840,19 @@ internal fun parseRaidReadiness(raw: String): RaidReadiness {
 internal fun parseRaidStartReceipt(raw: String): RaidStartReceipt {
     val json = JSONObject(raw)
     return RaidStartReceipt(json.getString("runId"), json.getString("preparationId"), json.getInt("version"))
+}
+
+internal fun parseRaidLobby(raw: String): RaidLobby {
+    val json = JSONObject(raw)
+    return RaidLobby(json.getString("phase"), json.nullableString("preparationId"),
+        if (json.isNull("version")) null else json.getInt("version"), json.nullableString("runId"),
+        json.getBoolean("canCreate"), json.getBoolean("canConfigure"), json.getBoolean("canChoose"),
+        json.getBoolean("canStart"), json.getBoolean("canCancel"))
+}
+
+internal fun parseRaidRunOverview(raw: String): RaidRunOverview {
+    val json = JSONObject(raw)
+    val boss = json.getJSONObject("boss")
+    return RaidRunOverview(json.getString("runId"), json.getString("phase"), json.getString("endsAt"),
+        json.nullableString("endReason"), boss.getString("name"), boss.getInt("currentHp"), boss.getInt("maxHp"))
 }
