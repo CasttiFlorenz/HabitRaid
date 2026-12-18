@@ -38,12 +38,13 @@
 | #204 | `20261215071637_AddRaidActionHistory` | 旧场次保留生命与贡献，StateVersion 从 0 起。RaidActions 按场次和结果版本唯一，按场次、发起人和请求编号去重。回退会丢失行动历史与版本，须先备份。 |
 | #205 | `20261216022729_AddRaidNights` | 新增 RaidNights 和 RaidNightResults。升级保留原有角色和行动，不推算历史夜袭。回退会删除夜袭明细，须先备份。 |
 | #208 | `20261218132830_RecordRaidDebitBalance` | 给个人流水 ActionPointLedgerEntries 增加可空 bigint 列 RaidBalanceAfter，仅副本支出允许填写非负值。旧流水保持 NULL。回退会删除历史回执余额，须先备份。 |
+| #211 | `20261218145129_PersistRaidNightVersion` | RaidNights.StateVersion 保存结算后的战况版本。旧记录为 NULL，不推算旧版本。回退只删除该列。 |
 
 ### 夜袭记录与可见范围
 
 `RaidNights` 以场次和北京业务日为主键。北京时间 12 月 15 日零点处理 12 月 14 日，延迟恢复只改变实际记录时间。每条 `RaidNightResults` 通过复合外键关联同场事件及角色，同一角色每晚最多一条。记录漏打、周豁免、冻结规则版本、封顶后的原始伤害、实际减免及前后生命。实际损血等于前后生命差，最低剩余生命为零。零伤害也写一条记录。
 
-调用方锁定场次并加载完整参战名单，先按日期调用 `RaidNightStore.FindAsync` 检查是否已处理。首次处理将角色更新与 `Stage` 放入同一事务，再保存并提交。夜袭不生成玩家行动、请求号或行动点支出。个人查询和队伍战报均使用登录账号，队伍只展示场内名称、损血及前后生命。见[调用与数据库验收](../testing/经验扣点与夜袭验收/report.md)。
+RaidNightService 锁定场次，排除已处理的日期，加载完整参战名单。角色更新、版本、团灭和 RaidNightStore.StageAsync 在同一事务提交。夜袭不生成玩家行动、请求号或行动点支出。个人查询和队伍战报均使用登录账号，队伍只展示场内名称、损血及前后生命。见[调用与数据库验收](../testing/经验扣点与夜袭验收/report.md)。
 
 运行 `python scripts/test-raid-storage.py` 复测。见[升级对账](../../server/HabitRaid.Raids.Tests/CheckInUpgradeTests.cs)、[跨周并发](../../server/HabitRaid.Raids.Tests/BeijingCalendarTests.cs)和[经验、流水与结算样例](../../server/HabitRaid.Raids.Tests/RaidPostingTests.cs)。
 

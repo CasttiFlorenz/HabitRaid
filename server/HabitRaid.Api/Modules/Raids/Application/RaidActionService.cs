@@ -41,6 +41,11 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         var store = new RaidActionStore(db, clock);
         var run = await store.LockAsync(runId, ct);
         if (run is null) return new(null, "raid_run_not_found");
+        var now = clock.GetUtcNow();
+        var applied = await new RaidNightService(db, clock).ResolveLockedAsync(run,
+            CheckInCalendar.DateAt(now.UtcDateTime), now, ct);
+        // A rejected or replayed action must not undo an already due night.
+        if (applied > 0) await tx.CommitAsync(ct);
         Guid? targetId = null;
         if (input.TargetMembershipId is Guid membership)
             targetId = await db.Set<RaidRunParticipant>().Where(p => p.RaidRunId == runId && p.MembershipId == membership)
@@ -58,10 +63,9 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             return original is long amount ? Receipt(prior, amount, input.TargetMembershipId) : new(null, "raid_request_conflict");
         }
 
-        var now = clock.GetUtcNow();
         if (run.Status != "Active" || run.BossHp <= 0 || now >= run.EndsAt) return new(null, "raid_ended");
         if (now < run.StartedAt) return new(null, "raid_not_started");
-        if (input.ExpectedVersion != run.StateVersion) return new(null, "raid_version_stale");
+        if (applied > 0 || input.ExpectedVersion != run.StateVersion) return new(null, "raid_version_stale");
         var character = await db.RaidCharacters.AsNoTracking().SingleAsync(
             c => c.RaidRunId == runId && c.AccountId == actorId, ct);
         if (!character.Alive) return new(null, "raid_character_down");
@@ -116,7 +120,7 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         if (debit?.Status == RaidDebitStatus.InsufficientBalance) return new(null, "insufficient_action_points");
         if (clock.GetUtcNow() >= run.EndsAt) return new(null, "raid_ended");
         if (action is null || debit is not { Status: RaidDebitStatus.Posted }) return new(null, "raid_request_conflict");
-        if (action.Kind == "defense" && RaidOpening.NextMidnight(now) != RaidOpening.NextMidnight(clock.GetUtcNow()))
+        if (RaidOpening.NextMidnight(now) != RaidOpening.NextMidnight(clock.GetUtcNow()))
             return new(null, "raid_version_stale");
         await tx.CommitAsync(ct);
         return Receipt(action, debit.Balance, input.TargetMembershipId);

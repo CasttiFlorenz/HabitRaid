@@ -111,6 +111,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<SettlementNotificationStore>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();
+    builder.Services.AddScoped<RaidNightService>();
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
     builder.Services.AddScoped<SquadManagement>();
