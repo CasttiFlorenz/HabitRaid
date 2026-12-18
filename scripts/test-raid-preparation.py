@@ -1,4 +1,4 @@
-"""Authenticated API regression for #188–192. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–193 and #207. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
@@ -234,7 +234,7 @@ def exercise():
 
 def exercise_start():
     _, owner = inv.account()
-    _, peer = inv.account()
+    peer_account, peer = inv.account()
     _, outsider = inv.account()
     team = inv.team(owner)
     base = f"squads/{team}"
@@ -271,7 +271,23 @@ def exercise_start():
         return int(db.sql(f'''SELECT COUNT(*) FROM "RaidRuns"
                              WHERE "RaidPreparationId" = '{data["preparationId"]}';'''))
 
+    lobby = base + "/raid-lobby"
+    cancel = config + "/cancel"
+    runs = base + "/raid-runs/"
+    request(lobby, expected=401)
+    request(lobby, outsider, 404)
+    check(request(lobby, owner)["phase"] == "none" and not request(lobby, peer)["canCreate"], "Empty lobby")
+    abandoned = save()
+    confirm(owner, abandoned)
+    reject(cancel, peer, abandoned, 403, "leader_required")
+    reject(cancel, owner, abandoned | dict(version=2), 409, "raid_preparation_stale")
+    request(cancel, owner, 200, abandoned)
+    check(request(lobby, owner)["phase"] == "none", "Cancelled preparation still visible")
+    reject(start, owner, abandoned, 409, "raid_preparation_stale")
     current = save()
+    check(current != abandoned and request(config, owner)["readyCount"] == 0, "Reused cancelled confirmation")
+    check(request(lobby, peer)["canChoose"] and not request(lobby, peer)["canCancel"], "Member permissions")
+    inv.passed("cancel-before-start-and-invalidate-old-version")
     request(start, expected=401, payload=current)
     request(start, outsider, 404, current)
     reject(start, owner, current | dict(version=0), 400, "invalid_raid_start")
@@ -283,7 +299,9 @@ def exercise_start():
     check(run_count(current) == 0, "Rejected start created a run")
     confirm(peer, current)
     check(request(readiness, owner)["canStart"], "Confirmed preparation must be startable")
+    check(request(lobby, owner)["canStart"], "Leader cannot start from lobby")
     request(base + "/leave", peer, 204, dict(membershipId=peer_id))
+    check(not request(lobby, owner)["canStart"], "Lobby kept departed confirmation")
     reject(start, owner, current, 409, "raid_requirements_not_met")
     check(run_count(current) == 0, "Start after a participant leaves created a run")
     inv.passed("start-rechecks-authentication-version-confirmation-and-membership")
@@ -327,6 +345,77 @@ def exercise_start():
     check(request(start, owner, 200, current) == first, "Leadership transfer changed the initialized run")
     check(run_count(current) == 1, "Leadership transfer created another run")
     inv.passed("active-raid-roster-locked-but-leadership-transfer-allowed")
+
+    run = first["runId"]
+    reject(cancel, owner, current, 409, "raid_roster_locked")
+    request(runs + run, expected=401)
+    reject(runs + run, outsider, None, 404, "raid_run_not_found")
+    request("squad-invitations/join", outsider, 201, dict(code=inv.create(team, owner)["code"], requestId=str(uuid4())))
+    check(request(lobby, outsider).get("runId") is None, "Spectator received run ID")
+    for key in ("current", run, str(uuid4())):
+        reject(runs + key, outsider, None, 404, "raid_run_not_found")
+
+    # Seed a public action, including private references that must never appear in either response.
+    ledger, action_request = str(uuid4()), str(uuid4())
+    db.sql(f'''
+        UPDATE "RaidRuns" SET "StateVersion"=1, "BossHp"="BossHp"-3 WHERE "Id"='{run}';
+        UPDATE "RaidRunParticipants" SET "Contribution"=3
+          WHERE "RaidRunId"='{run}' AND "AccountId"='{peer_account}';
+        INSERT INTO "RaidActions" ("Id","RaidRunId","AccountId","RequestId","Kind","VersionBefore","VersionAfter",
+          "BossHpBefore","BossHpAfter","ContributionBefore","ContributionAfter","EffectAmount","PointCost",
+          "LedgerEntryId","CreatedAt")
+        VALUES ('{uuid4()}','{run}','{peer_account}','{action_request}','attack',0,1,
+          {first["bossHp"]},{first["bossHp"]-3},0,3,3,1,'{ledger}',now());
+    ''')
+    inv.restart_api()
+    for token, balance in ((owner, 0), (peer, 1)):
+        state = request(lobby, token)
+        check(state["phase"] == "active" and state["runId"] == run, "Reentry after restart")
+        battle = request(runs + "current", token)
+        check(battle == request(runs + run, token) and battle["runId"] == run and battle["version"] == 1 and
+              battle["boss"]["currentHp"] == first["bossHp"] - 3 and battle["teamContribution"] == 3 and
+              battle["myBalance"] == balance and battle["actions"]["attack"] == bool(balance) and
+              battle["recentEvents"][0]["kind"] == "attack", "Current state or caller balance incorrect")
+        wire = json.dumps(battle)
+        fields = []
+        json.loads(wire, object_hook=lambda obj: fields.extend(obj.keys()))
+        check(not any(value in wire for value in (ledger, action_request, peer_account)) and
+              not {"accountId", "requestId", "ledgerEntryId", "ledger", "habits", "pointCost"}.intersection(fields)
+              and [key for key in fields if "balance" in key.lower()] == ["myBalance"], "Private data leaked")
+    inv.passed("restart-restores-same-current-version-and-only-personal-balance")
+
+    db.sql(f'''
+        UPDATE "RaidRuns" SET "Status"='Ended',"BossHp"=0 WHERE "Id"='{run}';
+        INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
+          VALUES ('{run}','Victory',now(),0,'Pending');
+    ''')
+    check(request(lobby, owner)["phase"] == "settling", "Pending settlement hidden")
+    reject(cancel, owner, current, 409, "raid_roster_locked")
+    check(not any(request(runs + run, peer)["actions"].values()), "Settling run allowed actions")
+    db.sql(f'''UPDATE "RaidSettlements" SET "Phase"='Completed',"CompletedAtUtc"=now()
+               WHERE "RaidRunId"='{run}';''')
+    check(request(lobby, owner)["canCreate"] and not request(lobby, peer)["canCreate"], "New raid permissions")
+    history = request(runs + run, peer)
+    check(history["phase"] == "completed" and history["endReason"] == "Victory", "Missing report")
+    data = dict(templateId=item["templateId"], templateVersion=item["templateVersion"],
+                participantMembershipIds=[owner_id, peer_id], objective="defeat-boss",
+                durationMinutes=1440, difficulty="normal")
+
+    def create_next():
+        return request(config, owner, (200, 409), data, method="PUT")
+
+    results = race(create_next, create_next)
+    check(sum(x.get("errorCode") == "raid_preparation_stale" for x in results) == 1, "Concurrent creation")
+    saved = next(x for x in results if "preparationId" in x)
+    check(saved["readyCount"] == 0 and request(lobby, peer)["phase"] == "preparing", "Reused confirmations")
+    request(runs + "current", peer, 404)
+    next_input = dict(preparationId=saved["preparationId"], version=saved["version"])
+    for token in (owner, peer):
+        confirm(token, next_input)
+    next_run = request(start, owner, 200, next_input)["runId"]
+    check(next_run != run and request(runs + "current", peer)["runId"] == next_run and
+          request(runs + run, peer) == history, "Next run lost previous report")
+    inv.passed("settlement-concurrent-next-creation-and-preserved-history")
 
 
 if __name__ == "__main__":

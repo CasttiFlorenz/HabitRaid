@@ -35,6 +35,12 @@ internal sealed partial class RaidPreparationService
     {
         // The membership, confirmations, costs and preview must describe one database snapshot.
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        return await ReadinessInSnapshotAsync(squadId, actorId, ct);
+    }
+
+    private async Task<RaidPreparationResult<RaidReadiness>> ReadinessInSnapshotAsync(
+        Guid squadId, Guid actorId, CancellationToken ct)
+    {
         var squad = await db.Squads.AsNoTracking().SingleOrDefaultAsync(s => s.Id == squadId && s.Status == "Active", ct);
         if (squad is null) return new(null, "squad_not_found");
         var roster = await db.SquadMemberships.AsNoTracking().Where(m => m.SquadId == squadId &&
