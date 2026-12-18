@@ -14,7 +14,10 @@ internal sealed record ActionPointBalanceResponse(long Balance);
 internal sealed record ActionPointLedgerResponse(Guid Id, Guid? CheckInId, string Direction, int Amount,
     int RuleVersion, string Reason, DateTime PostedAtUtc,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RaidRunId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RaidActionId);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RaidActionId)
+{
+    public Guid? SourceId => CheckInId ?? RaidActionId;
+}
 
 internal sealed partial class CheckInService
 {

@@ -212,7 +212,7 @@ def test_withdrawal(owner, other, owner_id, accepted, submits, original):
     sql(f'UPDATE "ActionPointAccounts" SET "Balance" = 6 WHERE "AccountId" = \'{owner_id}\';')
     sql("""
         ALTER TABLE "ActionPointLedgerEntries" ADD CONSTRAINT "TestWithdrawalFailure"
-        CHECK ("Direction" <> 'Debit');
+        CHECK ("Direction" <> 'Debit') NOT VALID;
     """)
     try:
         request(withdraw, owner, 500, method="POST")

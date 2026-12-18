@@ -1,4 +1,4 @@
-"""Issue #103: real HTTP/SQL comparisons in disposable PostgreSQL. Run with Python 3."""
+"""Issues #103 and #174: real HTTP/SQL comparisons in disposable PostgreSQL."""
 import importlib.util
 import json
 import os
@@ -104,6 +104,48 @@ def expected_detail(row, plans):
                 targetDurationSeconds=p["TargetDurationSeconds"], unit=p["TargetUnit"], effectiveAtUtc=p["CreatedAtUtc"]))
 
 
+def expected_posting(row):
+    fields = ("Id", "CheckInId", "Direction", "Amount", "RuleVersion", "Reason", "PostedAtUtc")
+    entry = {key[0].lower() + key[1:]: row[key] for key in fields}
+    entry["sourceId"] = row["CheckInId"] or row["RaidActionId"]
+    if row["RaidActionId"]:
+        entry.update(raidRunId=row["RaidRunId"], raidActionId=row["RaidActionId"])
+    return entry
+
+
+def raid_spend(account_id, token):
+    squad_id = request("squads", token, 201, dict(name="Ledger fixture", description="", visibility="private",
+                       memberLimit=5, requestId=str(uuid4())))["id"]
+    preparation_id, run_id, action_id, debit_id, request_id = (uuid4() for _ in range(5))
+    # No public action writer on this baseline. Use a run and debit fixture with the real allocation trigger.
+    db.sql(f'''
+        BEGIN;
+        INSERT INTO "RaidPreparations" ("Id", "SquadId", "CurrentVersion", "IsClosed")
+        VALUES ('{preparation_id}', '{squad_id}', 1, true);
+        INSERT INTO "RaidPreparationVersions" ("RaidPreparationId", "Version", "RaidRuleVersionId",
+            "CreatedAt", "Objective", "DurationMinutes", "Difficulty")
+        SELECT '{preparation_id}', 1, "Id", now(), 'defeat-boss', 1440, 'normal'
+        FROM "RaidRuleVersions" WHERE "Version" = 1;
+        INSERT INTO "RaidRuns" ("Id", "RaidPreparationId", "PreparationVersion", "StartedAt",
+            "EndsAt", "BossHp", "Status", "Rules", "StateVersion")
+        VALUES ('{run_id}', '{preparation_id}', 1, now(), now() + interval '1 day', 20, 'Active', '{{}}', 1);
+        INSERT INTO "RaidRunParticipants" ("RaidRunId", "AccountId", "MembershipId", "Contribution")
+        SELECT '{run_id}', "AccountId", "Id", 4 FROM "SquadMemberships"
+        WHERE "SquadId" = '{squad_id}' AND "AccountId" = '{account_id}';
+        INSERT INTO "ActionPointLedgerEntries" ("Id", "AccountId", "RaidRunId", "RaidActionId", "Direction",
+            "Reason", "Amount", "RuleVersion", "PostedAtUtc")
+        VALUES ('{debit_id}', '{account_id}', '{run_id}', '{action_id}', 'Debit', 'RaidAction', 1, 1, now());
+        INSERT INTO "RaidActions" ("Id", "RaidRunId", "AccountId", "RequestId", "Kind", "VersionBefore",
+            "VersionAfter", "BossHpBefore", "BossHpAfter", "ContributionBefore", "ContributionAfter",
+            "EffectAmount", "PointCost", "LedgerEntryId", "CreatedAt")
+        VALUES ('{action_id}', '{run_id}', '{account_id}', '{request_id}', 'Attack', 0, 1, 24, 20, 0, 4, 4,
+            1, '{debit_id}', now());
+        UPDATE "ActionPointAccounts" SET "Balance" = "Balance" - 1 WHERE "AccountId" = '{account_id}';
+        COMMIT;
+    ''')
+    return str(run_id), str(action_id), str(debit_id)
+
+
 def collect(path, token, expected_rows, size=2):
     collected = []
     for page in range(1, (len(expected_rows) + size - 1) // size + 2):
@@ -168,6 +210,27 @@ def checks():
     # Equal times exercise the UUID tie-breaker, independently checked in SQL order.
     db.sql(f'''UPDATE "DailyCheckIns" SET "SubmittedAtUtc" = '2026-01-01T12:00:00Z' WHERE "AccountId" = '{owner_id}';
         UPDATE "ActionPointLedgerEntries" SET "PostedAtUtc" = '2026-01-01T12:00:00Z' WHERE "AccountId" = '{owner_id}';''')
+    run_id, action_id, debit_id = raid_spend(owner_id, owner)
+    reversed_id = timed["id"]
+    # Pick an unspent credit explicitly because tied timestamps make FIFO depend on the UUID.
+    consumed_id = db.sql(f'''SELECT c."CheckInId" FROM "RaidIncomeAllocations" a
+        JOIN "ActionPointLedgerEntries" c ON c."Id" = a."CreditId" WHERE a."DebitId" = '{debit_id}';''')
+    if reversed_id == consumed_id:
+        reversed_id = accepted["id"]
+    withdrawal = request(f"check-ins/{reversed_id}/withdraw", owner, method="POST")
+    check(withdrawal["status"] == "Withdrawn", "Unspent check-in must be reversible")
+    mixed = request("action-points/ledger", owner)["items"]
+    reasons = {"CheckInCompleted": "Credit", "CheckInWithdrawn": "Debit", "RaidAction": "Debit"}
+    check({p["reason"]: p["direction"] for p in mixed} == reasons and all(
+        p["direction"] == reasons[p["reason"]] and p["amount"] > 0 for p in mixed), "Wrong posting direction or amount")
+    raid_debit, = (p for p in mixed if p["reason"] == "RaidAction")
+    check(raid_debit["id"] == debit_id and raid_debit["sourceId"] == action_id
+          and raid_debit["raidActionId"] == action_id and raid_debit["raidRunId"] == run_id
+          and raid_debit["checkInId"] is None, "Raid ledger source mismatch")
+    reversal, = (p for p in mixed if p["reason"] == "CheckInWithdrawn")
+    check(reversal["sourceId"] == reversal["checkInId"] == reversed_id, "Reversal source mismatch")
+    check(all(p["id"] != debit_id for p in request("action-points/ledger", other)["items"]), "Another account saw a raid debit")
+    passed("mixed-ledger-sources-and-account-isolation")
     plans = json.loads(db.sql('''SELECT json_agg(p) FROM "CheckInPlans" p;'''))
     evidence = {}
     for aid, token in ((owner_id, owner), (other_id, other)):
@@ -180,9 +243,7 @@ def checks():
         collect("check-ins", token, expected)
         postings = json.loads(db.sql(f'''SELECT json_agg(t) FROM (SELECT * FROM "ActionPointLedgerEntries"
             WHERE "AccountId" = '{aid}' ORDER BY "PostedAtUtc" DESC, "Id" DESC) t;'''))
-        expected_postings = [{k[0].lower() + k[1:]: r[k] for k in
-                              ("Id", "CheckInId", "Direction", "Amount", "RuleVersion", "Reason", "PostedAtUtc")}
-                             for r in postings]
+        expected_postings = [expected_posting(row) for row in postings]
         collect("action-points/ledger", token, expected_postings)
         balance = int(db.sql(f'''SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId" = '{aid}';'''))
         check(request("action-points/balance", token) == {"balance": balance}, "Balance/SQL mismatch")
@@ -229,7 +290,7 @@ def checks():
 
 def main():
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    report = dict(issue=103, project=db.PROJECT, status="failed", cases=CASES,
+    report = dict(issue=103, relatedIssues=[174], project=db.PROJECT, status="failed", cases=CASES,
                   startedAtUtc=datetime.now(timezone.utc).isoformat())
     try:
         db.start_api("--build")
@@ -253,7 +314,7 @@ def main():
         report["finishedAtUtc"] = datetime.now(timezone.utc).isoformat()
         (ARTIFACTS / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         check(cleanup.returncode == 0, "Cleanup failed")
-    print(f"Issue #103: {len(CASES)} integration groups passed; containers and volumes removed.", flush=True)
+    print(f"Issues #103 and #174: {len(CASES)} integration groups passed; containers and volumes removed.", flush=True)
 
 
 if __name__ == "__main__":
