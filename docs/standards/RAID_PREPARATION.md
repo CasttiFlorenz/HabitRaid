@@ -302,3 +302,67 @@ Authorization: Bearer <access-token>
 未登录或令牌失效返回 HTTP 401。非当前小队成员和不存在的小队统一返回 HTTP 404 `{"errorCode":"squad_not_found"}`。无进行中场次也无备战配置时返回 HTTP 404 `{"errorCode":"raid_preparation_not_found"}`。
 
 见[夜袭风险与测试记录](../testing/raid-risk/README.md)。
+
+## 队长启动副本
+
+用当前队长的身份提交最新备战标识和版本。客户端不提交战斗属性或名单。网络超时可原样重试，服务端返回首次开场时的数值。进入战斗时用 `runId` 定位场次，不能用这份回执覆盖实时血量。
+
+### HTTP 验收记录（#192）
+
+以下为隔离环境双人普通难度测试，标识已替换。第一次预览允许开战，随后一名成员退队，剩余人数不足。数据库中的场次数仍为 0。
+
+```http
+POST /api/v1/squads/{squadId}/raid-preparation/start
+Authorization: Bearer <leader>
+Content-Type: application/json
+
+{"preparationId":"10000000-0000-4000-8000-000000000001","version":1}
+
+HTTP/1.1 409 Conflict
+Content-Type: application/json
+
+{"errorCode":"raid_requirements_not_met"}
+```
+
+重新入队后保存第 2 版，双方重新确认并转让队长。原队长收到 403，现任队长在预览后通过打卡赚取 1 点，再并发提交两次并重发一次。三次均返回下列结果，数据库只有一场，余额仍为 1。
+
+```http
+POST /api/v1/squads/{squadId}/raid-preparation/start
+Authorization: Bearer <new-leader>
+Content-Type: application/json
+
+{"preparationId":"10000000-0000-4000-8000-000000000001","version":2}
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "runId":"40000000-0000-4000-8000-000000000001",
+  "preparationId":"10000000-0000-4000-8000-000000000001",
+  "version":2,
+  "bossHp":16,
+  "bossMaxHp":16,
+  "participants":[
+    {"membershipId":"20000000-0000-4000-8000-000000000001","contribution":0,"maxHp":16,"currentHp":16},
+    {"membershipId":"20000000-0000-4000-8000-000000000002","contribution":0,"maxHp":16,"currentHp":16}
+  ]
+}
+```
+
+两名参战者分别调用 `GET /raid-preparation/readiness`，均收到 HTTP 200，关键字段为 `{"runId":"40000000-0000-4000-8000-000000000001","canStart":false}`。转回队长后重发仍返回原回执。
+
+| HTTP | errorCode | 客户端处理 |
+| --- | --- | --- |
+| 400 | invalid_raid_start | 检查非空 GUID 和正整数版本 |
+| 401 | 无 | 恢复登录 |
+| 403 | leader_required | 刷新队长身份 |
+| 404 | squad_not_found | 刷新小队列表 |
+| 409 | raid_preparation_stale | 重新加载当前配置和版本 |
+| 409 | raid_requirements_not_met | 重新检查待确认成员、人数、等级和模板可用性 |
+| 409 | raid_roster_locked | 战斗或结算未完成，禁止新建备战、解散、移除参战者或参战者退队。允许转让队长 |
+
+### 复测
+
+- `python scripts/test-raid-preparation.py` 在 Docker Compose 临时项目运行。也可通过 `--api-image` 指定本地构建的镜像。本次 12 组通过。
+- `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证启动参数和备战规则。
+- 对独立 PostgreSQL 17 测试实例运行 `dotnet run --project server/HabitRaid.Raids.Tests -- <端口>`。空库与旧库升级回归通过。见 `RaidOpeningTests.cs` 的角色插入故障注入、完整回滚、战损后重放和结算完成解锁。

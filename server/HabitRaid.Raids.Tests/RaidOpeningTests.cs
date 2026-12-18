@@ -77,6 +77,13 @@ internal static class RaidOpeningTests
             return (await service.ReadinessAsync(squad.Id, actor, default)).Value;
         }
 
+        async Task<RaidStarted?> LaunchAsync()
+        {
+            await using var context = new HabitRaidDbContext(options);
+            var service = new RaidPreparationService(context, new RaidCatalog(context), clock);
+            return (await service.StartAsync(squad.Id, owners[0].Id, new(preparation, 1), default)).Value;
+        }
+
         var ready = await ReadinessAsync(owners[0].Id);
         Require(ready is { CanStart: true, CanChoose: true, CanConfigure: true, RunId: null,
                 CanAfford.Attack: false, Preview.MyRisk.MissedHabits: 1, Preview.MyRisk.NightDamage: 2 }
@@ -113,7 +120,7 @@ internal static class RaidOpeningTests
         {
             try
             {
-                await StartAsync(preparation, now);
+                await LaunchAsync();
                 throw new InvalidOperationException("Expected character insert failure");
             }
             catch (DbUpdateException error) when (error.InnerException is PostgresException pg && pg.ConstraintName == "CK_TestOpening")
@@ -126,7 +133,9 @@ internal static class RaidOpeningTests
             await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "RaidCharacters" DROP CONSTRAINT "CK_TestOpening" """);
         }
 
-        var run = await StartAsync(preparation, now) ?? throw new InvalidOperationException("Opening retry failed");
+        var receipt = await LaunchAsync() ?? throw new InvalidOperationException("Opening retry failed");
+        var run = await new RaidSnapshotStore(db, clock).FindAsync(receipt.RunId, default)
+            ?? throw new InvalidOperationException("Missing opening");
         foreach (var owner in owners)
         {
             var launched = await ReadinessAsync(owner.Id);
@@ -157,6 +166,10 @@ internal static class RaidOpeningTests
                 .ExecuteUpdateAsync(set => set.SetProperty(c => c.CurrentHp, 0).SetProperty(c => c.Alive, false));
         }
 
+        var retry = await LaunchAsync();
+        Require(retry?.RunId == run.Id && retry.Participants.SequenceEqual(receipt.Participants) &&
+            retry.Participants.All(p => p.CurrentHp == p.MaxHp), "Retry returned live instead of initial HP");
+
         var nextPreparation = Guid.NewGuid();
         await PrepareAsync(nextPreparation);
         var nextRun = await StartAsync(nextPreparation, now.AddDays(1)) ?? throw new InvalidOperationException("Second opening failed");
@@ -167,6 +180,19 @@ internal static class RaidOpeningTests
                 await reread.RaidCharacters.AnyAsync(c => c.RaidRunId == run.Id && c.AccountId == owners[0].Id && !c.Alive),
                 "The preceding run's fallen character affected the next opening");
         }
+
+        await db.RaidRuns.Where(r => r.Id == run.Id || r.Id == nextRun.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(r => r.Status, "Ended"));
+        var settlement = new RaidSettlementStore(db).Stage(nextRun, RaidEndReason.Timeout, nextRun.EndsAt);
+        await db.SaveChangesAsync();
+        Require(await RaidRosterLock.BlocksAsync(db, squad.Id, null, default) &&
+            await RaidRosterLock.BlocksAsync(db, squad.Id, roster[1].Id, default) &&
+            !await RaidRosterLock.BlocksAsync(db, squad.Id, Guid.NewGuid(), default) &&
+            (await ReadinessAsync(owners[0].Id))?.RunId == nextRun.Id, "Settlement lost the roster lock");
+        settlement.Phase = SettlementPhase.Completed;
+        settlement.CompletedAtUtc = nextRun.EndsAt;
+        await db.SaveChangesAsync();
+        Require(!await RaidRosterLock.BlocksAsync(db, squad.Id, null, default), "Completed settlement left roster locked");
 
         async Task RequireEmptyAsync()
         {

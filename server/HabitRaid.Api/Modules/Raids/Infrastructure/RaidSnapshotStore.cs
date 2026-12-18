@@ -24,11 +24,20 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         var preparation = await db.RaidPreparations.SingleOrDefaultAsync(
             row => row.Id == preparationId && row.SquadId == squadId, ct);
         if (preparation is null || preparation.CurrentVersion != version) return null;
+        if (squad.Status != "Active") return null;
+        var run = await StartLockedAsync(squad, preparation, ct);
+        if (run != null) await tx.CommitAsync(ct);
+        return run;
+    }
+
+    // The caller owns the transaction and holds the squad lock through commit.
+    internal async Task<RaidRun?> StartLockedAsync(Squad squad, RaidPreparation preparation, CancellationToken ct)
+    {
+        var preparationId = preparation.Id;
         if (preparation.IsClosed)
             return await Runs.SingleOrDefaultAsync(run => run.RaidPreparationId == preparationId, ct);
-        if (squad.Status != "Active") return null;
 
-        var opening = await BuildAsync(squad, preparationId, version, preview: false, ct);
+        var opening = await BuildAsync(squad, preparationId, preparation.CurrentVersion, preview: false, ct);
         if (opening is null) return null;
         var run = opening.Run;
         var attendance = new RaidAttendance(db, clock);
@@ -39,7 +48,7 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         preparation.IsClosed = true;
         db.RaidRuns.Add(run);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+
         return run;
     }
 

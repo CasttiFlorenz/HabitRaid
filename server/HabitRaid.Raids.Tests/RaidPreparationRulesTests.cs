@@ -8,6 +8,9 @@ internal static class RaidPreparationRulesTests
 {
     public static void Run()
     {
+        var startId = Guid.NewGuid();
+        Check(new StartRaid(startId, 1).Valid && !new StartRaid(Guid.Empty, 1).Valid &&
+            !new StartRaid(startId, 0).Valid && !new StartRaid(startId, -1).Valid, "start requires a versioned preparation");
         var template = new RaidTemplate { Id = Guid.NewGuid(), Code = "habits-guardian", Name = "Habits守护者" };
         var boss = RaidBalance.InitialBoss(Guid.NewGuid());
         boss.Difficulties.AddRange(RaidBalance.InitialDifficulties(boss.Id));

@@ -1,4 +1,4 @@
-"""Authenticated API regression for #188–191. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–192. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
@@ -53,6 +53,20 @@ def race(*calls):
         return list(pool.map(run, calls))
 
 
+def earn_point(actor, item):
+    check(request("action-points/balance", actor)["balance"] == 0, "Unexpected starting balance")
+    habit = request("habits", actor, 201, dict(name="Read", requestId=str(uuid4())))
+    path = "habits/" + habit["id"]
+    plan = request(path + "/check-in-plan", actor, 200,
+                   dict(requestId=str(uuid4()), expectedVersion=1, weeklyTargetDays=3,
+                        method="count", targetCount=10, unit="pages"), method="PUT")
+    submit = dict(requestId=str(uuid4()), planVersion=plan["version"], count=10, unit="pages")
+    request(path + "/check-ins", actor, 201, submit)
+    request(path + "/check-ins", actor, 200, submit)
+    check(request("action-points/balance", actor)["balance"] == item["costs"]["attack"],
+          "One genuine daily credit must fund exactly one v1 attack")
+
+
 def exercise():
     owner_account, owner = inv.account()
     _, peer = inv.account()
@@ -89,17 +103,7 @@ def exercise():
 
     # Verify the simulation's opening income against the deployed check-in pipeline.
     for actor in (owner, peer):
-        check(request("action-points/balance", actor)["balance"] == 0, "Unexpected starting balance")
-        habit = request("habits", actor, 201, dict(name="Read", requestId=str(uuid4())))
-        path = "habits/" + habit["id"]
-        plan = request(path + "/check-in-plan", actor, 200,
-                       dict(requestId=str(uuid4()), expectedVersion=1, weeklyTargetDays=3,
-                            method="count", targetCount=10, unit="pages"), method="PUT")
-        submit = dict(requestId=str(uuid4()), planVersion=plan["version"], count=10, unit="pages")
-        request(path + "/check-ins", actor, 201, submit)
-        request(path + "/check-ins", actor, 200, submit)
-        check(request("action-points/balance", actor)["balance"] == item["costs"]["attack"],
-              "One genuine daily credit must fund exactly one v1 attack")
+        earn_point(actor, item)
     inv.passed("two-players-earn-opening-cost-with-idempotent-check-ins")
 
     def put(actor, data, expected=200, url=config):
@@ -192,6 +196,8 @@ def exercise():
     put(peer, current, 403, choice)
     inv.passed("rejoining-does-not-restore-old-choice")
 
+    exercise_start()
+
     db.sql('UPDATE "RaidTemplates" SET "Enabled" = false;')
     check(not any(o["selectable"] for o in request(options, owner)), "Disabled template offered")
     rejected = put(owner, edit_base | dict(expectedVersion=v2["version"],
@@ -224,6 +230,103 @@ def exercise():
     check(request(readiness, peer).get("runId") is None, "New membership must not inherit run access")
     request(readiness, outsider, 404)
     inv.passed("started-run-readback-and-membership-privacy")
+
+
+def exercise_start():
+    _, owner = inv.account()
+    _, peer = inv.account()
+    _, outsider = inv.account()
+    team = inv.team(owner)
+    base = f"squads/{team}"
+    config = base + "/raid-preparation"
+    readiness = config + "/readiness"
+    start = config + "/start"
+    invite = inv.create(team, owner)
+
+    def join():
+        return request("squad-invitations/join", peer, 201,
+                       dict(code=invite["code"], requestId=str(uuid4())))["membershipId"]
+
+    peer_id = join()
+    owner_id = next(m["membershipId"] for m in request(base + "/members", owner)["items"] if m["isMe"])
+    item, = request(base + "/raid-options", owner)
+
+    def save(expected_version=None, preparation_id=None):
+        data = dict(templateId=item["templateId"], templateVersion=item["templateVersion"],
+                    expectedVersion=expected_version, participantMembershipIds=[owner_id, peer_id],
+                    objective="defeat-boss", durationMinutes=1440, difficulty="normal")
+        if preparation_id is not None:
+            data["preparationId"] = preparation_id
+        saved = request(config, owner, (200, 201), data, method="PUT")
+        return dict(preparationId=saved["preparationId"], version=saved["version"])
+
+    def confirm(actor, data):
+        request(config + "/participation", actor, 200, data | dict(participating=True), method="PUT")
+
+    def reject(path, actor, payload, status, code):
+        result = request(path, actor, status, payload)
+        check(result["errorCode"] == code, f"{path}: expected {code}, got {result}")
+
+    def run_count(data):
+        return int(db.sql(f'''SELECT COUNT(*) FROM "RaidRuns"
+                             WHERE "RaidPreparationId" = '{data["preparationId"]}';'''))
+
+    current = save()
+    request(start, expected=401, payload=current)
+    request(start, outsider, 404, current)
+    reject(start, owner, current | dict(version=0), 400, "invalid_raid_start")
+    reject(start, peer, current, 403, "leader_required")
+    reject(start, owner, current | dict(version=current["version"] + 1), 409,
+           "raid_preparation_stale")
+    confirm(owner, current)
+    reject(start, owner, current, 409, "raid_requirements_not_met")
+    check(run_count(current) == 0, "Rejected start created a run")
+    confirm(peer, current)
+    check(request(readiness, owner)["canStart"], "Confirmed preparation must be startable")
+    request(base + "/leave", peer, 204, dict(membershipId=peer_id))
+    reject(start, owner, current, 409, "raid_requirements_not_met")
+    check(run_count(current) == 0, "Start after a participant leaves created a run")
+    inv.passed("start-rechecks-authentication-version-confirmation-and-membership")
+
+    peer_id = join()
+    current = save(current["version"], current["preparationId"])
+    confirm(owner, current)
+    confirm(peer, current)
+    request(base + "/transfer-leadership", owner, 204, dict(membershipId=peer_id))
+    reject(start, owner, current, 403, "leader_required")
+    check(run_count(current) == 0, "Former leader created a run")
+    preview = request(readiness, peer)["preview"]
+    earn_point(peer, item)
+    first, second = race(lambda: request(start, peer, 200, current),
+                         lambda: request(start, peer, 200, current))
+    print("POST raid-preparation/start 200", json.dumps(first))
+    check(request("action-points/balance", peer)["balance"] == item["costs"]["attack"],
+          "Starting the raid changed the balance earned after preview")
+    check(first == second and first == request(start, peer, 200, current),
+          "Concurrent or repeated start returned a different run")
+    check(run_count(current) == 1, "Repeated start created multiple runs")
+    check(first["preparationId"] == current["preparationId"] and first["version"] == current["version"],
+          "Run used a different preparation")
+    check(first["bossHp"] == first["bossMaxHp"] == preview["bossMaxHp"], "Wrong initial boss health")
+    expected_hp = {m["membershipId"]: m["maxHp"] for m in preview["characters"]}
+    check(len(first["participants"]) == len(expected_hp) and
+          {m["membershipId"] for m in first["participants"]} == set(expected_hp) and
+          all(m["contribution"] == 0 and m["currentHp"] == m["maxHp"] == expected_hp[m["membershipId"]]
+              for m in first["participants"]), "Run did not initialize the preview roster")
+    for actor in (owner, peer):
+        read = request(readiness, actor)
+        check(read["runId"] == first["runId"] and not read["canStart"], "Run not visible to confirmed member")
+    inv.passed("concurrent-idempotent-start-and-stable-participant-initialization")
+
+    reject(base + "/leave", owner, dict(membershipId=owner_id), 409, "raid_roster_locked")
+    reject(base + "/remove", peer, dict(membershipId=owner_id), 409, "raid_roster_locked")
+    squad_version = request(base, peer)["version"]
+    reject(base + "/disband", peer, dict(confirmed=True, expectedVersion=squad_version),
+           409, "raid_roster_locked")
+    request(base + "/transfer-leadership", peer, 204, dict(membershipId=owner_id))
+    check(request(start, owner, 200, current) == first, "Leadership transfer changed the initialized run")
+    check(run_count(current) == 1, "Leadership transfer created another run")
+    inv.passed("active-raid-roster-locked-but-leadership-transfer-allowed")
 
 
 if __name__ == "__main__":
