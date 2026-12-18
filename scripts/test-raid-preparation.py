@@ -1,4 +1,4 @@
-"""Authenticated API regression for #188–193 and #207. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–193 and #207–208. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
@@ -416,6 +416,90 @@ def exercise_start():
     check(next_run != run and request(runs + "current", peer)["runId"] == next_run and
           request(runs + run, peer) == history, "Next run lost previous report")
     inv.passed("settlement-concurrent-next-creation-and-preserved-history")
+
+    exercise_attack(runs, next_run, peer, peer_account, owner, outsider, item)
+
+
+def exercise_attack(runs, run, peer, peer_account, owner, outsider, item):
+    battle = runs + run
+    path = battle + "/actions"
+    attack = dict(requestId=str(uuid4()), expectedVersion=0, kind="attack")
+
+    def rejected(token, payload, code, status=409):
+        check(request(path, token, status, payload)["errorCode"] == code, code)
+
+    def snapshot():
+        counts = db.sql(f'''
+            SELECT (SELECT count(*) FROM "RaidActions" WHERE "RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "ActionPointLedgerEntries" WHERE "RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "RaidIncomeAllocations" x JOIN "ActionPointLedgerEntries" e
+                    ON x."DebitId"=e."Id" WHERE e."RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "RaidNights" WHERE "RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "RaidSettlements" WHERE "RaidRunId"='{run}');
+        ''')
+        return request(battle, peer), counts.strip()
+
+    before = snapshot()
+    request(path, expected=401, payload=attack)
+    rejected(outsider, attack, "raid_run_not_found", 404)
+    rejected(owner, attack, "insufficient_action_points")
+    rejected(peer, attack | dict(expectedVersion=1), "raid_version_stale")
+    rejected(peer, attack | dict(kind="unknown"), "invalid_raid_action", 400)
+    for extra in (dict(damage=100), dict(pointCost=0), dict(accountId=peer_account)):
+        request(path, peer, 400, attack | extra)
+    check(snapshot() == before, "Unauthorised or invalid attack mutated state")
+
+    db.sql(f'''UPDATE "RaidCharacters" SET "Alive"=false, "CurrentHp"=0
+               WHERE "RaidRunId"='{run}' AND "AccountId"='{peer_account}';''')
+    rejected(peer, attack, "raid_character_down")
+    db.sql(f'''UPDATE "RaidCharacters" SET "Alive"=true, "CurrentHp"="MaxHp"
+               WHERE "RaidRunId"='{run}' AND "AccountId"='{peer_account}';''')
+    check(snapshot() == before, "Down player changed state")
+    inv.passed("attack-authority-frozen-input-and-no-funds")
+
+    # The real debit and FIFO allocation execute before this action insert fails.
+    db.sql('''ALTER TABLE "RaidActions" ADD CONSTRAINT "CK_AttackFailure" CHECK (false) NOT VALID;''')
+    try:
+        request(path, peer, 500, attack)
+    finally:
+        db.sql('''ALTER TABLE "RaidActions" DROP CONSTRAINT "CK_AttackFailure";''')
+    check(snapshot() == before, "Failed action retained the debit, allocation or battle changes")
+    inv.passed("attack-rollback-after-debit")
+
+    def hit():
+        return request(path, peer, 200, attack)
+
+    first, second = race(hit, hit)
+    check(first == second and first == dict(actionId=first["actionId"], runId=run, **attack_receipt(attack)),
+          f"Unexpected attack receipt {first}")
+    state, counts = snapshot()
+    check(counts == "1|1|1|0|0" and state["boss"]["currentHp"] == 11 and state["version"] == 1
+          and state["teamContribution"] == 5 and state["myBalance"] == 0
+          and all(m["currentHp"] == m["maxHp"] for m in state["members"]), f"Attack effects {counts}")
+    rejected(peer, attack | dict(expectedVersion=1), "raid_request_conflict")
+    rejected(peer, attack | dict(requestId=str(uuid4())), "raid_version_stale")
+    rejected(peer, dict(requestId=str(uuid4()), expectedVersion=1, kind="attack"), "insufficient_action_points")
+    earn_point(peer, item)
+    inv.restart_api()
+    check(hit() == first and request(battle, peer)["myBalance"] == 1, "Replay changed after new credit")
+    inv.passed("one-concurrent-attack-and-stable-receipt-after-restart")
+
+    db.sql(f'''UPDATE "RaidRuns" SET "BossHp"=2 WHERE "Id"='{run}';''')
+    last = dict(requestId=str(uuid4()), expectedVersion=1, kind="attack")
+    win = request(path, peer, 200, last)
+    check(win["damage"] == 2 and win["bossHp"] == 0 and win["contribution"] == 7 and win["version"] == 2
+          and request(path, peer, 200, last) == win, "Lethal hit or replay failed")
+    ended = snapshot()
+    check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] == "settling" and ended[1] == "2|2|2|0|1",
+          "Lethal attack failed to stage exactly one settlement")
+    rejected(peer, dict(requestId=str(uuid4()), expectedVersion=2, kind="attack"), "raid_ended")
+    check(snapshot() == ended, "Ended battle changed")
+    inv.passed("attack-overkill-clamped-and-ended-rejected")
+
+
+def attack_receipt(attack):
+    return dict(requestId=attack["requestId"], kind="attack", charged=1, balance=0,
+                damage=5, bossHp=11, contribution=5, version=1)
 
 
 if __name__ == "__main__":

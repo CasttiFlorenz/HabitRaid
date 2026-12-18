@@ -37,6 +37,7 @@
 | #225 | `20261214144026_AddRaidSettlements` | 同场重复结算返回 `23505`。重建上下文后，`store.UnfinishedAsync(ct)` 排除已完成场次，`store.FindAsync(runId, ct)` 读回两人贡献 7 和 0。 |
 | #204 | `20261215071637_AddRaidActionHistory` | 旧场次保留生命与贡献，StateVersion 从 0 起。RaidActions 按场次和结果版本唯一，按场次、发起人和请求编号去重。回退会丢失行动历史与版本，须先备份。 |
 | #205 | `20261216022729_AddRaidNights` | 新增 RaidNights 和 RaidNightResults。升级保留原有角色和行动，不推算历史夜袭。回退会删除夜袭明细，须先备份。 |
+| #208 | `20261218132830_RecordRaidDebitBalance` | 给个人流水 ActionPointLedgerEntries 增加可空 bigint 列 RaidBalanceAfter，仅副本支出允许填写非负值。旧流水保持 NULL。回退会删除历史回执余额，须先备份。 |
 
 ### 夜袭记录与可见范围
 

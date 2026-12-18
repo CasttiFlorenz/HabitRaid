@@ -65,7 +65,7 @@ Content-Type: application/json
 - `GET /raid-runs/{runId}` 按开场锁定的参战账号授权，校验所属小队。即使已新开一场，仍可用旧编号查询最终战况。完整奖励报告归 #237。
 - 时间使用 ISO 8601 带时区的绝对时间。北京时间 00:00 发生夜袭，午夜与截止重合时优先截止。未到下一次夜袭即截止时 nextMidnight 和 myRisk 为 null。倒地者无个人伤害试算。
 - version 是同一 runId 内从 0 开始的战况版本，低版本响应应丢弃，切换场次后重新建立基准。同版本下余额、风险和结算阶段仍可能更新，按最新请求刷新。它与备战配置版本独立。
-- actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。行动写入由 #208 至 #212 接入，提交时仍需复核资格。
+- actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。普通攻击已接入。防御、支援和救援待 #209、#210、#212 接入，提交时仍需复核资格。
 - recentEvents 最多 10 条，按时间倒序。行动只返回成员标识、效果量和版本，夜袭仅提供时间。myBalance 始终是调用者当前余额。风险仅含本人汇总。防御读取本北京时间自然日内 `defense` 行动对本人的 effectAmount，缺省目标为施放者，跨日失效。
 
 ### HTTP 200 战斗中
@@ -108,3 +108,60 @@ Content-Type: application/json
 1. `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证队长权限、费用、支援、救援和禁用条件。见 RaidPreparationRulesTests.cs。
 2. `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 测试端口>` 验证真实战损、夜袭风险、结算与解锁，覆盖空库及旧库升级。见 RaidOpeningTests.cs。
 3. `python scripts/test-raid-preparation.py` 使用独立 Compose 项目，可传 `--api-image` 复用构建镜像。本次 15 组通过。用测试库注入行动和结算状态，重启 API 后甲乙都读到版本 1、首领生命 13、团队贡献 3，各自余额为 0 和 1。校验响应没有账号、请求、流水标识或习惯列表。未参战队员两种查询均为 404。并发新建一成功一冲突，新场标识不同，旧场读回结果保持一致。
+
+
+## 提交普通攻击（#208）
+
+从最近一次战况读取 runId 和 version。用户点击一次生成一个新的 UUID，禁用重复点击。客户端只提交下列三项，登录身份决定攻击者。服务端锁定场次后，从冻结角色和规则读取攻击、防御和费用。
+
+```http
+POST /api/v1/squads/{squadId}/raid-runs/40000000-0000-4000-8000-000000000001/actions
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"requestId":"50000000-0000-4000-8000-000000000001","kind":"attack","expectedVersion":0}
+```
+
+### 首次成功和同请求重放
+
+以下为脱敏示例。余额刚好 1 点，攻击 6、首领防御 1、首领剩余生命 16。两次并发提交和重启后原样重发均返回 HTTP 200，响应体相同。
+
+```json
+{
+  "actionId":"60000000-0000-4000-8000-000000000001",
+  "runId":"40000000-0000-4000-8000-000000000001",
+  "requestId":"50000000-0000-4000-8000-000000000001",
+  "kind":"attack",
+  "charged":1,
+  "balance":0,
+  "damage":5,
+  "bossHp":11,
+  "contribution":5,
+  "version":1
+}
+```
+
+- charged 和 balance 是原行动实扣和扣后余额。重发不会再次扣点。即便期间又打卡赚了 1 点，原回执仍为 0。客户端按 actionId 去重，重连后重新读取战况和本人余额。
+- 实际伤害为 `min(首领剩余生命, max(1, 角色攻击 - 首领防御))`，只按实际伤害增加贡献。contribution 为本人本场累计贡献。普通攻击不会触发夜袭。致命一击将场次标记为结束，原子保存待结算的胜利快照，奖励由后续结算流程发放。
+- 超时、断网或 5xx 时，使用原 requestId、kind 和 expectedVersion 重试。同一场、同一账号和同一请求号只生效一次。原成功请求在场次结束后仍可重放。
+
+### 错误与处理
+
+余额不足示例为 HTTP 409 `{"errorCode":"insufficient_action_points"}`。
+
+| HTTP | errorCode | 处理 |
+| --- | --- | --- |
+| 400 | invalid_raid_action | 检查非空 UUID、attack 与非负整数版本。额外传入伤害、费用或账号会在 JSON 绑定阶段返回 400，可能没有响应体 |
+| 401 | 无 | 恢复登录 |
+| 404 | raid_run_not_found | 非参战者、场次不存在或小队不匹配，返回大厅 |
+| 409 | insufficient_action_points | 刷新本人余额 |
+| 409 | raid_character_down | 角色倒地，禁用攻击 |
+| 409 | raid_not_started / raid_ended | 以服务端时间为准，重新读战况。到达截止时刻即拒绝新行动 |
+| 409 | raid_version_stale | 刷新战况，请用户重新决定是否行动 |
+| 409 | raid_request_conflict | 请求号已被其他参数使用，或旧记录缺少原回执。刷新战况，勿自动换号扣点 |
+
+### 自动验收
+
+- `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证参数、最低伤害、剩余生命上限。见 RaidOpeningRulesTests.cs。
+- `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 测试端口>` 覆盖空库、旧库升级、截止边界、并发消费和撤回。RaidIncomeAllocationTests.cs 按旧结构写入，验证旧流水未被填入虚构余额。
+- `python scripts/test-raid-preparation.py` 本次使用本地构建的 API 镜像，19 组通过。exercise_attack 以真实打卡收入发起攻击。用临时 CHECK 约束在扣点后拒绝行动写入，HTTP 500 后场次、余额、流水和分摊均保持原值。解除约束后并发重发得到 1 条行动、1 条支出、1 条分摊和 0 次夜袭。将首领剩余生命设为 2 后，第二击实际伤害 2，累计贡献 7，仅生成 1 份胜利结算。

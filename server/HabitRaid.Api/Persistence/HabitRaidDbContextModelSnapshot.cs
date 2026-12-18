@@ -167,6 +167,9 @@ namespace HabitRaid.Api.Persistence
                     b.Property<Guid?>("RaidActionId")
                         .HasColumnType("uuid");
 
+                    b.Property<long?>("RaidBalanceAfter")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid?>("RaidRunId")
                         .HasColumnType("uuid");
 
@@ -196,6 +199,8 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("ActionPointLedgerEntries", null, t =>
                         {
                             t.HasCheckConstraint("CK_ActionPointLedgerEntries_Posting", " \"Direction\" IN ('Credit', 'Debit') AND \"Amount\" > 0 AND \"RuleVersion\" > 0 ");
+
+                            t.HasCheckConstraint("CK_ActionPointLedgerEntries_RaidBalance", " \"RaidBalanceAfter\" IS NULL OR (\"Reason\" = 'RaidAction' AND \"RaidBalanceAfter\" >= 0) ");
 
                             t.HasCheckConstraint("CK_ActionPointLedgerEntries_Source", "(\"CheckInId\" IS NOT NULL AND \"RaidRunId\" IS NULL AND \"RaidActionId\" IS NULL AND\n    ((\"Direction\" = 'Credit' AND \"Reason\" = 'CheckInCompleted') OR\n     (\"Direction\" = 'Debit' AND \"Reason\" = 'CheckInWithdrawn')))\nOR (\"CheckInId\" IS NULL AND \"RaidRunId\" IS NOT NULL AND \"RaidActionId\" IS NOT NULL\n    AND \"RaidActionId\" <> '00000000-0000-0000-0000-000000000000'\n    AND \"Direction\" = 'Debit' AND \"Reason\" = 'RaidAction')");
                         });
