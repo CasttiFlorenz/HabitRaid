@@ -9,7 +9,7 @@ internal sealed record RaidAffordability(bool Attack, bool Defense, bool Support
 internal sealed record OpeningCharacterView(Guid MembershipId, int Level, int MaxHp, int Attack, int Defense);
 internal sealed record OpeningRiskView(int MissedHabits, int NightDamage, int Shield = 0);
 internal sealed record OpeningView(int BossMaxHp, int BossDefense, OpeningCharacterView[] Characters,
-    DateTimeOffset? NextMidnight, OpeningRiskView? MyRisk);
+    DateTimeOffset? NextMidnight, OpeningRiskView? MyRisk, DateTimeOffset EndsAt);
 internal sealed record RaidReadiness(RaidPreparationView Preparation, bool CanStart, string[] Blockers,
     bool CanConfigure, bool CanChoose, Guid? RunId, OpeningView? Preview, RaidAffordability CanAfford);
 
@@ -82,7 +82,7 @@ internal sealed partial class RaidPreparationService
                 opening.Characters.Select(c => new OpeningCharacterView(confirmed[c.AccountId].MembershipId,
                     c.Level, c.MaxHp, c.Attack, c.Defense)).ToArray(), opening.NextMidnight,
                 opening.NextMidnight.HasValue && confirmed.ContainsKey(actorId)
-                    ? new(opening.MissedHabits, opening.NightDamage) : null);
+                    ? new(opening.MissedHabits, opening.NightDamage) : null, opening.EndsAt);
         }
         return new(new(view, leader && blockers.Length == 0, blockers, leader,
             members.Any(m => m.MembershipId == actor.Id && (available || m.Participating == true)), null, preview, afford));

@@ -75,7 +75,7 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         var missed = midnight < run.EndsAt && opening.Characters.Any(c => c.AccountId == viewerId)
             ? await new RaidAttendance(db, clock).PreviewMissedAsync(viewerId, run.StartedAt, ct) : 0;
         return new RaidOpeningPreview(run.Rules.BossMaxHp, run.Rules.BossDefense,
-            midnight < run.EndsAt ? midnight : null, missed, opening.Balance.NightDamage(missed), opening.Characters);
+            midnight < run.EndsAt ? midnight : null, missed, opening.Balance.NightDamage(missed), opening.Characters, run.EndsAt);
     }
 
     private sealed record Opening(RaidRun Run, RaidBalance Balance, RaidCharacter[] Characters);

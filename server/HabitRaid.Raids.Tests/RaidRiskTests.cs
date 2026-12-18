@@ -103,6 +103,9 @@ internal static class RaidRiskTests
         clock.Now = launch.AddDays(-1);
         for (var i = 0; i < counts.Length; i++) await Submit(i, 0);
         clock.Now = launch;
+        var preview = await new RaidSnapshotStore(db, clock).PreviewAsync(squad.Id, preparation.Id, 1, accounts[0].Id, default);
+        Require(preview != null && preview.EndsAt == launch.AddMinutes(2880) && preview.NextMidnight == midnight,
+            "Opening preview must expose the server-calculated deadline and its Beijing midnight");
         var run = await new RaidSnapshotStore(db, clock).StartAsync(squad.Id, preparation.Id, 1, default)
             ?? throw new Exception("Risk fixture did not start");
         var pending = await new RaidRiskService(db, clock).MineAsync(run.Id, accounts[0].Id, 3, default);
