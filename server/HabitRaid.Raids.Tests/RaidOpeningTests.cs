@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Identity.Domain;
@@ -69,6 +70,29 @@ internal static class RaidOpeningTests
             return await new RaidSnapshotStore(context, new Clock(startedAt)).StartAsync(squad.Id, id, 1, default);
         }
 
+        async Task<RaidReadiness?> ReadinessAsync(Guid actor)
+        {
+            await using var context = new HabitRaidDbContext(options);
+            var service = new RaidPreparationService(context, new RaidCatalog(context), clock);
+            return (await service.ReadinessAsync(squad.Id, actor, default)).Value;
+        }
+
+        var ready = await ReadinessAsync(owners[0].Id);
+        Require(ready is { CanStart: true, CanChoose: true, CanConfigure: true, RunId: null,
+                CanAfford.Attack: false, Preview.MyRisk.MissedHabits: 1, Preview.MyRisk.NightDamage: 2 }
+            && ready.Preview.Characters.Length == 2 && ready.Blockers.Length == 0,
+            "A zero balance should warn only the caller, without blocking launch");
+        Require(await ReadinessAsync(owners[1].Id) is { CanStart: false, CanConfigure: false,
+            Preview.MyRisk.MissedHabits: 0 }, "Member received leader privileges or another player's risk");
+
+        await using (var midnightDb = new HabitRaidDbContext(options))
+        {
+            var atMidnight = new RaidPreparationService(midnightDb, new RaidCatalog(midnightDb), new Clock(now.AddHours(4)));
+            var result = await atMidnight.ReadinessAsync(squad.Id, owners[0].Id, default);
+            Require(result.Value?.Preview is { NextMidnight: null, MyRisk: null },
+                "A night at the exact deadline must not deal damage");
+        }
+
         var first = await PreviewAsync(owners[0].Id) ?? throw new InvalidOperationException("Missing participant preview");
         var second = await PreviewAsync(owners[1].Id) ?? throw new InvalidOperationException("Missing participant preview");
         var balance = RaidBalance.Get(definition);
@@ -103,6 +127,12 @@ internal static class RaidOpeningTests
         }
 
         var run = await StartAsync(preparation, now) ?? throw new InvalidOperationException("Opening retry failed");
+        foreach (var owner in owners)
+        {
+            var launched = await ReadinessAsync(owner.Id);
+            Require(launched is { CanStart: false, CanChoose: false, CanConfigure: false, Preview: null }
+                && launched.RunId == run.Id, "Participant could not resume the original run");
+        }
         var replay = await StartAsync(preparation, now.AddMinutes(1));
         Require(replay?.Id == run.Id && await PreviewAsync(owners[0].Id) is null,
             "Closed preparation generated another opening");

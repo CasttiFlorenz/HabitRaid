@@ -3,6 +3,8 @@ using HabitRaid.Api.Modules.Raids.Infrastructure;
 
 namespace HabitRaid.Api.Modules.Raids.Domain;
 
+internal sealed record RaidNightDamage(int MissedHabits, int BaseDamage, int Shield, int ExpectedDamage);
+
 internal sealed class RaidBalance
 {
     private static readonly BalanceInput Version1 = LoadVersion1();
@@ -70,12 +72,18 @@ internal sealed class RaidBalance
 
     public int AttackDamage(int attack, int bossDefense) => Math.Max(1, attack - bossDefense);
 
-    public int NightDamage(int missedHabits, int shield = 0)
+    public int NightDamage(int missedHabits, int shield = 0) =>
+        CalculateNightDamage(missedHabits, definition.Boss.DamagePerMiss, definition.Boss.NightDamageCap, shield).ExpectedDamage;
+
+    internal static RaidNightDamage CalculateNightDamage(int missedHabits, int damagePerMiss, int nightDamageCap,
+        int shield = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(missedHabits);
         ArgumentOutOfRangeException.ThrowIfNegative(shield);
-        var damage = Math.Min(definition.Boss.NightDamageCap, (long)definition.Boss.DamagePerMiss * missedHabits);
-        return (int)Math.Max(0, damage - shield);
+        ArgumentOutOfRangeException.ThrowIfNegative(damagePerMiss);
+        ArgumentOutOfRangeException.ThrowIfNegative(nightDamageCap);
+        var damage = (int)Math.Min(nightDamageCap, (long)damagePerMiss * missedHabits);
+        return new(missedHabits, damage, shield, Math.Max(0, damage - shield));
     }
 
     private static BalanceInput LoadVersion1()

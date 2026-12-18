@@ -103,6 +103,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<IdentityService>();
     builder.Services.AddScoped<RaidCatalog>();
     builder.Services.AddScoped<RaidSnapshotStore>();
+    builder.Services.AddScoped<RaidRiskService>();
     builder.Services.AddScoped<RaidActionStore>();
     builder.Services.AddScoped<RaidCharacterStore>();
     builder.Services.AddScoped<RaidSettlementStore>();

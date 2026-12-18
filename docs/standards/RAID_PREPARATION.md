@@ -133,3 +133,172 @@ HTTP 200 返回本人在该版本的最终选择及当前确认人数。
 `raid_preparation_stale`，界面应刷新配置编辑页。配置视图中的 `participating:null`
 表示未表态，`false` 表示主动取消，只有当前版本仍在队的 `true` 计入准备人数。
 停用模板后的确认返回 `raid_template_unavailable`，成员仍可取消已有选择。
+
+## 查询开战条件（#191）
+
+```http
+GET /api/v1/squads/10000000-0000-4000-8000-000000000001/raid-preparation/readiness
+Authorization: Bearer <access-token>
+```
+
+无需请求体。身份取自会话，查询不扣点、不冻结责任清单。以下三个 HTTP 200 示例均以队长身份查看双人普通难度，标识已脱敏。字段缺失或 null 均表示当前没有对应信息。
+
+- `canStart` 仅在本人是现任队长且无阻塞时为真。普通成员也能读到队伍的阻塞原因。正式启动必须重新核验，不能沿用之前的预览授权。
+- `canConfigure` 表示队长可编辑。`canChoose` 表示本人可以修改参战选择。模板失效时已确认者仍可取消。
+- `pending_confirmation` 表示仍有在册人选未表态，按 members 中的 null 提示。明确拒绝者不计入人数。`insufficient_players` 表示确认人数不足。退出即移除，重新加入需要重新选入并确认。
+- `insufficient_level` 提示确认者等级未达到门槛，`raid_template_unavailable` 提示队长重新选版本。`already_started` 提示改走战况入口，只有仍持原成员身份的参战者获得 runId。
+- `canAfford` 只比较本人的余额和各项费用。为 false 时提示先打卡获得行动点，不阻止开战，不返回任何人的余额。队长与已确认者可见就绪时的角色属性。未参战的队长没有 myRisk，队友不会看到其他人的漏打明细。
+- `nextMidnight` 为下一次北京时间午夜对应的绝对时间。午夜达到或超过截止时，nextMidnight 和 myRisk 均为空。备战护盾为 0，nightDamage 是本人预计伤害。新打卡后可重新查询。
+
+### 缺一人确认
+
+```json
+{
+  "preparation": {
+    "preparationId": "30000000-0000-4000-8000-000000000001",
+    "version": 1,
+    "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+    "templateVersion": 1,
+    "objective": "defeat-boss",
+    "durationMinutes": 1440,
+    "difficulty": "normal",
+    "readyCount": 1,
+    "members": [
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000001",
+        "participating": null
+      },
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000002",
+        "participating": true
+      }
+    ]
+  },
+  "canStart": false,
+  "blockers": [
+    "pending_confirmation",
+    "insufficient_players"
+  ],
+  "canConfigure": true,
+  "canChoose": true,
+  "runId": null,
+  "preview": null,
+  "canAfford": {
+    "attack": true,
+    "defense": true,
+    "support": true,
+    "rescue": true
+  }
+}
+```
+
+### 全员确认且队长可启动
+
+```json
+{
+  "preparation": {
+    "preparationId": "30000000-0000-4000-8000-000000000001",
+    "version": 1,
+    "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+    "templateVersion": 1,
+    "objective": "defeat-boss",
+    "durationMinutes": 1440,
+    "difficulty": "normal",
+    "readyCount": 2,
+    "members": [
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000001",
+        "participating": true
+      },
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000002",
+        "participating": true
+      }
+    ]
+  },
+  "canStart": true,
+  "blockers": [],
+  "canConfigure": true,
+  "canChoose": true,
+  "runId": null,
+  "preview": {
+    "bossMaxHp": 16,
+    "bossDefense": 1,
+    "characters": [
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000001",
+        "level": 1,
+        "maxHp": 16,
+        "attack": 6,
+        "defense": 4
+      },
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000002",
+        "level": 1,
+        "maxHp": 16,
+        "attack": 6,
+        "defense": 4
+      }
+    ],
+    "nextMidnight": "2026-12-18T16:00:00+00:00",
+    "myRisk": {
+      "missedHabits": 1,
+      "nightDamage": 2,
+      "shield": 0
+    }
+  },
+  "canAfford": {
+    "attack": true,
+    "defense": true,
+    "support": true,
+    "rescue": true
+  }
+}
+```
+
+### 已开战，队长可进入
+
+```json
+{
+  "preparation": {
+    "preparationId": "30000000-0000-4000-8000-000000000001",
+    "version": 1,
+    "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+    "templateVersion": 1,
+    "objective": "defeat-boss",
+    "durationMinutes": 1440,
+    "difficulty": "normal",
+    "readyCount": 2,
+    "members": [
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000001",
+        "participating": true
+      },
+      {
+        "membershipId": "20000000-0000-4000-8000-000000000002",
+        "participating": true
+      }
+    ]
+  },
+  "canStart": false,
+  "blockers": [
+    "already_started"
+  ],
+  "canConfigure": false,
+  "canChoose": false,
+  "runId": "40000000-0000-4000-8000-000000000001",
+  "preview": null,
+  "canAfford": {
+    "attack": true,
+    "defense": true,
+    "support": true,
+    "rescue": true
+  }
+}
+```
+
+### 异常响应
+
+未登录或令牌失效返回 HTTP 401。非当前小队成员和不存在的小队统一返回 HTTP 404 `{"errorCode":"squad_not_found"}`。无进行中场次也无备战配置时返回 HTTP 404 `{"errorCode":"raid_preparation_not_found"}`。
+
+见[夜袭风险与测试记录](../testing/raid-risk/README.md)。
