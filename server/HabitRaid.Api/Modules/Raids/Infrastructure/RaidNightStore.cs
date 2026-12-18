@@ -10,7 +10,7 @@ internal sealed record NightReportRow(string DisplayName, int Damage, int HpBefo
 internal sealed class RaidNightStore(HabitRaidDbContext db)
 {
     // Caller locks the run, applies combat effects and saves the event in the same transaction.
-    internal void Stage(RaidRun run, DateOnly date, DateTimeOffset recordedAtUtc, IReadOnlyList<RaidNightResult> results)
+    internal async Task StageAsync(RaidRun run, DateOnly date, DateTimeOffset recordedAtUtc, IReadOnlyList<RaidNightResult> results, CancellationToken ct = default)
     {
         var midnight = CheckInCalendar.StartUtc(date.AddDays(1));
         if (midnight <= run.StartedAt || midnight > run.EndsAt || recordedAtUtc < midnight)
@@ -20,6 +20,15 @@ internal sealed class RaidNightStore(HabitRaidDbContext db)
             results.Any(r => r.RaidRunId != run.Id || r.BusinessDate != date || r.RuleVersion != run.Rules.RuleVersion))
             throw new ArgumentException("Expected one result per participant for the frozen run and day.", nameof(results));
 
+        var shields = await RaidShields.ForDay(db, run.Id, date).ToListAsync(ct);
+        var credits = RaidShields.Credits(shields, results);
+        foreach (var participant in run.Participants)
+        {
+            if (!credits.TryGetValue(participant.AccountId, out var amount)) continue;
+            var entry = db.Entry(participant);
+            if (entry.State == EntityState.Detached) db.Attach(participant);
+            participant.Contribution = checked(participant.Contribution + amount);
+        }
         db.RaidNights.Add(new RaidNight
         {
             RaidRunId = run.Id, BusinessDate = date, RecordedAtUtc = recordedAtUtc.ToUniversalTime(), Results = [.. results]

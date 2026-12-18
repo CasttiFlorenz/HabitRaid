@@ -1,4 +1,4 @@
-"""Authenticated API regression for #188–193 and #207. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–193 and #207–210. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
@@ -197,6 +197,7 @@ def exercise():
     inv.passed("rejoining-does-not-restore-old-choice")
 
     exercise_start()
+    exercise_team_actions(leader_id)
 
     db.sql('UPDATE "RaidTemplates" SET "Enabled" = false;')
     check(not any(o["selectable"] for o in request(options, owner)), "Disabled template offered")
@@ -416,6 +417,169 @@ def exercise_start():
     check(next_run != run and request(runs + "current", peer)["runId"] == next_run and
           request(runs + run, peer) == history, "Next run lost previous report")
     inv.passed("settlement-concurrent-next-creation-and-preserved-history")
+
+    exercise_attack(runs, next_run, peer, peer_account, owner, outsider, item)
+
+
+def exercise_attack(runs, run, peer, peer_account, owner, outsider, item):
+    battle = runs + run
+    path = battle + "/actions"
+    attack = dict(requestId=str(uuid4()), expectedVersion=0, kind="attack")
+
+    def rejected(token, payload, code, status=409):
+        check(request(path, token, status, payload)["errorCode"] == code, code)
+
+    def snapshot():
+        counts = db.sql(f'''
+            SELECT (SELECT count(*) FROM "RaidActions" WHERE "RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "ActionPointLedgerEntries" WHERE "RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "RaidIncomeAllocations" x JOIN "ActionPointLedgerEntries" e
+                    ON x."DebitId"=e."Id" WHERE e."RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "RaidNights" WHERE "RaidRunId"='{run}'),
+                   (SELECT count(*) FROM "RaidSettlements" WHERE "RaidRunId"='{run}');
+        ''')
+        return request(battle, peer), counts.strip()
+
+    before = snapshot()
+    request(path, expected=401, payload=attack)
+    rejected(outsider, attack, "raid_run_not_found", 404)
+    rejected(owner, attack, "insufficient_action_points")
+    rejected(peer, attack | dict(expectedVersion=1), "raid_version_stale")
+    rejected(peer, attack | dict(kind="unknown"), "invalid_raid_action", 400)
+    for extra in (dict(damage=100), dict(pointCost=0), dict(accountId=peer_account)):
+        request(path, peer, 400, attack | extra)
+    check(snapshot() == before, "Unauthorised or invalid attack mutated state")
+
+    db.sql(f'''UPDATE "RaidCharacters" SET "Alive"=false, "CurrentHp"=0
+               WHERE "RaidRunId"='{run}' AND "AccountId"='{peer_account}';''')
+    rejected(peer, attack, "raid_character_down")
+    db.sql(f'''UPDATE "RaidCharacters" SET "Alive"=true, "CurrentHp"="MaxHp"
+               WHERE "RaidRunId"='{run}' AND "AccountId"='{peer_account}';''')
+    check(snapshot() == before, "Down player changed state")
+    inv.passed("attack-authority-frozen-input-and-no-funds")
+
+    # The real debit and FIFO allocation execute before this action insert fails.
+    db.sql('''ALTER TABLE "RaidActions" ADD CONSTRAINT "CK_AttackFailure" CHECK (false) NOT VALID;''')
+    try:
+        request(path, peer, 500, attack)
+    finally:
+        db.sql('''ALTER TABLE "RaidActions" DROP CONSTRAINT "CK_AttackFailure";''')
+    check(snapshot() == before, "Failed action retained the debit, allocation or battle changes")
+    inv.passed("attack-rollback-after-debit")
+
+    def hit():
+        return request(path, peer, 200, attack)
+
+    first, second = race(hit, hit)
+    check(first == second and first == dict(actionId=first["actionId"], runId=run, **attack_receipt(attack)),
+          f"Unexpected attack receipt {first}")
+    state, counts = snapshot()
+    check(counts == "1|1|1|0|0" and state["boss"]["currentHp"] == 11 and state["version"] == 1
+          and state["teamContribution"] == 5 and state["myBalance"] == 0
+          and all(m["currentHp"] == m["maxHp"] for m in state["members"]), f"Attack effects {counts}")
+    rejected(peer, attack | dict(expectedVersion=1), "raid_request_conflict")
+    rejected(peer, attack | dict(requestId=str(uuid4())), "raid_version_stale")
+    rejected(peer, dict(requestId=str(uuid4()), expectedVersion=1, kind="attack"), "insufficient_action_points")
+    earn_point(peer, item)
+    inv.restart_api()
+    check(hit() == first and request(battle, peer)["myBalance"] == 1, "Replay changed after new credit")
+    inv.passed("one-concurrent-attack-and-stable-receipt-after-restart")
+
+    db.sql(f'''UPDATE "RaidRuns" SET "BossHp"=2 WHERE "Id"='{run}';''')
+    last = dict(requestId=str(uuid4()), expectedVersion=1, kind="attack")
+    win = request(path, peer, 200, last)
+    check(win["damage"] == 2 and win["bossHp"] == 0 and win["contribution"] == 7 and win["version"] == 2
+          and request(path, peer, 200, last) == win, "Lethal hit or replay failed")
+    ended = snapshot()
+    check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] == "settling" and ended[1] == "2|2|2|0|1",
+          "Lethal attack failed to stage exactly one settlement")
+    rejected(peer, dict(requestId=str(uuid4()), expectedVersion=2, kind="attack"), "raid_ended")
+    check(snapshot() == ended, "Ended battle changed")
+    inv.passed("attack-overkill-clamped-and-ended-rejected")
+
+
+def exercise_team_actions(foreign_id):
+    _, leader = inv.account()
+    friend_id, friend = inv.account()
+    team = inv.team(leader)
+    base = f"squads/{team}"
+    target = request("squad-invitations/join", friend, 201,
+                     dict(code=inv.create(team, leader)["code"], requestId=str(uuid4())))["membershipId"]
+    me = next(m["membershipId"] for m in request(base + "/members", leader)["items"] if m["isMe"])
+    item, = request(base + "/raid-options", leader)
+    config = base + "/raid-preparation"
+    saved = request(config, leader, 200, dict(templateId=item["templateId"], templateVersion=item["templateVersion"],
+                    participantMembershipIds=[me, target], objective="defeat-boss", durationMinutes=1440,
+                    difficulty="normal"), method="PUT")
+    version = dict(preparationId=saved["preparationId"], version=saved["version"])
+    for actor in (leader, friend):
+        request(config + "/participation", actor, 200, version | dict(participating=True), method="PUT")
+    run = request(config + "/start", leader, 200, version)["runId"]
+    battle = base + "/raid-runs/" + run
+    path = battle + "/actions"
+
+    def member():
+        return next(m for m in request(battle, leader)["members"] if not m["isMe"])
+
+    def reject(payload, error):
+        check(request(path, leader, 409, payload)["errorCode"] == error, error)
+
+    earn_point(leader, item)
+    defense = dict(kind="defense", targetMembershipId=target, requestId=str(uuid4()), expectedVersion=0)
+    reject(defense | dict(targetMembershipId=foreign_id), "raid_target_invalid")
+    check(member()["shield"] == 0, "Initial shield")
+    first, replay = race(*[lambda: request(path, leader, 200, defense)] * 2)
+    check(first == replay and first["shield"] == 4 and first["balance"] == first["contribution"] == 0
+          and first["charged"] == 1 and first["version"] == 1 and first["damage"] == 0
+          and member()["shield"] == 4 and request(battle, friend)["myRisk"]["shield"] == 4,
+          "Defense did not protect the selected teammate")
+    reject(defense | dict(targetMembershipId=me), "raid_request_conflict")
+    inv.passed("defense-once-without-premature-contribution")
+
+    earn_point(leader, item)
+    support = dict(kind="support", targetMembershipId=target, requestId=str(uuid4()), expectedVersion=1)
+    reject(support, "raid_target_full")
+    reject(support | dict(targetMembershipId=foreign_id), "raid_target_invalid")
+    reject(support | dict(targetMembershipId=me), "raid_target_invalid")
+
+    def set_hp(hp):
+        db.sql(f'''UPDATE "RaidCharacters" SET "Alive"={hp > 0}, "CurrentHp"={hp}
+                   WHERE "RaidRunId"='{run}' AND "AccountId"='{friend_id}';''')
+
+    set_hp(0)
+    reject(support, "raid_target_down")
+    reject(defense | dict(requestId=str(uuid4()), expectedVersion=1), "raid_target_down")
+    set_hp(14)
+    before = request(battle, leader)
+    check(before["actions"]["support"] and before["myBalance"] == 1, "Rejected action charged points")
+    db.sql('''ALTER TABLE "RaidActions" ADD CONSTRAINT "CK_HealFailure" CHECK (false) NOT VALID;''')
+    try:
+        request(path, leader, 500, support)
+    finally:
+        db.sql('''ALTER TABLE "RaidActions" DROP CONSTRAINT "CK_HealFailure";''')
+    check(request(battle, leader) == before, "Failed support changed HP or points")
+    heal = request(path, leader, 200, support)
+    check(request(path, leader, 200, support) == heal and heal["healed"] == heal["contribution"] == 2
+          and heal["balance"] == 0 and heal["charged"] == 1 and heal["version"] == 2
+          and heal["bossHp"] == 16 and member()["currentHp"] == 16, "Support over-healed or double charged")
+    inv.passed("support-target-validation-rollback-and-effective-healing")
+
+    earn_point(leader, item)
+    guarded = defense | dict(targetMembershipId=me, expectedVersion=2, requestId=str(uuid4()))
+    check(request(path, leader, 200, guarded)["shield"] == 4, "Self defense failed")
+    earn_point(leader, item)
+    db.sql(f'''UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day',
+               "EndsAt"=date_trunc('day',now()+interval '8 hours')+interval '16 hours' WHERE "Id"='{run}';''')
+    reject(guarded | dict(requestId=str(uuid4()), expectedVersion=3), "raid_no_night")
+    final = request(battle, leader)
+    check(not final["actions"]["defense"] and final["myBalance"] == 1 and final["version"] == 3
+          and not any(m["shield"] for m in final["members"]), "Defense available at deadline midnight")
+    inv.passed("self-defense-and-no-night-cutoff")
+
+
+def attack_receipt(attack):
+    return dict(requestId=attack["requestId"], kind="attack", charged=1, balance=0,
+                damage=5, bossHp=11, contribution=5, version=1)
 
 
 if __name__ == "__main__":

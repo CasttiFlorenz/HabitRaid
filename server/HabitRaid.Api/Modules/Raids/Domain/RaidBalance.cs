@@ -70,7 +70,13 @@ internal sealed class RaidBalance
     public (int MaxHp, int Attack, int Defense) PlayerStats(int level) =>
         InitialGrowth.Stats(level, definition.Rules.MinimumLevel);
 
-    public int AttackDamage(int attack, int bossDefense) => Math.Max(1, attack - bossDefense);
+    public int AttackDamage(int attack, int bossDefense) => CalculateAttackDamage(attack, bossDefense, int.MaxValue);
+
+    internal static int Healing(int healHp, int currentHp, int maxHp) =>
+        currentHp <= 0 ? 0 : Math.Min(healHp, Math.Max(0, maxHp - currentHp));
+
+    internal static int CalculateAttackDamage(int attack, int bossDefense, int remainingHp) =>
+        Math.Min(remainingHp, Math.Max(1, attack - bossDefense));
 
     public int NightDamage(int missedHabits, int shield = 0) =>
         CalculateNightDamage(missedHabits, definition.Boss.DamagePerMiss, definition.Boss.NightDamageCap, shield).ExpectedDamage;

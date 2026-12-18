@@ -67,6 +67,8 @@ public sealed partial class HabitRaidDbContext
         {
             entry.ToTable("ActionPointLedgerEntries", table =>
             {
+                table.HasCheckConstraint("CK_ActionPointLedgerEntries_RaidBalance",
+                    """ "RaidBalanceAfter" IS NULL OR ("Reason" = 'RaidAction' AND "RaidBalanceAfter" >= 0) """);
                 table.HasCheckConstraint("CK_ActionPointLedgerEntries_Posting",
                     """ "Direction" IN ('Credit', 'Debit') AND "Amount" > 0 AND "RuleVersion" > 0 """);
                 table.HasCheckConstraint("CK_ActionPointLedgerEntries_Source", """

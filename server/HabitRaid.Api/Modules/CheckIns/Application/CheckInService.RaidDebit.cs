@@ -39,9 +39,9 @@ internal sealed partial class CheckInService
 
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "ActionPointLedgerEntries"
-                ("Id", "AccountId", "RaidRunId", "RaidActionId", "Direction", "Reason", "Amount", "RuleVersion", "PostedAtUtc")
+                ("Id", "AccountId", "RaidRunId", "RaidActionId", "Direction", "Reason", "Amount", "RuleVersion", "PostedAtUtc", "RaidBalanceAfter")
             VALUES ({result.LedgerEntryId}, {accountId}, {runId}, {actionId}, 'Debit', 'RaidAction',
-                    {cost}, {CheckInRules.RuleVersion}, {UtcNow()})
+                    {cost}, {CheckInRules.RuleVersion}, {UtcNow()}, {result.Balance})
             """, ct);
         await db.ActionPointAccounts.Where(a => a.AccountId == accountId)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.Balance, result.Balance), ct);
