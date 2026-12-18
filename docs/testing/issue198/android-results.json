@@ -1,0 +1,10 @@
+{
+  "command": ".\\gradlew.bat :app:testDebugUnitTest :app:assembleDebug --offline",
+  "tests": 145,
+  "failures": 0,
+  "errors": 0,
+  "newTests": 19,
+  "apkBuild": "passed",
+  "apkSha256": "847cdab434e9909ef0d2d96af102be7327e2348ff625c4fbf9cdd10a5ee3bf2d",
+  "manualDeviceAcceptance": "Not performed as requested; five-state recording and two widths remain manual."
+}

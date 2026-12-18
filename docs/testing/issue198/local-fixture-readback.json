@@ -1,0 +1,97 @@
+{
+  "issue": 198,
+  "checkedAtUtc": "2026-12-18T15:21:04.909672+00:00",
+  "squadId": "817a7c3c-36f2-444a-ab2f-d3b976bb966c",
+  "squadName": "备战验收198-86c382",
+  "leaderReadiness": {
+    "preparation": {
+      "preparationId": "f32e0685-c69d-4c81-b9f3-9cecfb2f57ae",
+      "version": 1,
+      "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+      "templateVersion": 1,
+      "objective": "defeat-boss",
+      "durationMinutes": 1440,
+      "difficulty": "normal",
+      "readyCount": 1,
+      "members": [
+        {
+          "membershipId": "0d7c7fbb-47b0-44d4-a0f0-262e07923c0a",
+          "participating": true
+        },
+        {
+          "membershipId": "2ad1baad-9949-4791-b983-5271a9f96d02",
+          "participating": null
+        }
+      ]
+    },
+    "canStart": false,
+    "blockers": [
+      "pending_confirmation",
+      "insufficient_players"
+    ],
+    "canConfigure": true,
+    "canChoose": true,
+    "runId": null,
+    "preview": null,
+    "canAfford": {
+      "attack": true,
+      "defense": true,
+      "support": true,
+      "rescue": true
+    }
+  },
+  "memberReadiness": {
+    "preparation": {
+      "preparationId": "f32e0685-c69d-4c81-b9f3-9cecfb2f57ae",
+      "version": 1,
+      "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+      "templateVersion": 1,
+      "objective": "defeat-boss",
+      "durationMinutes": 1440,
+      "difficulty": "normal",
+      "readyCount": 1,
+      "members": [
+        {
+          "membershipId": "0d7c7fbb-47b0-44d4-a0f0-262e07923c0a",
+          "participating": true
+        },
+        {
+          "membershipId": "2ad1baad-9949-4791-b983-5271a9f96d02",
+          "participating": null
+        }
+      ]
+    },
+    "canStart": false,
+    "blockers": [
+      "pending_confirmation",
+      "insufficient_players"
+    ],
+    "canConfigure": false,
+    "canChoose": true,
+    "runId": null,
+    "preview": null,
+    "canAfford": {
+      "attack": false,
+      "defense": false,
+      "support": false,
+      "rescue": false
+    }
+  },
+  "roster": [
+    {
+      "membershipId": "0d7c7fbb-47b0-44d4-a0f0-262e07923c0a",
+      "role": "Leader",
+      "nickname": "成长卡片长昵称窄屏测试2a0cea长长长",
+      "avatar": null,
+      "isMe": true
+    },
+    {
+      "membershipId": "2ad1baad-9949-4791-b983-5271a9f96d02",
+      "role": "Member",
+      "nickname": "刚升级d19bca",
+      "avatar": null,
+      "isMe": false
+    }
+  ],
+  "note": "Only the leader is confirmed. Fresh retained local team; no save edits or start performed for the user."
+}
