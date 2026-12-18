@@ -151,6 +151,7 @@ internal static class RaidActionPostgresTests
         await CheckRecoveryAsync(options, run);
         Require(!await db.Accounts.AnyAsync(e => e.Id == first) &&
             !await db.ActionPointLedgerEntries.AnyAsync(e => e.AccountId == first), "Personal records were retained");
+        await CheckWithdrawalAsync(options, db);
         Console.WriteLine($"Raid actions {(upgrade ? "legacy upgrade" : "empty database")}: two debits, version 0→1→2, HP 24→20→17, replay and rollback verified");
 
         async Task RejectAsync(string state, FormattableString sql)
@@ -159,6 +160,75 @@ internal static class RaidActionPostgresTests
             catch (PostgresException error) when (error.SqlState == state) { return; }
             throw new InvalidOperationException($"Expected PostgreSQL error {state}");
         }
+    }
+
+    private static async Task CheckWithdrawalAsync(DbContextOptions<HabitRaidDbContext> options, HabitRaidDbContext db)
+    {
+        var (run, owner, _) = await SeedAsync(db, "withdrawal");
+        await FundAsync(options, owner);
+        var ids = await db.DailyCheckIns.Where(c => c.AccountId == owner).OrderBy(c => c.CheckInDate)
+            .Select(c => c.Id).ToArrayAsync();
+        var entries = db.ActionPointLedgerEntries.Where(e => e.AccountId == owner);
+        var balance = db.ActionPointAccounts.Where(a => a.AccountId == owner);
+        var first = db.DailyCheckIns.Where(c => c.Id == ids[0]);
+        var last = db.DailyCheckIns.Where(c => c.Id == ids[1]);
+        var clock = new Clock(Start.AddMinutes(2));
+
+        async Task<CheckInResult<WithdrawCheckInResponse>> Withdraw(Guid id)
+        {
+            await using var connection = new HabitRaidDbContext(options);
+            return await new CheckInService(connection, clock).WithdrawAsync(owner, id, default);
+        }
+
+        var cached = await first.SingleAsync();
+        await first.ExecuteUpdateAsync(update => update.SetProperty(c => c.SettledAtUtc, clock.GetUtcNow().UtcDateTime));
+        var rejected = await new CheckInService(db, clock).WithdrawAsync(owner, ids[0], default);
+        Require(cached.SettledAtUtc is null && rejected.Error?.ErrorCode == "check_in_already_settled" &&
+            await first.AnyAsync(c => c.Status == "Valid" && c.SettledAtUtc != null) &&
+            await balance.AnyAsync(a => a.Balance == 2) && await entries.CountAsync() == 2,
+            "Withdrawal changed a settled check-in, its balance or ledger");
+        await first.ExecuteUpdateAsync(update => update.SetProperty(c => c.SettledAtUtc, (DateTime?)null));
+
+        // Isolate the low-balance rule on an otherwise unspent credit.
+        await balance.ExecuteUpdateAsync(update => update.SetProperty(a => a.Balance, 0));
+        Require((await Withdraw(ids[0])).Error?.ErrorCode == "insufficient_action_point_balance" &&
+            await first.AnyAsync(c => c.Status == "Valid") && await balance.AnyAsync(a => a.Balance == 0) &&
+            await entries.CountAsync() == 2, "Underfunded withdrawal left partial changes");
+        await balance.ExecuteUpdateAsync(update => update.SetProperty(a => a.Balance, 2));
+        var initial = await Withdraw(ids[0]);
+        Require(initial.Value is { Status: "Withdrawn", PointsReversed: 1, ActionPointBalance: 1 } &&
+            (await Withdraw(ids[0])).Value == initial.Value && await entries.CountAsync() == 3,
+            "Unspent income was not withdrawn exactly once");
+
+        using var gate = new Barrier(2);
+        var action = Guid.NewGuid();
+        var withdrawal = Task.Run(async () =>
+        {
+            Require(gate.SignalAndWait(TimeSpan.FromSeconds(10)), "Withdrawal race did not start");
+            return await Withdraw(ids[1]);
+        });
+        var spending = Task.Run(async () =>
+        {
+            await using var connection = new HabitRaidDbContext(options);
+            await using var transaction = await connection.Database.BeginTransactionAsync();
+            Require(gate.SignalAndWait(TimeSpan.FromSeconds(10)), "Debit race did not start");
+            var result = await new CheckInService(connection, clock).DebitRaidAsync(owner, run, action, 1, default);
+            await transaction.CommitAsync();
+            return result;
+        });
+        await Task.WhenAll(withdrawal, spending);
+
+        var debitWon = spending.Result.Status == RaidDebitStatus.Posted;
+        Require(await balance.AnyAsync(a => a.Balance == 0) && await entries.CountAsync() == 4 &&
+            (debitWon
+                ? withdrawal.Result.Error?.ErrorCode == "check_in_already_spent" &&
+                    await last.AnyAsync(c => c.Status == "Valid") &&
+                    (await new CheckInService(db, clock).ActionIncomeAsync(owner, run, action, default)).Single().CheckInId == ids[1]
+                : spending.Result.Status == RaidDebitStatus.InsufficientBalance &&
+                    withdrawal.Result.Value is { Status: "Withdrawn", PointsReversed: 1, ActionPointBalance: 0 } &&
+                    await last.AnyAsync(c => c.Status == "Withdrawn") && !await entries.AnyAsync(e => e.RaidActionId == action)),
+            "Last point was lost or debited by both withdrawal and action");
+        Console.WriteLine($"Withdrawal: replay, settled and underfunded unchanged, last point won by {(debitWon ? "action" : "withdrawal")}");
     }
 
     internal static async Task CheckRecoveryAsync(DbContextOptions<HabitRaidDbContext> options, Guid run)

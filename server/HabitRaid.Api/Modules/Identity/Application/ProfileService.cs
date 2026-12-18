@@ -8,7 +8,9 @@ using Npgsql;
 namespace HabitRaid.Api.Modules.Identity.Application;
 
 internal sealed record ProfileResponse(Guid Id, string Email, string? Nickname, string? Avatar,
-    string TimeZone, int Level, ShowcaseItem AvatarFrame, IReadOnlyList<ShowcaseItem> Medals);
+    string TimeZone, int Level, ShowcaseItem AvatarFrame, IReadOnlyList<ShowcaseItem> Medals,
+    long Experience, long ExperienceInLevel, long? ExperienceRequiredForLevelUp,
+    long? ExperienceRemainingForLevelUp, bool IsMaxLevel);
 internal sealed record UpdateProfileRequest(string? Nickname, string? Avatar, string? TimeZone);
 
 internal sealed class ProfileService(HabitRaidDbContext db)
@@ -58,14 +60,19 @@ internal sealed class ProfileService(HabitRaidDbContext db)
             {
                 account.Id, account.Email, account.Nickname, account.Avatar, account.TimeZone,
                 Level = (int?)progress.Level ?? 1,
+                Experience = (long?)progress.Experience ?? 0,
                 progress.EquippedFrameId,
                 Items = db.UserItems.Where(i => i.AccountId == account.Id)
                     .OrderBy(i => i.ItemId).Select(i => i.ItemId).ToList()
             }).SingleOrDefaultAsync(ct);
 
         if (profile is null) return null;
+        var version = await db.ExperienceRuleSets.MaxAsync(rules => rules.Version, ct);
+        var progressBar = LevelProgress.Calculate(profile.Experience, await db.ReadThresholdsAsync(version, ct),
+            profile.Level);
         return new ProfileResponse(profile.Id, profile.Email, profile.Nickname, profile.Avatar,
-            profile.TimeZone, profile.Level, ProfileItems.Frame(profile.EquippedFrameId),
-            profile.Items.Select(ProfileItems.Medal).OfType<ShowcaseItem>().ToArray());
+            profile.TimeZone, progressBar.Level, ProfileItems.Frame(profile.EquippedFrameId),
+            profile.Items.Select(ProfileItems.Medal).OfType<ShowcaseItem>().ToArray(),
+            profile.Experience, progressBar.Earned, progressBar.Required, progressBar.Remaining, progressBar.IsMaxLevel);
     }
 }

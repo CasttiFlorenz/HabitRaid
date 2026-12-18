@@ -126,7 +126,7 @@ def verify_profile(account, token, label, query=""):
     expected.update(avatarFrame=CATALOG[stored["frame"]],
                     medals=[CATALOG[key] for key in stored["items"] if key in ("first", "streak")])
     actual = get("auth/me" + query, token)
-    check(actual == expected, f"Profile fields differ from database: {label}")
+    check({key: actual[key] for key in expected} == expected, f"Profile fields differ from database: {label}")
     evidence(121, label, response=actual, expectedFromDatabase=expected, database=stored)
     return actual
 
@@ -140,7 +140,9 @@ def profiles(legacy):
     session_a = login(a)
     defaults = verify_profile(a, session_a["accessToken"], "legacy-after-migration")
     check(defaults == dict(id=a["id"], email=a["email"], nickname=None, avatar=None, timeZone="UTC",
-                          level=1, avatarFrame=CATALOG["default"], medals=[]), "Legacy defaults changed")
+                          level=1, avatarFrame=CATALOG["default"], medals=[], experience=0, experienceInLevel=0,
+                          experienceRequiredForLevelUp=10, experienceRemainingForLevelUp=10,
+                          isMaxLevel=False), "Legacy defaults changed")
     check(rows("UserProgresses", a["id"], '"AccountId"') == [], "Legacy fixture gained progress")
     passed(121, "legacy-schema-upgrade-preserves-id-and-profile-defaults")
 
@@ -484,7 +486,23 @@ def checkins(a, b):
 
     path = 'check-ins/' + count_record["id"] + '/withdraw'
     request(path, b["token"], 404, method="POST")
+    record_id = count_record["id"]
+    db.sql(f'''UPDATE "DailyCheckIns" SET "SettledAtUtc"=now() WHERE "Id"='{record_id}';''')
+    locked = financial_state(a)
+    _, error = request(path, a["token"], 409, method="POST")
+    check(error["errorCode"] == "check_in_already_settled" and financial_state(a) == locked,
+          "Settled withdrawal error or state")
+    db.sql(f'''UPDATE "DailyCheckIns" SET "SettledAtUtc"=NULL WHERE "Id"='{record_id}';''')
     before = verify_finances(a, "before-withdrawal")
+    db.sql(f'''UPDATE "ActionPointAccounts" SET "Balance"=0 WHERE "AccountId"='{a["id"]}';''')
+    underfunded = financial_state(a)
+    _, error = request(path, a["token"], 409, method="POST")
+    check(error["errorCode"] == "insufficient_action_point_balance" and financial_state(a) == underfunded,
+          "Underfunded withdrawal error or state")
+    db.sql(f'''UPDATE "ActionPointAccounts" SET "Balance"={before["balances"][0]["Balance"]}
+              WHERE "AccountId"='{a["id"]}';''')
+    check(financial_state(a) == before, "Withdrawal rejection changed restored fixture")
+    passed(124, "settled-and-insufficient-withdrawals-return-409-without-writes")
     fail_ledger(a, "Debit", lambda: request(path, a["token"], 500, method="POST"), "withdrawal-debit-rollback")
     check(verify_week(a, count_hid, "week-after-failed-withdrawal")["achievedDays"] == 1,
           "Failed withdrawal reduced week")

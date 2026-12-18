@@ -13,6 +13,12 @@ def item(key, name, resource):
     return {"id": key, "name": name, "resource": resource}
 
 
+def progress(total, earned, required):
+    return dict(experience=total, experienceInLevel=earned, experienceRequiredForLevelUp=required,
+                experienceRemainingForLevelUp=None if required is None else required - earned,
+                isMaxLevel=required is None)
+
+
 def verify(base, sql):
     alice, token_a = register(base, sql)
     bob, token_b = register(base, sql)
@@ -22,7 +28,7 @@ def verify(base, sql):
     request(base, "auth/me", 401, "invalid")
     assert request(base, "auth/me", 200, token_a)[1] == {
         **alice, "nickname": None, "avatar": None, "timeZone": "UTC", "level": 1,
-        "avatarFrame": item("default", "基础头像框", "frame_default"), "medals": []}
+        "avatarFrame": item("default", "基础头像框", "frame_default"), "medals": [], **progress(0, 0, 10)}
 
     # Two reusable fixtures. The API must not expose an unequipped item or another account's medals.
     sql(f"""BEGIN;
@@ -47,9 +53,10 @@ def verify(base, sql):
     medal = item("streak", "七日坚持", "medal_streak")
     expected_a = {**alice, "nickname": f"River{suffix}", "avatar": "avatar_river",
                   "timeZone": "Asia/Shanghai", "level": 7, "avatarFrame": item("tide", "潮汐", "frame_tide"),
-                  "medals": [item("first", "第一次打卡", "medal_first"), medal]}
+                  "medals": [item("first", "第一次打卡", "medal_first"), medal], **progress(310, 210, None)}
     expected_b = {**bob, "nickname": f"Forest{suffix}", "avatar": "avatar_tree", "timeZone": "Europe/Paris",
-                  "level": 3, "avatarFrame": item("leaf", "新叶", "frame_leaf"), "medals": [medal]}
+                  "level": 3, "avatarFrame": item("leaf", "新叶", "frame_leaf"), "medals": [medal],
+                  **progress(75, 30, 30)}
     assert request(base, "auth/me", 200, token_a)[1] == expected_a
     assert request(base, f"auth/me?id={a}", 200, token_b)[1] == expected_b
     update = {"nickname": f"  Peak{suffix}  ", "avatar": "avatar_peak", "timeZone": "America/New_York"}
@@ -76,5 +83,44 @@ def verify(base, sql):
     print("Profile defaults, nickname collision, IANA zone, display items, ownership and logout passed.")
 
 
+def verify_level_up(base, sql):
+    alice, token_a = register(base, sql)
+    bob, token_b = register(base, sql)
+    account = alice["id"]
+    version = int(sql('SELECT MAX("Version") + 1 FROM "ExperienceRuleSets";'))
+    sql(f'''BEGIN;
+        INSERT INTO "ExperienceRuleSets" ("Version") VALUES ({version});
+        INSERT INTO "LevelThresholds" ("RuleVersion", "Level", "MinimumExperience")
+            VALUES ({version}, 1, 0), ({version}, 2, 100), ({version}, 3, 250);
+        INSERT INTO "UserProgresses" ("AccountId", "Level", "Experience") VALUES ('{account}', 2, 140);
+        COMMIT;''')
+    try:
+        path = "auth/me"
+        _, midway = request(base, path, 200, token_a)
+        assert midway["level"] == 2 and all(midway[key] == value for key, value in progress(140, 40, 150).items())
+        _, new = request(base, f"{path}?id={account}", 200, token_b)
+        assert new == {**bob, "nickname": None, "avatar": None, "timeZone": "UTC", "level": 1,
+                       "avatarFrame": item("default", "基础头像框", "frame_default"), "medals": [],
+                       **progress(0, 0, 100)}
+        sql(f'''INSERT INTO "UserProgresses" ("AccountId", "Level", "Experience")
+                VALUES ('{bob["id"]}', 2, 80);''')
+        assert request(base, path, 200, token_b)[1] == {
+            **new, "level": 2, **progress(80, 0, 150), "experienceRemainingForLevelUp": 170}
+        request(base, path, 204, token_a, {"nickname": None, "avatar": None, "timeZone": "UTC",
+                                          "level": 99, "experience": 9999}, method="PUT")
+        assert request(base, path, 200, token_a)[1] == midway
+        sql(f'''UPDATE "UserProgresses" SET "Level"=3, "Experience"="Experience"+110
+                WHERE "AccountId"='{account}';''')
+        assert request(base, path, 200, token_a)[1] == {**midway, "level": 3, **progress(250, 0, None)}
+        request(base, path, 401)
+    finally:
+        sql(f'''BEGIN;
+            DELETE FROM "LevelThresholds" WHERE "RuleVersion"={version};
+            DELETE FROM "ExperienceRuleSets" WHERE "Version"={version};
+            COMMIT;''')
+    print("Profile progression: new L1/0, L2/140 (40/150, 110 remaining), L3/250 capped, isolation and 401 passed.")
+
+
 if __name__ == "__main__":
     verify(test_url, compose_sql)
+    verify_level_up(test_url, compose_sql)

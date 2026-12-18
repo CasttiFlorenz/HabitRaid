@@ -31,10 +31,7 @@ internal sealed partial class CheckInService
         if (actionId == Guid.Empty) throw new ArgumentException("Missing action ID.", nameof(actionId));
 
         // Match the lock used by withdrawal and the FIFO trigger. Check replay after acquiring it.
-        var balance = await db.Database.SqlQuery<long>($"""
-            SELECT "Balance" AS "Value" FROM "ActionPointAccounts"
-            WHERE "AccountId" = {accountId} FOR NO KEY UPDATE
-            """).SingleOrDefaultAsync(ct);
+        var balance = await LockActionPointBalanceAsync(accountId, ct) ?? 0;
         var prior = await db.ActionPointLedgerEntries.AsNoTracking()
             .SingleOrDefaultAsync(e => e.RaidActionId == actionId, ct);
         var result = RaidDebit.Decide(balance, accountId, runId, cost, prior);
@@ -50,4 +47,10 @@ internal sealed partial class CheckInService
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.Balance, result.Balance), ct);
         return result;
     }
+
+    private Task<long?> LockActionPointBalanceAsync(Guid accountId, CancellationToken ct) =>
+        db.Database.SqlQuery<long?>($"""
+            SELECT "Balance" AS "Value" FROM "ActionPointAccounts"
+            WHERE "AccountId" = {accountId} FOR NO KEY UPDATE
+            """).SingleOrDefaultAsync(ct);
 }

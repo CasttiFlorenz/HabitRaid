@@ -52,7 +52,12 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
   "timeZone": "UTC",
   "level": 1,
   "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
-  "medals": []
+  "medals": [],
+  "experience": 0,
+  "experienceInLevel": 0,
+  "experienceRequiredForLevelUp": 10,
+  "experienceRemainingForLevelUp": 10,
+  "isMaxLevel": false
 }
 ```
 
@@ -66,6 +71,57 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
 | 勋章 | streak | 七日坚持 | medal_streak |
 
 在 CI 同款一次性 Compose 环境设置 `RESEND_API_KEY` 和 `COMPOSE_PROJECT_NAME` 后运行 `python scripts/test-profile.py`。脚本为两个新测试账号写入上述数据，分别展示 7 级、潮汐与两枚勋章，以及 3 级、新叶与七日坚持。Android 登录后点击“查看本人资料”展示等级和装饰。资料编辑与发奖流程独立交付。
+
+### 本人等级与升级进度（#162）
+
+客户端用 `experienceInLevel` 和 `experienceRequiredForLevelUp` 绘制进度条。当 `isMaxLevel` 为 `true` 时显示满级。接口返回已入账的等级，并用最新发布的经验规则计算进度。规则调整后，累计经验低于已获等级门槛时，本级进度为 0，剩余经验仍按下一等级门槛减去实际累计经验计算。旧等级超过现行上限时，按现行最高级门槛计算本级经验。资料编辑只接受昵称、头像和时区。
+
+| 字段 | JSON 类型 | 含义与缺省值 |
+| --- | --- | --- |
+| `level` | 整数 | 当前等级，缺少成长记录时为 1。 |
+| `experience` | 64 位整数 | 累计经验点数，缺少成长记录时为 0。 |
+| `experienceInLevel` | 64 位整数 | 超过当前等级门槛的经验点数，最低为 0。未满级时最多为本级门槛差。 |
+| `experienceRequiredForLevelUp` | 64 位整数或 `null` | 本级到下一级的门槛差，单位为经验点。满级为 `null`。 |
+| `experienceRemainingForLevelUp` | 64 位整数或 `null` | 下一等级累计经验门槛与当前累计经验的差值，最低为 0。满级为 `null`。 |
+| `isMaxLevel` | 布尔值 | 当前已达到或超过规则的等级上限。 |
+
+请求使用 `GET /api/v1/auth/me`，携带 `Authorization: Bearer <已脱敏>`。缺少或使用无效凭据时返回 `401`，响应体为空。上一节的 `200` 是默认规则下的新账号示例。以下两个 `200` 采用验收规则，2 级和 3 级的累计经验门槛为 100 和 250，3 级封顶。
+
+```json
+{
+  "id": "a8f2a567-acab-45ca-b886-eac4de999101",
+  "email": "reader@example.test",
+  "nickname": null,
+  "avatar": null,
+  "timeZone": "UTC",
+  "level": 2,
+  "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
+  "medals": [],
+  "experience": 140,
+  "experienceInLevel": 40,
+  "experienceRequiredForLevelUp": 150,
+  "experienceRemainingForLevelUp": 110,
+  "isMaxLevel": false
+}
+```
+
+```json
+{
+  "id": "a8f2a567-acab-45ca-b886-eac4de999101",
+  "email": "reader@example.test",
+  "nickname": null,
+  "avatar": null,
+  "timeZone": "UTC",
+  "level": 3,
+  "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
+  "medals": [],
+  "experience": 250,
+  "experienceInLevel": 0,
+  "experienceRequiredForLevelUp": null,
+  "experienceRemainingForLevelUp": null,
+  "isMaxLevel": true
+}
+```
 
 每个 API 实例为续期单独提供每分钟 60 次请求额度。发验证码、注册和登录继续共用原有的每分钟 60 次额度。某组超额时该组返回 `429`，另一组仍可使用自己的额度。
 
@@ -197,9 +253,18 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
 
-### 已消费打卡的撤回保护（#171）
+### 已消费打卡的撤回保护（#171、#173）
 
-`POST /api/v1/check-ins/{checkInId}/withdraw` 沿用已有结算和余额检查。余额足够但原收入已部分或全部分摊给副本时，返回 `409 check_in_already_spent`。整笔撤回会重复冲销已用点数，所以拒绝本次操作，余额、打卡与流水保持不变。已结算仍优先返回 `check_in_already_settled`，余额不足仍返回 `insufficient_action_point_balance`。
+`POST /api/v1/check-ins/{checkInId}/withdraw` 携带 `Authorization: Bearer <已脱敏>`，请求体为空。服务端先核对本人打卡与结算状态，再在锁定余额后检查原收入分摊和可用余额。
+
+| 打卡和点数状态 | HTTP 结果 | 处理 |
+| --- | --- | --- |
+| 未结算、未消费、余额够冲销 | `200` | 同一事务撤回打卡、减余额并记一笔冲销。重复请求返回原冲销点数与当前余额。 |
+| 未结算，原收入已部分或全部消费 | `409 check_in_already_spent` | 拒绝整笔冲销，以免重复扣除已用点数。 |
+| 已结算 | `409 check_in_already_settled` | 保留参与结算的打卡及相关流水。 |
+| 未结算、未消费、余额不足 | `409 insufficient_action_point_balance` | 保留原打卡、流水和余额。 |
+
+已结算优先返回结算错误。未结算时，已消费优先返回消费错误。所有拒绝均保留原打卡、余额与流水。撤回与副本扣点争用最后一点时只有一个操作入账。
 
 ## F03 习惯详情、编辑、归档和删除（#115）
 

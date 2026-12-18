@@ -10,17 +10,24 @@ internal static class LevelProgressTests
         var curve = Curve(0, 10, 30, 60, 100);
         foreach (var (total, expected) in new (long, LevelProgress)[]
         {
-            (0, new(1, 0, 10)), (9, new(1, 9, 10)), (10, new(2, 0, 20)),
-            (35, new(3, 5, 30)), (99, new(4, 39, 40)), (100, new(5, 0, null)),
-            (long.MaxValue, new(5, long.MaxValue - 100, null))
+            (0, new(1, 0, 10, 10)), (9, new(1, 9, 10, 1)), (10, new(2, 0, 20, 20)),
+            (35, new(3, 5, 30, 25)), (99, new(4, 39, 40, 1)), (100, new(5, 0, null, null)),
+            (long.MaxValue, new(5, long.MaxValue - 100, null, null))
         })
         {
             var actual = LevelProgress.Calculate(total, curve);
             if (actual != expected || actual.IsMaxLevel != (total >= 100))
                 throw new Exception($"Unexpected level at {total}: {actual}");
         }
-        if (LevelProgress.Calculate(7, Curve(0, 5, 8)) != new LevelProgress(2, 2, 3))
+        if (LevelProgress.Calculate(7, Curve(0, 5, 8)) != new LevelProgress(2, 2, 3, 1))
             throw new Exception("Ignored custom thresholds");
+        var profileCurve = Curve(0, 100, 250);
+        if (LevelProgress.Calculate(140, profileCurve) is not { Level: 2, Earned: 40, Required: 150, Remaining: 110 } ||
+            LevelProgress.Calculate(250, profileCurve) is not { Level: 3, Earned: 0, Remaining: null, IsMaxLevel: true } ||
+            LevelProgress.Calculate(80, profileCurve, 2) is not { Level: 2, Earned: 0, Required: 150, Remaining: 170 } ||
+            LevelProgress.Calculate(260, profileCurve, 2) is not { Level: 2, Earned: 150, Remaining: 0, IsMaxLevel: false } ||
+            LevelProgress.Calculate(140, profileCurve, 7) is not { Level: 7, Earned: 0, Remaining: null, IsMaxLevel: true })
+            throw new Exception("Wrong profile progress, cap or legacy level");
 
         static void Reject(long xp, LevelThreshold[] rows)
         {

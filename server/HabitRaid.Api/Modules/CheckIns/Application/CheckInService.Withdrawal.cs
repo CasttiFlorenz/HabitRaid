@@ -6,6 +6,22 @@ namespace HabitRaid.Api.Modules.CheckIns.Application;
 internal sealed record WithdrawCheckInResponse(Guid CheckInId, string Status, int PointsReversed,
     long ActionPointBalance);
 
+internal static class CheckInWithdrawalRules
+{
+    internal static string? StatusError(DailyCheckIn record) => record.Status switch
+    {
+        "Valid" when record.SettledAtUtc is not null => "check_in_already_settled",
+        "Valid" => null,
+        _ => "check_in_unavailable"
+    };
+
+    internal static string? FundingError(bool spent, long balance, int creditAmount)
+    {
+        if (spent) return "check_in_already_spent";
+        return balance < creditAmount ? "insufficient_action_point_balance" : null;
+    }
+}
+
 internal sealed partial class CheckInService
 {
     internal async Task<CheckInResult<WithdrawCheckInResponse>> WithdrawAsync(Guid accountId,
@@ -22,7 +38,7 @@ internal sealed partial class CheckInService
             return CheckInResult<WithdrawCheckInResponse>.Reject(404, "check_in_not_found");
         var record = await db.DailyCheckIns.FromSqlInterpolated($"""
             SELECT * FROM "DailyCheckIns" WHERE "Id" = {checkInId} AND "AccountId" = {accountId} FOR UPDATE
-            """).SingleOrDefaultAsync(ct);
+            """).AsNoTracking().SingleOrDefaultAsync(ct);
         if (record is null)
             return CheckInResult<WithdrawCheckInResponse>.Reject(404, "check_in_not_found");
 
@@ -37,35 +53,29 @@ internal sealed partial class CheckInService
             return CheckInResult<WithdrawCheckInResponse>.Ok(
                 new(checkInId, record.Status, debit.Amount, currentBalance));
         }
-        if (record.Status != "Valid")
-            return CheckInResult<WithdrawCheckInResponse>.Reject(409, "check_in_unavailable");
-        if (record.SettledAtUtc is not null)
-            return CheckInResult<WithdrawCheckInResponse>.Reject(409, "check_in_already_settled");
+        if (CheckInWithdrawalRules.StatusError(record) is { } statusError)
+            return CheckInResult<WithdrawCheckInResponse>.Reject(409, statusError);
 
         var credit = await postings.SingleOrDefaultAsync(value => value.Direction == "Credit", ct);
         if (credit is null)
             return CheckInResult<WithdrawCheckInResponse>.Reject(409, "check_in_credit_missing");
 
-        var affected = await balances.Where(value => value.Balance >= credit.Amount)
-            .ExecuteUpdateAsync(update => update.SetProperty(value => value.Balance,
-                value => value.Balance - credit.Amount), ct);
-        if (affected == 0)
-            return CheckInResult<WithdrawCheckInResponse>.Reject(409, "insufficient_action_point_balance");
+        // Raid debits and FIFO allocation take this same row lock before spending a credit.
+        var current = await LockActionPointBalanceAsync(accountId, ct) ?? 0;
+        var spent = await db.RaidIncomeAllocations.AnyAsync(a => a.CreditId == credit.Id, ct);
+        if (CheckInWithdrawalRules.FundingError(spent, current, credit.Amount) is { } fundingError)
+            return CheckInResult<WithdrawCheckInResponse>.Reject(409, fundingError);
 
-        // The balance update holds the same account lock as allocation. If a raid already
-        // owns any part of this credit, roll the provisional balance change back with the transaction.
-        if (await db.RaidIncomeAllocations.AnyAsync(a => a.CreditId == credit.Id, ct))
-            return CheckInResult<WithdrawCheckInResponse>.Reject(409, "check_in_already_spent");
-
-        record.Status = "Withdrawn";
+        var balance = current - credit.Amount;
+        await balances.ExecuteUpdateAsync(update => update.SetProperty(value => value.Balance, balance), ct);
+        await records.ExecuteUpdateAsync(update => update.SetProperty(value => value.Status, "Withdrawn"), ct);
         db.ActionPointLedgerEntries.Add(new ActionPointLedgerEntry
         {
             Id = Guid.NewGuid(), AccountId = accountId, CheckInId = checkInId, Direction = "Debit",
             Amount = credit.Amount, RuleVersion = credit.RuleVersion, Reason = "CheckInWithdrawn", PostedAtUtc = UtcNow()
         });
-        var balance = await balances.Select(value => value.Balance).SingleAsync(ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return CheckInResult<WithdrawCheckInResponse>.Ok(new(checkInId, record.Status, credit.Amount, balance));
+        return CheckInResult<WithdrawCheckInResponse>.Ok(new(checkInId, "Withdrawn", credit.Amount, balance));
     }
 }
