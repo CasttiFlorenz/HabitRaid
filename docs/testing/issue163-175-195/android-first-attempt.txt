@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: stream=PASS profile state level=1 experience=0 progress=0/10
+FAIL IllegalStateException
+INSTRUMENTATION_CODE: 0

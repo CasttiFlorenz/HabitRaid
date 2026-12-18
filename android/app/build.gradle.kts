@@ -35,4 +35,5 @@ dependencies {
     implementation("androidx.room:room-runtime:2.7.1")
     implementation("androidx.datastore:datastore-preferences:1.1.4")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

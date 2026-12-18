@@ -19,4 +19,18 @@ interface RaidPreparationRepository {
     suspend fun raidOptions(token: String, squadId: String): List<RaidOption>
     suspend fun raidPreparation(token: String, squadId: String): RaidPreparation?
     suspend fun saveRaidPreparation(token: String, squadId: String, input: RaidPreparationInput): RaidPreparation
+    suspend fun chooseRaidParticipation(token: String, squadId: String, preparationId: String,
+        version: Int, participating: Boolean) { throw UnsupportedOperationException() }
+    suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
+        throw UnsupportedOperationException()
 }
+
+data class RaidCharacter(val membershipId: String, val level: Int, val maxHp: Int,
+    val attack: Int, val defense: Int)
+data class RaidRisk(val missedHabits: Int, val nightDamage: Int, val shield: Int)
+data class RaidPreview(val bossMaxHp: Int, val bossDefense: Int, val characters: List<RaidCharacter>,
+    val nextMidnight: String?, val myRisk: RaidRisk?)
+data class RaidAffordability(val attack: Boolean, val defense: Boolean, val support: Boolean, val rescue: Boolean)
+data class RaidReadiness(val preparation: RaidPreparation, val canStart: Boolean,
+    val blockers: List<String>, val canConfigure: Boolean, val canChoose: Boolean,
+    val runId: String?, val preview: RaidPreview?, val canAfford: RaidAffordability?)

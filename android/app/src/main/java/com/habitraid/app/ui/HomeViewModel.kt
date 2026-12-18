@@ -6,6 +6,9 @@ import com.habitraid.app.data.ApiFailure
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
 import com.habitraid.app.data.ProfileShowcase
+import com.habitraid.app.data.ActionPointListItem
+import com.habitraid.app.data.toListItem
+import com.habitraid.app.data.RaidReadiness
 import com.habitraid.app.data.SquadInfo
 import com.habitraid.app.data.SquadPage
 import com.habitraid.app.data.SquadMembersPage
@@ -73,7 +76,8 @@ data class RaidPreparationState(
     val saved: RaidPreparation? = null, val templateId: String? = null,
     val participantIds: Set<String> = emptySet(), val objective: String? = null,
     val durationMinutes: Int? = null, val difficulty: String? = null,
-    val conflict: Boolean = false, val message: String? = null
+    val conflict: Boolean = false, val message: String? = null,
+    val readiness: RaidReadiness? = null
 ) {
     fun hasChanges(option: RaidOption?): Boolean = option != null && (saved == null ||
         saved.templateId != option.templateId || saved.templateVersion != option.templateVersion ||
@@ -93,6 +97,12 @@ data class RaidPreparationState(
 }
 
 data class SquadMemberAction(val type: String, val membershipId: String, val label: String)
+
+data class ActionPointLedgerState(val items: List<ActionPointListItem> = emptyList(),
+    val loading: Boolean = false, val loaded: Boolean = false, val page: Int = 0,
+    val hasMore: Boolean = false, val message: String? = null, val retryLoadMore: Boolean = false) {
+    val isEmpty: Boolean get() = loaded && !loading && message == null && items.isEmpty()
+}
 
 data class SquadCreationInput(val name: String, val description: String, val visibility: String, val memberLimit: Int) {
     fun valid(): Boolean = name.trim().let { it.codePointCount(0, it.length) in 2..30 } &&
@@ -184,6 +194,10 @@ class HomeViewModel(
     val habitDetail = mutableHabitDetail.asStateFlow()
     private val mutableSquadPanel = MutableStateFlow(SquadPanelState())
     val squadPanel = mutableSquadPanel.asStateFlow()
+    private val mutableActionPointLedger = MutableStateFlow(ActionPointLedgerState())
+    val actionPointLedger = mutableActionPointLedger.asStateFlow()
+    private var ledgerRequestVersion = 0
+    private var readinessRequestVersion = 0
     private var listRequestVersion = 0
     private var habitRequestId: UUID? = null
     private var sessionToken: String? = null
@@ -317,6 +331,7 @@ class HomeViewModel(
         if (newEpoch) {
             sessionEpoch++
             mutableSquadPanel.value = SquadPanelState()
+            mutableActionPointLedger.value = ActionPointLedgerState()
         }
         activeSession = session
         sessionToken = session.accessToken
@@ -962,7 +977,7 @@ class HomeViewModel(
             try {
                 val next = authenticated { planRepository.actionPointLedger(it, ledger.page + 1, ledger.pageSize) }
                 publishDetail(epoch, habitId, detail.copy(busy = false,
-                    ledger = next.copy(items = ledger.items + next.items)))
+                    ledger = next.copy(items = (ledger.items + next.items).distinctBy { it.id })))
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habitId, detail.copy(busy = false, message = "流水加载失败，请重试"))
@@ -1207,6 +1222,10 @@ class HomeViewModel(
         logoutSession = null
         logoutInProgress = false
         sessionEpoch++
+        mutableActionPointLedger.value = mutableActionPointLedger.value.copy(loading = false)
+        val panel = mutableSquadPanel.value
+        if (panel.raid.busy) mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(
+            busy = false, readiness = null, message = "备战状态未确认，请刷新重试"))
         mutableState.value = mutableState.value.copy(busy = false, message = message)
     }
 
@@ -1219,6 +1238,7 @@ class HomeViewModel(
         runCatching { reminderScheduler.clearAll() }
         mutableSquadPanel.value = SquadPanelState()
         mutableHabitDetail.value = HabitDetailState()
+        mutableActionPointLedger.value = ActionPointLedgerState()
         sessionToken = null
         activeSession = null
         logoutInProgress = false
@@ -1235,7 +1255,10 @@ class HomeViewModel(
     }
 
     fun closeSquads() {
-        if (!mutableSquadPanel.value.busy) mutableSquadPanel.value = SquadPanelState()
+        if (!mutableSquadPanel.value.busy) {
+            readinessRequestVersion++
+            mutableSquadPanel.value = SquadPanelState()
+        }
     }
 
     fun loadSquads(page: Int = 1) = squadAction {
@@ -1301,19 +1324,26 @@ class HomeViewModel(
 
     fun closeSquadDetail() {
         val panel = mutableSquadPanel.value
-        if (!panel.busy) mutableSquadPanel.value = panel.copy(selected = null, members = SquadMembersPage(),
-            invitation = null, raid = RaidPreparationState())
+        if (!panel.busy) {
+            readinessRequestVersion++
+            mutableSquadPanel.value = panel.copy(selected = null, members = SquadMembersPage(),
+                invitation = null, raid = RaidPreparationState())
+        }
     }
 
     fun closeRaidPreparation() {
         val panel = mutableSquadPanel.value
-        if (!panel.raid.busy) mutableSquadPanel.value = panel.copy(raid = RaidPreparationState())
+        if (!panel.raid.busy) {
+            readinessRequestVersion++
+            mutableSquadPanel.value = panel.copy(raid = RaidPreparationState())
+        }
     }
 
     fun openRaidPreparation() {
         val panel = mutableSquadPanel.value
         val team = panel.selected ?: return
         if (panel.busy || panel.raid.busy || sessionToken == null) return
+        readinessRequestVersion++
         val epoch = sessionEpoch
         mutableSquadPanel.value = panel.copy(raid = RaidPreparationState(squadId = team.id, open = true, busy = true))
         (testScope ?: viewModelScope).launch {
@@ -1713,6 +1743,99 @@ class HomeViewModel(
                 panel.copy(message = "小队资料格式异常，请刷新")
             }
             if (sessionEpoch == epoch && sessionToken != null) mutableSquadPanel.value = next
+        }
+    }
+
+    fun loadActionPointLedger(loadMore: Boolean = false) {
+        val previous = mutableActionPointLedger.value
+        if (sessionToken == null || logoutInProgress || previous.loading ||
+            (loadMore && (!previous.loaded || !previous.hasMore))) return
+        val epoch = sessionEpoch
+        val request = ++ledgerRequestVersion
+        val page = if (loadMore) previous.page + 1 else 1
+        mutableActionPointLedger.value = previous.copy(loading = true, message = null)
+        (testScope ?: viewModelScope).launch {
+            fun current() = epoch == sessionEpoch && request == ledgerRequestVersion && !logoutInProgress
+            try {
+                val response = authenticated { planRepository.actionPointLedger(it, page, 20) }
+                if (!current()) return@launch
+                val items = response.items.map { it.toListItem() }
+                mutableActionPointLedger.value = ActionPointLedgerState(
+                    items = (if (loadMore) previous.items + items else items).distinctBy { it.id },
+                    loaded = true, page = response.page, hasMore = response.hasMore)
+            } catch (error: ApiFailure) {
+                if (!current()) return@launch
+                if (error.status == 401) clearSession("登录已失效，请重新登录")
+                else mutableActionPointLedger.value = previous.copy(message = "流水加载失败，请重试", retryLoadMore = loadMore)
+            } catch (_: IOException) {
+                if (current()) mutableActionPointLedger.value = previous.copy(message = "网络异常，流水加载失败，请重试", retryLoadMore = loadMore)
+            } catch (_: JSONException) {
+                if (current()) mutableActionPointLedger.value = previous.copy(message = "流水数据无效，请重试", retryLoadMore = loadMore)
+            }
+        }
+    }
+
+    fun onForeground() {
+        if (mutableSquadPanel.value.raid.open) refreshRaidReadiness()
+    }
+
+    fun refreshRaidReadiness() = updateRaidParticipation(null)
+
+    fun chooseRaidParticipation(participating: Boolean) = updateRaidParticipation(participating)
+
+    private fun updateRaidParticipation(participating: Boolean?) {
+        val panel = mutableSquadPanel.value
+        val team = panel.selected ?: return
+        val raid = panel.raid
+        if (!raid.open || raid.busy || sessionToken == null || logoutInProgress) return
+        val saved = raid.saved ?: return
+        if (participating != null && raid.readiness?.canChoose != true) return
+        val epoch = sessionEpoch
+        val request = ++readinessRequestVersion
+        mutableSquadPanel.value = panel.copy(raid = raid.copy(busy = true, readiness = null, message = null))
+        (testScope ?: viewModelScope).launch {
+            fun current() = epoch == sessionEpoch && request == readinessRequestVersion &&
+                mutableSquadPanel.value.selected?.id == team.id && mutableSquadPanel.value.raid.open
+            fun failed(message: String) {
+                if (current()) mutableSquadPanel.value = mutableSquadPanel.value.copy(
+                    raid = raid.copy(busy = false, readiness = null, message = message))
+            }
+            suspend fun readBack(reconfirmation: Boolean = false) {
+                val latest = authenticated { raidRepository.raidReadiness(it, team.id) }
+                if (!current()) return
+                val changed = latest.preparation.preparationId != saved.preparationId ||
+                    latest.preparation.version != saved.version
+                val next = if (changed) raidState(team.id, raid.options, raid.roster, latest.preparation)
+                    else mutableSquadPanel.value.raid.copy(saved = latest.preparation, busy = false)
+                mutableSquadPanel.value = mutableSquadPanel.value.copy(
+                    raid = next.copy(
+                        readiness = latest, message = if (changed || reconfirmation)
+                            "配置已更新，请核对新版本并重新确认参战" else null))
+            }
+            try {
+                if (participating != null) {
+                    authenticated { raidRepository.chooseRaidParticipation(it, team.id,
+                        saved.preparationId, saved.version, participating) }
+                    if (!current()) return@launch
+                }
+                readBack()
+            } catch (error: ApiFailure) {
+                if (!current()) return@launch
+                if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
+                if (error.errorCode in setOf("raid_reconfirmation_required", "raid_preparation_stale")) {
+                    try { readBack(reconfirmation = true) }
+                    catch (readError: Exception) {
+                        if (readError is kotlinx.coroutines.CancellationException) throw readError
+                        if (current() && readError is ApiFailure && readError.status == 401)
+                            clearSession("登录已失效，请重新登录")
+                        else failed("配置已更新，读取失败，请刷新后重新确认")
+                    }
+                } else failed("备战状态未确认，请刷新重试（${error.errorCode ?: error.status}）")
+            } catch (_: IOException) {
+                failed("网络异常，备战状态未确认，请刷新重试")
+            } catch (_: JSONException) {
+                failed("备战数据无效，请刷新重试")
+            }
         }
     }
 

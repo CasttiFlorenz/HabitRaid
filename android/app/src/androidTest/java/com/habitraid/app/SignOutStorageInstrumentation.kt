@@ -23,6 +23,7 @@ class SignOutStorageInstrumentation : Instrumentation() {
     private var expiredAccess: String? = null
     private var testBaseUrl: String? = null
     private var readContracts: String? = null
+    private var dataContracts: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         coldReadOnly = arguments?.getString("coldReadOnly") == "true"
@@ -31,12 +32,19 @@ class SignOutStorageInstrumentation : Instrumentation() {
         expiredAccess = arguments?.getString("expiredAccess")
         testBaseUrl = arguments?.getString("testBaseUrl")
         readContracts = arguments?.getString("readContracts")
+        dataContracts = arguments?.getString("dataContracts")
         start()
     }
 
     override fun onStart() {
         val output = StringBuilder()
         try {
+            if (dataContracts != null) {
+                runBlocking { GrowthLedgerReadinessChecks(isolatedServer(checkNotNull(testBaseUrl)),
+                    JSONObject(checkNotNull(dataContracts)), output).run() }
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", output.toString()) })
+                return
+            }
             if (readContracts != null) {
                 runBlocking { ReadContractsChecks(targetContext, isolatedServer(checkNotNull(testBaseUrl)),
                     JSONObject(checkNotNull(readContracts)), output).run() }
@@ -59,6 +67,9 @@ class SignOutStorageInstrumentation : Instrumentation() {
             }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", output.toString()) })
         } catch (error: Throwable) {
+            if (dataContracts != null) error.stackTrace.firstOrNull {
+                it.className.contains("GrowthLedgerReadinessChecks")
+            }?.let { output.append("AT ${it.fileName}:${it.lineNumber}\n") }
             // Deliberately omit exception messages and storage contents (credentials).
             finish(Activity.RESULT_CANCELED, Bundle().apply {
                 putString("stream", output.toString() + "FAIL " + error.javaClass.simpleName)
