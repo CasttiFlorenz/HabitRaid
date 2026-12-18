@@ -10,7 +10,9 @@ internal sealed record BattleBoss(string Name, int CurrentHp, int MaxHp, int Def
 internal sealed record BattleMember(Guid MembershipId, string DisplayName, bool IsMe, int CurrentHp, int MaxHp,
     bool Down, bool CanRescue, int Contribution, int Shield = 0);
 internal sealed record BattleEvent(string Kind, DateTimeOffset At, int? Version = null,
-    Guid? ActorMembershipId = null, Guid? TargetMembershipId = null, int? Amount = null);
+    Guid? ActorMembershipId = null, Guid? TargetMembershipId = null, int? Amount = null,
+    DateOnly? BusinessDate = null, NightMember[]? Team = null);
+internal sealed record NightMember(Guid MembershipId, int HpBefore, int HpAfter);
 internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
 internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
     BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
@@ -89,13 +91,16 @@ internal sealed partial class RaidPreparationService
             .OrderByDescending(a => a.VersionAfter).Take(limit)
             .Select(a => new { a.Kind, a.CreatedAt, a.VersionAfter, a.AccountId, a.TargetAccountId, a.EffectAmount })
             .ToListAsync(ct);
-        var nights = await db.RaidNights.Where(n => n.RaidRunId == run.Id)
+        var nights = await db.RaidNights.AsNoTracking().Include(n => n.Results).Where(n => n.RaidRunId == run.Id)
             .OrderByDescending(n => n.RecordedAtUtc).ThenByDescending(n => n.BusinessDate)
-            .Take(limit).Select(n => n.RecordedAtUtc).ToListAsync(ct);
+            .Take(limit).ToListAsync(ct);
         List<BattleEvent> events = [new("started", run.StartedAt, 0)];
         events.AddRange(actions.Select(a => new BattleEvent(a.Kind, a.CreatedAt, a.VersionAfter, ids[a.AccountId],
             a.TargetAccountId is Guid target ? ids[target] : null, a.EffectAmount)));
-        events.AddRange(nights.Select(at => new BattleEvent("night", at)));
+        events.AddRange(nights.Select(n => new BattleEvent("night",
+            new DateTimeOffset(CheckInCalendar.StartUtc(n.BusinessDate.AddDays(1))), n.StateVersion,
+            BusinessDate: n.BusinessDate, Team: n.Results.Select(row =>
+                new NightMember(ids[row.AccountId], row.HpBefore, row.HpAfter)).OrderBy(m => m.MembershipId).ToArray())));
         if (settlement != null) events.Add(new("ended", settlement.EndedAtUtc, run.StateVersion));
         return events.OrderByDescending(e => e.At).ThenByDescending(e => e.Version).Take(limit).ToArray();
     }

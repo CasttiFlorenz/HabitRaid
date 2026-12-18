@@ -31,7 +31,8 @@ internal sealed class RaidNightStore(HabitRaidDbContext db)
         }
         db.RaidNights.Add(new RaidNight
         {
-            RaidRunId = run.Id, BusinessDate = date, RecordedAtUtc = recordedAtUtc.ToUniversalTime(), Results = [.. results]
+            RaidRunId = run.Id, BusinessDate = date, StateVersion = run.StateVersion,
+            RecordedAtUtc = recordedAtUtc.ToUniversalTime(), Results = [.. results]
         });
     }
 
