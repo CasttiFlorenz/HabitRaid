@@ -5,6 +5,7 @@ internal sealed class RaidNight
 {
     public Guid RaidRunId { get; init; }
     public DateOnly BusinessDate { get; init; }
+    public int? StateVersion { get; init; }
     public DateTimeOffset RecordedAtUtc { get; init; }
     public List<RaidNightResult> Results { get; init; } = [];
 }
