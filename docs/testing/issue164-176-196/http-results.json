@@ -1,0 +1,464 @@
+{
+  "issue": 196,
+  "status": "passed",
+  "startedAtUtc": "2026-12-18T14:16:10.406563+00:00",
+  "cases": [
+    {
+      "name": "ready-before-start",
+      "response": {
+        "preparation": {
+          "preparationId": "f9554638-7366-48df-99eb-e26c751cf574",
+          "version": 1,
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "objective": "defeat-boss",
+          "durationMinutes": 1440,
+          "difficulty": "normal",
+          "readyCount": 2,
+          "members": [
+            {
+              "membershipId": "25204594-bc5e-498b-a464-745386d20015",
+              "participating": true
+            },
+            {
+              "membershipId": "b3417ce9-96ae-4cb3-b36b-bc079e548196",
+              "participating": true
+            }
+          ]
+        },
+        "canStart": true,
+        "blockers": [],
+        "canConfigure": true,
+        "canChoose": true,
+        "runId": null,
+        "preview": {
+          "bossMaxHp": 16,
+          "bossDefense": 1,
+          "characters": [
+            {
+              "membershipId": "25204594-bc5e-498b-a464-745386d20015",
+              "level": 1,
+              "maxHp": 16,
+              "attack": 6,
+              "defense": 4
+            },
+            {
+              "membershipId": "b3417ce9-96ae-4cb3-b36b-bc079e548196",
+              "level": 1,
+              "maxHp": 16,
+              "attack": 6,
+              "defense": 4
+            }
+          ],
+          "nextMidnight": "2026-12-18T16:00:00+00:00",
+          "myRisk": {
+            "missedHabits": 0,
+            "nightDamage": 0,
+            "shield": 0
+          }
+        },
+        "canAfford": {
+          "attack": false,
+          "defense": false,
+          "support": false,
+          "rescue": false
+        }
+      }
+    },
+    {
+      "name": "discarded-first-receipt-recovered-by-readiness",
+      "response": {
+        "preparation": {
+          "preparationId": "f9554638-7366-48df-99eb-e26c751cf574",
+          "version": 1,
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "objective": "defeat-boss",
+          "durationMinutes": 1440,
+          "difficulty": "normal",
+          "readyCount": 2,
+          "members": [
+            {
+              "membershipId": "25204594-bc5e-498b-a464-745386d20015",
+              "participating": true
+            },
+            {
+              "membershipId": "b3417ce9-96ae-4cb3-b36b-bc079e548196",
+              "participating": true
+            }
+          ]
+        },
+        "canStart": false,
+        "blockers": [
+          "already_started"
+        ],
+        "canConfigure": false,
+        "canChoose": false,
+        "runId": "847f6636-f1ea-4277-b2e8-4ced2a8c6c61",
+        "preview": null,
+        "canAfford": {
+          "attack": false,
+          "defense": false,
+          "support": false,
+          "rescue": false
+        }
+      }
+    },
+    {
+      "name": "start-success-and-identical-replay",
+      "response": {
+        "runId": "847f6636-f1ea-4277-b2e8-4ced2a8c6c61",
+        "preparationId": "f9554638-7366-48df-99eb-e26c751cf574",
+        "version": 1,
+        "bossHp": 16,
+        "bossMaxHp": 16,
+        "participants": [
+          {
+            "membershipId": "25204594-bc5e-498b-a464-745386d20015",
+            "contribution": 0,
+            "maxHp": 16,
+            "currentHp": 16
+          },
+          {
+            "membershipId": "b3417ce9-96ae-4cb3-b36b-bc079e548196",
+            "contribution": 0,
+            "maxHp": 16,
+            "currentHp": 16
+          }
+        ]
+      }
+    },
+    {
+      "name": "member-reentry-same-run-and-cannot-start",
+      "response": {
+        "preparation": {
+          "preparationId": "f9554638-7366-48df-99eb-e26c751cf574",
+          "version": 1,
+          "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
+          "templateVersion": 1,
+          "objective": "defeat-boss",
+          "durationMinutes": 1440,
+          "difficulty": "normal",
+          "readyCount": 2,
+          "members": [
+            {
+              "membershipId": "25204594-bc5e-498b-a464-745386d20015",
+              "participating": true
+            },
+            {
+              "membershipId": "b3417ce9-96ae-4cb3-b36b-bc079e548196",
+              "participating": true
+            }
+          ]
+        },
+        "canStart": false,
+        "blockers": [
+          "already_started"
+        ],
+        "canConfigure": false,
+        "canChoose": false,
+        "runId": "847f6636-f1ea-4277-b2e8-4ced2a8c6c61",
+        "preview": null,
+        "canAfford": {
+          "attack": false,
+          "defense": false,
+          "support": false,
+          "rescue": false
+        }
+      },
+      "closedPreparation": {
+        "errorCode": "raid_preparation_not_found"
+      }
+    },
+    {
+      "name": "growth-and-mixed-empty-ledger-manual-fixtures",
+      "profiles": {
+        "pages-normal": {
+          "id": "a386bdb0-397d-4ffc-9214-662456d77850",
+          "email": "issue169-pages-normal-8354fb07f497@example.test",
+          "nickname": "成长卡片长昵称窄屏测试19bc07长长长",
+          "avatar": null,
+          "timeZone": "Asia/Shanghai",
+          "level": 2,
+          "avatarFrame": {
+            "id": "leaf",
+            "name": "新叶",
+            "resource": "frame_leaf"
+          },
+          "medals": [
+            {
+              "id": "first",
+              "name": "第一次打卡",
+              "resource": "medal_first"
+            }
+          ],
+          "experience": 20,
+          "experienceInLevel": 10,
+          "experienceRequiredForLevelUp": 20,
+          "experienceRemainingForLevelUp": 10,
+          "isMaxLevel": false
+        },
+        "pages-upgraded": {
+          "id": "8af552a4-25c5-4c63-b74d-f3ada9476411",
+          "email": "issue169-pages-upgraded-ec39bf75a22b@example.test",
+          "nickname": "刚升级7d541a",
+          "avatar": null,
+          "timeZone": "Asia/Shanghai",
+          "level": 2,
+          "avatarFrame": {
+            "id": "default",
+            "name": "基础头像框",
+            "resource": "frame_default"
+          },
+          "medals": [],
+          "experience": 10,
+          "experienceInLevel": 0,
+          "experienceRequiredForLevelUp": 20,
+          "experienceRemainingForLevelUp": 20,
+          "isMaxLevel": false
+        },
+        "pages-max-empty": {
+          "id": "a8576a1b-25b8-4971-aebc-2614e3356736",
+          "email": "issue169-pages-max-empty-e2642ed1a2ac@example.test",
+          "nickname": "满级空流水a92679",
+          "avatar": null,
+          "timeZone": "Asia/Shanghai",
+          "level": 5,
+          "avatarFrame": {
+            "id": "default",
+            "name": "基础头像框",
+            "resource": "frame_default"
+          },
+          "medals": [],
+          "experience": 100,
+          "experienceInLevel": 0,
+          "experienceRequiredForLevelUp": null,
+          "experienceRemainingForLevelUp": null,
+          "isMaxLevel": true
+        }
+      },
+      "ledger": {
+        "pages-normal": {
+          "totalCount": 23,
+          "items": [
+            {
+              "id": "bc5ce559-8303-4fc3-959d-41921890a590",
+              "checkInId": null,
+              "direction": "Debit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "RaidAction",
+              "postedAtUtc": "2026-12-18T14:16:50.545729Z",
+              "raidRunId": "a4233d9c-69c0-49c7-b568-66573b368ef6",
+              "raidActionId": "956e6e0b-5bbb-408a-b647-ad233a395d7d",
+              "sourceId": "956e6e0b-5bbb-408a-b647-ad233a395d7d"
+            },
+            {
+              "id": "f5c95c2e-21c1-4d0b-bbd3-923d77300ec5",
+              "checkInId": "a7f0660c-5d4e-471d-9483-997bad59e16d",
+              "direction": "Debit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInWithdrawn",
+              "postedAtUtc": "2026-12-18T14:16:50.027758Z",
+              "sourceId": "a7f0660c-5d4e-471d-9483-997bad59e16d"
+            },
+            {
+              "id": "4ded0afe-0644-4500-b904-6d4efcb07bdc",
+              "checkInId": "a7f0660c-5d4e-471d-9483-997bad59e16d",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:49.937739Z",
+              "sourceId": "a7f0660c-5d4e-471d-9483-997bad59e16d"
+            },
+            {
+              "id": "ce7ba600-3193-43da-9924-95ee407a3f83",
+              "checkInId": "c218924b-9ced-4e7f-a1ec-86bd69494d8e",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:49.428192Z",
+              "sourceId": "c218924b-9ced-4e7f-a1ec-86bd69494d8e"
+            },
+            {
+              "id": "4619245e-5587-4097-9af1-0c7b0b3f6cb7",
+              "checkInId": "00dfe7a6-d6d7-4868-a2f4-99d4030512b0",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:48.905788Z",
+              "sourceId": "00dfe7a6-d6d7-4868-a2f4-99d4030512b0"
+            },
+            {
+              "id": "39629341-c4d5-458f-a261-3e2a3212fdbd",
+              "checkInId": "3a07f84f-cf70-4bd3-af7b-8ebb08f0703c",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:48.368899Z",
+              "sourceId": "3a07f84f-cf70-4bd3-af7b-8ebb08f0703c"
+            },
+            {
+              "id": "01336e19-76f0-4f23-9d7a-31558fcc4731",
+              "checkInId": "16f3d320-efe7-4cdd-bd73-9fdd702d59b9",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:47.891859Z",
+              "sourceId": "16f3d320-efe7-4cdd-bd73-9fdd702d59b9"
+            },
+            {
+              "id": "11387627-66ff-4467-b9d8-caf1fa5fd9d7",
+              "checkInId": "cf63aedb-e37e-40ef-8de4-8cb395801122",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:47.400373Z",
+              "sourceId": "cf63aedb-e37e-40ef-8de4-8cb395801122"
+            },
+            {
+              "id": "468d80ed-7993-45dd-ab0d-d6f1ce65dfbf",
+              "checkInId": "c6ec9d24-0c4f-43ec-9175-c77a267aee4b",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:46.914369Z",
+              "sourceId": "c6ec9d24-0c4f-43ec-9175-c77a267aee4b"
+            },
+            {
+              "id": "7793da48-95d7-4993-8fef-ccbe4011bf4a",
+              "checkInId": "81d534e6-5376-4baa-884c-d167562570ba",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:46.369747Z",
+              "sourceId": "81d534e6-5376-4baa-884c-d167562570ba"
+            },
+            {
+              "id": "d909c96a-c695-48c5-a6af-20c99cefabea",
+              "checkInId": "111e2c2e-d131-4fa8-b006-91a22fc3b17f",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:45.879579Z",
+              "sourceId": "111e2c2e-d131-4fa8-b006-91a22fc3b17f"
+            },
+            {
+              "id": "7a5d1933-6362-4f3e-ae3a-b9b9b906f6f3",
+              "checkInId": "ad33d5b7-aa46-4ed7-aa1e-59609a494a65",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:45.334971Z",
+              "sourceId": "ad33d5b7-aa46-4ed7-aa1e-59609a494a65"
+            },
+            {
+              "id": "992bb917-93b7-4902-a89e-87557923a918",
+              "checkInId": "3cd8420b-4a47-4c1b-9bde-fa027e52cc9f",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:44.866667Z",
+              "sourceId": "3cd8420b-4a47-4c1b-9bde-fa027e52cc9f"
+            },
+            {
+              "id": "5740344f-c5f8-4b65-9859-bfb2f1ebc337",
+              "checkInId": "861be704-f78d-435b-990d-c9c03365a41f",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:44.330928Z",
+              "sourceId": "861be704-f78d-435b-990d-c9c03365a41f"
+            },
+            {
+              "id": "aee92623-daf8-4f81-9b6c-d358fb9c8c5e",
+              "checkInId": "3d590aff-693a-49b4-9ff7-ad7bc392098b",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:43.850228Z",
+              "sourceId": "3d590aff-693a-49b4-9ff7-ad7bc392098b"
+            },
+            {
+              "id": "2039b240-965c-41b3-8e2c-ecf2acfd2963",
+              "checkInId": "5674c534-ba74-4619-92f4-213380fa28d2",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:43.310361Z",
+              "sourceId": "5674c534-ba74-4619-92f4-213380fa28d2"
+            },
+            {
+              "id": "695f1e12-1897-4cca-9cde-81be6aaf013e",
+              "checkInId": "3963fb90-b1d2-47dd-958c-b2ce1bce8f12",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:42.802873Z",
+              "sourceId": "3963fb90-b1d2-47dd-958c-b2ce1bce8f12"
+            },
+            {
+              "id": "ad618d0a-a1b1-4cbc-891e-ed3fa4330823",
+              "checkInId": "3b78aa60-7f14-49bc-9d65-cd80e9eea31a",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:42.32995Z",
+              "sourceId": "3b78aa60-7f14-49bc-9d65-cd80e9eea31a"
+            },
+            {
+              "id": "917cdad6-3e8b-40e7-9157-c073e3456c22",
+              "checkInId": "19bb57c3-413e-4485-9eaa-46f41d7b3d1c",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:41.822073Z",
+              "sourceId": "19bb57c3-413e-4485-9eaa-46f41d7b3d1c"
+            },
+            {
+              "id": "42314df9-64f0-4ead-902a-ad8f03f351e1",
+              "checkInId": "be81249f-a9af-4ae6-8532-80593a075f71",
+              "direction": "Credit",
+              "amount": 1,
+              "ruleVersion": 1,
+              "reason": "CheckInCompleted",
+              "postedAtUtc": "2026-12-18T14:16:41.265187Z",
+              "sourceId": "be81249f-a9af-4ae6-8532-80593a075f71"
+            }
+          ]
+        },
+        "pages-upgraded": {
+          "totalCount": 0,
+          "items": []
+        },
+        "pages-max-empty": {
+          "totalCount": 0,
+          "items": []
+        }
+      }
+    }
+  ],
+  "apiImageId": "d90c47a4a89f3dd70b7805e301b31535a0bfd7be6d77e3caec2171024ad45b9b",
+  "databaseRunCount": 1,
+  "receiptLossSimulation": "Discarded the body after receiving HTTP status; JVM tests inject IOException after commit.",
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-18T14:16:53.567428+00:00"
+}
