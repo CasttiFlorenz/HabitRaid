@@ -15,6 +15,57 @@ OUT = db.ROOT / 'artifacts/action-concurrency'
 CASES, STATES, REQUESTS = [], [], []
 
 
+# Store one initial state, changed fields at each checkpoint, and one final state.
+# Stable record IDs replace array indexes so additions do not repeat unchanged rows.
+def indexed_state(state):
+    keys = dict(balances=('AccountId',), characters=('AccountId',), participants=('AccountId',),
+                actions=('Id',), ledger=('Id',), allocations=('DebitId', 'CreditId'))
+    result = dict(state)
+    for name, fields in keys.items():
+        result[name] = {'/'.join(str(row[field]) for field in fields):
+            {key: value for key, value in row.items() if key not in fields}
+            for row in state[name]}
+    return result
+
+
+def changed_fields(before, after):
+    changes = {}
+    for key in before.keys() | after.keys():
+        if key not in after:
+            changes[key] = {'$remove': True}
+        elif key not in before:
+            changes[key] = after[key]
+        elif before[key] != after[key]:
+            changes[key] = changed_fields(before[key], after[key]) if (
+                isinstance(before[key], dict) and isinstance(after[key], dict)) else after[key]
+    return dict(sorted(changes.items()))
+
+
+def compact_report(report):
+    if not report['states']:
+        return {**report, 'format': 'state-deltas-v1'}
+    states = [indexed_state(row['database']) for row in report['states']]
+    requests = []
+    responses = {}
+    for row in report['requests']:
+        item = {key: value for key, value in row.items() if key not in ('runId', 'response')}
+        response_key = json.dumps(row['response'], sort_keys=True)
+        if response_key in responses:
+            item['responseRef'] = responses[response_key]
+        else:
+            item['response'] = row['response']
+            responses[response_key] = len(requests)
+        requests.append(item)
+    result = dict(format='state-deltas-v1', status=report['status'], cases=report['cases'],
+        runId=report['states'][0]['runId'], initialStage=report['states'][0]['stage'],
+        initialState=states[0], transitions=[dict(stage=row['stage'], changes=changed_fields(before, after))
+            for row, before, after in zip(report['states'][1:], states, states[1:])],
+        finalState=states[-1], requests=requests)
+    if 'error' in report:
+        result['error'] = report['error']
+    return result
+
+
 def exercise():
     aid, a = inv.account()
     bid, b = inv.account()
@@ -165,4 +216,4 @@ if __name__=='__main__':
         print('Last records: '+json.dumps(STATES[-1] if STATES else {},ensure_ascii=True),flush=True)
         raise
     finally:
-        (OUT/'results.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        (OUT/'results.json').write_text(json.dumps(compact_report(report),ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

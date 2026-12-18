@@ -13,7 +13,7 @@ import com.habitraid.app.R
 import com.habitraid.app.data.ProfileShowcase
 
 @Composable
-fun ProfileDecorations(profile: ProfileShowcase) {
+fun ProfileDecorations(profile: ProfileShowcase, showMedals: Boolean = true, showLevel: Boolean = true) {
     val frame = when (profile.frame.resource) {
         "frame_leaf" -> R.drawable.frame_leaf
         "frame_tide" -> R.drawable.frame_tide
@@ -25,14 +25,14 @@ fun ProfileDecorations(profile: ProfileShowcase) {
             Text(profile.nickname?.firstOrNull()?.uppercase() ?: profile.avatar?.firstOrNull()?.uppercase() ?: "?",
                 style = MaterialTheme.typography.titleMedium)
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(profile.nickname ?: "未设置昵称", style = MaterialTheme.typography.titleMedium)
-            Text("等级 ${profile.level} · ${profile.frame.name}")
+            Text(if (showLevel) "等级 ${profile.level} · ${profile.frame.name}" else profile.frame.name)
             Text("头像：${profile.avatar ?: "默认头像"}")
         }
     }
-    if (profile.medals.isEmpty()) Text("暂无勋章")
-    profile.medals.forEach { item ->
+    if (showMedals && profile.medals.isEmpty()) Text("暂无勋章")
+    if (showMedals) profile.medals.forEach { item ->
         val icon = when (item.resource) {
             "medal_first" -> R.drawable.medal_first
             "medal_streak" -> R.drawable.medal_streak

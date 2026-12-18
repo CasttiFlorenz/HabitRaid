@@ -20,6 +20,9 @@ import retrofit2.http.Query
 import java.util.UUID
 
 interface HabitRaidApi {
+    @POST("api/v1/squads/{id}/raid-preparation/start")
+    suspend fun startRaid(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
     @GET("api/v1/squads/{id}/raid-options")
     suspend fun raidOptions(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
@@ -585,6 +588,10 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
     override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
         parseRaidReadiness(read(api.raidReadiness("Bearer $token", squadId)))
 
+    override suspend fun startRaid(token: String, squadId: String, preparationId: String, version: Int): RaidStartReceipt =
+        parseRaidStartReceipt(read(api.startRaid("Bearer $token", squadId, body(JSONObject()
+            .put("preparationId", preparationId).put("version", version)))))
+
     override suspend fun raidPreparation(token: String, squadId: String): RaidPreparation? {
         return try { JSONObject(read(api.raidPreparation("Bearer $token", squadId))).raidPreparation() }
         catch (error: ApiFailure) {
@@ -809,4 +816,9 @@ internal fun parseRaidReadiness(raw: String): RaidReadiness {
         json.getBoolean("canChoose"), json.nullableString("runId"), preview,
         json.optJSONObject("canAfford")?.let { RaidAffordability(it.getBoolean("attack"),
             it.getBoolean("defense"), it.getBoolean("support"), it.getBoolean("rescue")) })
+}
+
+internal fun parseRaidStartReceipt(raw: String): RaidStartReceipt {
+    val json = JSONObject(raw)
+    return RaidStartReceipt(json.getString("runId"), json.getString("preparationId"), json.getInt("version"))
 }
