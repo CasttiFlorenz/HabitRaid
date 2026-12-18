@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Squads.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,7 @@ internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries querie
         }
         else
         {
+            if (await RaidRosterLock.BlocksAsync(db, squadId, null, ct)) return new(null, "raid_roster_locked");
             await DisbandLockedAsync(db, squad, clock.GetUtcNow().UtcDateTime, ct);
         }
         await db.SaveChangesAsync(ct);
@@ -78,6 +80,7 @@ internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries querie
         {
             if (actor.Id != membershipId) return "membership_not_found";
             if (actor.Role == "Leader") return "leader_must_transfer";
+            if (await RaidRosterLock.BlocksAsync(db, squadId, actor.Id, ct)) return "raid_roster_locked";
             EndMembership(actor, "Left");
         }
         else
@@ -88,6 +91,7 @@ internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries querie
             if (target.Role != "Member") return "target_must_be_member";
             if (action == MembershipAction.Remove)
             {
+                if (await RaidRosterLock.BlocksAsync(db, squadId, target.Id, ct)) return "raid_roster_locked";
                 EndMembership(target, "Removed");
             }
             else

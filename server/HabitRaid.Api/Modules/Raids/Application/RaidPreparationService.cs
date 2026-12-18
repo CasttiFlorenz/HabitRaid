@@ -39,6 +39,7 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
         var actor = roster.SingleOrDefault(m => m.AccountId == actorId);
         if (actor is null) return new(null, "squad_not_found");
         if (actor.Role != "Leader") return new(null, "leader_required");
+        if (await RaidRosterLock.BlocksAsync(db, squadId, null, ct)) return new(null, "raid_roster_locked");
         if (input.TemplateId == Guid.Empty || input.TemplateVersion <= 0 || input.ExpectedVersion is <= 0)
             return new(null, "invalid_raid_configuration");
         var preparation = await CurrentAsync(squadId, ct);

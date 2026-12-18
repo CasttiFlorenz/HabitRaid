@@ -42,9 +42,8 @@ internal sealed partial class RaidPreparationService
         var actor = roster.SingleOrDefault(m => m.AccountId == actorId);
         if (actor is null) return new(null, "squad_not_found");
 
-        var active = await (from run in db.RaidRuns.AsNoTracking()
+        var active = await (from run in RaidRosterLock.Unfinished(db, squadId)
             join prep in db.RaidPreparations on run.RaidPreparationId equals prep.Id
-            where prep.SquadId == squadId && run.Status == "Active"
             orderby run.StartedAt descending, run.Id
             select new { run.Id, Preparation = prep, CanEnter = run.Participants.Any(p =>
                 p.AccountId == actorId && p.MembershipId == actor.Id) }).FirstOrDefaultAsync(ct);

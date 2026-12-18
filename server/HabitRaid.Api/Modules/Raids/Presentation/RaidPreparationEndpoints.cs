@@ -15,6 +15,9 @@ internal static class RaidPreparationEndpoints
         squad.MapGet("/raid-preparation/readiness", async (Guid squadId, ClaimsPrincipal user,
             RaidPreparationService service, CancellationToken ct) =>
             Response(await service.ReadinessAsync(squadId, Actor(user), ct)));
+        squad.MapPost("/raid-preparation/start", async (Guid squadId, StartRaid input, ClaimsPrincipal user,
+            RaidPreparationService service, CancellationToken ct) =>
+            Response(await service.StartAsync(squadId, Actor(user), input, ct)));
         squad.MapPut("/raid-preparation", async (Guid squadId, SaveRaidPreparation input, ClaimsPrincipal user,
             RaidPreparationService service, CancellationToken ct) =>
             Response(await service.SaveAsync(squadId, Actor(user), input, ct)));
@@ -33,7 +36,7 @@ internal static class RaidPreparationEndpoints
             null => Results.Ok(result.Value),
             "squad_not_found" or "raid_preparation_not_found" => Results.NotFound(new { errorCode }),
             "leader_required" or "raid_participant_required" => Results.Json(new { errorCode }, statusCode: 403),
-            "invalid_raid_configuration" or "invalid_participant_scope" or "invalid_raid_participation" =>
+            "invalid_raid_start" or "invalid_raid_configuration" or "invalid_participant_scope" or "invalid_raid_participation" =>
                 Results.BadRequest(new { errorCode }),
             _ => Results.Conflict(new { errorCode })
         };
