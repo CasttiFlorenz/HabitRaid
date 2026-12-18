@@ -12,6 +12,24 @@ if (args is ["--spend-withdrawal", var connection, var reportPath])
     return;
 }
 
+if (args is ["--profile-grant", var dbPort, var profileRecipient, var reward, var points])
+{
+    // Only the loopback database created by the disposable Compose acceptance project.
+    var options = new DbContextOptionsBuilder<HabitRaidDbContext>()
+        .UseNpgsql($"Host=127.0.0.1;Port={int.Parse(dbPort)};Username=habitraid;Password=data-model-test-only;Database=habitraid")
+        .Options;
+    await using var db = new HabitRaidDbContext(options);
+    var id = Guid.Parse(profileRecipient);
+    if (!await db.Accounts.AnyAsync(a => a.Id == id && a.Email.EndsWith("@example.test")))
+        throw new InvalidOperationException("Expected an isolated test account.");
+    await using var tx = await db.Database.BeginTransactionAsync();
+    var change = await new HabitRaid.Api.Modules.Rewards.Application.ExperienceService(db, TimeProvider.System)
+        .PostAsync(id, Guid.Parse(reward), long.Parse(points), 1, default);
+    await tx.CommitAsync();
+    Console.WriteLine(change.Added ? "posted" : "replayed");
+    return;
+}
+
 if (args is ["--balance"])
 {
     RaidBalanceSimulation.Run();
