@@ -184,3 +184,7 @@ RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单�
 | Delivered | 至少 1 | 空 | 不再返回 |
 
 `PendingForAsync` 按收件人读取未送达记录，`DueAsync` 按时间和通知编号批量取到期记录。#235 投递后调用 `RecordAttemptAsync`，成功时传空的重试时间，失败时传下次时间。更新同时匹配编号、账号、当前尝试次数与到期条件，返回 false 表示未写入。扫描本身不独占任务，多工作进程投递和客户端去重需沿用通知编号。通知恢复不执行发奖。见[双人发放与重启验收](../testing/结算奖励与通知验收/report.md)。
+
+## 20261218155914_FreezeRaidFinalHp（#228）
+
+RaidSettlementContributions.FinalHp 随结束事务记录每名参战者的非负最终生命。历史快照允许 NULL，表示当时未记录，不能当成倒地。升级不改旧贡献、角色或结算状态。降级会移除该列并丢失这部分生命快照。

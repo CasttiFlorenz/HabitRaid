@@ -13,15 +13,16 @@ internal sealed record RaidActionReceipt(Guid ActionId, Guid RunId, Guid Request
     int Charged, long Balance, int Damage, int BossHp, int Contribution, int Version,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TargetMembershipId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Shield,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Healed);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Healed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ActorMembershipId);
 
-internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider clock, CheckInService checkIns)
+internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider clock, CheckInService checkIns, IRaidEvents? events = null)
 {
     internal static string? Validate(SubmitRaidAction input) =>
         input.RequestId == Guid.Empty || input.ExpectedVersion is null or < 0 || input.Kind switch
         {
             "attack" => input.TargetMembershipId.HasValue,
-            "defense" or "support" => input.TargetMembershipId is not Guid target || target == Guid.Empty,
+            "defense" or "support" or "rescue" => input.TargetMembershipId is not Guid target || target == Guid.Empty,
             _ => true
         }
             ? "invalid_raid_action" : null;
@@ -31,21 +32,26 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
     {
         if (Validate(input) is { } error) return new(null, error);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var participantExists = await (from participant in db.Set<RaidRunParticipant>().AsNoTracking()
+        var actorMembership = await (from participant in db.Set<RaidRunParticipant>().AsNoTracking()
             join raid in db.RaidRuns on participant.RaidRunId equals raid.Id
             join prep in db.RaidPreparations on raid.RaidPreparationId equals prep.Id
             where raid.Id == runId && prep.SquadId == squadId && participant.AccountId == actorId
-            select participant).AnyAsync(ct);
-        if (!participantExists) return new(null, "raid_run_not_found");
+            select (Guid?)participant.MembershipId).SingleOrDefaultAsync(ct);
+        if (actorMembership is null) return new(null, "raid_run_not_found");
 
         var store = new RaidActionStore(db, clock);
         var run = await store.LockAsync(runId, ct);
         if (run is null) return new(null, "raid_run_not_found");
         var now = clock.GetUtcNow();
+        var previous = run.StateVersion;
         var applied = await new RaidNightService(db, clock).ResolveLockedAsync(run,
             CheckInCalendar.DateAt(now.UtcDateTime), now, ct);
         // A rejected or replayed action must not undo an already due night.
-        if (applied > 0) await tx.CommitAsync(ct);
+        if (run.StateVersion != previous)
+        {
+            await tx.CommitAsync(ct);
+            if (events != null) await events.PublishAsync(run.Id, run.StateVersion);
+        }
         Guid? targetId = null;
         if (input.TargetMembershipId is Guid membership)
             targetId = await db.Set<RaidRunParticipant>().Where(p => p.RaidRunId == runId && p.MembershipId == membership)
@@ -60,7 +66,7 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             var original = await db.ActionPointLedgerEntries.Where(e => e.Id == prior.LedgerEntryId &&
                 e.AccountId == actorId && e.RaidActionId == prior.Id).Select(e => e.RaidBalanceAfter)
                 .SingleOrDefaultAsync(ct);
-            return original is long amount ? Receipt(prior, amount, input.TargetMembershipId) : new(null, "raid_request_conflict");
+            return original is long amount ? Receipt(prior, amount, input.TargetMembershipId, actorMembership.Value) : new(null, "raid_request_conflict");
         }
 
         if (run.Status != "Active" || run.BossHp <= 0 || now >= run.EndsAt) return new(null, "raid_ended");
@@ -84,7 +90,7 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         {
             if (targetId == null) return new(null, "raid_target_invalid");
             var target = await db.RaidCharacters.SingleAsync(c => c.RaidRunId == runId && c.AccountId == targetId, ct);
-            if (!target.Alive) return new(null, "raid_target_down");
+            if (!target.Alive && input.Kind != "rescue") return new(null, "raid_target_down");
             if (input.Kind == "defense")
             {
                 if (RaidOpening.NextMidnight(now) >= run.EndsAt) return new(null, "raid_no_night");
@@ -94,18 +100,29 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             else
             {
                 if (targetId == actorId) return new(null, "raid_target_invalid");
-                if (target.CurrentHp == target.MaxHp) return new(null, "raid_target_full");
+                if (input.Kind == "rescue" && target.RescueBlocker is { } reason) return new(null, reason);
+                if (input.Kind == "support" && target.CurrentHp == target.MaxHp) return new(null, "raid_target_full");
                 var definition = await new RaidCatalog(db).FindAsync(run.Rules.RaidTemplateId, run.Rules.RuleVersion, ct);
                 if (definition == null || RaidBalance.Find(definition) is not { } profile)
                     return new(null, "raid_template_unavailable");
-                cost = run.Rules.SupportCost;
-                effect = RaidBalance.Healing(profile.HealHp, target.CurrentHp, target.MaxHp);
-                target.CurrentHp += effect;
+                if (input.Kind == "rescue")
+                {
+                    cost = run.Rules.RescueCost;
+                    effect = target.Rescue(profile.RescueHp);
+                }
+                else
+                {
+                    cost = run.Rules.SupportCost;
+                    effect = RaidBalance.Healing(profile.HealHp, target.CurrentHp, target.MaxHp);
+                    target.CurrentHp += effect;
+                }
             }
         }
         var credit = input.Kind == "defense" ? 0 : effect;
         var write = new RaidActionWrite(runId, actorId, input.RequestId, run.StateVersion, input.Kind!,
             bossHp, checked(contribution + credit), cost, targetId, effect);
+        var finalPlayers = bossHp == 0
+            ? await db.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == runId).ToArrayAsync(ct) : null;
         RaidDebit? debit = null;
         var action = await store.AppendLockedAsync(run, write, async (_, id, posting, token) =>
         {
@@ -113,22 +130,19 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             return debit.LedgerEntryId;
         }, ct, updated =>
         {
-            if (updated.BossHp != 0) return;
-            updated.Status = "Ended";
-            new RaidSettlementStore(db).Stage(updated, RaidEndReason.Victory, now);
-        });
+            if (finalPlayers != null) RaidEnd.Finish(db, updated, now, finalPlayers);
+        }, acceptedAt: now);
         if (debit?.Status == RaidDebitStatus.InsufficientBalance) return new(null, "insufficient_action_points");
-        if (clock.GetUtcNow() >= run.EndsAt) return new(null, "raid_ended");
         if (action is null || debit is not { Status: RaidDebitStatus.Posted }) return new(null, "raid_request_conflict");
-        if (RaidOpening.NextMidnight(now) != RaidOpening.NextMidnight(clock.GetUtcNow()))
-            return new(null, "raid_version_stale");
         await tx.CommitAsync(ct);
-        return Receipt(action, debit.Balance, input.TargetMembershipId);
+        if (events != null) await events.PublishAsync(run.Id, run.StateVersion);
+        return Receipt(action, debit.Balance, input.TargetMembershipId, actorMembership.Value);
     }
 
-    private static RaidPreparationResult<RaidActionReceipt> Receipt(RaidAction action, long balance, Guid? target) =>
+    private static RaidPreparationResult<RaidActionReceipt> Receipt(RaidAction action, long balance, Guid? target, Guid actor) =>
         new(new(action.Id, action.RaidRunId, action.RequestId, action.Kind, action.PointCost, balance,
             action.Kind == "attack" ? action.EffectAmount : 0, action.BossHpAfter, action.ContributionAfter,
             action.VersionAfter, target, action.Kind == "defense" ? action.EffectAmount : null,
-            action.Kind == "support" ? action.EffectAmount : null));
+            action.Kind is "support" or "rescue" ? action.EffectAmount : null,
+            action.Kind == "rescue" ? actor : null));
 }

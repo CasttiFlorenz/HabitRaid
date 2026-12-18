@@ -6,6 +6,20 @@ internal static class RaidOpeningRulesTests
 {
     internal static void Run()
     {
+        var subscriptions = new HabitRaid.Api.Realtime.RaidSubscriptions();
+        var subscriptionId = Guid.NewGuid();
+        subscriptions.Entries[("first", subscriptionId)] = (subscriptionId, subscriptionId);
+        subscriptions.Entries[("first", Guid.NewGuid())] = (subscriptionId, subscriptionId);
+        subscriptions.Entries[("another", subscriptionId)] = (subscriptionId, subscriptionId);
+        subscriptions.Remove("first");
+        if (subscriptions.Entries.Single().Key.Connection != "another")
+            throw new Exception("Disconnect did not isolate subscriptions");
+        var deadline = DateTimeOffset.UnixEpoch.AddDays(1);
+        if (RaidEnd.Decide(deadline.AddTicks(-1), deadline, 0, true) != RaidEndReason.Victory ||
+            RaidEnd.Decide(deadline, deadline, 0, true) != RaidEndReason.Timeout ||
+            RaidEnd.Decide(deadline.AddSeconds(-1), deadline, 5, false) != RaidEndReason.Wipe ||
+            RaidEnd.Decide(deadline.AddSeconds(-1), deadline, 5, true) != null)
+            throw new Exception("Invalid end precedence");
         var attack = new SubmitRaidAction(Guid.NewGuid(), "attack", 0);
         if (RaidActionService.Validate(attack) != null ||
             RaidActionService.Validate(attack with { ExpectedVersion = null }) == null ||
@@ -29,6 +43,20 @@ internal static class RaidOpeningRulesTests
             RaidBalance.Healing(5, 1, 16) != 5 || RaidBalance.Healing(5, 14, 16) != 2 ||
             RaidBalance.Healing(5, 16, 16) != 0 || RaidBalance.Healing(5, 0, 16) != 0)
             throw new Exception("Invalid defense or support rules");
+        var rescue = defense with { Kind = "rescue" };
+        if (RaidActionService.Validate(rescue) != null ||
+            RaidActionService.Validate(rescue with { TargetMembershipId = Guid.Empty }) == null ||
+            RaidActionService.Validate(rescue with { TargetMembershipId = null }) == null)
+            throw new Exception("Rescue requires an explicit target");
+        var fallen = new RaidCharacter { DisplayName = "Test", RescueLimit = 1, MaxHp = 3 };
+        if (fallen.RescueBlocker != null || fallen.Rescue(4) != 3 || !fallen.Alive ||
+            fallen.RescuesUsed != 1 || fallen.RescueBlocker != "raid_target_alive")
+            throw new Exception("Rescue must restore capped HP exactly once");
+        fallen.CurrentHp = 0;
+        fallen.Alive = false;
+        if (fallen.RescueBlocker != "raid_rescue_exhausted")
+            throw new Exception("Second fall refreshed rescue limit");
+
         RaidAction[] shields = [
             new() { AccountId = target, Kind = "defense", VersionAfter = 2, EffectAmount = 4 },
             new() { AccountId = caster, TargetAccountId = target, Kind = "defense", VersionAfter = 1, EffectAmount = 4 }

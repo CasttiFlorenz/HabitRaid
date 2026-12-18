@@ -29,4 +29,17 @@ internal sealed class RaidCharacter
     public bool Alive { get; set; }
     public int RescuesUsed { get; set; }
     public int RescueLimit { get; init; }
+
+    internal string? RescueBlocker => Alive ? "raid_target_alive" :
+        RescuesUsed >= RescueLimit ? "raid_rescue_exhausted" : null;
+
+    internal int Rescue(int hp)
+    {
+        if (RescueBlocker != null) throw new InvalidOperationException(RescueBlocker);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(hp);
+        CurrentHp = Math.Min(MaxHp, hp);
+        Alive = true;
+        RescuesUsed++;
+        return CurrentHp;
+    }
 }

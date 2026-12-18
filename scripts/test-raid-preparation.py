@@ -1,9 +1,13 @@
-"""Authenticated API regression for #188–193 and #207–210. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–193 and #207–212. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
 import subprocess
 import sys
+import time
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import ProxyHandler, Request, build_opener
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +20,46 @@ inv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inv)
 db, request, check = inv.db, inv.request, inv.check
 db.PROJECT = f"habitraid-raid-http-{uuid4().hex[:10]}"
+
+
+class RaidClient:
+    """Native bearer transport with SignalR JSON framing over Long Polling."""
+    def __init__(self, token):
+        self.headers = {"Authorization": "Bearer " + token, "Content-Type": "text/plain"}
+        self.http = build_opener(ProxyHandler({}))
+        self.url = db.BASE_URL + "/hubs/raid"
+        result = json.loads(self.exchange("POST", b"", "/negotiate?negotiateVersion=1"))
+        self.url += "?id=" + quote(result["connectionToken"], safe="")
+        self.events = []
+        self.exchange("GET")
+        self.send(dict(protocol="json", version=1))
+        check(self.read() == [{}], "Invalid SignalR handshake")
+
+    def exchange(self, method, data=None, suffix=""):
+        with self.http.open(Request(self.url + suffix, data, self.headers, method=method), timeout=8) as response:
+            return response.read()
+
+    def send(self, message):
+        self.exchange("POST", json.dumps(message).encode() + b"\x1e")
+
+    def read(self):
+        return [json.loads(m) for m in self.exchange("GET").split(b"\x1e") if m]
+
+    def call(self, run, target="Subscribe", error=None):
+        invocation = str(uuid4())
+        self.send(dict(type=1, target=target, invocationId=invocation, arguments=[run]))
+        while True:
+            for message in self.read():
+                if message["type"] == 1:
+                    check(message["target"] == "RaidChanged", "Unexpected event")
+                    self.events.extend(message["arguments"])
+                elif message["type"] == 3:
+                    check(message["invocationId"] == invocation and
+                          (error in message.get("error", "") if error else "error" not in message), str(message))
+                    return
+
+    def close(self):
+        self.exchange("DELETE")
 
 
 def main():
@@ -198,6 +242,7 @@ def exercise():
 
     exercise_start()
     exercise_team_actions(leader_id)
+    exercise_rescue(leader_id)
 
     db.sql('UPDATE "RaidTemplates" SET "Enabled" = false;')
     check(not any(o["selectable"] for o in request(options, owner)), "Disabled template offered")
@@ -418,10 +463,10 @@ def exercise_start():
           request(runs + run, peer) == history, "Next run lost previous report")
     inv.passed("settlement-concurrent-next-creation-and-preserved-history")
 
-    exercise_attack(runs, next_run, peer, peer_account, owner, outsider, item)
+    exercise_attack(runs, next_run, peer, peer_account, owner, outsider, item, run)
 
 
-def exercise_attack(runs, run, peer, peer_account, owner, outsider, item):
+def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previous):
     battle = runs + run
     path = battle + "/actions"
     attack = dict(requestId=str(uuid4()), expectedVersion=0, kind="attack")
@@ -458,6 +503,13 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item):
     check(snapshot() == before, "Down player changed state")
     inv.passed("attack-authority-frozen-input-and-no-funds")
 
+    listener, other, denied = RaidClient(owner), RaidClient(peer), RaidClient(outsider)
+    listener.call(run)
+    other.call(previous)
+    denied.call(run, error="raid_run_not_found")
+    denied.close()
+    inv.passed("signalr-authenticated-handshake-and-frozen-membership")
+
     # The real debit and FIFO allocation execute before this action insert fails.
     db.sql('''ALTER TABLE "RaidActions" ADD CONSTRAINT "CK_AttackFailure" CHECK (false) NOT VALID;''')
     try:
@@ -465,12 +517,20 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item):
     finally:
         db.sql('''ALTER TABLE "RaidActions" DROP CONSTRAINT "CK_AttackFailure";''')
     check(snapshot() == before, "Failed action retained the debit, allocation or battle changes")
+    listener.call(run)
+    check(not listener.events, "Rollback emitted an event")
     inv.passed("attack-rollback-after-debit")
 
     def hit():
         return request(path, peer, 200, attack)
 
     first, second = race(hit, hit)
+    listener.call(run, "Unsubscribe")
+    other.call(previous)
+    check(listener.events == [dict(runId=run, version=1)] and not other.events, "Incorrect fan-out")
+    listener.close()
+    other.close()
+    inv.passed("signalr-committed-version-once-and-cross-run-isolation")
     check(first == second and first == dict(actionId=first["actionId"], runId=run, **attack_receipt(attack)),
           f"Unexpected attack receipt {first}")
     state, counts = snapshot()
@@ -487,9 +547,15 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item):
 
     db.sql(f'''UPDATE "RaidRuns" SET "BossHp"=2 WHERE "Id"='{run}';''')
     last = dict(requestId=str(uuid4()), expectedVersion=1, kind="attack")
+    reconnected = RaidClient(owner)
+    reconnected.call(run)
+    reconnected.call(run, "Unsubscribe")
     win = request(path, peer, 200, last)
     check(win["damage"] == 2 and win["bossHp"] == 0 and win["contribution"] == 7 and win["version"] == 2
           and request(path, peer, 200, last) == win, "Lethal hit or replay failed")
+    reconnected.call(run)
+    check(not reconnected.events, "Unsubscribed client notified")
+    reconnected.close()
     ended = snapshot()
     check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] == "settling" and ended[1] == "2|2|2|0|1",
           "Lethal attack failed to stage exactly one settlement")
@@ -570,7 +636,12 @@ def exercise_team_actions(foreign_id):
     earn_point(leader, item)
     db.sql(f'''UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day',
                "EndsAt"=date_trunc('day',now()+interval '8 hours')+interval '16 hours' WHERE "Id"='{run}';''')
+    observer = RaidClient(friend)
+    observer.call(run)
     reject(guarded | dict(requestId=str(uuid4()), expectedVersion=3), "raid_version_stale")
+    observer.call(run)
+    check(observer.events == [dict(runId=run, version=4)], "Night did not emit exactly one update")
+    observer.close()
     caught = request(battle, leader)
     report = next(e for e in caught["recentEvents"] if e["kind"] == "night")
     check(report["version"] == caught["version"] == 4 and len(report["team"]) == 2 and
@@ -582,6 +653,119 @@ def exercise_team_actions(foreign_id):
     check(not final["actions"]["defense"] and final["myBalance"] == 1 and final["version"] == 4
           and not any(m["shield"] for m in final["members"]), "Defense available at deadline midnight")
     inv.passed("self-defense-and-no-night-cutoff")
+
+    db.sql(f"""UPDATE "RaidRuns" SET "EndsAt"=now()-interval '1 second' WHERE "Id"='{run}';""")
+    for _ in range(30):
+        if db.sql(f"""SELECT "Reason" FROM "RaidSettlements" WHERE "RaidRunId"='{run}';""").strip() == "Timeout":
+            break
+        time.sleep(0.4)
+    else:
+        raise AssertionError("No offline timeout")
+    reject(guarded | dict(requestId=str(uuid4()), expectedVersion=5), "raid_ended")
+    expired = request(battle, leader)
+    check(expired["version"] == 5 and expired["myBalance"] == 1 and expired["endReason"] == "Timeout",
+          "Disconnected readback or timeout debit")
+    inv.passed("offline-timeout-and-disconnected-readback")
+    request("auth/logout", friend, 204, method="POST")
+    try:
+        RaidClient(friend)
+    except HTTPError as error:
+        check(error.code in (401, 403), "Unexpected session error")
+    else:
+        raise AssertionError("Revoked session reconnected")
+    inv.passed("signalr-reconnect-requires-active-session")
+
+
+def exercise_rescue(foreign_id):
+    _, leader = inv.account()
+    _, helper = inv.account()
+    fallen_id, friend = inv.account()
+    team = inv.team(leader)
+    base = f"squads/{team}"
+    me = next(m["membershipId"] for m in request(base + "/members", leader)["items"] if m["isMe"])
+
+    def join(token):
+        return request("squad-invitations/join", token, 201,
+                       dict(code=inv.create(team, leader)["code"], requestId=str(uuid4())))["membershipId"]
+
+    other, target = join(helper), join(friend)
+    item, = request(base + "/raid-options", leader)
+    config = base + "/raid-preparation"
+    saved = request(config, leader, 200, dict(templateId=item["templateId"], templateVersion=item["templateVersion"],
+                    participantMembershipIds=[me, other, target], objective="defeat-boss", durationMinutes=1440,
+                    difficulty="normal"), method="PUT")
+    version = dict(preparationId=saved["preparationId"], version=saved["version"])
+    for actor in (leader, helper, friend):
+        request(config + "/participation", actor, 200, version | dict(participating=True), method="PUT")
+    run = request(config + "/start", leader, 200, version)["runId"]
+    battle = base + "/raid-runs/" + run
+    path = battle + "/actions"
+
+    def rescue(v, member=target):
+        return dict(kind="rescue", targetMembershipId=member, requestId=str(uuid4()), expectedVersion=v)
+
+    def reject(token, data, code):
+        check(request(path, token, 409, data)["errorCode"] == code, code)
+
+    def ally(token):
+        return next(m for m in request(battle, token)["members"] if m["membershipId"] == target)
+
+    reject(leader, rescue(0), "raid_target_alive")
+    reject(leader, rescue(0, me), "raid_target_invalid")
+    # Eight frozen misses on the previous Beijing date trigger a real lethal night.
+    db.sql(f'''
+        UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day' WHERE "Id"='{run}';
+        INSERT INTO "RaidDayTargets" ("AccountId","StartedAtUtc","BusinessDate","Targets")
+        SELECT '{fallen_id}', "StartedAt", ("StartedAt" AT TIME ZONE 'Asia/Shanghai')::date,
+          (SELECT jsonb_agg(jsonb_build_object('HabitId', gen_random_uuid(), 'PlanVersion',1,'WeeklyTargetDays',7))
+           FROM generate_series(1,8))
+        FROM "RaidRuns" WHERE "Id"='{run}';
+    ''')
+    reject(leader, rescue(0), "raid_version_stale")
+    check(ally(leader)["rescueBlockedReason"] == "insufficient_action_points", "Missing balance feedback")
+    reject(leader, rescue(1), "insufficient_action_points")
+    reject(friend, rescue(1, me), "raid_character_down")
+    for token in (leader, helper, friend):
+        earn_point(token, item)
+    reject(leader, rescue(1, foreign_id), "raid_target_invalid")
+    check(ally(leader)["down"] and request(battle, leader)["actions"]["rescue"], "Missing rescue option")
+    attempts = [rescue(1), rescue(1)]
+    db.sql('''ALTER TABLE "RaidActions" ADD CONSTRAINT "CK_RescueFailure" CHECK (false) NOT VALID;''')
+    try:
+        request(path, leader, 500, attempts[0])
+    finally:
+        db.sql('''ALTER TABLE "RaidActions" DROP CONSTRAINT "CK_RescueFailure";''')
+    check(ally(leader)["rescuesRemaining"] == 1 and ally(leader)["down"] and
+          request(battle, leader)["myBalance"] == 1, "Failed rescue consumed funds or chance")
+    inv.passed("rescue-after-night-target-eligibility-and-rollback")
+
+    players = [leader, helper]
+    outcomes = race(lambda: request(path, leader, (200, 409), attempts[0]),
+                    lambda: request(path, helper, (200, 409), attempts[1]))
+    winner, = [i for i, row in enumerate(outcomes) if "actionId" in row]
+    loser = 1 - winner
+    receipt = outcomes[winner]
+    check(outcomes[loser]["errorCode"] == "raid_version_stale" and
+          receipt["actorMembershipId"] == [me, other][winner] and receipt["targetMembershipId"] == target and
+          receipt["charged"] == 1 and receipt["balance"] == 0 and receipt["version"] == 2 and
+          receipt["healed"] == receipt["contribution"] == 4 and
+          request(path, players[winner], 200, attempts[winner]) == receipt, "Invalid concurrent rescue")
+    check(request(battle, players[loser])["myBalance"] == 1 and ally(leader)["currentHp"] == 4 and
+          ally(leader)["rescuesRemaining"] == 0, "Duplicate rescue charge")
+    request(path, friend, 200, dict(kind="attack", requestId=str(uuid4()), expectedVersion=2))
+    after = request(battle, friend)
+    check(after["version"] == 3 and ally(friend)["currentHp"] == 4 and
+          sum(e["kind"] == "night" for e in after["recentEvents"]) == 1, "Old night hit revived player")
+    inv.passed("rescue-race-replay-and-immediate-action")
+
+    db.sql(f'''UPDATE "RaidCharacters" SET "Alive"=false, "CurrentHp"=0
+               WHERE "RaidRunId"='{run}' AND "AccountId"='{fallen_id}';''')
+    check(ally(leader)["rescueBlockedReason"] == "raid_rescue_exhausted", "Missing limit feedback")
+    reject(players[loser], rescue(3), "raid_rescue_exhausted")
+    db.sql(f'''UPDATE "RaidRuns" SET "Status"='Ended' WHERE "Id"='{run}';''')
+    reject(players[loser], rescue(3), "raid_ended")
+    check(request(battle, players[loser])["myBalance"] == 1, "Rejected rescue cost points")
+    inv.passed("rescue-limit-and-ended-run")
 
 
 def attack_receipt(attack):
