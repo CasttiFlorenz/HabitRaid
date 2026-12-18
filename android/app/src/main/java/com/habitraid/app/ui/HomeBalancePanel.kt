@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun HomeBalancePanel(balance: Long?, pending: Boolean, onDetails: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+    Surface(onClick = onDetails, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.primary) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("当前行动点", color = MaterialTheme.colorScheme.onPrimary,
@@ -26,7 +26,7 @@ fun HomeBalancePanel(balance: Long?, pending: Boolean, onDetails: () -> Unit) {
             Text(if (pending) "正在更新" else "完成习惯，积攒行动点支援小队",
                 color = MaterialTheme.colorScheme.onPrimary,
                 style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onDetails) {
+            TextButton(onClick = onDetails, modifier = Modifier.fillMaxWidth()) {
                 Text("查看收支明细", color = MaterialTheme.colorScheme.onPrimary)
             }
         }
