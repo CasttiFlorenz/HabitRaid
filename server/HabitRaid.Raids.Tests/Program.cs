@@ -6,6 +6,12 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
+if (args is ["--spend-withdrawal", var connection, var reportPath])
+{
+    await RaidActionPostgresTests.SpendWithdrawalRegressionAsync(connection, reportPath);
+    return;
+}
+
 if (args is ["--balance"])
 {
     RaidBalanceSimulation.Run();
