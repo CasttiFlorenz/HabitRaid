@@ -50,8 +50,10 @@ if (args is ["--recover-notifications", var notificationPort, var dbId, var noti
 LevelProgressTests.Run();
 PostingServiceTests.Rules();
 RaidPreparationRulesTests.Run();
+RaidOpeningRulesTests.Run();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
+await RaidOpeningTests.RunAsync(TestDatabase(port, Guid.NewGuid()));
 foreach (var upgrade in new[] { false, true })
 {
     var actionDatabaseId = Guid.NewGuid();
