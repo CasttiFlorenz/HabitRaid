@@ -178,8 +178,13 @@ internal static class RaidIncomeAllocationTests
             db.ChangeTracker.Clear();
             await db.GetService<IMigrator>().MigrateAsync("20261215071929_AddRaidDayTargets");
             var invalid = Debit(second, 1, at.AddMinutes(1));
-            db.Add(invalid);
-            await db.SaveChangesAsync();
+            // Seed the actual pre-allocation schema, which has no debit balance receipt.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "ActionPointLedgerEntries"
+                    ("Id","AccountId","RaidRunId","RaidActionId","Direction","Reason","Amount","RuleVersion","PostedAtUtc")
+                VALUES ({invalid.Id},{invalid.AccountId},{invalid.RaidRunId},{invalid.RaidActionId},
+                        {invalid.Direction},{invalid.Reason},{invalid.Amount},{invalid.RuleVersion},{invalid.PostedAtUtc})
+                """);
             try
             {
                 await db.Database.MigrateAsync();
@@ -189,6 +194,8 @@ internal static class RaidIncomeAllocationTests
             if (await db.ActionPointLedgerEntries.Where(x => x.Id == invalid.Id).ExecuteDeleteAsync() != 1)
                 throw new Exception("Failed upgrade lost the original ledger");
             await db.Database.MigrateAsync();
+            if (await db.ActionPointLedgerEntries.AnyAsync(e => e.RaidBalanceAfter != null))
+                throw new Exception("Legacy postings acquired invented balance receipts");
             if (!(await reader.ActionIncomeAsync(account, second, combined, default)).SequenceEqual(split) ||
                 !(await reader.UsedCheckInIdsAsync(first, default)).SequenceEqual(used) ||
                 (await reader.BalanceAsync(account, default)).Balance != 0)

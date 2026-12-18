@@ -1,9 +1,23 @@
+using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
 
 internal static class RaidOpeningRulesTests
 {
     internal static void Run()
     {
+        var attack = new SubmitRaidAction(Guid.NewGuid(), "attack", 0);
+        if (RaidActionService.Validate(attack) != null ||
+            RaidActionService.Validate(attack with { ExpectedVersion = null }) == null ||
+            RaidActionService.Validate(attack with { ExpectedVersion = -1 }) == null ||
+            RaidActionService.Validate(attack with { RequestId = Guid.Empty }) == null ||
+            RaidActionService.Validate(attack with { Kind = "unknown" }) == null)
+            throw new Exception("Invalid raid action contract");
+        if (RaidBalance.CalculateAttackDamage(6, 1, 16) != 5 ||
+            RaidBalance.CalculateAttackDamage(6, 10, 16) != 1 ||
+            RaidBalance.CalculateAttackDamage(6, 1, 2) != 2 ||
+            RaidBalance.CalculateAttackDamage(6, 1, 0) != 0)
+            throw new Exception("Attack must credit actual damage without overkill");
+
         var midnight = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(8));
         if (RaidOpening.NextMidnight(midnight.AddTicks(-1)) != midnight ||
             RaidOpening.NextMidnight(midnight.ToUniversalTime()) != midnight.AddDays(1))

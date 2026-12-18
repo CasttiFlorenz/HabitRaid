@@ -27,11 +27,28 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
         Action<RaidRun>? stageSettlement = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var run = (await db.RaidRuns.FromSqlInterpolated($"""
-            SELECT * FROM "RaidRuns" WHERE "Id" = {write.RaidRunId} FOR UPDATE
-            """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+        var run = await LockAsync(write.RaidRunId, ct);
         if (run is null) return null;
+        var action = await AppendLockedAsync(run, write, post, ct, stageSettlement);
+        if (action != null) await transaction.CommitAsync(ct);
+        return action;
+    }
 
+    internal async Task<RaidRun?> LockAsync(Guid runId, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("A run lock requires a transaction.");
+        return (await db.RaidRuns.FromSqlInterpolated($"""
+            SELECT * FROM "RaidRuns" WHERE "Id" = {runId} FOR UPDATE
+            """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+    }
+
+    // The caller locks the run before calculating effects and owns the commit.
+    internal async Task<RaidAction?> AppendLockedAsync(RaidRun run, RaidActionWrite write,
+        RaidActionPosting post, CancellationToken ct, Action<RaidRun>? stageSettlement = null)
+    {
+        if (db.Database.CurrentTransaction is null || run.Id != write.RaidRunId)
+            throw new InvalidOperationException("Expected the locked run in the current transaction.");
         var existing = await FindByRequestAsync(write.RaidRunId, write.AccountId, write.RequestId, ct);
         if (existing is not null)
             return Matches(existing, write) ? existing : null;
@@ -98,7 +115,6 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
             if (!posted)
                 throw new InvalidOperationException("The action must have a matching point debit in the transaction.");
 
-            await transaction.CommitAsync(ct);
             db.Entry(run).State = EntityState.Detached;
             foreach (var participant in run.Participants)
                 db.Entry(participant).State = EntityState.Detached;
