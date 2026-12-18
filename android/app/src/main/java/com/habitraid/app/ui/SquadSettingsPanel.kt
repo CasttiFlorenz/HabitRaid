@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -398,11 +399,14 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
 @Composable
 private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit) {
     val target = state.raid.battleTarget ?: return
-    Text(when (target.phase) { "settling" -> "正在结算"; "completed" -> "场次结算"; else -> "副本进行中" },
+    val live by model.battle.collectAsStateWithLifecycle()
+    val battle = live.takeIf { it.target?.runId == target.runId && it.target.squadId == target.squadId }
+    Text(when (battle?.snapshot?.phase ?: target.phase) { "settling" -> "正在结算"; "completed" -> "场次结算"; else -> "副本进行中" },
         style = MaterialTheme.typography.headlineMedium)
     if (state.raid.saved != null) RaidPreparationFeedbackPanel(state.raid, state.selected?.myRole, model)
     Text("场次编号：${target.runId}")
-    state.runOverview?.let { run ->
+    if (battle != null) RaidBattleSnapshotPanel(battle)
+    else state.runOverview?.let { run ->
         Text(run.bossName, style = MaterialTheme.typography.titleLarge)
         Text("Boss 生命 ${run.bossHp} / ${run.bossMaxHp}")
         Text("截止时间：${beijingRaidTime(run.endsAt)}")
@@ -411,7 +415,8 @@ private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onChe
     }
     state.message?.let { Text(it) }
     Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = onCheckIns) { Text("返回首页打卡") }
-    TextButton(enabled = !state.busy, onClick = { model.openRaidFromLobby(target.squadId) }) { Text("刷新场次") }
+    TextButton(enabled = !state.busy, onClick = { if (battle != null) model.refreshBattle()
+        else model.openRaidFromLobby(target.squadId) }) { Text("刷新战况") }
     TextButton(onClick = model::closeBattleEntry) { Text("返回小队与备战") }
 }
 

@@ -9,6 +9,9 @@ import com.habitraid.app.data.ProfileShowcase
 import com.habitraid.app.data.ActionPointListItem
 import com.habitraid.app.data.toListItem
 import com.habitraid.app.data.RaidReadiness
+import com.habitraid.app.data.RaidBattleRepository
+import com.habitraid.app.data.RaidLiveTransport
+import com.habitraid.app.data.SignalRRaidTransport
 import com.habitraid.app.data.RaidLobby
 import com.habitraid.app.data.RaidRunOverview
 import com.habitraid.app.data.RaidContinuityRepository
@@ -49,6 +52,8 @@ import java.util.UUID
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -201,7 +206,9 @@ class HomeViewModel(
     private val reminderScheduler: HabitReminderScheduler = NoopHabitReminderScheduler,
     private val raidRepository: RaidPreparationRepository = repository as? RaidPreparationRepository ?: ServerRepository(),
     private val continuityRepository: RaidContinuityRepository? = repository as? RaidContinuityRepository,
-    private val raidSelectionStore: RaidSelectionStore = EmptyRaidSelectionStore
+    private val raidSelectionStore: RaidSelectionStore = EmptyRaidSelectionStore,
+    private val battleRepository: RaidBattleRepository? = repository as? RaidBattleRepository,
+    private val raidTransport: RaidLiveTransport = SignalRRaidTransport()
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -233,6 +240,22 @@ class HomeViewModel(
     private var logoutInProgress = false
     private var logoutSession: AuthSession? = null
     private val refreshMutex = Mutex()
+
+    private val battleMonitor = RaidBattleMonitor(testScope ?: viewModelScope,
+        read = { target -> authenticated { battleRepository!!.raidBattle(it, target.squadId, target.runId) } },
+        token = { ensureFreshSession().accessToken }, transport = raidTransport,
+        unauthorized = { clearSession("登录已失效，请重新登录") })
+    val battle = battleMonitor.state
+
+    init {
+        if (battleRepository != null) (testScope ?: viewModelScope).launch {
+            squadPanel.map { it.raid.battleTarget }.distinctUntilChanged().collect { battleMonitor.open(it) }
+        }
+    }
+
+    fun refreshBattle() = battleMonitor.refresh()
+    fun onBackground() = battleMonitor.pause()
+    override fun onCleared() { battleMonitor.close(); super.onCleared() }
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring ||
@@ -356,6 +379,7 @@ class HomeViewModel(
 
     private fun setActiveSession(session: AuthSession, newEpoch: Boolean = false) {
         if (newEpoch) {
+            battleMonitor.close()
             sessionEpoch++
             mutableSquadPanel.value = SquadPanelState()
             mutableRaidHome.value = RaidHomeState(selectedSquadId = runCatching { raidSelectionStore.read(session.email) }.getOrNull())
@@ -1194,6 +1218,7 @@ class HomeViewModel(
     fun signOut() {
         val current = activeSession ?: return
         if (mutableState.value.busy) return
+        battleMonitor.close()
         logoutInProgress = true
         logoutSession = current
         sessionEpoch++
@@ -1259,6 +1284,7 @@ class HomeViewModel(
             busy = false, starting = false, operation = null, startUncertain = panel.raid.startUncertain || panel.raid.starting,
             readiness = null, message = "备战状态未确认，请刷新重试"))
         mutableState.value = mutableState.value.copy(busy = false, message = message)
+        if (battleRepository != null) battleMonitor.open(mutableSquadPanel.value.raid.battleTarget)
     }
 
     fun retrySessionCleanup() {
@@ -1267,6 +1293,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        battleMonitor.close()
         runCatching { reminderScheduler.clearAll() }
         mutableSquadPanel.value = SquadPanelState()
         mutableRaidHome.value = RaidHomeState()
@@ -2197,6 +2224,7 @@ class HomeViewModel(
     }
 
     fun onForeground() {
+        battleMonitor.resume()
         if (continuityRepository != null) {
             refreshRaidHome()
             if (mutableSquadPanel.value.selected != null) refreshSelectedRaidLobby()

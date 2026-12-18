@@ -61,6 +61,11 @@ class MainActivity : ComponentActivity() {
         model.onForeground()
     }
 
+    override fun onPause() {
+        model.onBackground()
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         model.restoreSession()

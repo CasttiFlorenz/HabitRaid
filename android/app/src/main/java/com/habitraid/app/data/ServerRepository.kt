@@ -347,9 +347,9 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository {
+class ServerRepository(baseUrl: String = "http://10.0.2.2:8080/") : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository {
     private val api = Retrofit.Builder()
-        .baseUrl("http://10.0.2.2:8080/")
+        .baseUrl(baseUrl)
         .build()
         .create(HabitRaidApi::class.java)
 
@@ -606,6 +606,9 @@ class ServerRepository : AuthRepository, HabitRepository, SquadRepository, Habit
 
     override suspend fun raidRunOverview(token: String, squadId: String, runId: String): RaidRunOverview =
         parseRaidRunOverview(read(api.raidRunOverview("Bearer $token", squadId, runId)))
+
+    override suspend fun raidBattle(token: String, squadId: String, runId: String): RaidBattleSnapshot =
+        parseRaidBattle(read(api.raidRunOverview("Bearer $token", squadId, runId)))
 
     override suspend fun startRaid(token: String, squadId: String, preparationId: String, version: Int): RaidStartReceipt =
         parseRaidStartReceipt(read(api.startRaid("Bearer $token", squadId, body(JSONObject()
