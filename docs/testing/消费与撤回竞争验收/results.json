@@ -1,0 +1,695 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "scenario": "last-point-race",
+      "requestId": "51e58383-2a70-4d9d-965c-ecd624735727",
+      "checkInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+      "winner": "withdrawal",
+      "actionStatus": "InsufficientBalance",
+      "actionId": null,
+      "withdrawalStatus": 200,
+      "withdrawalError": null
+    },
+    {
+      "scenario": "duplicate-action",
+      "requestId": "adcf5a2b-9027-4ebe-894c-845ece61adc7",
+      "result": "one posting, concurrent and sequential replay",
+      "actionId": "77557dd4-2802-4f4c-a9fc-ccb9c8b833d5",
+      "replayActionId": "77557dd4-2802-4f4c-a9fc-ccb9c8b833d5"
+    },
+    {
+      "scenario": "failure-retry",
+      "requestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+      "injectedAfter": "DebitRaidAsync posted ledger, FIFO allocation and updated balance",
+      "actionId": "a89afd60-5ce6-47cc-9eeb-62d7b0110598"
+    }
+  ],
+  "states": [
+    {
+      "scenario": "last-point-race",
+      "stage": "before",
+      "requestId": "51e58383-2a70-4d9d-965c-ecd624735727",
+      "accountId": "b8b5c4a1-19a2-45b3-bbfc-6afde96ac209",
+      "checkInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+      "runId": "53f771db-579b-45cc-98b6-cbe1c28366fe",
+      "state": {
+        "balance": 1,
+        "net": 1,
+        "checkIns": [
+          {
+            "Id": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RequestId": "4f8a41cf-5c1e-4872-b59c-60917e0008c1",
+            "Status": "Valid"
+          },
+          {
+            "Id": "543367ff-cc9e-48e9-a125-992411164006",
+            "RequestId": "ca33824c-63f4-4942-80c9-7ab025817ebf",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "108bfd54-a4b0-42c5-b69f-af9408eb11af",
+            "CheckInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "7efef1b8-9508-48b9-86a9-c1527c65d464",
+            "CheckInId": "543367ff-cc9e-48e9-a125-992411164006",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "db947bb1-bdff-4a41-895b-7b7ca5779f04",
+            "CheckInId": "543367ff-cc9e-48e9-a125-992411164006",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          }
+        ],
+        "allocations": [],
+        "actions": [],
+        "raid": {
+          "BossHp": 24,
+          "StateVersion": 0
+        }
+      }
+    },
+    {
+      "scenario": "last-point-race",
+      "stage": "after-race",
+      "requestId": "51e58383-2a70-4d9d-965c-ecd624735727",
+      "accountId": "b8b5c4a1-19a2-45b3-bbfc-6afde96ac209",
+      "checkInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+      "runId": "53f771db-579b-45cc-98b6-cbe1c28366fe",
+      "state": {
+        "balance": 0,
+        "net": 0,
+        "checkIns": [
+          {
+            "Id": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RequestId": "4f8a41cf-5c1e-4872-b59c-60917e0008c1",
+            "Status": "Withdrawn"
+          },
+          {
+            "Id": "543367ff-cc9e-48e9-a125-992411164006",
+            "RequestId": "ca33824c-63f4-4942-80c9-7ab025817ebf",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "108bfd54-a4b0-42c5-b69f-af9408eb11af",
+            "CheckInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "163f977c-4df3-459f-8c03-8ed2a8498092",
+            "CheckInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "7efef1b8-9508-48b9-86a9-c1527c65d464",
+            "CheckInId": "543367ff-cc9e-48e9-a125-992411164006",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "db947bb1-bdff-4a41-895b-7b7ca5779f04",
+            "CheckInId": "543367ff-cc9e-48e9-a125-992411164006",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          }
+        ],
+        "allocations": [],
+        "actions": [],
+        "raid": {
+          "BossHp": 24,
+          "StateVersion": 0
+        }
+      }
+    },
+    {
+      "scenario": "last-point-race",
+      "stage": "after-retries",
+      "requestId": "51e58383-2a70-4d9d-965c-ecd624735727",
+      "accountId": "b8b5c4a1-19a2-45b3-bbfc-6afde96ac209",
+      "checkInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+      "runId": "53f771db-579b-45cc-98b6-cbe1c28366fe",
+      "state": {
+        "balance": 0,
+        "net": 0,
+        "checkIns": [
+          {
+            "Id": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RequestId": "4f8a41cf-5c1e-4872-b59c-60917e0008c1",
+            "Status": "Withdrawn"
+          },
+          {
+            "Id": "543367ff-cc9e-48e9-a125-992411164006",
+            "RequestId": "ca33824c-63f4-4942-80c9-7ab025817ebf",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "108bfd54-a4b0-42c5-b69f-af9408eb11af",
+            "CheckInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "163f977c-4df3-459f-8c03-8ed2a8498092",
+            "CheckInId": "21ad53a3-91e8-4fe2-8a5d-279d698d05f9",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "7efef1b8-9508-48b9-86a9-c1527c65d464",
+            "CheckInId": "543367ff-cc9e-48e9-a125-992411164006",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "db947bb1-bdff-4a41-895b-7b7ca5779f04",
+            "CheckInId": "543367ff-cc9e-48e9-a125-992411164006",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          }
+        ],
+        "allocations": [],
+        "actions": [],
+        "raid": {
+          "BossHp": 24,
+          "StateVersion": 0
+        }
+      }
+    },
+    {
+      "scenario": "duplicate-action",
+      "stage": "before",
+      "requestId": "adcf5a2b-9027-4ebe-894c-845ece61adc7",
+      "accountId": "e9568399-c3b9-4f55-889c-044ff9eefe34",
+      "checkInId": "d49fecf4-93a3-40a5-b892-744777763572",
+      "runId": "0a1e376a-9bc5-4239-a6ab-7d14ab51fcc9",
+      "state": {
+        "balance": 1,
+        "net": 1,
+        "checkIns": [
+          {
+            "Id": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RequestId": "cab1071d-b9ac-4dd7-92a8-2bc68be5ad13",
+            "Status": "Withdrawn"
+          },
+          {
+            "Id": "d49fecf4-93a3-40a5-b892-744777763572",
+            "RequestId": "6f398d01-bb86-4308-b1a2-4ca734f00440",
+            "Status": "Valid"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "35a72d97-aefc-4f21-bdb3-b325f3882381",
+            "CheckInId": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "bd30f4ab-695d-4c6f-9af9-f4b2202514a3",
+            "CheckInId": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "feffaa06-52ab-4695-a279-4c5912acb816",
+            "CheckInId": "d49fecf4-93a3-40a5-b892-744777763572",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [],
+        "actions": [],
+        "raid": {
+          "BossHp": 24,
+          "StateVersion": 0
+        }
+      }
+    },
+    {
+      "scenario": "duplicate-action",
+      "stage": "after-concurrent-replay",
+      "requestId": "adcf5a2b-9027-4ebe-894c-845ece61adc7",
+      "accountId": "e9568399-c3b9-4f55-889c-044ff9eefe34",
+      "checkInId": "d49fecf4-93a3-40a5-b892-744777763572",
+      "runId": "0a1e376a-9bc5-4239-a6ab-7d14ab51fcc9",
+      "state": {
+        "balance": 0,
+        "net": 0,
+        "checkIns": [
+          {
+            "Id": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RequestId": "cab1071d-b9ac-4dd7-92a8-2bc68be5ad13",
+            "Status": "Withdrawn"
+          },
+          {
+            "Id": "d49fecf4-93a3-40a5-b892-744777763572",
+            "RequestId": "6f398d01-bb86-4308-b1a2-4ca734f00440",
+            "Status": "Valid"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "34b40689-1591-4407-9a50-86b87c62ac43",
+            "CheckInId": null,
+            "RaidActionId": "77557dd4-2802-4f4c-a9fc-ccb9c8b833d5",
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "RaidAction"
+          },
+          {
+            "Id": "35a72d97-aefc-4f21-bdb3-b325f3882381",
+            "CheckInId": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "bd30f4ab-695d-4c6f-9af9-f4b2202514a3",
+            "CheckInId": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "feffaa06-52ab-4695-a279-4c5912acb816",
+            "CheckInId": "d49fecf4-93a3-40a5-b892-744777763572",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "34b40689-1591-4407-9a50-86b87c62ac43",
+            "CreditId": "feffaa06-52ab-4695-a279-4c5912acb816",
+            "AccountId": "e9568399-c3b9-4f55-889c-044ff9eefe34",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "actions": [
+          {
+            "Id": "77557dd4-2802-4f4c-a9fc-ccb9c8b833d5",
+            "RequestId": "adcf5a2b-9027-4ebe-894c-845ece61adc7",
+            "LedgerEntryId": "34b40689-1591-4407-9a50-86b87c62ac43"
+          }
+        ],
+        "raid": {
+          "BossHp": 20,
+          "StateVersion": 1
+        }
+      }
+    },
+    {
+      "scenario": "duplicate-action",
+      "stage": "after-replay",
+      "requestId": "adcf5a2b-9027-4ebe-894c-845ece61adc7",
+      "accountId": "e9568399-c3b9-4f55-889c-044ff9eefe34",
+      "checkInId": "d49fecf4-93a3-40a5-b892-744777763572",
+      "runId": "0a1e376a-9bc5-4239-a6ab-7d14ab51fcc9",
+      "state": {
+        "balance": 0,
+        "net": 0,
+        "checkIns": [
+          {
+            "Id": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RequestId": "cab1071d-b9ac-4dd7-92a8-2bc68be5ad13",
+            "Status": "Withdrawn"
+          },
+          {
+            "Id": "d49fecf4-93a3-40a5-b892-744777763572",
+            "RequestId": "6f398d01-bb86-4308-b1a2-4ca734f00440",
+            "Status": "Valid"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "34b40689-1591-4407-9a50-86b87c62ac43",
+            "CheckInId": null,
+            "RaidActionId": "77557dd4-2802-4f4c-a9fc-ccb9c8b833d5",
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "RaidAction"
+          },
+          {
+            "Id": "35a72d97-aefc-4f21-bdb3-b325f3882381",
+            "CheckInId": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "bd30f4ab-695d-4c6f-9af9-f4b2202514a3",
+            "CheckInId": "734c9abc-35b5-4b6b-a798-46c792460eaa",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "feffaa06-52ab-4695-a279-4c5912acb816",
+            "CheckInId": "d49fecf4-93a3-40a5-b892-744777763572",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "34b40689-1591-4407-9a50-86b87c62ac43",
+            "CreditId": "feffaa06-52ab-4695-a279-4c5912acb816",
+            "AccountId": "e9568399-c3b9-4f55-889c-044ff9eefe34",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "actions": [
+          {
+            "Id": "77557dd4-2802-4f4c-a9fc-ccb9c8b833d5",
+            "RequestId": "adcf5a2b-9027-4ebe-894c-845ece61adc7",
+            "LedgerEntryId": "34b40689-1591-4407-9a50-86b87c62ac43"
+          }
+        ],
+        "raid": {
+          "BossHp": 20,
+          "StateVersion": 1
+        }
+      }
+    },
+    {
+      "scenario": "failure-retry",
+      "stage": "before",
+      "requestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+      "accountId": "5b0b9834-927d-4631-8c36-2016fb57b83a",
+      "checkInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+      "runId": "8e71436b-531a-49c7-9b5b-247159b1b5f6",
+      "state": {
+        "balance": 1,
+        "net": 1,
+        "checkIns": [
+          {
+            "Id": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RequestId": "5da4a3d0-7ad2-4d35-9737-aced5caf46fb",
+            "Status": "Valid"
+          },
+          {
+            "Id": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RequestId": "2d28d80e-ed06-42e1-aa33-36a4c63e0512",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "3a59550f-17e5-4acc-88d0-33a5f5b3d385",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "5072503e-a902-4146-8ed4-1afd5685d93d",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "a75718bb-cf8e-46a5-8d39-102c40c7ea80",
+            "CheckInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [],
+        "actions": [],
+        "raid": {
+          "BossHp": 24,
+          "StateVersion": 0
+        }
+      }
+    },
+    {
+      "scenario": "failure-retry",
+      "stage": "after-rollback",
+      "requestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+      "accountId": "5b0b9834-927d-4631-8c36-2016fb57b83a",
+      "checkInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+      "runId": "8e71436b-531a-49c7-9b5b-247159b1b5f6",
+      "state": {
+        "balance": 1,
+        "net": 1,
+        "checkIns": [
+          {
+            "Id": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RequestId": "5da4a3d0-7ad2-4d35-9737-aced5caf46fb",
+            "Status": "Valid"
+          },
+          {
+            "Id": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RequestId": "2d28d80e-ed06-42e1-aa33-36a4c63e0512",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "3a59550f-17e5-4acc-88d0-33a5f5b3d385",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "5072503e-a902-4146-8ed4-1afd5685d93d",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "a75718bb-cf8e-46a5-8d39-102c40c7ea80",
+            "CheckInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [],
+        "actions": [],
+        "raid": {
+          "BossHp": 24,
+          "StateVersion": 0
+        }
+      }
+    },
+    {
+      "scenario": "failure-retry",
+      "stage": "after-successful-retry",
+      "requestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+      "accountId": "5b0b9834-927d-4631-8c36-2016fb57b83a",
+      "checkInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+      "runId": "8e71436b-531a-49c7-9b5b-247159b1b5f6",
+      "state": {
+        "balance": 0,
+        "net": 0,
+        "checkIns": [
+          {
+            "Id": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RequestId": "5da4a3d0-7ad2-4d35-9737-aced5caf46fb",
+            "Status": "Valid"
+          },
+          {
+            "Id": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RequestId": "2d28d80e-ed06-42e1-aa33-36a4c63e0512",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "3a59550f-17e5-4acc-88d0-33a5f5b3d385",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "5072503e-a902-4146-8ed4-1afd5685d93d",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "7b0b2227-eb89-4c2e-ac01-3b19d7753e2b",
+            "CheckInId": null,
+            "RaidActionId": "a89afd60-5ce6-47cc-9eeb-62d7b0110598",
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "RaidAction"
+          },
+          {
+            "Id": "a75718bb-cf8e-46a5-8d39-102c40c7ea80",
+            "CheckInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "7b0b2227-eb89-4c2e-ac01-3b19d7753e2b",
+            "CreditId": "a75718bb-cf8e-46a5-8d39-102c40c7ea80",
+            "AccountId": "5b0b9834-927d-4631-8c36-2016fb57b83a",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "actions": [
+          {
+            "Id": "a89afd60-5ce6-47cc-9eeb-62d7b0110598",
+            "RequestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+            "LedgerEntryId": "7b0b2227-eb89-4c2e-ac01-3b19d7753e2b"
+          }
+        ],
+        "raid": {
+          "BossHp": 20,
+          "StateVersion": 1
+        }
+      }
+    },
+    {
+      "scenario": "failure-retry",
+      "stage": "after-replay",
+      "requestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+      "accountId": "5b0b9834-927d-4631-8c36-2016fb57b83a",
+      "checkInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+      "runId": "8e71436b-531a-49c7-9b5b-247159b1b5f6",
+      "state": {
+        "balance": 0,
+        "net": 0,
+        "checkIns": [
+          {
+            "Id": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RequestId": "5da4a3d0-7ad2-4d35-9737-aced5caf46fb",
+            "Status": "Valid"
+          },
+          {
+            "Id": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RequestId": "2d28d80e-ed06-42e1-aa33-36a4c63e0512",
+            "Status": "Withdrawn"
+          }
+        ],
+        "ledger": [
+          {
+            "Id": "3a59550f-17e5-4acc-88d0-33a5f5b3d385",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          },
+          {
+            "Id": "5072503e-a902-4146-8ed4-1afd5685d93d",
+            "CheckInId": "56941083-878e-4e4f-9ade-4f47dc19c995",
+            "RaidActionId": null,
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "CheckInWithdrawn"
+          },
+          {
+            "Id": "7b0b2227-eb89-4c2e-ac01-3b19d7753e2b",
+            "CheckInId": null,
+            "RaidActionId": "a89afd60-5ce6-47cc-9eeb-62d7b0110598",
+            "Direction": "Debit",
+            "Amount": 1,
+            "Reason": "RaidAction"
+          },
+          {
+            "Id": "a75718bb-cf8e-46a5-8d39-102c40c7ea80",
+            "CheckInId": "55aa8104-d9ae-49fd-994a-f327130ddcd3",
+            "RaidActionId": null,
+            "Direction": "Credit",
+            "Amount": 1,
+            "Reason": "CheckInCompleted"
+          }
+        ],
+        "allocations": [
+          {
+            "DebitId": "7b0b2227-eb89-4c2e-ac01-3b19d7753e2b",
+            "CreditId": "a75718bb-cf8e-46a5-8d39-102c40c7ea80",
+            "AccountId": "5b0b9834-927d-4631-8c36-2016fb57b83a",
+            "CreditOffset": 0,
+            "Amount": 1
+          }
+        ],
+        "actions": [
+          {
+            "Id": "a89afd60-5ce6-47cc-9eeb-62d7b0110598",
+            "RequestId": "20b03921-96a1-4068-9e68-e5765686ce35",
+            "LedgerEntryId": "7b0b2227-eb89-4c2e-ac01-3b19d7753e2b"
+          }
+        ],
+        "raid": {
+          "BossHp": 20,
+          "StateVersion": 1
+        }
+      }
+    }
+  ],
+  "failure": null
+}
