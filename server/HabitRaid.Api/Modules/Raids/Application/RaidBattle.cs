@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Raids.Infrastructure;
 using System.Data;
 using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
@@ -7,7 +8,7 @@ namespace HabitRaid.Api.Modules.Raids.Application;
 
 internal sealed record BattleBoss(string Name, int CurrentHp, int MaxHp, int Defense);
 internal sealed record BattleMember(Guid MembershipId, string DisplayName, bool IsMe, int CurrentHp, int MaxHp,
-    bool Down, bool CanRescue, int Contribution);
+    bool Down, bool CanRescue, int Contribution, int Shield = 0);
 internal sealed record BattleEvent(string Kind, DateTimeOffset At, int? Version = null,
     Guid? ActorMembershipId = null, Guid? TargetMembershipId = null, int? Amount = null);
 internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
@@ -49,25 +50,29 @@ internal sealed partial class RaidPreparationService
         var now = clock.GetUtcNow();
         var live = phase == "active" && now >= run.StartedAt && now < run.EndsAt && run.BossHp > 0 &&
             characters.Values.Any(c => c.Alive);
+        var night = live && RaidOpening.NextMidnight(now) < run.EndsAt;
+        var shields = new Dictionary<Guid, int>();
+        if (night)
+        {
+            var date = CheckInCalendar.DateAt(now.UtcDateTime);
+            shields = await RaidShields.ForDay(db, run.Id, date).Where(a => a.CreatedAt <= now)
+                .GroupBy(a => a.TargetAccountId ?? a.AccountId)
+                .Select(g => new { Id = g.Key, Amount = g.Sum(a => a.EffectAmount) })
+                .ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
+        }
         var members = run.Participants.OrderBy(p => p.MembershipId).Select(p =>
         {
             var c = characters[p.AccountId];
             return new BattleMember(p.MembershipId, c.DisplayName, p.AccountId == actorId, c.CurrentHp, c.MaxHp,
-                !c.Alive, live && !c.Alive && c.RescuesUsed < c.RescueLimit, p.Contribution);
+                !c.Alive, live && !c.Alive && c.RescuesUsed < c.RescueLimit, p.Contribution, shields.GetValueOrDefault(p.AccountId));
         }).ToArray();
         var balance = await db.ActionPointAccounts.Where(a => a.AccountId == actorId)
             .Select(a => a.Balance).SingleOrDefaultAsync(ct);
         var rules = run.Rules;
         var costs = new RaidCosts(rules.AttackCost, rules.DefenseCost, rules.SupportCost, rules.RescueCost, "action_points");
         RaidPersonalRisk? risk = null;
-        if (live && RaidOpening.NextMidnight(now) < run.EndsAt)
-        {
-            var today = CheckInCalendar.StartUtc(CheckInCalendar.DateAt(now.UtcDateTime));
-            var shield = await db.RaidActions.Where(a => a.RaidRunId == run.Id && a.Kind == "defense" &&
-                (a.TargetAccountId ?? a.AccountId) == actorId && a.CreatedAt >= today && a.CreatedAt <= now)
-                .SumAsync(a => a.EffectAmount, ct);
-            risk = await new RaidRiskService(db, clock).MineAsync(run.Id, actorId, shield, ct);
-        }
+        if (night)
+            risk = await new RaidRiskService(db, clock).MineAsync(run.Id, actorId, shields.GetValueOrDefault(actorId), ct);
         var actions = AvailableActions(live, balance, costs, risk != null, members);
         var events = await RecentEventsAsync(run, settlement, ct);
         return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),

@@ -51,22 +51,37 @@ internal static class RaidNightTests
             HpBefore = 16, HpAfter = p.AccountId == viewer ? 14 : 16
         }).ToArray();
 
-        try { store.Stage(original, Day, Midnight, Results(original)[..1]); throw new Exception("Incomplete night"); }
+        try { await store.StageAsync(original, Day, Midnight, Results(original)[..1]); throw new Exception("Incomplete night"); }
         catch (ArgumentException) { }
-        try { store.Stage(original, Day, Midnight.AddSeconds(-1), Results(original)); throw new Exception("Early night"); }
+        try { await store.StageAsync(original, Day, Midnight.AddSeconds(-1), Results(original)); throw new Exception("Early night"); }
         catch (ArgumentException) { }
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
-            store.Stage(original, Day, Midnight, Results(original));
+            var defender = original.Participants.Single(p => p.AccountId != viewer);
+            var previous = defender.Contribution;
+            db.RaidActions.Add(new RaidAction
+            {
+                Id = Guid.NewGuid(), RaidRunId = first, AccountId = defender.AccountId, TargetAccountId = viewer,
+                Kind = "defense", EffectAmount = 6, PointCost = 1, RequestId = Guid.NewGuid(),
+                LedgerEntryId = Guid.NewGuid(), VersionBefore = 500, VersionAfter = 501, CreatedAt = Midnight.AddMinutes(-1)
+            });
             await db.SaveChangesAsync();
+            if (await RaidShields.ForDay(db, first, Day.AddDays(1)).AnyAsync())
+                throw new Exception("Shield carried over past Beijing midnight");
+            await store.StageAsync(original, Day, Midnight, Results(original));
+            await db.SaveChangesAsync();
+            if (!await db.Set<RaidRunParticipant>().AnyAsync(p => p.RaidRunId == first &&
+                p.AccountId == defender.AccountId && p.Contribution == previous + 4))
+                throw new Exception("Shield credit must match actual mitigation");
             await tx.RollbackAsync();
+            defender.Contribution = previous;
         }
         db.ChangeTracker.Clear();
         if (await db.RaidNights.AnyAsync() || await db.RaidNightResults.AnyAsync())
             throw new Exception("Rolled back night persisted");
 
-        store.Stage(original, Day, Midnight, Results(original));
-        store.Stage(parallel, Day, Midnight.AddMinutes(5), Results(parallel));
+        await store.StageAsync(original, Day, Midnight, Results(original));
+        await store.StageAsync(parallel, Day, Midnight.AddMinutes(5), Results(parallel));
         await db.SaveChangesAsync();
         if (await db.RaidNights.CountAsync() != 2 || await db.RaidNightResults.CountAsync() != 4 ||
             await db.ActionPointLedgerEntries.CountAsync() != debits || await db.RaidActions.CountAsync() != actions ||

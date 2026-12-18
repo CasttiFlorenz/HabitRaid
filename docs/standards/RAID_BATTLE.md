@@ -65,8 +65,8 @@ Content-Type: application/json
 - `GET /raid-runs/{runId}` 按开场锁定的参战账号授权，校验所属小队。即使已新开一场，仍可用旧编号查询最终战况。完整奖励报告归 #237。
 - 时间使用 ISO 8601 带时区的绝对时间。北京时间 00:00 发生夜袭，午夜与截止重合时优先截止。未到下一次夜袭即截止时 nextMidnight 和 myRisk 为 null。倒地者无个人伤害试算。
 - version 是同一 runId 内从 0 开始的战况版本，低版本响应应丢弃，切换场次后重新建立基准。同版本下余额、风险和结算阶段仍可能更新，按最新请求刷新。它与备战配置版本独立。
-- actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。普通攻击已接入。防御、支援和救援待 #209、#210、#212 接入，提交时仍需复核资格。
-- recentEvents 最多 10 条，按时间倒序。行动只返回成员标识、效果量和版本，夜袭仅提供时间。myBalance 始终是调用者当前余额。风险仅含本人汇总。防御读取本北京时间自然日内 `defense` 行动对本人的 effectAmount，缺省目标为施放者，跨日失效。
+- actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。普通攻击、防御和支援已接入。救援待 #212 接入，提交时仍需复核资格。
+- recentEvents 最多 10 条，按时间倒序。行动只返回成员标识、效果量和版本，夜袭仅提供时间。myBalance 始终是调用者当前余额。风险仅含本人汇总。防御读取本北京时间自然日内 `defense` 行动对本人的 effectAmount，历史空目标按施放者处理，新请求必须明确指定目标，跨日失效。
 
 ### HTTP 200 战斗中
 
@@ -76,8 +76,8 @@ Content-Type: application/json
   "endsAt":"2026-12-19T08:00:00Z","endReason":null,
   "boss":{"name":"Habits守护者","currentHp":13,"maxHp":16,"defense":1},
   "members":[
-    {"membershipId":"20000000-0000-4000-8000-000000000001","displayName":"甲","isMe":true,"currentHp":16,"maxHp":16,"down":false,"canRescue":false,"contribution":0},
-    {"membershipId":"20000000-0000-4000-8000-000000000002","displayName":"乙","isMe":false,"currentHp":16,"maxHp":16,"down":false,"canRescue":false,"contribution":3}
+    {"membershipId":"20000000-0000-4000-8000-000000000001","displayName":"甲","isMe":true,"currentHp":16,"maxHp":16,"down":false,"canRescue":false,"shield":0,"contribution":0},
+    {"membershipId":"20000000-0000-4000-8000-000000000002","displayName":"乙","isMe":false,"currentHp":16,"maxHp":16,"down":false,"canRescue":false,"shield":0,"contribution":3}
   ],
   "teamContribution":3,"myBalance":0,
   "costs":{"attack":1,"defense":1,"support":1,"rescue":1,"unit":"action_points"},
@@ -165,3 +165,65 @@ Content-Type: application/json
 - `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证参数、最低伤害、剩余生命上限。见 RaidOpeningRulesTests.cs。
 - `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 测试端口>` 覆盖空库、旧库升级、截止边界、并发消费和撤回。RaidIncomeAllocationTests.cs 按旧结构写入，验证旧流水未被填入虚构余额。
 - `python scripts/test-raid-preparation.py` 本次使用本地构建的 API 镜像，19 组通过。exercise_attack 以真实打卡收入发起攻击。用临时 CHECK 约束在扣点后拒绝行动写入，HTTP 500 后场次、余额、流水和分摊均保持原值。解除约束后并发重发得到 1 条行动、1 条支出、1 条分摊和 0 次夜袭。将首领剩余生命设为 2 后，第二击实际伤害 2，累计贡献 7，仅生成 1 份胜利结算。
+
+## 防御和支援（#209、#210）
+
+沿用 `POST /api/v1/squads/{squadId}/raid-runs/{runId}/actions` 及攻击的认证、版本和重试约定。targetMembershipId 来自本场战况 members。请求缺少目标或附带费用、效果量等额外字段返回 400。两种行动都不改变首领生命，不触发反击。返回的 damage 为 0，recentEvents[].amount 为本次增加的盾量或实际治疗量。
+
+### 防御
+
+甲选择存活的乙（也可选自己），甲的冻结防御为 4，余额 1。请求示例与 HTTP 200 回执如下。
+
+```json
+{"requestId":"50000000-0000-4000-8000-000000000002","expectedVersion":0,"kind":"defense","targetMembershipId":"20000000-0000-4000-8000-000000000002"}
+```
+
+```json
+{
+  "actionId":"60000000-0000-4000-8000-000000000002","runId":"40000000-0000-4000-8000-000000000001",
+  "requestId":"50000000-0000-4000-8000-000000000002","kind":"defense",
+  "targetMembershipId":"20000000-0000-4000-8000-000000000002","shield":4,
+  "charged":1,"balance":0,"damage":0,"bossHp":16,"contribution":0,"version":1
+}
+```
+
+客户端按 actionId 去重，shield 是本次新增量。重新读取 members[].shield 可见当前总量。仅乙本人可见 myRisk。以下以当晚基础伤害 2、未发生其他行动为例。
+
+| 时刻 | 乙的盾 | 乙的预计伤害 | 甲累计贡献 |
+| --- | ---: | ---: | ---: |
+| 防御前 | 0 | 2 | 0 |
+| 防御后 | 4 | 0 | 0 |
+| 午夜结算后 | 0 | 按新一天重算 | 2 |
+
+按 D08，护盾只覆盖下一次北京时间午夜。用当日行动版本顺序分配实际减免，多次防御可叠加，未使用的部分失效。若无漏打，贡献为零。截止时刻早于或等于下次午夜时 actions.defense 为 false，提交返回 409 `raid_no_night`。余额不足、本人倒地或场次结束也禁用。#211 在场次锁内按业务日读取 RaidShields.ForDay 并调用 RaidNightStore.StageAsync 保存每人的 Mitigated 和防御贡献，同一笔事务保存生命及版本。此处只接入贡献分配，午夜任务执行由后续流程负责。
+
+### 支援
+
+甲重新赚取 1 点，乙受伤后为 14/16。普通治疗上限按场次冻结的模板与规则版本读取，首版为 5。仅允许治疗同场存活且受伤的其他队员。
+
+```json
+{"requestId":"50000000-0000-4000-8000-000000000003","expectedVersion":1,"kind":"support","targetMembershipId":"20000000-0000-4000-8000-000000000002"}
+```
+
+```json
+{
+  "actionId":"60000000-0000-4000-8000-000000000003","runId":"40000000-0000-4000-8000-000000000001",
+  "requestId":"50000000-0000-4000-8000-000000000003","kind":"support",
+  "targetMembershipId":"20000000-0000-4000-8000-000000000002","healed":2,
+  "charged":1,"balance":0,"damage":0,"bossHp":16,"contribution":2,"version":2
+}
+```
+
+甲生命保持 16/16，余额 1 → 0，贡献 0 → 2。乙生命 14 → 16，贡献和余额不变。原样重放仍返回相同回执，不能重复加血。跨场目标示例如下。
+
+```json
+{"requestId":"50000000-0000-4000-8000-000000000004","expectedVersion":2,"kind":"support","targetMembershipId":"90000000-0000-4000-8000-000000000009"}
+```
+
+HTTP 409 `{"errorCode":"raid_target_invalid"}`，不扣点。支援自己同样拒绝。目标倒地返回 raid_target_down，满血返回 raid_target_full。同一请求号改换目标返回 raid_request_conflict。普通支援不能救起倒地成员。
+
+### 验收记录
+
+- `python scripts/test-raid-preparation.py` 在独立 Compose 项目运行。本次复用本地构建镜像，22 组通过。exercise_team_actions 覆盖并发防御、本人和队友目标、跨场、倒地、满血、拒绝改目标、支援写入失败回滚及截止与午夜重合。伤势与截止边界由测试数据库设置。
+- `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 在 RaidOpeningRulesTests.cs 验证治疗上限、目标参数、多人按顺序分摊和零减免。
+- `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 端口>` 空库及旧库回归通过。RaidNightTests.cs 用 6 点盾、实际抵挡 4 点验证只记 4 点贡献，下一业务日读取不到旧盾。

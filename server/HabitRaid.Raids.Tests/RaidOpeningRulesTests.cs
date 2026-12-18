@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
 
@@ -17,6 +18,25 @@ internal static class RaidOpeningRulesTests
             RaidBalance.CalculateAttackDamage(6, 1, 2) != 2 ||
             RaidBalance.CalculateAttackDamage(6, 1, 0) != 0)
             throw new Exception("Attack must credit actual damage without overkill");
+
+        var caster = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var defense = attack with { Kind = "defense", TargetMembershipId = target };
+        if (RaidActionService.Validate(defense) != null ||
+            RaidActionService.Validate(defense with { Kind = "support" }) != null ||
+            RaidActionService.Validate(defense with { TargetMembershipId = null }) == null ||
+            RaidActionService.Validate(attack with { TargetMembershipId = target }) == null ||
+            RaidBalance.Healing(5, 1, 16) != 5 || RaidBalance.Healing(5, 14, 16) != 2 ||
+            RaidBalance.Healing(5, 16, 16) != 0 || RaidBalance.Healing(5, 0, 16) != 0)
+            throw new Exception("Invalid defense or support rules");
+        RaidAction[] shields = [
+            new() { AccountId = target, Kind = "defense", VersionAfter = 2, EffectAmount = 4 },
+            new() { AccountId = caster, TargetAccountId = target, Kind = "defense", VersionAfter = 1, EffectAmount = 4 }
+        ];
+        var credits = RaidShields.Credits(shields, [new() { AccountId = target, Mitigated = 5 }]);
+        if (credits[caster] != 4 || credits[target] != 1 ||
+            RaidShields.Credits(shields, [new() { AccountId = target, Mitigated = 0 }]).Count != 0)
+            throw new Exception("Unused shield granted contribution");
 
         var midnight = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(8));
         if (RaidOpening.NextMidnight(midnight.AddTicks(-1)) != midnight ||

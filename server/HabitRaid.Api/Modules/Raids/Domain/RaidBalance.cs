@@ -72,6 +72,9 @@ internal sealed class RaidBalance
 
     public int AttackDamage(int attack, int bossDefense) => CalculateAttackDamage(attack, bossDefense, int.MaxValue);
 
+    internal static int Healing(int healHp, int currentHp, int maxHp) =>
+        currentHp <= 0 ? 0 : Math.Min(healHp, Math.Max(0, maxHp - currentHp));
+
     internal static int CalculateAttackDamage(int attack, int bossDefense, int remainingHp) =>
         Math.Min(remainingHp, Math.Max(1, attack - bossDefense));
 
