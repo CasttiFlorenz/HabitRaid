@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -26,8 +27,11 @@ fun HomeBalancePanel(balance: Long?, pending: Boolean, onDetails: () -> Unit) {
             Text(if (pending) "正在更新" else "完成习惯，积攒行动点支援小队",
                 color = MaterialTheme.colorScheme.onPrimary,
                 style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onDetails, modifier = Modifier.fillMaxWidth()) {
-                Text("查看收支明细", color = MaterialTheme.colorScheme.onPrimary)
+            Button(onClick = onDetails, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onPrimary,
+                    contentColor = MaterialTheme.colorScheme.primary)) {
+                Text("查看收支明细")
             }
         }
     }
