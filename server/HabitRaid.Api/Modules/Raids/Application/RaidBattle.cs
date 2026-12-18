@@ -8,7 +8,7 @@ namespace HabitRaid.Api.Modules.Raids.Application;
 
 internal sealed record BattleBoss(string Name, int CurrentHp, int MaxHp, int Defense);
 internal sealed record BattleMember(Guid MembershipId, string DisplayName, bool IsMe, int CurrentHp, int MaxHp,
-    bool Down, bool CanRescue, int Contribution, int Shield = 0);
+    bool Down, bool CanRescue, int Contribution, int Shield = 0, int RescuesRemaining = 0, string? RescueBlockedReason = null);
 internal sealed record BattleEvent(string Kind, DateTimeOffset At, int? Version = null,
     Guid? ActorMembershipId = null, Guid? TargetMembershipId = null, int? Amount = null,
     DateOnly? BusinessDate = null, NightMember[]? Team = null);
@@ -62,16 +62,21 @@ internal sealed partial class RaidPreparationService
                 .Select(g => new { Id = g.Key, Amount = g.Sum(a => a.EffectAmount) })
                 .ToDictionaryAsync(x => x.Id, x => x.Amount, ct);
         }
-        var members = run.Participants.OrderBy(p => p.MembershipId).Select(p =>
-        {
-            var c = characters[p.AccountId];
-            return new BattleMember(p.MembershipId, c.DisplayName, p.AccountId == actorId, c.CurrentHp, c.MaxHp,
-                !c.Alive, live && !c.Alive && c.RescuesUsed < c.RescueLimit, p.Contribution, shields.GetValueOrDefault(p.AccountId));
-        }).ToArray();
         var balance = await db.ActionPointAccounts.Where(a => a.AccountId == actorId)
             .Select(a => a.Balance).SingleOrDefaultAsync(ct);
         var rules = run.Rules;
         var costs = new RaidCosts(rules.AttackCost, rules.DefenseCost, rules.SupportCost, rules.RescueCost, "action_points");
+        var members = run.Participants.OrderBy(p => p.MembershipId).Select(p =>
+        {
+            var c = characters[p.AccountId];
+            var reason = !live ? "raid_ended" :
+                p.AccountId == actorId ? "raid_target_invalid" :
+                !characters[actorId].Alive ? "raid_character_down" :
+                c.RescueBlocker ?? (balance < costs.Rescue ? "insufficient_action_points" : null);
+            return new BattleMember(p.MembershipId, c.DisplayName, p.AccountId == actorId, c.CurrentHp, c.MaxHp,
+                !c.Alive, live && c.RescueBlocker == null, p.Contribution, shields.GetValueOrDefault(p.AccountId),
+                c.RescueLimit - c.RescuesUsed, reason);
+        }).ToArray();
         RaidPersonalRisk? risk = null;
         if (night)
             risk = await new RaidRiskService(db, clock).MineAsync(run.Id, actorId, shields.GetValueOrDefault(actorId), ct);
