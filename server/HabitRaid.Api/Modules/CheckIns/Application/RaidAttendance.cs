@@ -24,11 +24,25 @@ internal sealed class RaidAttendance(HabitRaidDbContext db, TimeProvider clock)
         DateOnly date, CancellationToken ct) =>
         (await EvaluateAsync(accountId, startedAt, date, ct)).Count(x => x.Missed);
 
+    internal async Task<int> PreviewMissedAsync(Guid accountId, DateTimeOffset asOf, CancellationToken ct)
+    {
+        var now = asOf.UtcDateTime;
+        var date = CheckInCalendar.DateAt(now);
+        var targets = await ReadTargetsAsync(accountId, now, ct);
+        return (await EvaluateTargetsAsync(accountId, targets, date, now, ct)).Count(x => x.Missed);
+    }
+
     private async Task<RaidAttendanceItem[]> EvaluateAsync(Guid accountId, DateTimeOffset startedAt,
         DateOnly date, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var targets = await ReadOrFreezeAsync(accountId, startedAt, date, ct);
+        return await EvaluateTargetsAsync(accountId, targets, date, now, ct);
+    }
+
+    private async Task<RaidAttendanceItem[]> EvaluateTargetsAsync(Guid accountId, RaidTarget[] targets,
+        DateOnly date, DateTime now, CancellationToken ct)
+    {
         if (targets.Length == 0) return [];
 
         var monday = CheckInRules.WeekOf(date).Start;
@@ -69,13 +83,7 @@ internal sealed class RaidAttendance(HabitRaidDbContext db, TimeProvider clock)
         {
             var midnight = CheckInCalendar.StartUtc(date);
             var boundary = start > midnight ? start : midnight;
-            var revisions = await db.HabitTargetRevisions.AsNoTracking()
-                .Where(x => x.AccountId == accountId && x.EffectiveAtUtc <= boundary)
-                .GroupBy(x => x.HabitId)
-                .Select(g => g.OrderByDescending(x => x.EffectiveAtUtc).ThenByDescending(x => x.Id).First())
-                .ToArrayAsync(ct);
-            var targets = revisions.Where(r => r.WeeklyTargetDays.HasValue).OrderBy(r => r.HabitId)
-                .Select(r => new RaidTarget(r.HabitId, r.PlanVersion!.Value, r.WeeklyTargetDays!.Value)).ToArray();
+            var targets = await ReadTargetsAsync(accountId, boundary, ct);
             var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "RaidDayTargets" ("AccountId", "StartedAtUtc", "BusinessDate", "Targets")
                 VALUES ({accountId}, {start}, {date}, CAST({JsonSerializer.Serialize(targets)} AS jsonb))
@@ -85,5 +93,16 @@ internal sealed class RaidAttendance(HabitRaidDbContext db, TimeProvider clock)
             json = await stored.SingleAsync(ct);
         }
         return JsonSerializer.Deserialize<RaidTarget[]>(json) ?? throw new InvalidDataException("Missing raid targets");
+    }
+
+    private async Task<RaidTarget[]> ReadTargetsAsync(Guid accountId, DateTime boundary, CancellationToken ct)
+    {
+        var revisions = await db.HabitTargetRevisions.AsNoTracking()
+            .Where(x => x.AccountId == accountId && x.EffectiveAtUtc <= boundary)
+            .GroupBy(x => x.HabitId)
+            .Select(g => g.OrderByDescending(x => x.EffectiveAtUtc).ThenByDescending(x => x.Id).First())
+            .ToArrayAsync(ct);
+        return revisions.Where(r => r.WeeklyTargetDays.HasValue).OrderBy(r => r.HabitId)
+            .Select(r => new RaidTarget(r.HabitId, r.PlanVersion!.Value, r.WeeklyTargetDays!.Value)).ToArray();
     }
 }

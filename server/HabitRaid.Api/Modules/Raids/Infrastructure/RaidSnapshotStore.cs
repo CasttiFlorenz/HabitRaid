@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Squads.Domain;
 using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Persistence;
@@ -27,13 +28,52 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             return await Runs.SingleOrDefaultAsync(run => run.RaidPreparationId == preparationId, ct);
         if (squad.Status != "Active") return null;
 
+        var opening = await BuildAsync(squad, preparationId, version, preview: false, ct);
+        if (opening is null) return null;
+        var run = opening.Run;
+        var attendance = new RaidAttendance(db, clock);
+        foreach (var character in opening.Characters)
+            await attendance.FreezeFirstDayAsync(character.AccountId, run.StartedAt, ct);
+        db.RaidCharacters.AddRange(opening.Characters);
+
+        preparation.IsClosed = true;
+        db.RaidRuns.Add(run);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return run;
+    }
+
+    internal async Task<RaidOpeningPreview?> PreviewAsync(Guid squadId, Guid preparationId, int version,
+        Guid viewerId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var squad = await db.Squads.AsNoTracking().SingleOrDefaultAsync(s => s.Id == squadId && s.Status == "Active"
+            && db.RaidPreparations.Any(p => p.SquadId == s.Id && p.Id == preparationId
+                && p.CurrentVersion == version && !p.IsClosed), ct);
+        if (squad is null) return null;
+        var opening = await BuildAsync(squad, preparationId, version, preview: true, ct);
+        if (opening is null || !opening.Characters.Any(c => c.AccountId == viewerId)) return null;
+        var run = opening.Run;
+        var missed = await new RaidAttendance(db, clock).PreviewMissedAsync(viewerId, run.StartedAt, ct);
+        await tx.CommitAsync(ct);
+        return new RaidOpeningPreview(run.Rules.BossMaxHp, run.Rules.BossDefense,
+            RaidOpening.NextMidnight(run.StartedAt), missed, opening.Balance.NightDamage(missed), opening.Characters);
+    }
+
+    private sealed record Opening(RaidRun Run, RaidBalance Balance, RaidCharacter[] Characters);
+
+    private async Task<Opening?> BuildAsync(Squad squad, Guid preparationId, int version,
+        bool preview, CancellationToken ct)
+    {
         var configuration = await db.RaidPreparationVersions.AsNoTracking()
             .SingleAsync(row => row.RaidPreparationId == preparationId && row.Version == version, ct);
         var rule = await db.RaidRuleVersions.AsNoTracking()
             .SingleAsync(row => row.Id == configuration.RaidRuleVersionId, ct);
-        var template = (await db.RaidTemplates.FromSqlInterpolated($"""
-            SELECT * FROM "RaidTemplates" WHERE "Id" = {rule.RaidTemplateId} FOR UPDATE
-            """).AsNoTracking().ToListAsync(ct)).Single();
+        var template = preview
+            ? await db.RaidTemplates.AsNoTracking().SingleAsync(t => t.Id == rule.RaidTemplateId, ct)
+            : (await db.RaidTemplates.FromSqlInterpolated($"""
+                SELECT * FROM "RaidTemplates" WHERE "Id" = {rule.RaidTemplateId} FOR UPDATE
+                """).AsNoTracking().ToListAsync(ct)).Single();
         if (!template.Enabled || await db.RaidRuleVersions.AnyAsync(
             row => row.RaidTemplateId == template.Id && row.Version > rule.Version, ct)) return null;
 
@@ -41,8 +81,9 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             from member in db.RaidPreparationMembers.AsNoTracking()
             join membership in db.SquadMemberships.AsNoTracking() on member.MembershipId equals membership.Id
             where member.RaidPreparationId == preparationId && member.Version == version && member.Participating == true
-                && membership.SquadId == squadId && membership.EndedAtUtc == null
+                && membership.SquadId == squad.Id && membership.EndedAtUtc == null
                 && membership.AccountId == member.AccountId
+            orderby member.AccountId
             select new RaidRunParticipant { MembershipId = member.MembershipId, AccountId = member.AccountId })
             .ToListAsync(ct);
         if (participants.Count < rule.MinimumPlayers) return null;
@@ -60,7 +101,7 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         var startedAt = clock.GetUtcNow();
         var run = new RaidRun
         {
-            Id = Guid.NewGuid(), RaidPreparationId = preparationId, PreparationVersion = version,
+            Id = preview ? Guid.Empty : Guid.NewGuid(), RaidPreparationId = preparationId, PreparationVersion = version,
             StartedAt = startedAt, EndsAt = startedAt.AddMinutes(configuration.DurationMinutes), BossHp = bossMaxHp,
             Rules = new RaidRunRules(squad.Id, squad.Name, template.Id, template.Code, template.Name,
                 rule.Id, rule.Version, configuration.Objective, configuration.Difficulty, configuration.DurationMinutes,
@@ -73,27 +114,9 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             .SingleAsync(x => x.Version == boss.BalanceVersion, ct);
         var names = await db.Accounts.AsNoTracking().Where(a => accounts.Contains(a.Id))
             .ToDictionaryAsync(a => a.Id, a => a.Nickname, ct);
-        var attendance = new RaidAttendance(db, clock);
-        foreach (var accountId in accounts)
-        {
-            await attendance.FreezeFirstDayAsync(accountId, startedAt, ct);
-            var level = levels.GetValueOrDefault(accountId, 1);
-            var stats = growth.Stats(level, rule.MinimumLevel);
-            var nickname = names[accountId]?.Trim();
-            db.RaidCharacters.Add(new RaidCharacter
-            {
-                RaidRunId = run.Id, AccountId = accountId, Level = level, GrowthVersion = growth.Version,
-                DisplayName = string.IsNullOrEmpty(nickname) ? "冒险者" : nickname,
-                MaxHp = stats.MaxHp, CurrentHp = stats.MaxHp, Attack = stats.Attack, Defense = stats.Defense,
-                Alive = true, RescueLimit = growth.RescuesPerPlayer
-            });
-        }
-
-        preparation.IsClosed = true;
-        db.RaidRuns.Add(run);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return run;
+        var characters = accounts.Select(id => RaidOpening.Character(run.Id, id, names[id],
+            levels.GetValueOrDefault(id, 1), growth, rule.MinimumLevel)).ToArray();
+        return new Opening(run, balance, characters);
     }
 
     private IQueryable<RaidRun> Runs => db.RaidRuns.AsNoTracking().Include(run => run.Participants);

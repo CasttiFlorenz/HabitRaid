@@ -1,0 +1,161 @@
+using HabitRaid.Api.Modules.CheckIns.Domain;
+using HabitRaid.Api.Modules.Habits.Domain;
+using HabitRaid.Api.Modules.Identity.Domain;
+using HabitRaid.Api.Modules.Raids.Domain;
+using HabitRaid.Api.Modules.Raids.Infrastructure;
+using HabitRaid.Api.Modules.Rewards.Domain;
+using HabitRaid.Api.Modules.Squads.Domain;
+using HabitRaid.Api.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+internal static class RaidOpeningTests
+{
+    internal static async Task RunAsync(DbContextOptions<HabitRaidDbContext> options)
+    {
+        var now = new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
+        var clock = new Clock(now);
+        var squad = new Squad { Id = Guid.NewGuid(), Name = "Opening squad", Description = "", Visibility = "private",
+            MemberLimit = 5, CreatedAtUtc = now.UtcDateTime };
+        var owners = Enumerable.Range(0, 2).Select(i => new Account
+        {
+            Id = Guid.NewGuid(), Email = $"opening-{i}@example.test", PasswordHash = "fixture", Nickname = $"Player {i}"
+        }).ToArray();
+        var roster = owners.Select((owner, i) => new SquadMembership
+        {
+            Id = Guid.NewGuid(), SquadId = squad.Id, AccountId = owner.Id,
+            Role = i == 0 ? "Leader" : "Member", JoinedAtUtc = now.UtcDateTime
+        }).ToArray();
+        var preparation = Guid.NewGuid();
+        var habit = Guid.NewGuid();
+
+        await using var db = new HabitRaidDbContext(options);
+        await db.Database.MigrateAsync();
+        var definition = (await new RaidCatalog(db).ListAvailableAsync(default)).Single();
+        db.Add(squad);
+        db.AddRange(owners);
+        db.AddRange(roster);
+        db.Add(new UserProgress { AccountId = owners[1].Id, Level = 4, Experience = 60 });
+        db.Add(new Habit { Id = habit, AccountId = owners[0].Id, Name = "Opening habit", CreatedAtUtc = now.AddDays(-1).UtcDateTime });
+        db.Add(new HabitTargetRevision { AccountId = owners[0].Id, HabitId = habit,
+            EffectiveAtUtc = now.AddDays(-1).UtcDateTime, PlanVersion = 1, WeeklyTargetDays = 7 });
+        await db.SaveChangesAsync();
+        await PrepareAsync(preparation);
+
+        async Task PrepareAsync(Guid id)
+        {
+            await using var context = new HabitRaidDbContext(options);
+            context.Add(new RaidPreparation { Id = id, SquadId = squad.Id, CurrentVersion = 1 });
+            context.Add(new RaidPreparationVersion { RaidPreparationId = id, Version = 1,
+                RaidRuleVersionId = definition.Rules.Id, CreatedAt = now, Objective = "defeat-boss",
+                Difficulty = "normal", DurationMinutes = 1440 });
+            context.AddRange(roster.Select(member => new RaidPreparationMember
+            {
+                RaidPreparationId = id, Version = 1, MembershipId = member.Id,
+                AccountId = member.AccountId!.Value, Participating = true, ConfirmedAt = now
+            }));
+            await context.SaveChangesAsync();
+        }
+
+        async Task<RaidOpeningPreview?> PreviewAsync(Guid viewer)
+        {
+            await using var context = new HabitRaidDbContext(options);
+            return await new RaidSnapshotStore(context, clock).PreviewAsync(squad.Id, preparation, 1, viewer, default);
+        }
+
+        async Task<RaidRun?> StartAsync(Guid id, DateTimeOffset startedAt)
+        {
+            await using var context = new HabitRaidDbContext(options);
+            return await new RaidSnapshotStore(context, new Clock(startedAt)).StartAsync(squad.Id, id, 1, default);
+        }
+
+        var first = await PreviewAsync(owners[0].Id) ?? throw new InvalidOperationException("Missing participant preview");
+        var second = await PreviewAsync(owners[1].Id) ?? throw new InvalidOperationException("Missing participant preview");
+        var balance = RaidBalance.Get(definition);
+        var expected = balance.BossStats("normal", 2);
+        Require(first.BossMaxHp == expected.MaxHp && first.BossDefense == expected.Defense &&
+            first.NextMidnight == now.AddHours(4) && first.MissedHabits == 1 && first.NightDamage == balance.NightDamage(1) &&
+            second.MissedHabits == 0 && second.NightDamage == 0 &&
+            second.BossMaxHp == first.BossMaxHp && second.BossDefense == first.BossDefense && second.NextMidnight == first.NextMidnight,
+            "Preview did not calculate shared boss and private attendance risk");
+        Require(first.Characters.Length == 2 && first.Characters.Single(c => c.AccountId == owners[0].Id).Level == 1 &&
+            first.Characters.Single(c => c.AccountId == owners[1].Id).Level == 4 && first.Characters.All(c => c.Alive && c.CurrentHp == c.MaxHp),
+            "Preview did not reflect full-health level-based characters");
+        Require(await PreviewAsync(Guid.NewGuid()) is null, "Nonparticipant received preview");
+        await RequireEmptyAsync();
+
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "RaidCharacters" ADD CONSTRAINT "CK_TestOpening" CHECK ("Level" <> 4)""");
+        try
+        {
+            try
+            {
+                await StartAsync(preparation, now);
+                throw new InvalidOperationException("Expected character insert failure");
+            }
+            catch (DbUpdateException error) when (error.InnerException is PostgresException pg && pg.ConstraintName == "CK_TestOpening")
+            {
+                await RequireEmptyAsync();
+            }
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "RaidCharacters" DROP CONSTRAINT "CK_TestOpening" """);
+        }
+
+        var run = await StartAsync(preparation, now) ?? throw new InvalidOperationException("Opening retry failed");
+        var replay = await StartAsync(preparation, now.AddMinutes(1));
+        Require(replay?.Id == run.Id && await PreviewAsync(owners[0].Id) is null,
+            "Closed preparation generated another opening");
+        await using (var reread = new HabitRaidDbContext(options))
+        {
+            var characters = await reread.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == run.Id).ToArrayAsync();
+            Require(run.BossHp == first.BossMaxHp && run.Rules.BossDefense == first.BossDefense &&
+                RaidOpening.NextMidnight(run.StartedAt) == first.NextMidnight &&
+                run.Participants.Count == 2 && run.Participants.All(p => p.Contribution == 0) &&
+                characters.Length == 2 && await reread.RaidDayTargets.CountAsync() == 2 &&
+                await reread.RaidPreparations.AnyAsync(p => p.Id == preparation && p.IsClosed),
+                "Opening retry did not persist the complete previewed state and attendance freeze");
+            foreach (var preview in first.Characters)
+            {
+                var actual = characters.Single(c => c.AccountId == preview.AccountId);
+                Require(actual.Level == preview.Level && actual.DisplayName == preview.DisplayName &&
+                    actual.MaxHp == preview.MaxHp && actual.CurrentHp == preview.CurrentHp && actual.Attack == preview.Attack &&
+                    actual.Defense == preview.Defense && actual.Alive == preview.Alive && actual.RescuesUsed == preview.RescuesUsed &&
+                    actual.RescueLimit == preview.RescueLimit, "Persisted character differed from preview");
+            }
+            await reread.RaidCharacters.Where(c => c.RaidRunId == run.Id && c.AccountId == owners[0].Id)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.CurrentHp, 0).SetProperty(c => c.Alive, false));
+        }
+
+        var nextPreparation = Guid.NewGuid();
+        await PrepareAsync(nextPreparation);
+        var nextRun = await StartAsync(nextPreparation, now.AddDays(1)) ?? throw new InvalidOperationException("Second opening failed");
+        await using (var reread = new HabitRaidDbContext(options))
+        {
+            var next = await reread.RaidCharacters.AsNoTracking().SingleAsync(c => c.RaidRunId == nextRun.Id && c.AccountId == owners[0].Id);
+            Require(next.Alive && next.CurrentHp == next.MaxHp && next.RescuesUsed == 0 &&
+                await reread.RaidCharacters.AnyAsync(c => c.RaidRunId == run.Id && c.AccountId == owners[0].Id && !c.Alive),
+                "The preceding run's fallen character affected the next opening");
+        }
+
+        async Task RequireEmptyAsync()
+        {
+            await using var context = new HabitRaidDbContext(options);
+            Require(!await context.RaidRuns.AnyAsync() && !await context.RaidCharacters.AnyAsync() &&
+                !await context.Set<RaidRunParticipant>().AnyAsync() && !await context.RaidDayTargets.AnyAsync() &&
+                await context.RaidPreparations.AnyAsync(p => p.Id == preparation && !p.IsClosed),
+                "Preview or failed opening left writes");
+        }
+        Console.WriteLine("Opening preview, atomic start rollback and fresh character health verified");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private sealed class Clock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
