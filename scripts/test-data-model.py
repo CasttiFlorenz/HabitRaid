@@ -326,7 +326,8 @@ def test_legacy_account_upgrade():
     assert api("me", 200, token=token) == {
         "id": account_id, "email": email, "nickname": None, "avatar": None, "timeZone": "UTC",
         "level": 1, "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
-        "medals": [],
+        "medals": [], "experience": 0, "experienceInLevel": 0, "experienceRequiredForLevelUp": 10,
+        "experienceRemainingForLevelUp": 10, "isMaxLevel": False,
     }
     session_id = str(uuid4())
     sql(

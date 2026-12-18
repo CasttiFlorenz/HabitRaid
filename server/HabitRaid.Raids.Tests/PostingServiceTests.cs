@@ -1,5 +1,6 @@
 using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.CheckIns.Domain;
+using HabitRaid.Api.Modules.Identity.Application;
 using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Modules.Rewards.Application;
 using HabitRaid.Api.Modules.Rewards.Domain;
@@ -35,6 +36,14 @@ internal static class PostingServiceTests
         catch (ArgumentOutOfRangeException) { }
         try { RaidDebit.Decide(1, owner, run, -1, null); throw new Exception("Negative cost"); }
         catch (ArgumentOutOfRangeException) { }
+        if (CheckInWithdrawalRules.StatusError(new() { Method = "Count" }) is not null ||
+            CheckInWithdrawalRules.StatusError(new() { Method = "Count", SettledAtUtc = DateTime.UnixEpoch }) != "check_in_already_settled" ||
+            CheckInWithdrawalRules.StatusError(new() { Method = "Count", Status = "Withdrawn" }) != "check_in_unavailable" ||
+            CheckInWithdrawalRules.FundingError(false, 1, 1) is not null ||
+            CheckInWithdrawalRules.FundingError(false, 1, 2) != "insufficient_action_point_balance" ||
+            CheckInWithdrawalRules.FundingError(true, 0, 1) != "check_in_already_spent" ||
+            CheckInWithdrawalRules.FundingError(true, 5, 1) != "check_in_already_spent")
+            throw new Exception("Invalid withdrawal decision");
         Console.WriteLine("Posting rules: replay, conflict, balance, level boundary and invalid amounts passed");
     }
 
@@ -117,5 +126,31 @@ internal static class PostingServiceTests
             await db.ExperienceEntries.CountAsync(e => e.AccountId == owner) != 3)
             throw new Exception("Concurrent grants lost or duplicated XP");
         Console.WriteLine("XP: rollback left 0 rows, same source 0→10 once, distinct +7 and +13 reached 30/L3, 3 entries");
+
+        db.ExperienceRuleSets.Add(new() { Version = 2 });
+        db.LevelThresholds.AddRange(new LevelThreshold { RuleVersion = 2, Level = 1 },
+            new LevelThreshold { RuleVersion = 2, Level = 2, MinimumExperience = 100 },
+            new LevelThreshold { RuleVersion = 2, Level = 3, MinimumExperience = 250 });
+        var newcomer = Guid.NewGuid();
+        db.Add(new Account { Id = newcomer, Email = "profile-progress@example.test" });
+        await db.SaveChangesAsync();
+
+        async Task Grant(long amount)
+        {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await service.PostAsync(newcomer, Guid.NewGuid(), amount, 2, default);
+            await tx.CommitAsync();
+        }
+
+        var profile = new ProfileService(db);
+        await Grant(140);
+        if (await profile.ReadAsync(newcomer, default) is not
+            { Level: 2, Experience: 140, ExperienceInLevel: 40, ExperienceRemainingForLevelUp: 110 })
+            throw new Exception("Profile did not reflect partial progress after posting");
+        await Grant(110);
+        if (await profile.ReadAsync(newcomer, default) is not
+            { Level: 3, Experience: 250, ExperienceInLevel: 0, ExperienceRemainingForLevelUp: null, IsMaxLevel: true })
+            throw new Exception("Profile did not reflect the new level after posting");
+        Console.WriteLine("Profile read after XP posting: L2/140 then +110 to L3/250 capped");
     }
 }

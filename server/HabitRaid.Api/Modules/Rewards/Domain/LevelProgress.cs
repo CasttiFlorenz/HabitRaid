@@ -1,11 +1,11 @@
 namespace HabitRaid.Api.Modules.Rewards.Domain;
 
-internal sealed record LevelProgress(int Level, long Earned, long? Required)
+internal sealed record LevelProgress(int Level, long Earned, long? Required, long? Remaining)
 {
     internal bool IsMaxLevel => Required is null;
 
     // ReadThresholdsAsync supplies a single curve in ascending level order.
-    internal static LevelProgress Calculate(long total, IReadOnlyList<LevelThreshold> curve)
+    internal static LevelProgress Calculate(long total, IReadOnlyList<LevelThreshold> curve, int? currentLevel = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(total);
         if (curve.Count == 0 || curve[0].MinimumExperience != 0 || curve[0].RuleVersion < 1)
@@ -21,8 +21,16 @@ internal sealed record LevelProgress(int Level, long Earned, long? Required)
             if (total >= row.MinimumExperience) current = i;
         }
 
+        // Profile reads use the recorded level, even when the latest curve has different thresholds.
+        var level = currentLevel ?? curve[current].Level;
+        current = Math.Min(level, curve.Count) - 1;
         var floor = curve[current].MinimumExperience;
-        return new(curve[current].Level, total - floor,
-            current + 1 < curve.Count ? curve[current + 1].MinimumExperience - floor : null);
+        var earned = Math.Max(0, total - floor);
+        if (current + 1 == curve.Count)
+            return new(level, earned, null, null);
+
+        var nextFloor = curve[current + 1].MinimumExperience;
+        var required = nextFloor - floor;
+        return new(level, Math.Min(earned, required), required, Math.Max(0, nextFloor - total));
     }
 }

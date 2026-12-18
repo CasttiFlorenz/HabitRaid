@@ -95,6 +95,11 @@ internal static class RaidIncomeAllocationTests
         if (split.Length != 2 || split.Single(s => s.CheckInId == b).Amount != 1 ||
             split.Single(s => s.CheckInId == c).Amount != 2)
             throw new Exception("Expected a 1 + 2 allocation");
+        if ((await reader.WithdrawAsync(account, c, default)).Error?.ErrorCode != "check_in_already_spent" ||
+            (await reader.BalanceAsync(account, default)).Balance != 1 ||
+            !await db.DailyCheckIns.AnyAsync(checkIn => checkIn.Id == c && checkIn.Status == "Valid") ||
+            await db.ActionPointLedgerEntries.CountAsync(e => e.CheckInId == c) != 1)
+            throw new Exception("A partially consumed credit was modified or reported as merely underfunded");
 
         // A failed oversized posting must not consume the remaining point, even transiently.
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
