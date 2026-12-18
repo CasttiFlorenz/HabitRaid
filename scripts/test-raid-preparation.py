@@ -570,9 +570,16 @@ def exercise_team_actions(foreign_id):
     earn_point(leader, item)
     db.sql(f'''UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day',
                "EndsAt"=date_trunc('day',now()+interval '8 hours')+interval '16 hours' WHERE "Id"='{run}';''')
-    reject(guarded | dict(requestId=str(uuid4()), expectedVersion=3), "raid_no_night")
+    reject(guarded | dict(requestId=str(uuid4()), expectedVersion=3), "raid_version_stale")
+    caught = request(battle, leader)
+    report = next(e for e in caught["recentEvents"] if e["kind"] == "night")
+    check(report["version"] == caught["version"] == 4 and len(report["team"]) == 2 and
+          all(m["hpBefore"] == m["hpAfter"] for m in report["team"]) and
+          caught["myBalance"] == 1, "Due night not published before version rejection")
+    inv.passed("night-before-action-version-and-no-debit")
+    reject(guarded | dict(requestId=str(uuid4()), expectedVersion=4), "raid_no_night")
     final = request(battle, leader)
-    check(not final["actions"]["defense"] and final["myBalance"] == 1 and final["version"] == 3
+    check(not final["actions"]["defense"] and final["myBalance"] == 1 and final["version"] == 4
           and not any(m["shield"] for m in final["members"]), "Defense available at deadline midnight")
     inv.passed("self-defense-and-no-night-cutoff")
 

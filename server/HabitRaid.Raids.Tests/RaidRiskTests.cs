@@ -18,6 +18,12 @@ internal static class RaidRiskTests
 
     internal static void Rules()
     {
+        var cutoff = new DateTimeOffset(2026, 12, 14, 16, 0, 0, TimeSpan.Zero);
+        var start = cutoff.AddHours(-12);
+        Require(!RaidNightService.DueDates(start, cutoff, cutoff, DateOnly.MaxValue).Any() &&
+            !RaidNightService.DueDates(start, cutoff.AddDays(1), cutoff.AddTicks(-1), DateOnly.MaxValue).Any() &&
+            RaidNightService.DueDates(start, cutoff.AddDays(1), cutoff, DateOnly.MaxValue)
+                .SequenceEqual([new DateOnly(2026, 12, 14)]), "Deadline and Beijing day boundary");
         foreach (var count in new[] { 3, 5, 7 })
         {
             var risk = RaidBalance.CalculateNightDamage(count, 2, 20, 3);
@@ -143,6 +149,55 @@ internal static class RaidRiskTests
             "Preview included a night after raid deadline");
         clock.Now = run.EndsAt;
         Require(await service.MineAsync(run.Id, accounts[0].Id, 0, default) == null, "Risk survived deadline");
+        // Extend only this fixture so there are two more due midnights after the expected wipe.
+        await db.RaidRuns.Where(r => r.Id == run.Id).ExecuteUpdateAsync(u => u.SetProperty(r => r.EndsAt, launch.AddDays(4)));
+        clock.Now = midnight.AddMinutes(-1);
+        await using (var defenseDb = new HabitRaidDbContext(options))
+        {
+            var actions = new RaidActionService(defenseDb, clock, new CheckInService(defenseDb, clock));
+            var defense = await actions.SubmitAsync(squad.Id, run.Id, accounts[1].Id,
+                new(Guid.NewGuid(), "defense", 0, roster[2].Id), default);
+            Require(defense.Value?.Shield == 4, "Defense fixture failed");
+        }
+        clock.Now = launch.AddDays(5);
+        async Task<int> CatchUp(DateOnly through)
+        {
+            await using var context = new HabitRaidDbContext(options);
+            return await new RaidNightService(context, clock).ResolveThroughAsync(run.Id, through, default);
+        }
+        var initial = await Observe();
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "RaidNights" ADD CONSTRAINT "CK_FailSecondNight" CHECK ("StateVersion" <> 3)
+            """);
+        try
+        {
+            await CatchUp(date.AddDays(4));
+            throw new Exception("Expected the second night to fail");
+        }
+        catch (DbUpdateException error) when (error.InnerException is Npgsql.PostgresException
+            { ConstraintName: "CK_FailSecondNight" }) { }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "RaidNights" DROP CONSTRAINT "CK_FailSecondNight" """);
+        }
+        Require(Enumerable.SequenceEqual(initial, await Observe()) && !await db.RaidSettlements.AnyAsync() &&
+            !await db.Set<RaidRunParticipant>().AnyAsync(p => p.Contribution != 0), "Partial recovery after rollback");
+        var attempts = await Task.WhenAll(CatchUp(date.AddDays(4)), CatchUp(date.AddDays(4)));
+        Require(attempts.Order().SequenceEqual([0, 2]) && await CatchUp(date) == 0, "Duplicate or skipped nights");
+        var reports = await db.RaidNights.AsNoTracking().Include(n => n.Results).OrderBy(n => n.BusinessDate).ToArrayAsync();
+        Require(reports.Length == 2 && reports[0].BusinessDate == date && reports[0].StateVersion == 2 &&
+            reports[1].BusinessDate == date.AddDays(1) && reports[1].StateVersion == 3 &&
+            reports[0].Results.All(x => x.WeeklyExempt == 1) &&
+            reports[0].Results.Single(x => x.AccountId == accounts[0].Id).HpAfter == 10 &&
+            reports[0].Results.Single(x => x.AccountId == accounts[2].Id) is { Mitigated: 4, HpAfter: 6 } &&
+            reports[1].Results.All(x => x.HpAfter == 0 && x.Mitigated == 0 && x.WeeklyExempt == 0),
+            "Wrong weekly cutoff, shield expiry or damage");
+        var wipe = await new RaidSettlementStore(db).FindAsync(run.Id, default);
+        Require(wipe?.Reason == RaidEndReason.Wipe && wipe.EndedAtUtc == midnight.AddDays(1) &&
+            wipe.Contributions.Single(c => c.AccountId == accounts[1].Id).Contribution == 4 &&
+            !await db.RaidCharacters.AnyAsync(c => c.Alive) && await db.ActionPointLedgerEntries.CountAsync() == initial[4],
+            "Wrong wipe, contribution or point balance");
+        Console.WriteLine("Night recovery: two concurrent jobs applied 2/0, rollback, shield, Sunday cutoff and wipe verified");
         Console.WriteLine("Risk: independent 3/5/7 misses, shield, weekly and daily exclusions, midnight cutoff, privacy and read-only preview passed");
     }
 

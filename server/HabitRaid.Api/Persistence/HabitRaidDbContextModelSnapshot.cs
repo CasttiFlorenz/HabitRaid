@@ -1035,6 +1035,9 @@ namespace HabitRaid.Api.Persistence
                     b.Property<DateTimeOffset>("RecordedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("StateVersion")
+                        .HasColumnType("integer");
+
                     b.HasKey("RaidRunId", "BusinessDate");
 
                     b.ToTable("RaidNights");
