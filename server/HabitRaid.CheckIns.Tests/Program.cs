@@ -1,5 +1,6 @@
 using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.CheckIns.Domain;
+using System.Text.Json;
 
 static void Check(bool assertion, string message)
 {
@@ -40,3 +41,27 @@ Check(CheckInRules.TimerTicks(timer, start.AddHours(25)) == TimeSpan.FromDays(1)
 Console.WriteLine("Check-in rules, calendar and timer transition unit tests passed.");
 
 WeeklyProgressTests.Run();
+
+var checkInId = Guid.NewGuid();
+var raidRunId = Guid.NewGuid();
+var raidActionId = Guid.NewGuid();
+var credit = new ActionPointLedgerResponse(Guid.NewGuid(), checkInId, "Credit", 1, 1,
+    "CheckInCompleted", start, null, null);
+var reversal = credit with { Id = Guid.NewGuid(), Direction = "Debit", Reason = "CheckInWithdrawn" };
+var spend = new ActionPointLedgerResponse(Guid.NewGuid(), null, "Debit", 1, 1, "RaidAction", start,
+    raidRunId, raidActionId);
+var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+foreach (var entry in new[] { credit, reversal })
+{
+    var body = JsonSerializer.SerializeToElement(entry, json);
+    Check(body.GetProperty("sourceId").GetGuid() == checkInId && body.GetProperty("checkInId").GetGuid() == checkInId
+        && !body.TryGetProperty("raidRunId", out _) && !body.TryGetProperty("raidActionId", out _),
+        "Check-in postings refer to the original check-in");
+}
+var spendBody = JsonSerializer.SerializeToElement(spend, json);
+Check(spendBody.GetProperty("sourceId").GetGuid() == raidActionId
+    && spendBody.GetProperty("checkInId").ValueKind == JsonValueKind.Null
+    && spendBody.GetProperty("raidRunId").GetGuid() == raidRunId
+    && spendBody.GetProperty("raidActionId").GetGuid() == raidActionId,
+    "Raid spending refers to the action and retains a null check-in ID");
+Console.WriteLine("Action-point ledger source contract passed.");

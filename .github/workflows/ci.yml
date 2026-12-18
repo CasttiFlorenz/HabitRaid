@@ -205,7 +205,7 @@ jobs:
           if-no-files-found: error
 
   checkin-queries:
-    name: Check-in history and points queries (103)
+    name: Check-in history and points queries (103, 174)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

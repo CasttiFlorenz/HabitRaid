@@ -273,8 +273,7 @@ def verify_finances(account, label):
     paged("check-ins", expected)
     ledger = json.loads(db.sql(f'''SELECT COALESCE(json_agg(t),'[]') FROM (SELECT * FROM "ActionPointLedgerEntries"
         WHERE "AccountId"='{aid}' ORDER BY "PostedAtUtc" DESC,"Id" DESC) t;'''))
-    entries = [{key[0].lower()+key[1:]: row[key] for key in
-                ("Id", "CheckInId", "Direction", "Amount", "RuleVersion", "Reason", "PostedAtUtc")} for row in ledger]
+    entries = [queries.expected_posting(row) for row in ledger]
     paged("action-points/ledger", entries)
     balance = state["balances"][0]["Balance"] if state["balances"] else 0
     check(get("action-points/balance", token) == dict(balance=balance), "Balance/SQL mismatch")

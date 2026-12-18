@@ -239,7 +239,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 | `/api/v1/check-ins/{checkInId}` | `200 { checkIn, plan }`；不存在或属于他人统一返回 `404 check_in_not_found`。 |
 | `/api/v1/check-ins?page=1&pageSize=20&habitId=<可选UUID>` | `200 { items, page, pageSize, totalCount, hasMore }`；每项与详情结构相同。指定不存在或他人的习惯返回 `404 habit_not_found`。 |
 | `/api/v1/action-points/balance` | `200 { "balance": 5 }`，返回当前余额；尚未入账的账号返回 0。 |
-| `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`；每项含 `id`、`checkInId`、`direction`、正整数 `amount`、`ruleVersion`、`reason`、`postedAtUtc`。`direction` 为 `Credit` 或 `Debit`，用方向解释金额，不再对 amount 加符号。打卡收入和冲销沿用原字段。副本支出的 `reason` 为 `RaidAction`，`checkInId` 为 null，额外包含 `raidRunId` 和 `raidActionId`。 |
+| `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`。每笔含流水 `id`、来源 `sourceId`、`checkInId`、`direction`、`amount`、`ruleVersion`、`reason` 和 `postedAtUtc`。副本支出也包含 `raidRunId` 和 `raidActionId`。 |
 
 `checkIn` 保持打卡提交响应的字段：`id`、`habitId`、`planVersion`、`checkInDate`、`submittedAtUtc`、`status`、`method`、`actualValue`、`targetValue`、`unit`、`timerId`、`completionRatio`、`week`、`pointsAwarded`、`actionPointBalance`、`ruleVersion`。`week` 含 `start`、`endExclusive`、`targetDays`、`achievedDays` 和 `targetMet`；其中周进度和 `actionPointBalance` 是提交时快照。`status` 返回记录当前状态（`Valid` 或 `Withdrawn`），历史列表保留两种状态。
 
@@ -252,6 +252,37 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 失败响应示例：`{"errorCode":"check_in_not_found","actualValue":null,"targetValue":null,"completionRatio":null}`（HTTP 404）。查询校验沿用 CheckIns 模块错误结构。
 
 成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
+
+### 行动点流水来源（#174）
+
+客户端按 `reason` 区分三类流水。`sourceId` 是可追溯的业务记录 UUID，流水自身由 `id` 唯一标识。同一打卡的发点和冲销共用一个来源编号。
+
+| `reason` | `direction` | `sourceId` | 相关字段 |
+| --- | --- | --- | --- |
+| `CheckInCompleted` | `Credit` | 打卡 UUID | `checkInId` 为该打卡 UUID |
+| `CheckInWithdrawn` | `Debit` | 被撤回的打卡 UUID | `checkInId` 为该打卡 UUID |
+| `RaidAction` | `Debit` | 副本行动 UUID | `checkInId` 为 JSON `null`，另返回场次 `raidRunId` 和行动 `raidActionId` |
+
+`amount` 为正整数，单位是行动点。对账时收入加、支出减。`postedAtUtc` 是该笔入账的 UTC 时间，`ruleVersion` 为入账规则版本。旧流水从原有来源字段计算 `sourceId`。
+
+`GET /api/v1/action-points/ledger` 带有效的 `Authorization: Bearer <已脱敏>` 时返回 `200 OK`。下例两笔收入各 1 点，一笔用于副本、另一笔被撤回，净额为 0。UUID 为脱敏示例。
+
+```json
+{
+  "items": [
+    {"id":"50000000-0000-4000-8000-000000000004","checkInId":"10000000-0000-4000-8000-000000000002","sourceId":"10000000-0000-4000-8000-000000000002","direction":"Debit","amount":1,"ruleVersion":1,"reason":"CheckInWithdrawn","postedAtUtc":"2026-12-18T11:05:00Z"},
+    {"id":"50000000-0000-4000-8000-000000000003","checkInId":null,"sourceId":"20000000-0000-4000-8000-000000000001","raidRunId":"30000000-0000-4000-8000-000000000001","raidActionId":"20000000-0000-4000-8000-000000000001","direction":"Debit","amount":1,"ruleVersion":1,"reason":"RaidAction","postedAtUtc":"2026-12-18T11:00:00Z"},
+    {"id":"50000000-0000-4000-8000-000000000002","checkInId":"10000000-0000-4000-8000-000000000002","sourceId":"10000000-0000-4000-8000-000000000002","direction":"Credit","amount":1,"ruleVersion":1,"reason":"CheckInCompleted","postedAtUtc":"2026-12-18T10:15:00Z"},
+    {"id":"50000000-0000-4000-8000-000000000001","checkInId":"10000000-0000-4000-8000-000000000001","sourceId":"10000000-0000-4000-8000-000000000001","direction":"Credit","amount":1,"ruleVersion":1,"reason":"CheckInCompleted","postedAtUtc":"2026-12-18T10:00:00Z"}
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 4,
+  "hasMore": false
+}
+```
+
+新账号的同一请求返回 `200 OK` 和 `{"items":[],"page":1,"pageSize":20,"totalCount":0,"hasMore":false}`。省略凭据或使用无效凭据时返回 `401 Unauthorized`，响应体为空。
 
 ### 已消费打卡的撤回保护（#171、#173）
 
