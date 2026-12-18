@@ -29,6 +29,20 @@ internal static class RaidOpeningRulesTests
             RaidBalance.Healing(5, 1, 16) != 5 || RaidBalance.Healing(5, 14, 16) != 2 ||
             RaidBalance.Healing(5, 16, 16) != 0 || RaidBalance.Healing(5, 0, 16) != 0)
             throw new Exception("Invalid defense or support rules");
+        var rescue = defense with { Kind = "rescue" };
+        if (RaidActionService.Validate(rescue) != null ||
+            RaidActionService.Validate(rescue with { TargetMembershipId = Guid.Empty }) == null ||
+            RaidActionService.Validate(rescue with { TargetMembershipId = null }) == null)
+            throw new Exception("Rescue requires an explicit target");
+        var fallen = new RaidCharacter { DisplayName = "Test", RescueLimit = 1, MaxHp = 3 };
+        if (fallen.RescueBlocker != null || fallen.Rescue(4) != 3 || !fallen.Alive ||
+            fallen.RescuesUsed != 1 || fallen.RescueBlocker != "raid_target_alive")
+            throw new Exception("Rescue must restore capped HP exactly once");
+        fallen.CurrentHp = 0;
+        fallen.Alive = false;
+        if (fallen.RescueBlocker != "raid_rescue_exhausted")
+            throw new Exception("Second fall refreshed rescue limit");
+
         RaidAction[] shields = [
             new() { AccountId = target, Kind = "defense", VersionAfter = 2, EffectAmount = 4 },
             new() { AccountId = caster, TargetAccountId = target, Kind = "defense", VersionAfter = 1, EffectAmount = 4 }

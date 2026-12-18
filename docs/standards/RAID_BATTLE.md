@@ -65,7 +65,7 @@ Content-Type: application/json
 - `GET /raid-runs/{runId}` 按开场锁定的参战账号授权，校验所属小队。即使已新开一场，仍可用旧编号查询最终战况。完整奖励报告归 #237。
 - 时间使用 ISO 8601 带时区的绝对时间。北京时间 00:00 发生夜袭，午夜与截止重合时优先截止。未到下一次夜袭即截止时 nextMidnight 和 myRisk 为 null。倒地者无个人伤害试算。
 - version 是同一 runId 内从 0 开始的战况版本，低版本响应应丢弃，切换场次后重新建立基准。同版本下余额、风险和结算阶段仍可能更新，按最新请求刷新。它与备战配置版本独立。
-- actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。普通攻击、防御和支援已接入。救援待 #212 接入，提交时仍需复核资格。
+- actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。普通攻击、防御、支援和救援共用行动入口，提交时仍需复核资格。
 - recentEvents 最多 10 条，按时间倒序。行动只返回成员标识、效果量和版本，夜袭提供业务日期、发生时间、战况版本及队员生命变化。myBalance 始终是调用者当前余额。风险仅含本人汇总。防御读取本北京时间自然日内 `defense` 行动对本人的 effectAmount，历史空目标按施放者处理，新请求必须明确指定目标，跨日失效。
 
 ### HTTP 200 战斗中
@@ -259,3 +259,50 @@ var applied = await nights.ResolveThroughAsync(runId, new DateOnly(2026, 12, 14)
 1. `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证北京时间边界、截止优先、零漏打和封顶后护盾。
 2. `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 端口>`。RaidRiskTests.cs 使用周日三人场次，先施放 4 点护盾。用临时约束拒绝第二晚写入，首晚战报、生命、贡献及待结算记录全部回滚。解除约束后两个连接分别新增 2 和 0 份战报，版本 2、3。第二晚团灭，后续两晚未扣血，行动点流水数不变。
 3. `python scripts/test-raid-preparation.py` 临时 Compose 项目 23 组通过。本次用本地构建镜像，模拟跨日后行动被拒，战报与战况版本同为 4，零漏打成员生命不变，余额保持 1。
+
+## 救援倒地队友（#212）
+
+支援菜单内提供“治疗”和“救援”两个选择。存活受伤队友使用 support，倒地队友使用 rescue。展示成员时，rescuesRemaining 表示该成员本场剩余被救次数，canRescue 表示目标是否符合被救条件。发起者还需检查 actions.rescue 和该目标的 rescueBlockedReason，后者为空时可以选择。救援不要求被救者在线。
+
+### 提交与重试
+
+```http
+POST /api/v1/squads/{squadId}/raid-runs/{runId}/actions
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"requestId":"50000000-0000-4000-8000-000000000005","kind":"rescue","expectedVersion":1,"targetMembershipId":"20000000-0000-4000-8000-000000000003"}
+```
+
+HTTP 200 三人普通场次回执示例。actorMembershipId 为施救者，targetMembershipId 为被救者。charged 和 balance 来自施救者，healed 为实际恢复生命，contribution 为施救者本场累计贡献。
+
+```json
+{
+  "actionId":"60000000-0000-4000-8000-000000000005",
+  "runId":"40000000-0000-4000-8000-000000000001",
+  "requestId":"50000000-0000-4000-8000-000000000005",
+  "kind":"rescue","charged":1,"balance":0,"damage":0,"bossHp":24,
+  "contribution":4,"version":2,
+  "actorMembershipId":"20000000-0000-4000-8000-000000000001",
+  "targetMembershipId":"20000000-0000-4000-8000-000000000003",
+  "healed":4
+}
+```
+
+首版救援消耗 1 点，恢复 4 点生命，受生命上限限制。贡献按实际恢复量累加。被救者立即恢复行动资格，行动仍消耗本人的点数。重试保留原始请求号、目标与版本，重复成功回执只展示一次。两人同时救援时，先提交者成功，另一人收到 409 `{"errorCode":"raid_version_stale"}`，刷新战况后再选择。
+
+| HTTP | errorCode | 前端提示 |
+| --- | --- | --- |
+| 400 | invalid_raid_action | 需要明确的目标成员标识 |
+| 404 | raid_run_not_found | 不是本场参战者或场次不存在 |
+| 409 | raid_target_invalid | 不能自救或选择场外成员 |
+| 409 | raid_target_alive | 目标仍存活，受伤时可使用治疗 |
+| 409 | raid_rescue_exhausted | 该角色本场被救次数已用完 |
+| 409 | raid_character_down | 倒地者不能发起行动 |
+| 409 | insufficient_action_points | 本人行动点不足 |
+| 409 | raid_ended | 团灭、胜利或到期后无法救援 |
+
+### 复测
+
+- `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 在 RaidOpeningRulesTests.cs 验证目标参数、恢复上限和再次倒地时的次数限制。使用同项目 `--no-build -- <临时 PostgreSQL 17 端口>` 回归角色约束、夜袭、团灭与升级。
+- `python scripts/test-raid-preparation.py` 中 exercise_rescue 使用三个独立登录身份和真实打卡收入。临时库设置上一日的 8 项漏打，由夜袭服务计算倒地。临时 CHECK 约束模拟救援写入失败。并发救援后用被救账号立即攻击，再模拟二次倒地和终局，检查拒绝请求不扣点。
