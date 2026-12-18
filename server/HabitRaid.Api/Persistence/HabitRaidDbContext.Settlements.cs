@@ -30,7 +30,7 @@ public sealed partial class HabitRaidDbContext
         model.Entity<RaidSettlementContribution>(e =>
         {
             e.ToTable("RaidSettlementContributions", t => t.HasCheckConstraint(
-                "CK_RaidSettlementContributions_Value", """ "Contribution" >= 0 """));
+                "CK_RaidSettlementContributions_Value", """ "Contribution" >= 0 AND ("FinalHp" IS NULL OR "FinalHp" >= 0) """));
             e.HasKey(c => new { c.RaidRunId, c.AccountId });
             e.HasOne<RaidSettlement>().WithMany(s => s.Contributions).HasForeignKey(c => c.RaidRunId)
                 .OnDelete(DeleteBehavior.Restrict);

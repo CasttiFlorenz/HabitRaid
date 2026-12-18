@@ -61,6 +61,7 @@ RaidRiskTests.Rules();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 await RaidRiskTests.RunAsync(TestDatabase(port, Guid.NewGuid()));
+await RaidRiskTests.RunAsync(TestDatabase(port, Guid.NewGuid()), raceDeadline: true);
 await RaidOpeningTests.RunAsync(TestDatabase(port, Guid.NewGuid()));
 foreach (var upgrade in new[] { false, true })
 {

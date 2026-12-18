@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Raids.Application;
 
-internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock)
+internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock, IRaidEvents? events = null)
 {
     // One scoped context per job. The caller supplies the last Beijing business date to include.
     internal async Task<int> ResolveThroughAsync(Guid runId, DateOnly through, CancellationToken ct)
@@ -16,8 +16,11 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
         if (run == null) return 0;
         try
         {
+            var previous = run.StateVersion;
             var count = await ResolveLockedAsync(run, through, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);
+            if (run.StateVersion != previous && events != null)
+                await events.PublishAsync(run.Id, run.StateVersion);
             return count;
         }
         finally
@@ -43,11 +46,12 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
         if (db.Database.CurrentTransaction == null) throw new InvalidOperationException("Missing run transaction");
         if (run.Status != "Active" || run.BossHp <= 0) return 0;
         var dates = DueDates(run.StartedAt, run.EndsAt, now, through).ToArray();
-        if (dates.Length == 0) return 0;
+        var expire = now >= run.EndsAt && through >= CheckInCalendar.DateAt(run.EndsAt.UtcDateTime).AddDays(-1);
+        if (dates.Length == 0 && !expire) return 0;
         var completed = await db.RaidNights.Where(n => n.RaidRunId == run.Id)
             .Select(n => n.BusinessDate).ToListAsync(ct);
         var pending = dates.Except(completed).Order().ToArray();
-        if (pending.Length == 0) return 0;
+        if (pending.Length == 0 && !expire) return 0;
 
         db.Attach(run);
         await db.Entry(run).Collection(r => r.Participants).LoadAsync(ct);
@@ -82,11 +86,10 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
             await nights.StageAsync(run, date, now, results, ct);
             applied++;
             if (characters.Any(c => c.Alive)) continue;
-            run.Status = "Ended";
-            new RaidSettlementStore(db).Stage(run, RaidEndReason.Wipe,
-                new DateTimeOffset(CheckInCalendar.StartUtc(date.AddDays(1))));
+            RaidEnd.Finish(db, run, new DateTimeOffset(CheckInCalendar.StartUtc(date.AddDays(1))), characters);
             break;
         }
+        if (expire) RaidEnd.Finish(db, run, now, characters);
         await db.SaveChangesAsync(ct);
         return applied;
     }

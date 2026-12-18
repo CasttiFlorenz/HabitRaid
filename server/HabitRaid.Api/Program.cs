@@ -42,6 +42,7 @@ builder.Services.AddHttpClient<ResendRegistrationSender>(client => client.Timeou
 builder.Services.AddScoped<RegistrationCodeService>();
 var checks = builder.Services.AddHealthChecks();
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<RaidSubscriptions>();
 builder.Services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
 builder.Services.AddAuthorization(options =>
 {
@@ -112,6 +113,8 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();
     builder.Services.AddScoped<RaidNightService>();
+    builder.Services.AddScoped<IRaidEvents, RaidEvents>();
+    builder.Services.AddHostedService<RaidDeadlineWorker>();
     builder.Services.AddScoped<ProfileService>();
     builder.Services.AddScoped<SquadQueries>();
     builder.Services.AddScoped<SquadManagement>();
@@ -172,5 +175,5 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     }
 });
 app.MapGet("/api/v1/modules", () => ModuleCatalog.Names);
-app.MapHub<RaidHub>("/hubs/raid");
+app.MapHub<RaidHub>("/hubs/raid", options => options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
 app.Run();

@@ -49,8 +49,21 @@ internal static class SettlementOutputTests
         db.ChangeTracker.Clear();
         var ended = (await new RaidSnapshotStore(db, TimeProvider.System).FindAsync(run.Id, default))!;
         var now = run.EndsAt;
-        new RaidSettlementStore(db).Stage(ended, RaidEndReason.Victory, now);
-        await db.SaveChangesAsync();
+        if (upgrade)
+        {
+            // The pre-reward schema predates FinalHp. Preserve a real legacy settlement at upgrade.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
+                VALUES ({ended.Id},'Victory',{now},0,'Pending');
+                INSERT INTO "RaidSettlementContributions" ("RaidRunId","AccountId","Contribution")
+                SELECT "RaidRunId","AccountId","Contribution" FROM "RaidRunParticipants" WHERE "RaidRunId"={ended.Id};
+                """);
+        }
+        else
+        {
+            new RaidSettlementStore(db).Stage(ended, RaidEndReason.Victory, now);
+            await db.SaveChangesAsync();
+        }
         db.ChangeTracker.Clear();
 
         if (upgrade)

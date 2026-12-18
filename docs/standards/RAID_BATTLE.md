@@ -306,3 +306,33 @@ HTTP 200 三人普通场次回执示例。actorMembershipId 为施救者，targe
 
 - `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 在 RaidOpeningRulesTests.cs 验证目标参数、恢复上限和再次倒地时的次数限制。使用同项目 `--no-build -- <临时 PostgreSQL 17 端口>` 回归角色约束、夜袭、团灭与升级。
 - `python scripts/test-raid-preparation.py` 中 exercise_rescue 使用三个独立登录身份和真实打卡收入。临时库设置上一日的 8 项漏打，由夜袭服务计算倒地。临时 CHECK 约束模拟救援写入失败。并发救援后用被救账号立即攻击，再模拟二次倒地和终局，检查拒绝请求不扣点。
+
+## 战况订阅（#213）
+
+原生客户端在协商和传输请求上都带 Authorization Bearer 访问令牌。连接路径为站点根目录下的 /hubs/raid。下列为 test-raid-preparation.py 的 Long Polling 握手及调用节选，省略帧末尾的 0x1e、连接凭据和异常前缀。
+
+~~~text
+POST /hubs/raid/negotiate?negotiateVersion=1 → 200
+GET /hubs/raid?id=<connectionToken> → 200
+→ {"protocol":"json","version":1}
+← {}
+→ {"type":1,"invocationId":"1","target":"Subscribe","arguments":["00000000-0000-0000-0000-000000000001"]}
+← {"type":3,"invocationId":"1"}
+← {"type":1,"target":"RaidChanged","arguments":[{"runId":"00000000-0000-0000-0000-000000000001","version":1}]}
+~~~
+
+- 未认证或已注销的连接不能协商（401）。已连接但会话失效时订阅报 session_inactive。未参战的同队成员与未知场次均返回 type 3 的 error，含 raid_run_not_found。仅冻结名单内的账号可订阅。退出调用 Unsubscribe(runId)，断开清理该连接的所有订阅。
+- 重连后重新鉴权、订阅并 GET raid-runs/{runId}。同场版本高于本地时重查，用新的 version、recentEvents 中整轮 team 和 nextMidnight 一起刷新。忽略旧响应。提交失败无事件，一次事务补多轮只发送最终版本。推送为单 API 实例内的尽力通知，无离线队列，投递失败不影响结果。断网恢复、回前台或提交结果未知都应主动重查。
+
+## 结束顺序（#228，D06）
+
+以服务端持有场次行锁后读取的一次 UTC 时间为准。事务开始、客户端时间和网络返回时间均不参与判断。先按顺序补完严格早于截止的北京时间午夜。启动时和随后约每 5 秒扫描已到期的 Active 场次，失败下轮重试。
+
+| 顺序 | 结果 | 扣点 |
+| --- | --- | --- |
+| 截止前受理末击并提交，即使提交时已到期 | Victory | 只扣一次 |
+| 取锁时恰好截止或更晚，或定时任务先结束 | Timeout，结束时间记截止时刻 | 不扣 |
+| 同时竞争 | 后拿锁者读取已结束状态，只保留首个成功事务的快照 | 仅成功行动扣点 |
+| 较早的午夜已团灭 | Wipe，记该午夜，后续截止不覆盖 | 夜袭不扣点 |
+
+同一事务冻结首领生命、名单、每人最终生命与贡献，进入 settling。新行动含救援均返回 409 raid_ended，已成功的原请求仍可重放。奖励入账另由结算处理。

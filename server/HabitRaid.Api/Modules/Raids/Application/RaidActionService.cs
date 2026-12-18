@@ -16,7 +16,7 @@ internal sealed record RaidActionReceipt(Guid ActionId, Guid RunId, Guid Request
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Healed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ActorMembershipId);
 
-internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider clock, CheckInService checkIns)
+internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider clock, CheckInService checkIns, IRaidEvents? events = null)
 {
     internal static string? Validate(SubmitRaidAction input) =>
         input.RequestId == Guid.Empty || input.ExpectedVersion is null or < 0 || input.Kind switch
@@ -43,10 +43,15 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         var run = await store.LockAsync(runId, ct);
         if (run is null) return new(null, "raid_run_not_found");
         var now = clock.GetUtcNow();
+        var previous = run.StateVersion;
         var applied = await new RaidNightService(db, clock).ResolveLockedAsync(run,
             CheckInCalendar.DateAt(now.UtcDateTime), now, ct);
         // A rejected or replayed action must not undo an already due night.
-        if (applied > 0) await tx.CommitAsync(ct);
+        if (run.StateVersion != previous)
+        {
+            await tx.CommitAsync(ct);
+            if (events != null) await events.PublishAsync(run.Id, run.StateVersion);
+        }
         Guid? targetId = null;
         if (input.TargetMembershipId is Guid membership)
             targetId = await db.Set<RaidRunParticipant>().Where(p => p.RaidRunId == runId && p.MembershipId == membership)
@@ -116,6 +121,8 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         var credit = input.Kind == "defense" ? 0 : effect;
         var write = new RaidActionWrite(runId, actorId, input.RequestId, run.StateVersion, input.Kind!,
             bossHp, checked(contribution + credit), cost, targetId, effect);
+        var finalPlayers = bossHp == 0
+            ? await db.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == runId).ToArrayAsync(ct) : null;
         RaidDebit? debit = null;
         var action = await store.AppendLockedAsync(run, write, async (_, id, posting, token) =>
         {
@@ -123,16 +130,12 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             return debit.LedgerEntryId;
         }, ct, updated =>
         {
-            if (updated.BossHp != 0) return;
-            updated.Status = "Ended";
-            new RaidSettlementStore(db).Stage(updated, RaidEndReason.Victory, now);
-        });
+            if (finalPlayers != null) RaidEnd.Finish(db, updated, now, finalPlayers);
+        }, acceptedAt: now);
         if (debit?.Status == RaidDebitStatus.InsufficientBalance) return new(null, "insufficient_action_points");
-        if (clock.GetUtcNow() >= run.EndsAt) return new(null, "raid_ended");
         if (action is null || debit is not { Status: RaidDebitStatus.Posted }) return new(null, "raid_request_conflict");
-        if (RaidOpening.NextMidnight(now) != RaidOpening.NextMidnight(clock.GetUtcNow()))
-            return new(null, "raid_version_stale");
         await tx.CommitAsync(ct);
+        if (events != null) await events.PublishAsync(run.Id, run.StateVersion);
         return Receipt(action, debit.Balance, input.TargetMembershipId, actorMembership.Value);
     }
 
