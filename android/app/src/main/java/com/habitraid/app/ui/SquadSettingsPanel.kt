@@ -18,11 +18,13 @@ import com.habitraid.app.data.SquadInfo
 fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel) {
     BackHandler {
         when {
+            state.raid.battleTarget != null -> model.closeBattleEntry()
             state.raid.open -> model.closeRaidPreparation()
             state.selected != null -> model.closeSquadDetail()
             else -> model.closeSquads()
         }
     }
+    state.raid.battleTarget?.let { BattleEntryPanel(it, model); return }
     if (state.raid.open) {
         RaidPreparationPanel(state, model)
         return
@@ -67,10 +69,12 @@ fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel) {
 @Composable
 fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
     BackHandler { when {
+        state.raid.battleTarget != null -> model.closeBattleEntry()
         state.raid.open -> model.closeRaidPreparation()
         state.selected != null -> model.closeSquadDetail()
         else -> model.closeSquads()
     } }
+    state.raid.battleTarget?.let { BattleEntryPanel(it, model); return }
     if (state.raid.open) {
         RaidPreparationPanel(state, model)
         return
@@ -315,6 +319,7 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
         TextButton(enabled = !raid.busy, onClick = model::openRaidPreparation) { Text("刷新服务器配置") }
     }
     if (raid.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (raid.starting) Text("正在启动并核对当前场次，请稍候")
     raid.message?.let { Text(it, color = if (raid.conflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
     if (raid.conflict && raid.saved != null) OutlinedButton(enabled = !raid.busy,
         onClick = model::acknowledgeRaidConflict) { Text("已核对当前版本，继续编辑") }
@@ -341,7 +346,28 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
     }
     if (raid.saved != null && raid.readiness == null) Text("准备状态待刷新确认")
     TextButton(enabled = !raid.busy && raid.saved != null,
-        onClick = model::refreshRaidReadiness) { Text("刷新准备状态") }
+        onClick = model::refreshRaidReadiness) { Text(if (raid.startUncertain) "查询当前场次" else "刷新准备状态") }
+    if (raid.startUncertain) Text("启动结果未知，请先查询当前场次，再决定后续操作。",
+        color = MaterialTheme.colorScheme.error)
+    if (raid.readiness?.runId != null) Button(enabled = !raid.busy, onClick = model::enterCurrentRaid,
+        modifier = Modifier.fillMaxWidth()) { Text("进入当前场次") }
+    else if (team.myRole == "Leader" && raid.saved != null) {
+        val selected = raid.options.find { it.templateId == raid.templateId }
+        val dirty = selected?.let { raid.hasChanges(it) } == true
+        Button(enabled = !raid.busy && !raid.startUncertain && !dirty && raid.readiness?.canStart == true,
+            modifier = Modifier.fillMaxWidth(), onClick = model::startRaid) { Text("启动副本") }
+        if (dirty) Text("请先保存配置，并让成员确认新版本后再启动。")
+        else if (raid.readiness?.canStart == false) Text("尚不能启动：${raid.readiness.blockers.joinToString { blocker ->
+            when (blocker) {
+                "pending_confirmation" -> "仍有成员未确认"
+                "insufficient_players" -> "确认人数不足"
+                "insufficient_level" -> "成员等级不足"
+                "raid_template_unavailable" -> "副本配置不可用"
+                "already_started" -> "场次已启动，本人无参战入口"
+                else -> blocker
+            }
+        }}")
+    }
     if (raid.options.isEmpty() && !raid.busy) Text("暂无可用副本选项，请刷新")
     raid.options.forEach { option ->
         val selected = option.templateId == raid.templateId
@@ -398,12 +424,23 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel) {
                 enabled = team.myRole == "Leader" && !raid.busy, label = { Text(raidDifficultyLabel(difficulty)) })
         }
         Text("本次选择：${option.name} · ${raid.objective?.let(::raidObjectiveLabel) ?: "未选目标"} · ${raid.durationMinutes?.let { "$it 分钟" } ?: "未选时长"} · ${raid.difficulty?.let(::raidDifficultyLabel) ?: "未选难度"}")
+        if (raid.participantIds.size < option.minimumPlayers) Text(
+            "至少需要 ${option.minimumPlayers} 名参战成员，当前已选 ${raid.participantIds.size} 人",
+            color = MaterialTheme.colorScheme.error)
         if (team.myRole == "Leader") Button(enabled = raid.canSave(team.myRole),
             modifier = Modifier.fillMaxWidth(), onClick = model::saveRaidPreparation) {
             Text(if (raid.busy) "保存中" else "保存副本配置")
         }
         else Text("仅队长可以保存。当前配置可供查看。")
     }
+}
+
+@Composable
+private fun BattleEntryPanel(target: BattleTarget, model: HomeViewModel) {
+    Text("副本场次", style = MaterialTheme.typography.headlineMedium)
+    Text("Habits守护者", style = MaterialTheme.typography.titleLarge)
+    Text("场次编号：${target.runId}")
+    TextButton(onClick = model::closeBattleEntry) { Text("返回备战") }
 }
 
 internal fun raidObjectiveLabel(value: String): String = when (value) {

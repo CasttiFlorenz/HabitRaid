@@ -99,6 +99,8 @@ class Issue194RaidPreparationTest {
     }
 
     private class Raids : RaidPreparationRepository {
+        override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
+            throw ApiFailure(404, "raid_preparation_not_found")
         val saved = mutableMapOf<String, RaidPreparation>()
         var writes = 0
         var lastSquad: String? = null

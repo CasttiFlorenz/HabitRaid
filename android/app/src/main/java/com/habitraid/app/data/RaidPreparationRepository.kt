@@ -23,7 +23,11 @@ interface RaidPreparationRepository {
         version: Int, participating: Boolean) { throw UnsupportedOperationException() }
     suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
         throw UnsupportedOperationException()
+    suspend fun startRaid(token: String, squadId: String, preparationId: String, version: Int): RaidStartReceipt =
+        throw UnsupportedOperationException()
 }
+
+data class RaidStartReceipt(val runId: String, val preparationId: String, val version: Int)
 
 data class RaidCharacter(val membershipId: String, val level: Int, val maxHp: Int,
     val attack: Int, val defense: Int)

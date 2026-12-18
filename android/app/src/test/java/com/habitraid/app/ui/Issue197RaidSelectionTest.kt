@@ -76,6 +76,8 @@ class Issue197RaidSelectionTest {
     }
 
     private class Raids : RaidPreparationRepository {
+        override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
+            throw ApiFailure(404, "raid_preparation_not_found")
         var failSave = false
         override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption(
             "template", 1, "守护者", true, emptyList(), 2,

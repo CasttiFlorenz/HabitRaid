@@ -29,7 +29,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitraid.app.ui.HomeViewModel
-import com.habitraid.app.ui.ProfileDecorations
+import com.habitraid.app.ui.ProfileGrowthCard
+import com.habitraid.app.ui.ActionPointLedgerPanel
 import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RaidLobbyPanel
 import com.habitraid.app.ui.RegistrationRules
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
             val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
+            val ledgerRecord by model.ledgerRecord.collectAsStateWithLifecycle()
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted) model.refreshHabits()
             }
@@ -81,6 +83,10 @@ class MainActivity : ComponentActivity() {
             var profileEditing by remember { mutableStateOf(false) }
             var profileViewing by remember { mutableStateOf(false) }
             var recordsViewing by remember { mutableStateOf(false) }
+            var ledgerViewing by remember { mutableStateOf(false) }
+            LaunchedEffect(ledgerViewing) {
+                if (ledgerViewing) model.loadActionPointLedger()
+            }
             var raidEntry by remember { mutableStateOf(false) }
             var nickname by remember { mutableStateOf("") }
             var avatar by remember { mutableStateOf("") }
@@ -105,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     profileEditing = false
                     profileViewing = false
                     recordsViewing = false
+                    ledgerViewing = false
                     raidEntry = false
                     creatingHabit = false
                     editingHabitPlan = false
@@ -114,8 +121,9 @@ class MainActivity : ComponentActivity() {
             }
             BackHandler(enabled = !state.restoring && state.email == null && !registering && !recovering) { finish() }
             BackHandler(enabled = state.email != null && habitDetail.habit == null &&
-                !squadPanel.open && (recordsViewing || profileViewing || profileEditing || creatingHabit)) {
+                !squadPanel.open && (ledgerViewing || recordsViewing || profileViewing || profileEditing || creatingHabit)) {
                 recordsViewing = false
+                ledgerViewing = false
                 profileViewing = false
                 profileEditing = false
                 creatingHabit = false
@@ -396,43 +404,26 @@ class MainActivity : ComponentActivity() {
                             } else if (squadPanel.open) {
                                 if (raidEntry) RaidLobbyPanel(squadPanel, model)
                                 else SquadSettingsPanel(squadPanel, model)
+                            } else if (ledgerViewing) {
+                                ActionPointLedgerPanel(ledgerState, ledgerRecord, model) {
+                                    ledgerViewing = false
+                                    model.closeLedgerRecord()
+                                }
                             } else if (profileViewing) {
                                 Text("我的", style = MaterialTheme.typography.headlineMedium)
                                 TextButton(onClick = { profileViewing = false; model.clearMessage() }) { Text("返回首页") }
                                 if (state.busy) CircularProgressIndicator()
                                 state.showcase?.let { profile ->
-                                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surface) {
-                                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(56.dp)) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Text((profile.nickname ?: profile.email).take(1).uppercase(),
-                                                            color = MaterialTheme.colorScheme.onPrimary,
-                                                            style = MaterialTheme.typography.titleLarge)
-                                                    }
-                                                }
-                                                Column {
-                                                    Text(profile.nickname ?: "冒险者", style = MaterialTheme.typography.titleLarge)
-                                                    Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
-                                            Text("时区：${profile.timeZone}",
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                    ProfileDecorations(profile)
-                                    Button(enabled = !state.busy, onClick = {
+                                    ProfileGrowthCard(profile, state.busy) {
                                         nickname = profile.nickname.orEmpty()
                                         avatar = profile.avatar.orEmpty()
                                         timeZone = profile.timeZone
                                         profileViewing = false
                                         profileEditing = true
                                         model.clearMessage()
-                                    }) { Text("编辑资料") }
+                                    }
                                 }
+                                TextButton(enabled = !state.busy, onClick = model::refreshProfile) { Text("刷新成长资料") }
                                 if (state.showcase == null && !state.busy) Button(onClick = model::refreshProfile) { Text("重试加载") }
                                 TextButton(enabled = !state.busy, onClick = {
                                     deletionView = true; profileViewing = false
@@ -572,24 +563,9 @@ class MainActivity : ComponentActivity() {
                                     habitForm.message?.let { Text(it) }
                                 }
                             } else if (recordsViewing) {
-                                LaunchedEffect(Unit) { model.loadActionPointLedger() }
-                                Text("行动点流水", style = MaterialTheme.typography.headlineMedium)
-                                if (ledgerState.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                ledgerState.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                                if (ledgerState.isEmpty) Text("暂无行动点流水")
-                                ledgerState.items.forEach { entry ->
-                                    Text("${entry.displayName} ${if (entry.direction == "Credit") "+" else "−"}${entry.amount} · ${entry.postedAtUtc}")
-                                }
-                                Row {
-                                    TextButton(enabled = !ledgerState.loading,
-                                        onClick = { model.loadActionPointLedger() }) { Text("刷新流水") }
-                                    if (ledgerState.hasMore || ledgerState.message != null) TextButton(
-                                        enabled = !ledgerState.loading,
-                                        onClick = { model.loadActionPointLedger(if (ledgerState.message != null)
-                                            ledgerState.retryLoadMore else true) }) {
-                                        Text(if (ledgerState.message != null) "重试" else "加载更多流水")
-                                    }
-                                }
+                                OutlinedButton(onClick = {
+                                    model.closeLedgerRecord(); ledgerViewing = true
+                                }, modifier = Modifier.fillMaxWidth()) { Text("查看行动点收支明细") }
                                 Text("打卡记录", style = MaterialTheme.typography.headlineMedium)
                                 Text("选择习惯查看打卡历史", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (habitList.items.isEmpty()) Text("暂无习惯记录")
@@ -623,7 +599,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (state.busy) CircularProgressIndicator()
                                 state.message?.let { Text(it) }
-                                HomeBalancePanel(habitList.actionPointBalance, habitList.balancePending)
+                                HomeBalancePanel(habitList.actionPointBalance, habitList.balancePending) {
+                                    model.closeLedgerRecord(); ledgerViewing = true
+                                }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text("今日习惯", style = MaterialTheme.typography.titleLarge,
                                         modifier = Modifier.weight(1f))
@@ -791,22 +769,22 @@ class MainActivity : ComponentActivity() {
                         !profileEditing && !deletionView && !squadPanel.raid.open) {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             NavigationBarItem(selected = !squadPanel.open && !profileViewing && !recordsViewing,
-                                onClick = { model.closeSquads(); raidEntry = false;
+                                onClick = { ledgerViewing = false; model.closeSquads(); raidEntry = false;
                                     profileViewing = false; recordsViewing = false },
                                 icon = { Text("⌂") }, label = { Text("今日") })
                             NavigationBarItem(selected = squadPanel.open && !raidEntry,
-                                onClick = { profileViewing = false; recordsViewing = false;
+                                onClick = { ledgerViewing = false; profileViewing = false; recordsViewing = false;
                                     raidEntry = false; model.loadSquads() },
                                 icon = { Text("♧") }, label = { Text("小队") })
                             NavigationBarItem(selected = squadPanel.open && raidEntry,
-                                onClick = { profileViewing = false; recordsViewing = false;
+                                onClick = { ledgerViewing = false; profileViewing = false; recordsViewing = false;
                                     raidEntry = true; model.loadSquads() },
                                 icon = { Text("◇") }, label = { Text("副本") })
                             NavigationBarItem(selected = recordsViewing,
-                                onClick = { model.closeSquads(); profileViewing = false; recordsViewing = true },
+                                onClick = { ledgerViewing = false; model.closeSquads(); profileViewing = false; recordsViewing = true },
                                 icon = { Text("▤") }, label = { Text("记录") })
                             NavigationBarItem(selected = profileViewing,
-                                onClick = { model.closeSquads(); recordsViewing = false;
+                                onClick = { ledgerViewing = false; model.closeSquads(); recordsViewing = false;
                                     profileViewing = true; model.refreshProfile() },
                                 icon = { Text("○") }, label = { Text("我的") })
                         }
