@@ -44,6 +44,14 @@ cd android
 
 APK 位于 `android/app/build/outputs/apk/debug/app-debug.apk`。使用 Android 模拟器运行调试包，运行下节的 Compose 容器，模拟器通过 `http://10.0.2.2:8080/` 连接。调试清单允许 HTTP，发布版本应配置 HTTPS 后端地址。
 
+隔离验收可通过 Gradle 属性同时配置 REST 和 SignalR 地址，以及独立包名和应用名称：
+
+```powershell
+.\android\gradlew.bat -p android :app:assembleDebug '-PapiBaseUrl=http://10.0.2.2:19080/' '-PacceptanceApplicationId=com.habitraid.acceptance.fresh' '-PacceptanceAppName=HabitRaid 新注册验收'
+```
+
+空库真实邮箱注册、最小首胜和既有队伍的双端启动步骤见[空库注册与备战启动验收操作说明](../testing/空库注册与备战启动验收/README.md)。
+
 ## 容器部署
 
 启动 Docker Desktop 的 Linux 引擎，在仓库根目录运行：

@@ -6,6 +6,12 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
+if (args is ["--opening-acceptance", var openingConnection, var openingReport])
+{
+    await OpeningAcceptanceTests.RunAsync(openingConnection, openingReport);
+    return;
+}
+
 if (args is ["--spend-withdrawal", var connection, var reportPath])
 {
     await RaidActionPostgresTests.SpendWithdrawalRegressionAsync(connection, reportPath);

@@ -1,0 +1,239 @@
+{
+  "initialization": {
+    "baseSha": "f50b7fa",
+    "initialAccounts": 0,
+    "templates": 1,
+    "rules": 1,
+    "repeatInitializationUnchanged": true
+  },
+  "opening": {
+    "status": "passed",
+    "minimumPreparation": {
+      "players": 2,
+      "habitsEach": 2,
+      "earned": 4,
+      "attackCost": 1
+    },
+    "normal": {
+      "boss": 16,
+      "characters": [
+        {
+          "Level": 1,
+          "MaxHp": 16,
+          "Attack": 6,
+          "Defense": 4
+        },
+        {
+          "Level": 1,
+          "MaxHp": 16,
+          "Attack": 6,
+          "Defense": 4
+        }
+      ]
+    },
+    "hard": {
+      "boss": 24,
+      "characters": [
+        {
+          "Level": 4,
+          "MaxHp": 22,
+          "Attack": 9,
+          "Defense": 5
+        },
+        {
+          "Level": 4,
+          "MaxHp": 22,
+          "Attack": 9,
+          "Defense": 5
+        }
+      ]
+    },
+    "attacks": [
+      {
+        "Charged": 1,
+        "Damage": 5,
+        "BossHp": 11,
+        "Balance": 1
+      },
+      {
+        "Charged": 1,
+        "Damage": 5,
+        "BossHp": 6,
+        "Balance": 1
+      },
+      {
+        "Charged": 1,
+        "Damage": 5,
+        "BossHp": 1,
+        "Balance": 0
+      },
+      {
+        "Charged": 1,
+        "Damage": 1,
+        "BossHp": 0,
+        "Balance": 0
+      }
+    ],
+    "nights": [
+      {
+        "BusinessDate": "2026-12-13",
+        "StateVersion": 2,
+        "Players": [
+          {
+            "AccountId": "30d7bd63-520e-486d-80ef-2565e416f9f5",
+            "WeeklyExempt": 1,
+            "Missed": 5,
+            "HpBefore": 16,
+            "HpAfter": 6,
+            "Mitigated": 0
+          },
+          {
+            "AccountId": "37164532-0d23-47cc-a088-580a6cb64b86",
+            "WeeklyExempt": 1,
+            "Missed": 3,
+            "HpBefore": 16,
+            "HpAfter": 10,
+            "Mitigated": 0
+          },
+          {
+            "AccountId": "aa91a57e-5da2-45f1-9805-781eb25742d9",
+            "WeeklyExempt": 1,
+            "Missed": 7,
+            "HpBefore": 16,
+            "HpAfter": 6,
+            "Mitigated": 4
+          }
+        ]
+      },
+      {
+        "BusinessDate": "2026-12-14",
+        "StateVersion": 3,
+        "Players": [
+          {
+            "AccountId": "30d7bd63-520e-486d-80ef-2565e416f9f5",
+            "WeeklyExempt": 0,
+            "Missed": 7,
+            "HpBefore": 6,
+            "HpAfter": 0,
+            "Mitigated": 0
+          },
+          {
+            "AccountId": "37164532-0d23-47cc-a088-580a6cb64b86",
+            "WeeklyExempt": 0,
+            "Missed": 5,
+            "HpBefore": 10,
+            "HpAfter": 0,
+            "Mitigated": 0
+          },
+          {
+            "AccountId": "aa91a57e-5da2-45f1-9805-781eb25742d9",
+            "WeeklyExempt": 0,
+            "Missed": 9,
+            "HpBefore": 6,
+            "HpAfter": 0,
+            "Mitigated": 0
+          }
+        ]
+      }
+    ]
+  },
+  "readinessStart": {
+    "status": "passed",
+    "stages": [
+      {
+        "stage": "both-confirmed",
+        "version": 1,
+        "readyCount": 2,
+        "runCount": 0
+      },
+      {
+        "stage": "duration-reset-and-old-version-rejected",
+        "version": 2,
+        "readyCount": 0,
+        "runCount": 0
+      },
+      {
+        "stage": "cancelled-confirmation",
+        "version": 2,
+        "readyCount": 1,
+        "runCount": 0
+      },
+      {
+        "stage": "difficulty-reset-and-invalid-objective-rejected",
+        "version": 3,
+        "readyCount": 0,
+        "runCount": 0
+      },
+      {
+        "stage": "leadership-transferred-and-reconfirmed",
+        "version": 3,
+        "readyCount": 2,
+        "runCount": 0
+      },
+      {
+        "stage": "concurrent-start-single-run",
+        "version": 3,
+        "readyCount": 2,
+        "runCount": 1
+      },
+      {
+        "stage": "active-roster-preserved",
+        "version": 3,
+        "readyCount": 2,
+        "runCount": 1
+      },
+      {
+        "stage": "opening-database"
+      }
+    ]
+  },
+  "manualRun": {
+    "runId": "7bdecb44-c2f2-406d-87a4-a51f04b9bf04",
+    "status": "Ended",
+    "bossHp": 0,
+    "version": 5,
+    "settlement": {
+      "phase": "Pending",
+      "reason": "Victory",
+      "endedAtUtc": "2026-12-19T04:58:17.81283+00:00",
+      "completedAtUtc": null
+    },
+    "actions": [
+      {
+        "kind": "attack",
+        "version": 1,
+        "effect": 5,
+        "cost": 1,
+        "bossHp": 11
+      },
+      {
+        "kind": "defense",
+        "version": 2,
+        "effect": 4,
+        "cost": 1,
+        "bossHp": 11
+      },
+      {
+        "kind": "attack",
+        "version": 3,
+        "effect": 5,
+        "cost": 1,
+        "bossHp": 6
+      },
+      {
+        "kind": "attack",
+        "version": 4,
+        "effect": 5,
+        "cost": 1,
+        "bossHp": 1
+      },
+      {
+        "kind": "attack",
+        "version": 5,
+        "effect": 1,
+        "cost": 1,
+        "bossHp": 0
+      }
+    ]
+  }
+}

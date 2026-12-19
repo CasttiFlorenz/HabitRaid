@@ -13,9 +13,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-dev"
+        val apiBaseUrl = providers.gradleProperty("apiBaseUrl").getOrElse("http://10.0.2.2:8080/")
+        require(apiBaseUrl.startsWith("http") && apiBaseUrl.endsWith("/") && '"' !in apiBaseUrl && apiBaseUrl.none { it.isWhitespace() })
+        buildConfigField("String", "API_BASE_URL", '"' + apiBaseUrl + '"')
+        manifestPlaceholders["appLabel"] = providers.gradleProperty("acceptanceAppName").getOrElse("HabitRaid")
         testInstrumentationRunner = "com.habitraid.app.SignOutStorageInstrumentation"
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
