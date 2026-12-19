@@ -18,6 +18,7 @@ import com.habitraid.app.data.EmptyRaidActionStore
 import com.habitraid.app.data.RaidReportRepository
 import com.habitraid.app.data.RaidReportNoticeStore
 import com.habitraid.app.data.MemoryRaidReportNoticeStore
+import com.habitraid.app.data.ProfileInventoryRepository
 import com.habitraid.app.data.RaidLobby
 import com.habitraid.app.data.RaidRunOverview
 import com.habitraid.app.data.RaidContinuityRepository
@@ -218,7 +219,8 @@ class HomeViewModel(
     private val actionRepository: RaidActionRepository? = repository as? RaidActionRepository,
     private val raidActionStore: RaidActionStore = EmptyRaidActionStore,
     private val reportRepository: RaidReportRepository? = repository as? RaidReportRepository,
-    private val reportNoticeStore: RaidReportNoticeStore = MemoryRaidReportNoticeStore()
+    private val reportNoticeStore: RaidReportNoticeStore = MemoryRaidReportNoticeStore(),
+    private val inventoryRepository: ProfileInventoryRepository? = repository as? ProfileInventoryRepository
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -286,6 +288,12 @@ class HomeViewModel(
         {authenticated{reportRepository!!.raidReportNotices(it)}},
         {id->authenticated{reportRepository!!.acknowledgeRaidReport(it,id)}},{clearSession("登录已失效，请重新登录")})
     val raidReportInbox=reportInboxController.state
+    private val profileInventoryController=ProfileInventoryController(testScope ?: viewModelScope,
+        {ProfileInventorySnapshot(authenticated{repository.profileShowcase(it)},authenticated{inventoryRepository!!.ownedProfileItems(it)})},
+        {profile->mutableState.value=mutableState.value.copy(showcase=profile)},
+        {clearSession("登录已失效，请重新登录")})
+    val profileInventory=profileInventoryController.state
+    fun refreshProfileInventory(){if(inventoryRepository!=null && !logoutInProgress)profileInventoryController.refresh()}
     fun refreshRaidReport()=reportController.refresh()
     fun refreshRaidReportNotices(){if(reportRepository!=null && !logoutInProgress)reportInboxController.refresh()}
     fun openRaidReport(runId:String) {
@@ -303,7 +311,7 @@ class HomeViewModel(
         if(reportRepository!=null) {
             raidTransport.onReportReady { (testScope ?: viewModelScope).launch{refreshRaidReportNotices()} }
             (testScope ?: viewModelScope).launch {
-                raidReport.map{it.stage}.distinctUntilChanged().collect{if(it==RaidReportStage.Completed)refreshRaidReportNotices()}
+                raidReport.map{it.stage}.distinctUntilChanged().collect{if(it==RaidReportStage.Completed){refreshRaidReportNotices();refreshProfileInventory()}}
             }
             (testScope ?: viewModelScope).launch {
                 battle.collect {state->
@@ -331,7 +339,7 @@ class HomeViewModel(
     fun retryRaidAction() = actionController.retry()
     fun dismissRaidAction() = actionController.dismiss()
     fun onBackground() {battleMonitor.pause();reportController.pause();reportInboxController.pause()}
-    override fun onCleared() { battleMonitor.close(); actionController.clear(); checkInReturnController.clear();reportController.close();reportInboxController.pause();raidTransport.onReportReady{}; super.onCleared() }
+    override fun onCleared() { battleMonitor.close(); actionController.clear(); checkInReturnController.clear();reportController.close();reportInboxController.pause();profileInventoryController.close();raidTransport.onReportReady{}; super.onCleared() }
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring ||
@@ -466,6 +474,7 @@ class HomeViewModel(
         }
         activeSession = session
         sessionToken = session.accessToken
+        if(newEpoch){profileInventoryController.attach(null);profileInventoryController.attach(session.email)}
         if(newEpoch && reportRepository!=null){reportController.attach(session.email);reportInboxController.attach(session.email)}
     }
 
@@ -1299,6 +1308,7 @@ class HomeViewModel(
     fun signOut() {
         val current = activeSession ?: return
         if (mutableState.value.busy) return
+        profileInventoryController.attach(null)
         reportController.attach(null);reportInboxController.attach(null)
         battleMonitor.close()
         actionController.clear()
@@ -1371,6 +1381,7 @@ class HomeViewModel(
         if (battleRepository != null) battleMonitor.open(mutableSquadPanel.value.raid.battleTarget)
         if (actionRepository != null) actionController.attach(activeSession?.email, mutableSquadPanel.value.raid.battleTarget)
         if(reportRepository!=null){reportController.attach(activeSession?.email);reportInboxController.attach(activeSession?.email)}
+        profileInventoryController.attach(activeSession?.email)
     }
 
     fun retrySessionCleanup() {
@@ -1379,6 +1390,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        profileInventoryController.attach(null)
         reportController.attach(null);reportInboxController.attach(null)
         checkInReturnController.clear()
         battleMonitor.close()
@@ -2402,6 +2414,7 @@ class HomeViewModel(
 
     fun refreshProfile() {
         checkInReturnController.interrupt()
+        if(inventoryRepository!=null){refreshProfileInventory();return}
         if (sessionToken == null) return
         val epoch = sessionEpoch
         if (mutableState.value.busy) return
@@ -2435,8 +2448,10 @@ class HomeViewModel(
             try {
                 authenticated { token -> repository.updateProfile(token, nickname.trim().ifBlank { null }, avatar.trim().ifBlank { null }, timeZone.trim()) }
                 val profile = authenticated { token -> repository.profileShowcase(token) }
-                if (epoch == sessionEpoch && sessionToken != null)
+                if (epoch == sessionEpoch && sessionToken != null) {
                     mutableState.value = mutableState.value.copy(busy = false, showcase = profile, message = "资料已保存")
+                    refreshProfileInventory()
+                }
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else mutableState.value = mutableState.value.copy(busy = false, message = when (error.errorCode) {

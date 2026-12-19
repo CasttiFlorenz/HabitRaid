@@ -42,6 +42,8 @@ import com.habitraid.app.ui.RaidHomePanel
 import com.habitraid.app.ui.RaidCheckInReturnPanel
 import com.habitraid.app.ui.RaidReportPanel
 import com.habitraid.app.ui.RaidReportInboxPanel
+import com.habitraid.app.ui.ProfileInventoryPanel
+import com.habitraid.app.ui.RaidReportStage
 import com.habitraid.app.data.AndroidRaidReportNoticeStore
 import com.habitraid.app.data.AndroidRaidSelectionStore
 import com.habitraid.app.data.AndroidRaidActionStore
@@ -84,6 +86,7 @@ class MainActivity : ComponentActivity() {
             val raidHome by model.raidHome.collectAsStateWithLifecycle()
             val raidReport by model.raidReport.collectAsStateWithLifecycle()
             val raidReportInbox by model.raidReportInbox.collectAsStateWithLifecycle()
+            val profileInventory by model.profileInventory.collectAsStateWithLifecycle()
             val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
             val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
@@ -234,6 +237,13 @@ class MainActivity : ComponentActivity() {
                             val detailHabit = habitDetail.habit
                             if(raidReport.runId!=null) {
                                 RaidReportPanel(raidReport,model::refreshRaidReport,closeReport)
+                                if(raidReport.stage==RaidReportStage.Completed) {
+                                    if(profileInventory.loading)Text("正在刷新本人资料与物品")
+                                    profileInventory.message?.let {
+                                        Text(it)
+                                        OutlinedButton(enabled=!profileInventory.loading,onClick=model::refreshProfileInventory){Text("重试刷新资料与物品")}
+                                    }
+                                }
                             } else if (detailHabit != null) {
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("‹ 返回首页") }
                                 val todayCompleted = habitDetail.progress?.todayAchieved == true ||
@@ -459,7 +469,7 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { profileViewing = false; model.clearMessage() }) { Text("返回首页") }
                                 if (state.busy) CircularProgressIndicator()
                                 state.showcase?.let { profile ->
-                                    ProfileGrowthCard(profile, state.busy) {
+                                    ProfileGrowthCard(profile, state.busy || profileInventory.loading) {
                                         nickname = profile.nickname.orEmpty()
                                         avatar = profile.avatar.orEmpty()
                                         timeZone = profile.timeZone
@@ -468,7 +478,8 @@ class MainActivity : ComponentActivity() {
                                         model.clearMessage()
                                     }
                                 }
-                                TextButton(enabled = !state.busy, onClick = model::refreshProfile) { Text("刷新成长资料") }
+                                ProfileInventoryPanel(profileInventory,model::refreshProfileInventory)
+                                TextButton(enabled = !state.busy && !profileInventory.loading, onClick = model::refreshProfile) { Text("刷新成长资料") }
                                 if (state.showcase == null && !state.busy) Button(onClick = model::refreshProfile) { Text("重试加载") }
                                 TextButton(enabled = !state.busy, onClick = {
                                     deletionView = true; profileViewing = false
