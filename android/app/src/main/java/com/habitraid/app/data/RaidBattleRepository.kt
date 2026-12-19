@@ -9,13 +9,15 @@ data class RaidBattleMember(val membershipId: String, val displayName: String, v
 data class RaidBattleActions(val attack: Boolean, val defense: Boolean, val support: Boolean, val rescue: Boolean)
 data class RaidBattleRisk(val missedHabits: Int, val baseDamage: Int, val shield: Int, val expectedDamage: Int)
 data class RaidNightMember(val membershipId: String, val hpBefore: Int, val hpAfter: Int)
+data class RaidNightCause(val missed: Int, val weeklyExempt: Int, val rawDamage: Int, val mitigated: Int, val hpBefore: Int, val hpAfter: Int)
+data class RaidRiskSummary(val businessDate: String, val totalHabits: Int, val checkedToday: Int, val weeklyExempt: Int, val missed: Int, val weeklyTargetMet: Int? = null)
 data class RaidBattleEvent(val kind: String, val at: String, val version: Int?, val actorMembershipId: String?,
-    val targetMembershipId: String?, val amount: Int?, val businessDate: String?, val team: List<RaidNightMember>)
+    val targetMembershipId: String?, val amount: Int?, val businessDate: String?, val team: List<RaidNightMember>, val myNight: RaidNightCause? = null)
 data class RaidBattleSnapshot(val runId: String, val version: Int, val phase: String, val endsAt: String,
     val endReason: String?, val boss: RaidBattleBoss, val members: List<RaidBattleMember>,
     val teamContribution: Long, val myBalance: Long, val costs: RaidCosts, val actions: RaidBattleActions,
     val nextMidnight: String?, val myRisk: RaidBattleRisk?, val recentEvents: List<RaidBattleEvent>,
-    val serverTime: String? = null)
+    val serverTime: String? = null, val myRiskSummary: RaidRiskSummary? = null)
 
 interface RaidBattleRepository {
     suspend fun raidBattle(token: String, squadId: String, runId: String): RaidBattleSnapshot
@@ -31,6 +33,7 @@ internal fun parseRaidBattle(raw: String): RaidBattleSnapshot {
     val actions = root.getJSONObject("actions")
     val risk = root.optJSONObject("myRisk")
     val events = root.getJSONArray("recentEvents")
+    val summary = root.optJSONObject("myRiskSummary")
     return RaidBattleSnapshot(root.getString("runId"), root.getInt("version"), root.getString("phase"),
         root.getString("endsAt"), root.text("endReason"),
         RaidBattleBoss(boss.getString("name"), boss.getInt("currentHp"), boss.getInt("maxHp"), boss.getInt("defense")),
@@ -48,5 +51,8 @@ internal fun parseRaidBattle(raw: String): RaidBattleSnapshot {
             RaidBattleEvent(e.getString("kind"), e.getString("at"), e.number("version"), e.text("actorMembershipId"),
                 e.text("targetMembershipId"), e.number("amount"), e.text("businessDate"),
                 if (team == null) emptyList() else List(team.length()) { j -> team.getJSONObject(j).let {
-                    RaidNightMember(it.getString("membershipId"), it.getInt("hpBefore"), it.getInt("hpAfter")) } }) } }, root.text("serverTime"))
+                    RaidNightMember(it.getString("membershipId"), it.getInt("hpBefore"), it.getInt("hpAfter")) } },
+                e.optJSONObject("myNight")?.let { RaidNightCause(it.getInt("missed"), it.getInt("weeklyExempt"), it.getInt("rawDamage"),
+                    it.getInt("mitigated"), it.getInt("hpBefore"), it.getInt("hpAfter")) }) } }, root.text("serverTime"),
+        summary?.let { RaidRiskSummary(it.getString("businessDate"), it.getInt("totalHabits"), it.getInt("checkedToday"), it.getInt("weeklyExempt"), it.getInt("missed"), it.number("weeklyTargetMet")) })
 }

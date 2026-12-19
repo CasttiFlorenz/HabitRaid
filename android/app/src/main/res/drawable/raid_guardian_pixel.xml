@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original HabitRaid pixel artwork for #218. Geometric 24x24 grid; no external asset. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#223A35" android:pathData="M8,2h8v2h3v3h2v11h-3v4h-4v-3h-4v3H6v-4H3V7h2V4h3z"/>
+    <path android:fillColor="#65B982" android:pathData="M8,5h8v2h3v9h-3v3H8v-3H5V7h3z"/>
+    <path android:fillColor="#BDEBC7" android:pathData="M8,8h8v5H8zM9,15h6v2H9z"/>
+    <path android:fillColor="#674FDE" android:pathData="M9,2h2v3H9zM13,2h2v3h-2zM2,9h3v6H2zM19,9h3v6h-3z"/>
+    <path android:fillColor="#152922" android:pathData="M8,9h2v2H8zM14,9h2v2h-2zM10,13h4v1h-4z"/>
+</vector>

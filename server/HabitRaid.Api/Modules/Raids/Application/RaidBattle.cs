@@ -11,13 +11,15 @@ internal sealed record BattleMember(Guid MembershipId, string DisplayName, bool 
     bool Down, bool CanRescue, int Contribution, int Shield = 0, int RescuesRemaining = 0, string? RescueBlockedReason = null);
 internal sealed record BattleEvent(string Kind, DateTimeOffset At, int? Version = null,
     Guid? ActorMembershipId = null, Guid? TargetMembershipId = null, int? Amount = null,
-    DateOnly? BusinessDate = null, NightMember[]? Team = null);
+    DateOnly? BusinessDate = null, NightMember[]? Team = null, BattleNightCause? MyNight = null);
 internal sealed record NightMember(Guid MembershipId, int HpBefore, int HpAfter);
+internal sealed record BattleNightCause(int Missed, int WeeklyExempt, int RawDamage, int Mitigated, int HpBefore, int HpAfter);
+internal sealed record BattleRiskSummary(DateOnly BusinessDate, int TotalHabits, int CheckedToday, int WeeklyExempt, int Missed, int WeeklyTargetMet);
 internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
 internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
     BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
     BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents,
-    DateTimeOffset ServerTime);
+    DateTimeOffset ServerTime, BattleRiskSummary? MyRiskSummary);
 
 internal sealed partial class RaidPreparationService
 {
@@ -82,14 +84,17 @@ internal sealed partial class RaidPreparationService
         if (night)
             risk = await new RaidRiskService(db, clock).MineAsync(run.Id, actorId, shields.GetValueOrDefault(actorId), ct);
         var actions = AvailableActions(live, balance, costs, risk != null, members);
-        var events = await RecentEventsAsync(run, settlement, ct);
+        var events = await RecentEventsAsync(run, settlement, actorId, ct);
         return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),
             new(rules.TemplateName, run.BossHp, rules.BossMaxHp, rules.BossDefense),
             members, members.Sum(m => (long)m.Contribution), balance, costs, actions, risk?.NextMidnight,
-            characters[actorId].Alive ? risk?.Damage : null, events, now));
+            characters[actorId].Alive ? risk?.Damage : null, events, now,
+            characters[actorId].Alive && risk != null ? new BattleRiskSummary(risk.BusinessDate, risk.Habits.Length,
+                risk.Habits.Count(h => h.CheckedToday), risk.Habits.Count(h => h.Exempt), risk.Habits.Count(h => h.Missed),
+                risk.Habits.Count(h => h.AchievedDays >= h.Target.WeeklyTargetDays)) : null));
     }
 
-    private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, CancellationToken ct)
+    private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, Guid viewerId, CancellationToken ct)
     {
         const int limit = 10;
         var ids = run.Participants.ToDictionary(p => p.AccountId, p => p.MembershipId);
@@ -106,7 +111,9 @@ internal sealed partial class RaidPreparationService
         events.AddRange(nights.Select(n => new BattleEvent("night",
             new DateTimeOffset(CheckInCalendar.StartUtc(n.BusinessDate.AddDays(1))), n.StateVersion,
             BusinessDate: n.BusinessDate, Team: n.Results.Select(row =>
-                new NightMember(ids[row.AccountId], row.HpBefore, row.HpAfter)).OrderBy(m => m.MembershipId).ToArray())));
+                new NightMember(ids[row.AccountId], row.HpBefore, row.HpAfter)).OrderBy(m => m.MembershipId).ToArray(),
+            MyNight: n.Results.Where(row => row.AccountId == viewerId).Select(row => new BattleNightCause(
+                row.Missed, row.WeeklyExempt, row.RawDamage, row.Mitigated, row.HpBefore, row.HpAfter)).SingleOrDefault())));
         if (settlement != null) events.Add(new("ended", settlement.EndedAtUtc, run.StateVersion));
         return events.OrderByDescending(e => e.At).ThenByDescending(e => e.Version).Take(limit).ToArray();
     }
