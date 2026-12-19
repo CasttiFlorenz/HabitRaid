@@ -9,25 +9,34 @@ spec=importlib.util.spec_from_file_location('native_input',Path(__file__).with_n
 native=importlib.util.module_from_spec(spec);spec.loader.exec_module(native)
 
 class InputReplacementTest(unittest.TestCase):
-    def exercise(self,previous,replacement,password=False,ignore_delete=False,truncate=False):
+    def exercise(self,previous,replacement,password=False,ignore_delete=False,truncate=False,
+                 ignore_end=False,lost_focus_once=False,never_focus=False):
         class FakeUI(native.UI):
             value=previous
             cursor=len(previous)//2
             typed=False
+            focused=False
+            taps=0
             def tree(self):
                 root=ET.Element('hierarchy')
                 field=ET.SubElement(root,'node',{'class':'android.widget.EditText',
-                    'text':'•'*len(self.value) if password else self.value,'password':str(password).lower()})
+                    'text':'•'*len(self.value) if password else self.value,'password':str(password).lower(),
+                    'focused':str(self.focused).lower()})
                 ET.SubElement(field,'node',{'text':'Field'})
                 return root
             def find(self,*args,**kwargs):return self.field('Field')
-            def tap_node(self,node):pass
+            def tap_node(self,node):
+                self.taps+=1
+                self.focused=not never_focus and (not lost_focus_once or self.taps>1)
             def command(self,*args):
+                if not self.focused:return ''
                 if args[:3]==('shell','input','keyevent'):
                     for key in args[3:]:
-                        if key=='KEYCODE_MOVE_END':self.cursor=len(self.value)
+                        if key=='KEYCODE_MOVE_END' and not ignore_end:self.cursor=len(self.value)
                         if key=='KEYCODE_DEL' and self.cursor and not ignore_delete:
                             self.value=self.value[:self.cursor-1]+self.value[self.cursor:];self.cursor-=1
+                        if key=='KEYCODE_FORWARD_DEL' and not ignore_delete:
+                            self.value=self.value[:self.cursor]+self.value[self.cursor+1:]
                 elif args[:3]==('shell','input','text'):
                     self.typed=True;text=args[3][:-1] if truncate else args[3]
                     self.value=self.value[:self.cursor]+text+self.value[self.cursor:];self.cursor+=len(text)
@@ -45,6 +54,13 @@ class InputReplacementTest(unittest.TestCase):
         self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test'))
     def test_empty_field_can_be_filled(self):
         self.assertEqual('draft',self.exercise('','draft'))
+    def test_refocuses_when_route_change_drops_first_focus(self):
+        self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test',lost_focus_once=True))
+    def test_ignored_move_end_still_clears_prefix_and_suffix(self):
+        self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test',ignore_end=True))
+    def test_unfocused_field_stops_before_typing(self):
+        with self.assertRaisesRegex(AssertionError,'receive focus'):
+            self.exercise('previous','replacement',never_focus=True)
     def test_failed_clear_stops_before_typing(self):
         with self.assertRaisesRegex(AssertionError,'not cleared'):
             self.exercise('previous','replacement',ignore_delete=True)

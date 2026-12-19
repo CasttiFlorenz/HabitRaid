@@ -14,6 +14,11 @@ inv=importlib.util.module_from_spec(spec);spec.loader.exec_module(inv);db=inv.db
 ADB=os.environ.get('ADB') or shutil.which('adb') or 'D:/Android/SDK/platform-tools/adb.exe'
 SERIAL=os.environ.get('ANDROID_SERIAL','emulator-5554')
 def adb(*args):return subprocess.check_output([ADB,'-s',SERIAL,*args],timeout=45).decode('utf-8',errors='replace')
+def launch_app():
+    adb('shell','input','keyevent','KEYCODE_WAKEUP')
+    adb('shell','wm','dismiss-keyguard')
+    adb('shell','am','start','-W','-n',APP+'/com.habitraid.app.MainActivity')
+
 class UI:
     def tree(self):
         for attempt in range(4):
@@ -47,16 +52,37 @@ class UI:
         matches=[n for n in fields if any(label in (child.get('text','')+' '+child.get('hint','')) for child in n.iter('node'))]
         assert matches,'Missing input '+label
         return matches[0]
+    def focus_field(self,label):
+        for attempt in range(3):
+            field=self.field(label)
+            if field.get('focused')=='true':return field
+            self.tap_node(self.field(label))
+            field=self.field(label)
+            if field.get('focused')=='true':return field
+        raise AssertionError('Input did not receive focus: '+label)
+    def delete_keys(self,key,count):
+        # Separate injections let Compose apply each edit before the next key.
+        for index in range(count):
+            adb('shell','input','keyevent',key);time.sleep(.03)
     def input(self,label,value):
         self.find(label)
         self.tap_node(self.field(label));time.sleep(.3)
-        # Ctrl+A is not reliable for secure Compose fields on every emulator.
-        # Move to the end and delete the exposed character count, then verify.
+        # Reacquire focus after route changes, such as logout. Neither Ctrl+A
+        # nor an unpaced batch of delete events is reliable on every emulator.
         for attempt in range(2):
-            previous=self.field(label).get('text','')
-            adb('shell','input','keyevent','KEYCODE_MOVE_END',*(['KEYCODE_DEL']*max(1,len(previous))))
+            previous=self.focus_field(label).get('text','')
+            if not previous:break
+            adb('shell','input','keyevent','KEYCODE_MOVE_END');time.sleep(.03)
+            self.delete_keys('KEYCODE_DEL',len(previous))
+            remaining=self.field(label).get('text','')
+            if remaining:
+                # Also clear the suffix if the IME ignored Move End.
+                self.focus_field(label)
+                self.delete_keys('KEYCODE_FORWARD_DEL',len(remaining))
             if not self.field(label).get('text',''):break
         else:raise AssertionError('Input was not cleared: '+label)
+        current=self.focus_field(label)
+        assert not current.get('text',''),'Input changed before typing: '+label
         adb('shell','input','text',value)
         current=self.field(label)
         entered=current.get('text','')
@@ -71,11 +97,12 @@ class UI:
         return self.texts(tree)
 def main():
     global OUT
-    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');args.add_argument('--login-only',action='store_true');options=args.parse_args()
+    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');args.add_argument('--login-only',action='store_true');args.add_argument('--account-switch-only',action='store_true');options=args.parse_args()
     if options.records_only:OUT=ROOT/'artifacts/android-records-267'
     if options.rotation_only:OUT=ROOT/'artifacts/android-rotation-267'
     if options.timer_raid_only:OUT=ROOT/'artifacts/android-timer-raid-267'
     if options.login_only:OUT=ROOT/'artifacts/android-login-267'
+    if options.account_switch_only:OUT=ROOT/'artifacts/android-switch-267'
     OUT.mkdir(parents=True,exist_ok=True);report=dict(status='failed',cases=[]);ui=UI();restore=None;rotation=None
     try:
         size=adb('shell','wm','size');density=adb('shell','wm','density');font=adb('shell','settings','get','system','font_scale').strip()
@@ -106,7 +133,7 @@ def main():
                 plan=inv.request('habits/'+h+'/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1,unit='page'),method='PUT')
                 inv.request('habits/'+h+'/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1,unit='page'))
             adb('shell','wm','size',str(width)+'x852');adb('shell','wm','density','160');adb('shell','settings','put','system','font_scale',scale)
-            adb('shell','pm','clear',APP);adb('shell','am','start','-n',APP+'/com.habitraid.app.MainActivity')
+            adb('shell','pm','clear',APP);launch_app()
             ui.find('邮箱',False);ui.record('login-'+str(width),width)
             if options.timer_raid_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('Live timer267')
@@ -125,7 +152,7 @@ def main():
                 adb('shell','input','keyevent','KEYCODE_HOME')
                 receipt=inv.request('habits/'+h+'/check-in-timers',token)
                 receipt=inv.request('habits/'+h+'/check-in-timers/'+receipt['id'],token,payload=dict(action='pause',stateVersion=receipt['stateVersion']),method='PATCH')
-                adb('shell','am','start','-n',APP+'/com.habitraid.app.MainActivity');ui.find('继续计时')
+                launch_app();ui.find('继续计时')
                 assert seconds()==receipt['elapsedSeconds'],'Foreground did not calibrate from server'
                 ui.record('timer-recalibrated',width);ui.back();ui.find('新建');ui.tap('副本');ui.find('返回战斗');ui.tap('返回战斗')
                 ui.find('返回');ui.back();ui.find('我的副本');ui.find('返回战斗');texts=ui.record('raid-back-initial',width)
@@ -160,6 +187,13 @@ def main():
             ui.input('邮箱',email);ui.input('密码','WrongPass123');ui.tap('登录',False);ui.find('邮箱或密码错误，请修改后重试',False)
             ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建');ui.record('home-empty-'+str(width),width)
             print('PASS login/error/empty '+str(width),flush=True)
+            if options.account_switch_only:
+                ui.tap('我的');ui.tap('退出登录');ui.find('邮箱',False)
+                next_id,next_token=inv.account();next_email=db.sql(f'''SELECT "Email" FROM "Accounts" WHERE "Id"='{next_id}';''')
+                ui.input('邮箱',next_email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
+                ui.tap('我的');ui.find(next_email);ui.record('switched-'+str(width),width)
+                report['cases'].append(dict(width=width,fontScale=scale,wrongPasswordThenReplacement=True,logoutThenNewAccount=True))
+                print('PASS logout/account replacement '+str(width),flush=True);continue
             if options.login_only:
                 report['cases'].append(dict(width=width,fontScale=scale,wrongPasswordThenReplacement=True,authenticated=True))
                 continue
