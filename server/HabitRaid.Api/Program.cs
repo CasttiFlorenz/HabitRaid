@@ -114,6 +114,10 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<RaidSettlementGrants>();
     builder.Services.AddScoped<SettlementNotificationStore>();
     builder.Services.AddScoped<RaidSettlementService>();
+    builder.Services.AddScoped<RaidReportService>();
+    builder.Services.AddScoped<SettlementDelivery>();
+    builder.Services.AddSingleton(RaidIntervals.Read(builder.Configuration));
+    builder.Services.AddHostedService<SettlementDeliveryWorker>();
     builder.Services.AddHostedService<RaidSettlementWorker>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();

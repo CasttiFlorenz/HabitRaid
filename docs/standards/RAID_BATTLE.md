@@ -336,3 +336,5 @@ GET /hubs/raid?id=<connectionToken> → 200
 | 较早的午夜已团灭 | Wipe，记该午夜，后续截止不覆盖 | 夜袭不扣点 |
 
 同一事务冻结首领生命、名单、每人最终生命与贡献，进入 settling。新行动含救援均返回 409 raid_ended，已成功的原请求仍可重放。奖励入账另由结算处理。
+
+夜袭调度已接入。详见[结算报告、通知和离线恢复](RAID_SETTLEMENT_API.md)。
