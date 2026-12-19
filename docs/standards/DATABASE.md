@@ -169,6 +169,8 @@ RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单�
 
 ### 奖励来源与入账顺序
 
+迁移 `20261219040154_AddExperienceProgressSnapshots` 在 `ExperienceEntries` 增加 `ExperienceBefore`、`LevelBefore` 和 `LevelAfter`。三字段一起写入，旧经验流水均保留 null。累计结果按入账前经验加本笔金额计算，原等级及升级结果不会被后续奖励覆盖。回退会丢失这三个历史快照字段，现有经验和等级仍保留。
+
 `SettlementRewards` 的主键为场次、账号、奖励键。首版同一人每场合计一笔经验，奖励键为 `experience`，来源编号等于场次编号。外键核对 `ExperienceEntries` 的账号、来源和数量。物品奖励以物品标识为键，每种数量为 1，按账号与物品标识引用 `UserItems`。两种来源互斥。来源外键在 PostgreSQL 提交事务时检查，必须通过 EF 迁移建表。
 
 1. #234 在已有结算事务内使用同一个 DbContext。先保存结算及贡献名单，随后调用 #230 的 `TryReserveExperienceAsync` 或 #231 的 `TryReserveItemAsync`。同一奖励有多个计算分项时先汇总。

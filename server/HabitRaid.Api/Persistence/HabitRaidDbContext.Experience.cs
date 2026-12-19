@@ -36,9 +36,18 @@ public sealed partial class HabitRaidDbContext
         });
         model.Entity<ExperienceEntry>(e =>
         {
-            e.ToTable("ExperienceEntries", t => t.HasCheckConstraint("CK_ExperienceEntries_Posting", """
-                "Amount" > 0 AND "SourceId" <> '00000000-0000-0000-0000-000000000000'
-                """));
+            e.ToTable("ExperienceEntries", t =>
+            {
+                t.HasCheckConstraint("CK_ExperienceEntries_Posting", """
+                    "Amount" > 0 AND "SourceId" <> '00000000-0000-0000-0000-000000000000'
+                    """);
+                t.HasCheckConstraint("CK_ExperienceEntries_ProgressSnapshot", """
+                    ("ExperienceBefore" IS NULL AND "LevelBefore" IS NULL AND "LevelAfter" IS NULL)
+                    OR ("ExperienceBefore" IS NOT NULL AND "LevelBefore" IS NOT NULL AND "LevelAfter" IS NOT NULL
+                        AND "ExperienceBefore" >= 0 AND "LevelBefore" >= 1 AND "LevelAfter" >= "LevelBefore"
+                        AND "ExperienceBefore" <= 9223372036854775807 - "Amount")
+                    """);
+            });
             e.HasKey(x => new { x.AccountId, x.SourceId });
             e.HasOne<UserProgress>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<ExperienceRuleSet>().WithMany().HasForeignKey(x => x.RuleVersion).OnDelete(DeleteBehavior.Restrict);

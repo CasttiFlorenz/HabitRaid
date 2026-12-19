@@ -33,4 +33,14 @@ internal static class ProfileItems
         "streak" => new("streak", "七日坚持", "medal_streak"),
         _ => null
     };
+
+    internal static (ShowcaseItem Item, string Category) DescribeOwned(string id)
+    {
+        if (Medal(id) is { } medal)
+            return (medal, "medal");
+        var frame = Frame(id);
+        return frame.Id == id && frame.Id != DefaultFrame.Id
+            ? (frame, "avatarFrame")
+            : throw new ArgumentException("Unknown inventory item.", nameof(id));
+    }
 }

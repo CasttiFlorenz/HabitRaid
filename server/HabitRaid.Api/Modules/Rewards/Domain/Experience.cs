@@ -20,4 +20,7 @@ internal sealed class ExperienceEntry
     public long Amount { get; init; }
     public int RuleVersion { get; init; }
     public DateTimeOffset PostedAtUtc { get; init; }
+    public long? ExperienceBefore { get; init; }
+    public int? LevelBefore { get; init; }
+    public int? LevelAfter { get; init; }
 }
