@@ -35,7 +35,9 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TimeProvider>(builder.Environment.IsEnvironment("Testing") &&
+    builder.Configuration["Testing:ClockFile"] is { Length: > 0 } clockFile
+        ? new HabitRaid.Api.Testing.FileClock(clockFile) : TimeProvider.System);
 var keyPath = builder.Configuration["DataProtection:KeyPath"];
 var dataProtection = builder.Services.AddDataProtection();
 if (!string.IsNullOrWhiteSpace(keyPath)) dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
@@ -118,6 +120,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<SettlementDelivery>();
     builder.Services.AddSingleton(RaidIntervals.Read(builder.Configuration));
     builder.Services.AddHostedService<SettlementDeliveryWorker>();
+    builder.Services.AddScoped<RaidHistoryQueries>();
     builder.Services.AddHostedService<RaidSettlementWorker>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();
@@ -173,6 +176,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapInvitationEndpoints();
     app.MapSquadJoinEndpoints();
     app.MapRaidPreparationEndpoints();
+    app.MapRaidHistoryEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

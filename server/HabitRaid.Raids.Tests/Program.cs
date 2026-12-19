@@ -6,6 +6,18 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
+if (args is ["--offline-midnight", var offlineConnection, var offlineReport])
+{
+    await OfflineMidnightTests.RunAsync(offlineConnection, offlineReport);
+    return;
+}
+
+if (args is ["--night-acceptance", var nightConnection, var nightReport])
+{
+    await NightAcceptanceTests.RunAsync(nightConnection, nightReport);
+    return;
+}
+
 if (args is ["--opening-acceptance", var openingConnection, var openingReport])
 {
     await OpeningAcceptanceTests.RunAsync(openingConnection, openingReport);
