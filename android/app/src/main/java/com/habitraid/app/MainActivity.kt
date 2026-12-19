@@ -1,5 +1,8 @@
 package com.habitraid.app
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import android.os.Bundle
 import android.os.Build
 import android.Manifest
@@ -9,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.viewModels
@@ -22,6 +27,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.habitraid.app.ui.AppIcon
+import com.habitraid.app.ui.AppSymbol
+import com.habitraid.app.ui.AppBrandHeader
+import com.habitraid.app.ui.AppEmptyState
+import com.habitraid.app.ui.AppDisclosure
+import com.habitraid.app.ui.appBackTarget
+import com.habitraid.app.ui.AppBackTarget
+import com.habitraid.app.ui.appTimerLabel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +94,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(statusBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),
+            navigationBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT))
         model.restoreSession()
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
@@ -95,40 +113,43 @@ class MainActivity : ComponentActivity() {
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 if (granted) model.refreshHabits()
             }
-            var email by remember { mutableStateOf("") }
+            var email by rememberSaveable { mutableStateOf("") }
             var password by remember { mutableStateOf("") }
             var code by remember { mutableStateOf("") }
             var secondsLeft by remember { mutableIntStateOf(0) }
             var confirmation by remember { mutableStateOf("") }
-            var registering by remember { mutableStateOf(false) }
-            var recovering by remember { mutableStateOf(false) }
-            var deletionView by remember { mutableStateOf(false) }
-            var profileEditing by remember { mutableStateOf(false) }
-            var profileViewing by remember { mutableStateOf(false) }
-            var recordsViewing by remember { mutableStateOf(false) }
-            var ledgerViewing by remember { mutableStateOf(false) }
+            var registering by rememberSaveable { mutableStateOf(false) }
+            var recovering by rememberSaveable { mutableStateOf(false) }
+            var deletionView by rememberSaveable { mutableStateOf(false) }
+            var profileEditing by rememberSaveable { mutableStateOf(false) }
+            var profileViewing by rememberSaveable { mutableStateOf(false) }
+            var recordsViewing by rememberSaveable { mutableStateOf(false) }
+            var ledgerViewing by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(ledgerViewing) {
                 if (ledgerViewing) model.loadActionPointLedger()
             }
-            var raidEntry by remember { mutableStateOf(false) }
-            var nickname by remember { mutableStateOf("") }
-            var avatar by remember { mutableStateOf("") }
-            var timeZone by remember { mutableStateOf("Asia/Shanghai") }
+            var raidEntry by rememberSaveable { mutableStateOf(false) }
+            var nickname by rememberSaveable { mutableStateOf("") }
+            var avatar by rememberSaveable { mutableStateOf("") }
+            var timeZone by rememberSaveable { mutableStateOf("Asia/Shanghai") }
             var resetToken by remember { mutableStateOf(intent?.data?.fragment?.removePrefix("token=") ?: "") }
-            var creatingHabit by remember { mutableStateOf(false) }
-            var editingHabitPlan by remember { mutableStateOf(false) }
-            var showingHistory by remember { mutableStateOf(false) }
+            var creatingHabit by rememberSaveable { mutableStateOf(false) }
+            var editingHabitPlan by rememberSaveable { mutableStateOf(false) }
+            var showingHistory by rememberSaveable { mutableStateOf(false) }
+            var previousHabitId by rememberSaveable { mutableStateOf<String?>(null) }
+            var historyEntryId by rememberSaveable { mutableStateOf<String?>(null) }
+            var showHabitSettings by rememberSaveable(habitDetail.habit?.id){mutableStateOf(false)}
             var confirmingHabitDelete by remember { mutableStateOf(false) }
-            var agentPreferences by remember { mutableStateOf("") }
-            var habitAgentPreferences by remember { mutableStateOf("") }
-            var previousSignedInEmail by remember { mutableStateOf<String?>(null) }
+            var agentPreferences by rememberSaveable { mutableStateOf("") }
+            var habitAgentPreferences by rememberSaveable { mutableStateOf("") }
+            var previousSignedInEmail by rememberSaveable { mutableStateOf<String?>(null) }
             val returnToCheckIns = {
                 profileViewing = false; recordsViewing = false; ledgerViewing = false
                 raidEntry = false; creatingHabit = false; profileEditing = false
                 model.returnToCheckIns()
             }
-            LaunchedEffect(state.email) {
-                if (previousSignedInEmail != null && state.email == null) {
+            LaunchedEffect(state.email,state.restoring) {
+                if (!state.restoring && previousSignedInEmail != null && state.email != previousSignedInEmail) {
                     email = ""
                     password = ""
                     code = ""
@@ -143,18 +164,23 @@ class MainActivity : ComponentActivity() {
                     raidEntry = false
                     creatingHabit = false
                     editingHabitPlan = false
-                                    agentPreferences = ""
+                    agentPreferences = "";habitAgentPreferences="";nickname="";avatar="";timeZone="Asia/Shanghai";historyEntryId=null
                 }
-                previousSignedInEmail = state.email
+                if(!state.restoring)previousSignedInEmail = state.email
             }
             BackHandler(enabled = !state.restoring && state.email == null && !registering && !recovering) { finish() }
-            BackHandler(enabled = state.email != null && habitDetail.habit == null &&
-                !squadPanel.open && (ledgerViewing || recordsViewing || profileViewing || profileEditing || creatingHabit)) {
-                recordsViewing = false
-                ledgerViewing = false
-                profileViewing = false
-                profileEditing = false
-                creatingHabit = false
+            BackHandler(enabled = !squadPanel.open && (habitDetail.habit!=null || ledgerViewing || recordsViewing || profileViewing || profileEditing || creatingHabit || deletionView || registering || recovering)) {
+                when(appBackTarget(state.busy || habitDetail.busy || habitForm.saving,habitDetail.habit!=null,showingHistory,editingHabitPlan,
+                    settings=showHabitSettings,profileEditor=profileEditing,accountSettings=deletionView,authForm=registering || recovering,fromRecords=recordsViewing)) {
+                    AppBackTarget.Blocked -> Unit
+                    AppBackTarget.History -> showingHistory=false
+                    AppBackTarget.Plan -> editingHabitPlan=false
+                    AppBackTarget.HabitSettings -> showHabitSettings=false
+                    AppBackTarget.Habit -> model.closeHabit()
+                    AppBackTarget.Profile -> {profileEditing=false;deletionView=false;profileViewing=true}
+                    AppBackTarget.Login -> {registering=false;recovering=false;password="";confirmation="";code=""}
+                    AppBackTarget.Home -> {recordsViewing=false;ledgerViewing=false;profileViewing=false;creatingHabit=false;model.closeLedgerRecord()}
+                }
             }
             LaunchedEffect(habitForm.saved) {
                 if (habitForm.saved) {
@@ -176,10 +202,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(habitDetail.habit?.id) {
+                if(previousHabitId!=habitDetail.habit?.id) {
                 editingHabitPlan = false
                 showingHistory = false
                 habitAgentPreferences = ""
                 confirmingHabitDelete = false
+                previousHabitId=habitDetail.habit?.id
+                }
+            }
+            LaunchedEffect(habitDetail.habit?.id,habitDetail.busy) {
+                if(historyEntryId!=null && historyEntryId==habitDetail.habit?.id && !habitDetail.busy) {
+                    showingHistory=true;historyEntryId=null;model.loadHistory()
+                }
             }
             LaunchedEffect(email, state.codeSentTo, state.codeSentAtMillis) {
                 if (!email.trim().equals(state.codeSentTo, ignoreCase = true)) {
@@ -204,13 +238,18 @@ class MainActivity : ComponentActivity() {
             }
             val mainScroll = rememberScrollState()
             val navigationScope=rememberCoroutineScope()
+            val focusManager=LocalFocusManager.current
+            val keyboard=LocalSoftwareKeyboardController.current
+            val routeKey=listOf(state.email,creatingHabit,profileEditing,profileViewing,recordsViewing,ledgerViewing,deletionView,registering,recovering,
+                habitDetail.habit?.id,squadPanel.open,squadPanel.selected?.id,squadPanel.raid.open,raidReport.runId,raidCheckInReturn?.target?.runId).joinToString("|")
+            var previousRoute by rememberSaveable{mutableStateOf("")}
             val closeReport: () -> Unit = {
                 profileViewing=false;recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
                 model.closeRaidReport()
             }
             BackHandler(enabled=raidReport.runId!=null,onBack=closeReport)
-            LaunchedEffect(raidCheckInReturn?.target?.runId,habitDetail.habit?.id,squadPanel.raid.battleTarget?.runId,raidReport.runId) {
-                if(raidCheckInReturn!=null || squadPanel.raid.battleTarget!=null || raidReport.runId!=null)mainScroll.scrollTo(0)
+            LaunchedEffect(routeKey) {
+                if(previousRoute!=routeKey){mainScroll.scrollTo(0);focusManager.clearFocus();keyboard?.hide();previousRoute=routeKey}
             }
             HabitRaidTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -222,12 +261,12 @@ class MainActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         val signedInEmail = state.email
-                        if (signedInEmail == null) Text("HabitRaid", style = MaterialTheme.typography.headlineMedium)
+                        if (signedInEmail == null) AppBrandHeader(if(registering)"创建账号，开启你的冒险" else if(recovering)"找回账号，继续积累" else "把日常积累，变成冒险的力量")
                         if (state.restoring) {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
                         } else if (signedInEmail != null) {
-                            if(raidReport.runId==null && !squadPanel.raid.open && habitDetail.habit==null)
+                            if(raidReport.runId==null && !squadPanel.open && habitDetail.habit==null && !creatingHabit && !profileEditing && !profileViewing && !recordsViewing && !ledgerViewing && !deletionView)
                                 RaidReportInboxPanel(raidReportInbox,model::refreshRaidReportNotices,model::openRaidReport)
                             raidCheckInReturn?.takeIf { squadPanel.raid.battleTarget==null }?.let { ticket ->
                                 RaidCheckInReturnPanel(ticket,habitList,model,busy=habitDetail.busy || habitForm.saving) {
@@ -277,7 +316,6 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                var showHabitSettings by remember(detailHabit.id) { mutableStateOf(false) }
                                 TextButton(onClick = { showHabitSettings = !showHabitSettings }) {
                                     Text(if (showHabitSettings) "收起习惯设置" else "管理习惯与提醒")
                                 }
@@ -337,7 +375,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (showingHistory) {
                                     Text("打卡历史", style = MaterialTheme.typography.titleMedium)
-                                    TextButton(onClick = { showingHistory = false }) { Text("返回打卡") }
+                                    TextButton(onClick = { if(recordsViewing)model.closeHabit() else showingHistory=false }) { Text(if(recordsViewing)"返回记录" else "返回打卡") }
                                     Button(enabled = !habitDetail.busy, onClick = { model.loadHistory() }) { Text("刷新历史") }
                                 } else if (detailHabit.status == "Archived") {
                                     Text("已归档习惯不能打卡或修改方案；仍可查看历史")
@@ -403,14 +441,15 @@ class MainActivity : ComponentActivity() {
                                                 onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
                                         } else {
                                             val timer = habitDetail.timer
+                                            val elapsedSeconds = com.habitraid.app.ui.rememberTimerSeconds(timer)
                                             Text("计时目标：${plan.targetDurationSeconds ?: 0} 秒")
-                                            Text("${(timer?.elapsedSeconds ?: 0) / 60}:${((timer?.elapsedSeconds ?: 0) % 60).toString().padStart(2, '0')}",
+                                            Text("${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}",
                                                 style = MaterialTheme.typography.headlineMedium,
                                                 color = MaterialTheme.colorScheme.primary)
-                                            Text("${timer?.status ?: if (habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready) "未开始" else "待查询"}",
+                                            Text(appTimerLabel(timer?.status,habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             if (timer != null && (plan.targetDurationSeconds ?: 0) > 0)
-                                                LinearProgressIndicator(progress = { (timer.elapsedSeconds.toFloat() /
+                                                LinearProgressIndicator(progress = { (elapsedSeconds.toFloat() /
                                                     plan.targetDurationSeconds!!.toFloat()).coerceIn(0f, 1f) },
                                                     modifier = Modifier.fillMaxWidth())
                                             if (todayCompleted) Text("今日已达标，可查看本次到账与打卡历史")
@@ -468,7 +507,7 @@ class MainActivity : ComponentActivity() {
                                 if (habitDetail.busy) CircularProgressIndicator()
                                 habitDetail.message?.let { Text(it) }
                             } else if (squadPanel.open) {
-                                if (raidEntry) RaidLobbyPanel(squadPanel, model, returnToCheckIns)
+                                if (raidEntry) RaidLobbyPanel(squadPanel, model, returnToCheckIns, onSquads = { raidEntry=false; model.loadSquads() })
                                 else SquadSettingsPanel(squadPanel, model, returnToCheckIns)
                             } else if (ledgerViewing) {
                                 ActionPointLedgerPanel(ledgerState, ledgerRecord, model) {
@@ -500,17 +539,23 @@ class MainActivity : ComponentActivity() {
                                 state.message?.let { Text(it) }
                             } else if (profileEditing) {
                                 Text("编辑本人资料", style = MaterialTheme.typography.titleLarge)
-                                TextButton(enabled = !state.busy, onClick = { profileEditing = false; model.clearMessage() }) {
-                                    Text("返回首页")
+                                TextButton(enabled = !state.busy, onClick = { profileEditing = false; profileViewing = true; model.clearMessage() }) {
+                                    Text("返回资料")
                                 }
                                 OutlinedTextField(value = nickname, onValueChange = { nickname = it },
                                     enabled = !state.busy, label = { Text("昵称（2–20 个字符）") }, singleLine = true)
-                                OutlinedTextField(value = avatar, onValueChange = { avatar = it },
-                                    enabled = !state.busy, label = { Text("头像资源键（可选）") }, singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                                Text("选择头像",style=MaterialTheme.typography.titleMedium)
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    listOf("" to "默认","adventurer" to "冒险者","guardian" to "守护者").forEach{(key,label)->
+                                        FilterChip(selected=avatar==key,onClick={avatar=key},enabled=!state.busy,label={Text(label)})
+                                    }
+                                }
+                                if(avatar !in listOf("","adventurer","guardian"))Text("保留当前自定义头像")
+                                AppDisclosure("时区设置") {
                                 OutlinedTextField(value = timeZone, onValueChange = { timeZone = it },
                                     enabled = !state.busy, label = { Text("时区") }, singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                                }
                                 Button(enabled = !state.busy && (nickname.isBlank() ||
                                     nickname.trim().codePointCount(0, nickname.trim().length) in 2..20) && timeZone.isNotBlank(),
                                     onClick = { model.updateProfile(nickname, avatar, timeZone) }) { Text("保存资料") }
@@ -566,6 +611,7 @@ class MainActivity : ComponentActivity() {
                                     isError = habitForm.name.isNotEmpty() && !HabitNameRules.isValid(habitForm.name),
                                     singleLine = true
                                 )
+                                AppDisclosure("智能建议偏好（可选）") {
                                 OutlinedTextField(
                                     value = agentPreferences,
                                     onValueChange = { agentPreferences = it },
@@ -574,19 +620,18 @@ class MainActivity : ComponentActivity() {
                                     supportingText = { Text("例如：晚上进行、每次 20 分钟") },
                                     singleLine = false
                                 )
-                                Text("可选择 Agent 建议，或手动设置次数/计时方案")
+                                }
                                 Button(
                                     enabled = !habitForm.saving && HabitNameRules.isValid(habitForm.name),
-                                    onClick = model::previewHabit
-                                ) { Text("下一步") }
+                                    onClick = {model.previewHabit();model.chooseManualConfiguration()},modifier=Modifier.fillMaxWidth()
+                                ) { Text("设置打卡目标") }
                                 habitForm.previewName?.let { name ->
                                     Text("方案预览", style = MaterialTheme.typography.titleMedium)
                                     Text("习惯：$name")
-                                    Text("先让 Agent 根据习惯目标生成初始打卡方案，再确认保存。")
-                                    Button(enabled = !habitForm.saving, onClick = { model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null }) }) {
+                                    OutlinedButton(enabled = !habitForm.saving, onClick = { model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null }) }) {
                                         Text(if (habitForm.saving) "处理中" else "获取 Agent 建议")
                                     }
-                                    OutlinedButton(enabled = !habitForm.saving && habitForm.agentSuggestion == null, onClick = model::chooseManualConfiguration) {
+                                    if(!habitForm.manualMode)OutlinedButton(enabled = !habitForm.saving && habitForm.agentSuggestion == null, onClick = model::chooseManualConfiguration) {
                                         Text("跳过建议，手动配置")
                                     }
                                     habitForm.agentSuggestion?.let { recommendation ->
@@ -608,14 +653,14 @@ class MainActivity : ComponentActivity() {
                                     if (habitForm.manualMode && habitForm.agentSuggestion == null) {
                                         Text("手动配置方案", style = MaterialTheme.typography.titleMedium)
                                         Text("点击保存后才会创建习惯和打卡方案")
-                                        var manualMethod by remember(habitForm.previewName) { mutableStateOf("count") }
-                                        var manualDays by remember(habitForm.previewName) { mutableStateOf("") }
-                                        var manualCount by remember(habitForm.previewName) { mutableStateOf("") }
-                                        var manualUnit by remember(habitForm.previewName) { mutableStateOf("") }
-                                        var manualMinutes by remember(habitForm.previewName) { mutableStateOf("") }
+                                        var manualMethod by rememberSaveable(habitForm.previewName) { mutableStateOf("count") }
+                                        var manualDays by rememberSaveable(habitForm.previewName) { mutableStateOf("7") }
+                                        var manualCount by rememberSaveable(habitForm.previewName) { mutableStateOf("1") }
+                                        var manualUnit by rememberSaveable(habitForm.previewName) { mutableStateOf("次") }
+                                        var manualMinutes by rememberSaveable(habitForm.previewName) { mutableStateOf("20") }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = { manualMethod = "count" }) { Text("次数") }
-                                            OutlinedButton(onClick = { manualMethod = "timed" }) { Text("计时") }
+                                            FilterChip(selected=manualMethod=="count",enabled=!habitForm.saving,onClick = { manualMethod = "count" },label={ Text("次数") })
+                                            FilterChip(selected=manualMethod=="timed",enabled=!habitForm.saving,onClick = { manualMethod = "timed" },label={ Text("计时") })
                                         }
                                         OutlinedTextField(value = manualDays, onValueChange = { manualDays = it }, label = { Text("每周达标天数（1–7）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                                         if (manualMethod == "count") {
@@ -635,9 +680,9 @@ class MainActivity : ComponentActivity() {
                                 }, modifier = Modifier.fillMaxWidth()) { Text("查看行动点收支明细") }
                                 Text("打卡记录", style = MaterialTheme.typography.headlineMedium)
                                 Text("选择习惯查看打卡历史", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (habitList.items.isEmpty()) Text("暂无习惯记录")
+                                if (habitList.items.isEmpty()) AppEmptyState(AppSymbol.Records,"还没有打卡记录","完成习惯后，在这里回看每一次进步")
                                 habitList.items.forEach { habit ->
-                                    OutlinedButton(onClick = { model.openHabit(habit) },
+                                    OutlinedButton(onClick = { historyEntryId=habit.id;model.openHabit(habit) },
                                         modifier = Modifier.fillMaxWidth()) { Text(habit.name) }
                                 }
                             } else {
@@ -669,13 +714,6 @@ class MainActivity : ComponentActivity() {
                                 HomeBalancePanel(habitList.actionPointBalance, habitList.balancePending) {
                                     model.closeLedgerRecord(); ledgerViewing = true
                                 }
-                                RaidHomePanel(raidHome, model, onOpen = { id, createNew ->
-                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = true
-                                    model.openRaidFromLobby(id, createNew)
-                                }, onSquads = {
-                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = false
-                                    model.loadSquads()
-                                })
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Text("今日习惯", style = MaterialTheme.typography.titleLarge,
                                         modifier = Modifier.weight(1f))
@@ -688,7 +726,7 @@ class MainActivity : ComponentActivity() {
                                         onClick = {
                                             model.clearMessage(); model.clearHabitForm()
                                             agentPreferences = ""; creatingHabit = true
-                                        }) { Text("＋ 新建") }
+                                        }) { AppIcon(AppSymbol.Plus); Text("新建") }
                                 }
                                 habitList.capacity?.let { capacity ->
                                     if (capacity.activeCount >= capacity.activeLimit)
@@ -699,42 +737,33 @@ class MainActivity : ComponentActivity() {
                                 if (habitList.loading) CircularProgressIndicator()
                                 habitList.message?.let { Text(it) }
                                 if (!habitList.loading && habitList.items.isEmpty() && habitList.message == null) {
-                                    Text("还没有习惯")
+                                    AppEmptyState(AppSymbol.Leaf,"从一个小习惯开始","点击新建，积累今天的第一点进步")
                                 }
                                 habitList.items.forEach { habit ->
                                     HabitHomeCardView(habit, habitList.cards[habit.id], habitList.recentAwards[habit.id],
                                         enabled = !habitList.loading, onOpen = { model.openHabit(habit) })
                                 }
                                 if (habitList.archived.isNotEmpty()) {
-                                    Text("已归档习惯", style = MaterialTheme.typography.titleMedium)
+                                    AppDisclosure("已归档习惯") {
                                     habitList.archived.forEach { habit ->
                                         TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
                                     }
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("团队副本", style = MaterialTheme.typography.titleLarge,
-                                        modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { raidEntry = true; model.loadSquads() }) { Text("查看详情 ›") }
-                                }
-                                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.surface) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text("和小队一起开启冒险", style = MaterialTheme.typography.titleMedium)
-                                        Text("查看可用副本和小队备战配置",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Button(onClick = { raidEntry = true; model.loadSquads() },
-                                            modifier = Modifier.fillMaxWidth()) {
-                                            Text("查看团队副本")
-                                        }
                                     }
                                 }
+                                RaidHomePanel(raidHome, model, onOpen = { id, createNew ->
+                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = true
+                                    model.openRaidFromLobby(id, createNew)
+                                }, onSquads = {
+                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = false
+                                    model.loadSquads()
+                                })
                             }
                         } else if (state.cleanupRequired) {
                             Text("本机登录状态清理失败，请重试清理")
                             Button(onClick = model::retrySessionCleanup) { Text("重试清理登录状态") }
                         } else if (recovering) {
                             Text("找回密码", style = MaterialTheme.typography.titleLarge)
-                            Text("输入注册邮箱后提交；无论邮箱是否存在，页面都会显示统一提示。")
+                            Text("输入注册邮箱，获取密码重置链接。")
                             OutlinedTextField(
                                 value = email, enabled = !state.busy, onValueChange = { email = it },
                                 label = { Text("邮箱") }, singleLine = true,
@@ -745,7 +774,7 @@ class MainActivity : ComponentActivity() {
                             }
                             OutlinedTextField(
                                 value = resetToken, enabled = !state.busy, onValueChange = { resetToken = it },
-                                label = { Text("重置链接中的 token") }, singleLine = true,
+                                label = { Text("邮件中的重置凭证") }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                             )
                             OutlinedTextField(
@@ -841,26 +870,29 @@ class MainActivity : ComponentActivity() {
                     }
                     if (state.email != null && habitDetail.habit == null && !creatingHabit &&
                         !profileEditing && !deletionView && !squadPanel.raid.open && raidReport.runId==null) {
+                        val navigationColors=NavigationBarItemDefaults.colors(
+                            indicatorColor=MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor=MaterialTheme.colorScheme.primary,selectedTextColor=MaterialTheme.colorScheme.primary)
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                            NavigationBarItem(selected = !squadPanel.open && !profileViewing && !recordsViewing,
+                            NavigationBarItem(colors=navigationColors,selected = !squadPanel.open && !profileViewing && !recordsViewing,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); raidEntry = false;
                                     profileViewing = false; recordsViewing = false },
-                                icon = { Text("⌂") }, label = { Text("今日") })
-                            NavigationBarItem(selected = squadPanel.open && !raidEntry,
+                                icon = { AppIcon(AppSymbol.Home) }, label = { Text("今日") })
+                            NavigationBarItem(colors=navigationColors,selected = squadPanel.open && !raidEntry,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
                                     raidEntry = false; model.loadSquads() },
-                                icon = { Text("♧") }, label = { Text("小队") })
-                            NavigationBarItem(selected = squadPanel.open && raidEntry,
+                                icon = { AppIcon(AppSymbol.People) }, label = { Text("小队") })
+                            NavigationBarItem(colors=navigationColors,selected = squadPanel.open && raidEntry,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
-                                    raidEntry = true; model.loadSquads() },
-                                icon = { Text("◇") }, label = { Text("副本") })
-                            NavigationBarItem(selected = recordsViewing,
+                                    raidEntry = true; model.returnToRaidHome() },
+                                icon = { AppIcon(AppSymbol.Shield) }, label = { Text("副本") })
+                            NavigationBarItem(colors=navigationColors,selected = recordsViewing,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); profileViewing = false; recordsViewing = true },
-                                icon = { Text("▤") }, label = { Text("记录") })
-                            NavigationBarItem(selected = profileViewing,
+                                icon = { AppIcon(AppSymbol.Records) }, label = { Text("记录") })
+                            NavigationBarItem(colors=navigationColors,selected = profileViewing,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); recordsViewing = false;
                                     profileViewing = true; model.refreshProfile() },
-                                icon = { Text("○") }, label = { Text("我的") })
+                                icon = { AppIcon(AppSymbol.Person) }, label = { Text("我的") })
                         }
                     }
                   }

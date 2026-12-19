@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,8 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +31,10 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
         Column(Modifier.background(MaterialTheme.colorScheme.surface).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (action == HabitHomeAction.Completed) "✓" else "•",
+                AppIcon(if (action == HabitHomeAction.Completed) AppSymbol.Check else if(action==HabitHomeAction.StartTimer || action==HabitHomeAction.ContinueTimer)AppSymbol.Clock else AppSymbol.Leaf,
                     modifier = Modifier.background(MaterialTheme.colorScheme.primaryContainer,
                         MaterialTheme.shapes.medium).padding(horizontal = 13.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(habit.name, style = MaterialTheme.typography.titleMedium,
@@ -42,7 +45,7 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
                 HabitHomeAction.StartTimer -> "今日未达标 · 计时打卡"
                 HabitHomeAction.ContinueTimer -> when (card?.timer?.status) {
                     "Paused" -> "计时已暂停 · 已累计 ${card.timer?.elapsedSeconds ?: 0} 秒"
-                    else -> "计时中 · 已累计 ${card?.timer?.elapsedSeconds ?: 0} 秒"
+                    else -> "计时中 · 点击继续"
                 }
                 HabitHomeAction.Completed -> "今日已完成"
                 HabitHomeAction.Review -> "状态待刷新"
@@ -55,7 +58,8 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
                 color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (recentAward != null)
                 Text("本次获得 +$recentAward 行动点", color = MaterialTheme.colorScheme.secondary)
-            Button(onClick = onOpen, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onOpen, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+                colors=if(action==HabitHomeAction.Completed)ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors()) {
                 Text(when (action) {
                     HabitHomeAction.Configure -> "设置方案"
                     HabitHomeAction.Count -> "去打卡"

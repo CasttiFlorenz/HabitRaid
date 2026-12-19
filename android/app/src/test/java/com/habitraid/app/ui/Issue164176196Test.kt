@@ -278,7 +278,8 @@ class Issue164176196Test {
         val second = model(rejected)
         second.startRaid()
         assertNull(second.squadPanel.value.raid.battleTarget)
-        assertTrue(second.squadPanel.value.raid.message.orEmpty().contains("leader_required"))
+        assertTrue(second.squadPanel.value.raid.message.orEmpty().contains("仅队长"))
+        assertFalse(second.squadPanel.value.raid.message.orEmpty().contains("leader_required"))
     }
 
     @Test fun lateStartReceiptDoesNotNavigateAfterLogoutOrSwitchingSquads() {

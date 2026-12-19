@@ -764,7 +764,7 @@ class HomeViewModel(
                         "model_forbidden" -> "模型平台拒绝访问（403），请检查模型权限和工作空间"
                         "model_timeout" -> "Agent 建议超时，可重试或手动编辑"
                         "plan_version_conflict" -> "方案已变化，请重新打开习惯"
-                        else -> "Agent 建议失败（${error.errorCode ?: error.status}），可手动编辑"
+                        else -> "Agent 建议失败，可手动编辑"
                     }))
             } catch (_: IOException) {
                 publishDetail(epoch, habit.id, detail.copy(busy = false,
@@ -794,7 +794,7 @@ class HomeViewModel(
             } catch (error: ApiFailure) {
                 publishDetail(epoch, habit.id, detail.copy(agentDecisionRequestId = requestId,
                     busy = false, message = if (error.errorCode == "plan_version_conflict")
-                        "方案版本已变化，请重新打开习惯" else "草案操作失败（${error.errorCode ?: error.status}），请重试"))
+                        "方案版本已变化，请重新打开习惯" else "草案操作失败，请重试"))
             } catch (_: IOException) {
                 publishDetail(epoch, habit.id, detail.copy(agentDecisionRequestId = requestId,
                     busy = false, message = "网络不可用，请重试草案操作"))
@@ -907,7 +907,7 @@ class HomeViewModel(
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
                 else publishDetail(epoch, habit.id, current.copy(message = if (error.errorCode == "active_habit_limit_reached")
-                    "活跃习惯已达到 20 个，请先归档一个习惯再恢复" else "习惯操作失败（${error.errorCode ?: error.status}），请重试"))
+                    "活跃习惯已达到 20 个，请先归档一个习惯再恢复" else "习惯操作失败，请重试"))
             } catch (_: IOException) {
                 publishDetail(epoch, habit.id, current.copy(message = "网络异常，请刷新后重试"))
             } catch (_: IllegalArgumentException) {
@@ -954,7 +954,7 @@ class HomeViewModel(
                     "plan_version_conflict" -> "方案已更新，请重新打开习惯后再试"
                     "check_in_unavailable" -> "当前习惯暂不可打卡"
                     "habit_not_found" -> "习惯不存在或不属于当前账号"
-                    else -> "打卡失败（${error.status}/${error.errorCode ?: "unknown"}）"
+                    else -> "打卡失败"
                 }
                 publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
                     pendingCheckInCount = count, busy = false, message = message))
@@ -1028,7 +1028,7 @@ class HomeViewModel(
                 publishDetail(epoch, plan.habitId, detail.copy(timer = timer, timerLookup = TimerLookup.Ready, pendingTimerRequestId = null, busy = false, message = "计时已开始"))
             } catch (error: ApiFailure) {
                 publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
-                    busy = false, message = "计时开始失败（${error.errorCode ?: error.status}）"))
+                    busy = false, message = "计时开始失败"))
             } catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
                 busy = false, message = "网络不可用，请重试")) }
         }
@@ -1069,7 +1069,7 @@ class HomeViewModel(
             try {
                 val updated = authenticated { planRepository.changeTimer(it, timer.habitId, timer, action) }
                 publishDetail(epoch, timer.habitId, detail.copy(timer = updated, busy = false, message = if (action == "pause") "计时已暂停" else "计时已继续"))
-            } catch (error: ApiFailure) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "计时操作失败（${error.errorCode ?: error.status}）")) }
+            } catch (error: ApiFailure) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "计时操作失败")) }
             catch (_: IOException) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "网络不可用，请重试")) }
         }
     }
@@ -1090,7 +1090,7 @@ class HomeViewModel(
                 busy = false, message = when (error.errorCode) {
                     "check_in_target_not_met" -> "计时未达标，继续计时后再提交"
                     "daily_check_in_exists" -> "今天已经打卡成功，不能重复打卡"
-                    else -> "计时打卡失败（${error.errorCode ?: error.status}）"
+                    else -> "计时打卡失败"
                 })) }
             catch (_: IOException) { publishDetail(epoch, plan.habitId, detail.copy(pendingCheckInRequestId = requestId,
                 busy = false, message = "网络不可用，请重试")) }
@@ -1116,7 +1116,7 @@ class HomeViewModel(
             }
             catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
-                else publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败（${error.errorCode ?: error.status}），请重试"))
+                else publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败，请重试"))
             }
             catch (_: Exception) { publishDetail(epoch, habitId, detail.copy(busy = false, message = "历史加载失败，请重试")) }
         }
@@ -1168,7 +1168,7 @@ class HomeViewModel(
                     "check_in_already_settled" -> "打卡已结算，无法撤回"
                     "insufficient_action_point_balance" -> "行动点余额不足，无法撤回"
                     "check_in_not_found" -> "打卡记录不存在"
-                    else -> "撤回失败（${error.errorCode ?: error.status}）"
+                    else -> "撤回失败"
                 }))
             }
             catch (_: Exception) { publishDetail(epoch, habitId, detail.copy(busy = false, message = "撤回失败，请重试")) }
@@ -1680,6 +1680,16 @@ class HomeViewModel(
         }
     }
 
+    fun returnToRaidHome() {
+        val panel=mutableSquadPanel.value
+        if(panel.busy || panel.raid.busy || sessionToken==null || logoutInProgress)return
+        raidNavigationRequest++;readinessRequestVersion++
+        battleMonitor.close();actionController.clear();checkInReturnController.clear()
+        // Reuse the initial raid entry instead of exposing an uninitialized team list.
+        mutableSquadPanel.value=SquadPanelState(open=true)
+        refreshRaidHome()
+    }
+
     fun loadSquads(page: Int = 1) = squadAction {
         val squads = authenticated { squadRepository.squads(it, page) }
         val leaders = mutableMapOf<String, String>()
@@ -1785,7 +1795,7 @@ class HomeViewModel(
                 if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
                 if (mutableSquadPanel.value.selected?.id == team.id)
                     mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = RaidPreparationState(team.id,
-                        open = true, message = "读取备战配置失败（${error.errorCode ?: error.status}），请刷新"))
+                        open = true, message = "读取备战配置失败，请刷新"))
             } catch (_: IOException) {
                 if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
                     mutableSquadPanel.value = mutableSquadPanel.value.copy(raid = RaidPreparationState(team.id,
@@ -1931,7 +1941,7 @@ class HomeViewModel(
                         "raid_requirements_not_met" -> "参战人数或等级不足，请重新选择成员"
                         "invalid_participant_scope" -> "参战成员已变化，请刷新后重选"
                         "invalid_raid_configuration" -> "目标、时长或难度无效，请刷新选项"
-                        else -> "保存失败（${error.errorCode ?: error.status}），请刷新核对"
+                        else -> "保存失败，请刷新核对"
                     }))
             } catch (_: IOException) {
                 if (epoch == sessionEpoch && mutableSquadPanel.value.selected?.id == team.id)
@@ -2336,7 +2346,7 @@ class HomeViewModel(
             } catch (error: ApiFailure) {
                 if (!current()) return@launch
                 if (error.status == 401) { clearSession("登录已失效，请重新登录"); return@launch }
-                recover(submitted && error.status >= 500, "启动未完成（${error.errorCode ?: error.status}）")
+                recover(submitted && error.status >= 500, if(error.status==403)"仅队长可以启动副本，请刷新小队身份" else "启动未完成，请刷新重试")
             } catch (_: IOException) {
                 recover(submitted, if (submitted) "启动结果未知" else "启动前检查失败")
             } catch (_: JSONException) {
@@ -2346,6 +2356,7 @@ class HomeViewModel(
     }
 
     fun onForeground() {
+        if (mutableHabitDetail.value.plan?.method == "timed" && !mutableHabitDetail.value.busy) refreshTimer()
         battleMonitor.resume()
         reportController.resume();refreshRaidReportNotices()
         if (continuityRepository != null) {
@@ -2416,7 +2427,7 @@ class HomeViewModel(
                             clearSession("登录已失效，请重新登录")
                         else failed("配置已更新，读取失败，请刷新后重新确认")
                     }
-                } else failed("备战状态未确认，请刷新重试（${error.errorCode ?: error.status}）")
+                } else failed("备战状态未确认，请刷新重试")
             } catch (_: IOException) {
                 failed("网络异常，备战状态未确认，请刷新重试")
             } catch (_: JSONException) {

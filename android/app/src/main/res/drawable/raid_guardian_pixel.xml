@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Original HabitRaid pixel artwork for #218. Geometric 24x24 grid; no external asset. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#223A35" android:pathData="M8,2h8v2h3v3h2v11h-3v4h-4v-3h-4v3H6v-4H3V7h2V4h3z"/>
-    <path android:fillColor="#65B982" android:pathData="M8,5h8v2h3v9h-3v3H8v-3H5V7h3z"/>
-    <path android:fillColor="#BDEBC7" android:pathData="M8,8h8v5H8zM9,15h6v2H9z"/>
-    <path android:fillColor="#674FDE" android:pathData="M9,2h2v3H9zM13,2h2v3h-2zM2,9h3v6H2zM19,9h3v6h-3z"/>
-    <path android:fillColor="#152922" android:pathData="M8,9h2v2H8zM14,9h2v2h-2zM10,13h4v1h-4z"/>
+<!-- Self-authored smooth vector artwork. Legacy resource name retained for compatibility. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#E2F3E8" android:pathData="M24,1 A23,23 0,1 0,24,47 A23,23 0,1 0,24,1 Z"/>
+    <path android:fillColor="#65B982" android:strokeColor="#223A35" android:strokeWidth="1.5" android:strokeLineJoin="round" android:pathData="M11,21 Q11,12 24,12 Q37,12 37,21 L36,35 Q34,41 24,41 Q14,41 12,35 Z"/>
+    <path android:fillColor="#BDEBC7" android:pathData="M16,23 Q24,18 32,23 L32,30 Q24,35 16,30 Z"/>
+    <path android:fillColor="#674FDE" android:pathData="M15,15 Q11,5 18,7 L22,13 Z M26,13 L30,7 Q37,5 33,15 Z"/>
+    <path android:fillColor="#152922" android:pathData="M18,25 A1.5,1.5 0,1 0,21,25 A1.5,1.5 0,1 0,18,25 Z M27,25 A1.5,1.5 0,1 0,30,25 A1.5,1.5 0,1 0,27,25 Z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#223A35" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M21,30 Q24,32 27,30"/>
 </vector>

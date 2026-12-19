@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -33,9 +36,8 @@ fun raidRiskContent(state: RaidPreparationState): RaidRiskContent {
 @Composable
 fun RaidRiskPreviewPanel(state: RaidPreparationState, model: HomeViewModel, onCheckIns: () -> Unit) {
     val content = raidRiskContent(state)
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    if(state.saved!=null)Text(content.personal,style=MaterialTheme.typography.bodyMedium)
+    AppDisclosure("开战属性与夜袭规则") {
             Text("Habits守护者 · 开战与午夜风险", style = MaterialTheme.typography.titleLarge)
             Text("难度：${state.saved?.difficulty?.let(::raidDifficultyLabel) ?: "待保存"}")
             state.readiness?.preview?.let { preview ->
@@ -61,6 +63,5 @@ fun RaidRiskPreviewPanel(state: RaidPreparationState, model: HomeViewModel, onCh
             OutlinedButton(enabled = !state.busy && state.saved != null, modifier = Modifier.fillMaxWidth(),
                 onClick = model::refreshRaidReadiness) { Text("刷新风险预览") }
             Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = onCheckIns) { Text("返回首页打卡") }
-        }
     }
 }

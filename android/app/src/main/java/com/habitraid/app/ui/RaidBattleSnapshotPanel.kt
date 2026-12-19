@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -19,7 +22,7 @@ fun raidConnectionLabel(status: RaidConnectionStatus): String = when (status) {
 private fun actionName(kind: String) = when (kind) { "attack" -> "攻击"; "defense" -> "防御"; "rescue" -> "救援"; else -> "支援" }
 
 @Composable
-fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onCheckIns: () -> Unit) {
+fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onCheckIns: () -> Unit, onBack: () -> Unit = model::closeBattleEntry) {
     val action by model.raidAction.collectAsStateWithLifecycle()
     val s = state.snapshot
     val ended = s != null && s.phase != "active"
@@ -38,7 +41,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        RaidPixelPortrait("boss", "Habits守护者像素首领")
+                        RaidPixelPortrait("boss", "Habits守护者首领")
                         Column(Modifier.weight(1f)) {
                             Text(s.boss.name, style = MaterialTheme.typography.titleLarge)
                             Text("Boss 生命 ${s.boss.currentHp} / ${s.boss.maxHp}", style = MaterialTheme.typography.titleMedium)
@@ -56,7 +59,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
             }
             s.members.sortedByDescending { it.isMe }.forEach { m ->
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    RaidPixelPortrait("member", "${m.displayName}像素角色${if(m.down)"，已倒地" else ""}")
+                    RaidPixelPortrait("member", "${m.displayName}角色${if(m.down)"，已倒地" else ""}")
                     Column(Modifier.weight(1f)) {
                         Text("${m.displayName}${if (m.isMe) " · 我" else ""}${if (m.down) " · 已倒地" else ""}", style = MaterialTheme.typography.titleMedium)
                         Text("生命 ${m.currentHp} / ${m.maxHp} · 护盾 ${m.shield}")
@@ -147,7 +150,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
             OutlinedButton(onClick = model::refreshBattle, modifier = Modifier.weight(1f)) { Text("刷新战况") }
             OutlinedButton(onClick = onCheckIns, enabled = action.stage != RaidActionStage.Waiting, modifier = Modifier.weight(1f)) { Text("返回打卡") }
         }
-        TextButton(onClick = model::closeBattleEntry) { Text("返回小队") }
+        TextButton(onClick = onBack) { Text("返回") }
         Text("离开页面仅关闭战斗展示，不会退出本场。",style=MaterialTheme.typography.bodySmall)
     }
     val draft = action.draft

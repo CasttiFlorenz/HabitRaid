@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -45,8 +48,7 @@ fun raidConfirmationTarget(s: RaidBattleSnapshot, draft: RaidActionDraft): Strin
 
 @Composable
 fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    AppDisclosure("夜袭原因与昨日战报") {
             Text("夜袭原因与昨日战报", style = MaterialTheme.typography.titleMedium)
             Text(if(raidIsSpectating(s)) "本人已倒地，救援后重新计算本人责任与夜袭风险。" else raidRiskExplanation(s))
             Text("完成今日打卡或当周目标可豁免对应习惯；北京时间 00:00 结算上一日，跨周先算周日。行动不触发反击，防御用于下一次夜袭。", style = MaterialTheme.typography.bodySmall)
@@ -60,6 +62,5 @@ fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit) {
             }
             Text("以上为文字说明，关闭动画仍可查看；队友仅展示公开生命、护盾和贡献。", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onCheckIns) { Text("去打卡降低风险") }
-        }
     }
 }

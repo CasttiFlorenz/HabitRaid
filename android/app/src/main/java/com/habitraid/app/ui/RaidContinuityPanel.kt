@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,11 +21,11 @@ fun RaidHomePanel(state: RaidHomeState, model: HomeViewModel, onOpen: (String, B
             var expanded by remember { mutableStateOf(false) }
             val selected = state.squads.find { it.id == state.selectedSquadId }
             if (state.squads.isNotEmpty()) Box {
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { expanded = true }) {
+                OutlinedButton(enabled = !state.loading, modifier = Modifier.fillMaxWidth(), onClick = { expanded = true }) {
                     Text("当前队伍：${selected?.name ?: "请选择队伍"} ▾")
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    state.squads.forEach { team -> DropdownMenuItem(text = { Text(team.name) }, onClick = {
+                    state.squads.forEach { team -> DropdownMenuItem(enabled = !state.loading, text = { Text(team.name) }, onClick = {
                         expanded = false; model.selectRaidSquad(team.id)
                     }) }
                 }
