@@ -1,0 +1,145 @@
+{
+  "environment": {
+    "baseSha": "9c680a6",
+    "apiPort": 19082,
+    "application": "HabitRaid 离线夜袭验收",
+    "clock": "Testing environment, local file; no phone time change",
+    "apkSha256": "ddc5979bd54c6a5e99c93f345383890e1a72ebbe59e18da2f0cf02305a362362",
+    "firstMidnightUtc": "2026-12-20T16:00:00+00:00",
+    "comparisonMidnightUtc": "2026-12-21T16:00:00+00:00"
+  },
+  "firstRound": {
+    "runId": "c105782b-a5ec-4082-9614-d91aa92a9118",
+    "nightCount": 1,
+    "players": [
+      {
+        "nickname": "人物甲",
+        "hp": 4,
+        "rescuesUsed": 1,
+        "balance": 0
+      },
+      {
+        "nickname": "人物乙",
+        "hp": 16,
+        "rescuesUsed": 0,
+        "balance": 0
+      }
+    ],
+    "actions": [
+      {
+        "kind": "rescue",
+        "effect": 4,
+        "cost": 1,
+        "version": 2
+      }
+    ],
+    "nights": [
+      {
+        "nickname": "人物甲",
+        "date": "2026-12-20",
+        "missed": 1,
+        "weeklyExempt": 0,
+        "hpBefore": 2,
+        "hpAfter": 0
+      },
+      {
+        "nickname": "人物乙",
+        "date": "2026-12-20",
+        "missed": 0,
+        "weeklyExempt": 1,
+        "hpBefore": 16,
+        "hpAfter": 16
+      }
+    ],
+    "rescueLedger": [
+      {
+        "actionId": "bafc6626-7770-46f5-8051-eb84c7d433c6",
+        "requestId": "3ebf0fc9-bf4e-4127-b62a-a1c943df4ed1",
+        "kind": "rescue",
+        "cost": 1,
+        "effect": 4,
+        "ledgerId": "6bffde83-ed4e-4347-8b9b-c04aa176830c",
+        "amount": 1,
+        "direction": "Debit"
+      }
+    ]
+  },
+  "comparison": {
+    "runId": "b792770f-b1f4-4167-bac7-b4a00d492007",
+    "nightCount": 1,
+    "actionCount": 0,
+    "nights": [
+      {
+        "nickname": "人物甲",
+        "date": "2026-12-21",
+        "missed": 0,
+        "weeklyExempt": 0,
+        "damage": 0,
+        "hpBefore": 2,
+        "hpAfter": 2
+      },
+      {
+        "nickname": "人物乙",
+        "date": "2026-12-21",
+        "missed": 0,
+        "weeklyExempt": 0,
+        "damage": 0,
+        "hpBefore": 16,
+        "hpAfter": 16
+      }
+    ],
+    "readback": [
+      {
+        "actor": "人物甲",
+        "runId": "b792770f-b1f4-4167-bac7-b4a00d492007",
+        "version": 1,
+        "balance": 1,
+        "contribution": 0,
+        "members": [
+          {
+            "membershipId": "5aab28ca-8eb3-4c4e-bc20-58cc1add1113",
+            "displayName": "人物甲",
+            "currentHp": 2,
+            "contribution": 0
+          },
+          {
+            "membershipId": "f73aa119-67ba-49b3-8949-1950906887fe",
+            "displayName": "人物乙",
+            "currentHp": 16,
+            "contribution": 0
+          }
+        ]
+      },
+      {
+        "actor": "人物乙",
+        "runId": "b792770f-b1f4-4167-bac7-b4a00d492007",
+        "version": 1,
+        "balance": 1,
+        "contribution": 0,
+        "members": [
+          {
+            "membershipId": "5aab28ca-8eb3-4c4e-bc20-58cc1add1113",
+            "displayName": "人物甲",
+            "currentHp": 2,
+            "contribution": 0
+          },
+          {
+            "membershipId": "f73aa119-67ba-49b3-8949-1950906887fe",
+            "displayName": "人物乙",
+            "currentHp": 16,
+            "contribution": 0
+          }
+        ]
+      }
+    ],
+    "checkin": [
+      {
+        "submittedAtUtc": "2026-12-21T15:50:00+00:00",
+        "businessDate": "2026-12-21",
+        "value": 1,
+        "points": 1,
+        "status": "Valid"
+      }
+    ]
+  }
+}

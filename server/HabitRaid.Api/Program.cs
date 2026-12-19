@@ -35,7 +35,9 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TimeProvider>(builder.Environment.IsEnvironment("Testing") &&
+    builder.Configuration["Testing:ClockFile"] is { Length: > 0 } clockFile
+        ? new HabitRaid.Api.Testing.FileClock(clockFile) : TimeProvider.System);
 var keyPath = builder.Configuration["DataProtection:KeyPath"];
 var dataProtection = builder.Services.AddDataProtection();
 if (!string.IsNullOrWhiteSpace(keyPath)) dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
