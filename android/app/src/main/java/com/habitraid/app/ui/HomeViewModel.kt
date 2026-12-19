@@ -306,6 +306,19 @@ class HomeViewModel(
         reportController.open(runId)
     }
     fun closeRaidReport(){reportController.close();refreshRaidHome();refreshRaidReportNotices()}
+    fun leaveRaidReportForProfile() {
+        closeRaidReport();raidNavigationRequest++;readinessRequestVersion++
+        battleMonitor.close();actionController.clear();checkInReturnController.clear()
+        mutableSquadPanel.value=SquadPanelState();refreshProfile()
+    }
+    fun leaveRaidReportForHall() {
+        closeRaidReport();raidNavigationRequest++;readinessRequestVersion++
+        battleMonitor.close();actionController.clear();checkInReturnController.clear()
+        mutableSquadPanel.value=SquadPanelState();loadSquads()
+    }
+    fun openRaidHall(id:String) {
+        if(continuityRepository!=null)openRaidFromLobby(id,lobbyOnly=true)else openSquadRaid(id)
+    }
 
     init {
         if(reportRepository!=null) {
@@ -1481,7 +1494,7 @@ class HomeViewModel(
         }
     }
 
-    fun openRaidFromLobby(id: String, createNew: Boolean = false) {
+    fun openRaidFromLobby(id: String, createNew: Boolean = false, lobbyOnly: Boolean = false) {
         checkInReturnController.clear()
         val source = continuityRepository ?: return
         if (sessionToken == null || logoutInProgress) return
@@ -1500,7 +1513,7 @@ class HomeViewModel(
                 var raid = RaidPreparationState()
                 var overview: RaidRunOverview? = null
                 var message: String? = null
-                when {
+                if(!lobbyOnly)when {
                     createNew && (!lobby.canCreate || lobby.phase !in setOf("none", "completed")) -> message = "当前阶段不能另开一场，请先处理本队原场次"
                     createNew || (lobby.phase == "none" && lobby.canCreate) -> {
                         val options = authenticated { raidRepository.raidOptions(it, id) }

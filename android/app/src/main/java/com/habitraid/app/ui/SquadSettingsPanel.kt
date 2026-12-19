@@ -52,7 +52,7 @@ fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () 
                 Text("${team.memberCount}/${team.memberLimit} 人 · ${if (team.myRole == "Leader") "我是队长" else "我是成员"}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                    onClick = { model.openSquadRaid(team.id) }) { Text("查看副本与备战") }
+                    onClick = { model.openRaidHall(team.id) }) { Text("查看副本与备战") }
             }
         }
     }

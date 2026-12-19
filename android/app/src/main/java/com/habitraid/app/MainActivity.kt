@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -202,6 +203,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val mainScroll = rememberScrollState()
+            val navigationScope=rememberCoroutineScope()
             val closeReport: () -> Unit = {
                 profileViewing=false;recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
                 model.closeRaidReport()
@@ -236,7 +238,16 @@ class MainActivity : ComponentActivity() {
                             }
                             val detailHabit = habitDetail.habit
                             if(raidReport.runId!=null) {
-                                RaidReportPanel(raidReport,model::refreshRaidReport,closeReport)
+                                RaidReportPanel(raidReport,model::refreshRaidReport,closeReport,
+                                    onProfile={
+                                        recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false;profileViewing=true
+                                        model.leaveRaidReportForProfile()
+                                        navigationScope.launch{mainScroll.scrollTo(0)}
+                                    },onHall={
+                                        recordsViewing=false;ledgerViewing=false;creatingHabit=false;profileEditing=false;profileViewing=false;raidEntry=true
+                                        model.leaveRaidReportForHall()
+                                        navigationScope.launch{mainScroll.scrollTo(0)}
+                                    })
                                 if(raidReport.stage==RaidReportStage.Completed) {
                                     if(profileInventory.loading)Text("正在刷新本人资料与物品")
                                     profileInventory.message?.let {
