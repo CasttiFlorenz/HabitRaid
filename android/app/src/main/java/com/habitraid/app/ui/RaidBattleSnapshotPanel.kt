@@ -16,13 +16,14 @@ fun raidConnectionLabel(status: RaidConnectionStatus): String = when (status) {
     RaidConnectionStatus.Paused -> "已暂停，返回前台后更新"
     RaidConnectionStatus.Unavailable -> "场次无法访问"
 }
-private fun actionName(kind: String) = when (kind) { "attack" -> "攻击"; "defense" -> "防御"; else -> "支援" }
+private fun actionName(kind: String) = when (kind) { "attack" -> "攻击"; "defense" -> "防御"; "rescue" -> "救援"; else -> "支援" }
 
 @Composable
 fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onCheckIns: () -> Unit) {
     val action by model.raidAction.collectAsStateWithLifecycle()
     val s = state.snapshot
     val ended = s != null && s.phase != "active"
+    val spectating = s?.let(::raidIsSpectating) == true
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (ended) { if (s?.phase == "completed") "副本已结束" else "正在结算" } else "团队战斗", style = MaterialTheme.typography.headlineSmall)
         Text(raidConnectionLabel(state.connection), color = if (state.connection == RaidConnectionStatus.Live)
@@ -64,6 +65,11 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
                 }
             }
         }
+        if(spectating) {
+            Text("已倒地 · 正在观战",style=MaterialTheme.typography.titleMedium)
+            Text(raidSpectatorMessage(s!!))
+        }
+        if(!spectating) {
         Text("攻击削减首领生命；防御抵挡下一次夜袭；支援治疗受伤且存活的队友。",style=MaterialTheme.typography.bodySmall)
         Text("技能", style = MaterialTheme.typography.titleMedium)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -81,8 +87,19 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
         if (!ended && s != null) listOf("attack", "defense", "support").mapNotNull { kind ->
             raidActionDisabled(state, kind)?.let { "${actionName(kind)}：$it" }
         }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if(s!=null) {
+            Text("救援 · ${s.costs.rescue} 点",style=MaterialTheme.typography.titleMedium)
+            Text("救援使倒地队友复起，支援只治疗存活队友；两者分别选择并确认，不会自动消费。",style=MaterialTheme.typography.bodySmall)
+            val down=s.members.filter{!it.isMe && it.down}
+            if(down.isEmpty())Text("暂无倒地队友")
+            down.forEach { Text("${it.displayName} · 剩余可被救援 ${it.rescuesRemaining} 次 · ${raidRescueStatus(it)}") }
+            Button(enabled=raidActionDisabled(state,"rescue")==null && !action.submissionBlocked && action.pending==null && action.stage!=RaidActionStage.Waiting,
+                onClick={model.selectRaidAction("rescue",s.runId,s.version)},modifier=Modifier.fillMaxWidth()) { Text("选择救援队友 · ${s.costs.rescue} 点") }
+            raidActionDisabled(state,"rescue")?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        }
+        }
         action.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        if(s!=null && !ended && (listOf(s.costs.attack,s.costs.defense,s.costs.support).any { it>s.myBalance } || action.stage==RaidActionStage.Insufficient))
+        if(s!=null && !ended && !spectating && (listOf(s.costs.attack,s.costs.defense,s.costs.support,s.costs.rescue).any { it>s.myBalance } || action.stage==RaidActionStage.Insufficient))
             Button(onClick=onCheckIns,enabled=action.stage!=RaidActionStage.Waiting,modifier=Modifier.fillMaxWidth()) { Text("行动点不足，去打卡补点") }
         if (action.pending != null && action.stage != RaidActionStage.Waiting)
             Button(onClick = model::retryRaidAction, modifier = Modifier.fillMaxWidth()) { Text("查询原请求结果") }
@@ -91,7 +108,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
                 Text("夜袭倒计时：${raidCountdown(s.nextMidnight, state.serverNowMillis)}", style = MaterialTheme.typography.titleMedium)
                 Text(beijingRaidTime(s.nextMidnight))
                 s.myRisk?.let { Text("本人预计漏打 ${it.missedHabits} 项 · 基础伤害 ${it.baseDamage} · 护盾 ${it.shield} · 预计伤害 ${it.expectedDamage}") }
-                    ?: Text("本人风险暂不可用，请刷新")
+                    ?: Text(if(spectating) "本人已倒地，救援后重新查询夜袭风险" else "本人风险暂不可用，请刷新")
                 Text("预计伤害随打卡和周目标达标变化，尚未结算时生命不变。归零仅查询，扣血由服务端结算。", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -103,6 +120,10 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
             if (expanded) {
                 Text("团队贡献 ${s.teamContribution}")
                 s.members.forEach { Text("${it.displayName} · 贡献 ${it.contribution}") }
+                s.recentEvents.filter{it.kind=="rescue" || it.kind=="support"}.forEach { event ->
+                    val target=s.members.find{it.membershipId==event.targetMembershipId}?.displayName ?: "队友"
+                    Text("${actionName(event.kind)} · $target · 恢复 ${event.amount ?: 0} 点生命")
+                }
                 Text("近期午夜战报", style = MaterialTheme.typography.titleMedium)
                 val reports = raidNightReports(s)
                 if (reports.isEmpty()) Text("暂无已结算的午夜战报")
@@ -127,6 +148,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
             OutlinedButton(onClick = onCheckIns, enabled = action.stage != RaidActionStage.Waiting, modifier = Modifier.weight(1f)) { Text("返回打卡") }
         }
         TextButton(onClick = model::closeBattleEntry) { Text("返回小队") }
+        Text("离开页面仅关闭战斗展示，不会退出本场。",style=MaterialTheme.typography.bodySmall)
     }
     val draft = action.draft
     if (action.stage == RaidActionStage.Selecting && draft != null && s != null) {
@@ -144,11 +166,12 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
                     disabledReason?.let { Text("暂不能提交：$it") }
                     if (draft.kind == "defense") Text("选择本人或存活队友，护盾用于下一次午夜夜袭。")
                     if (draft.kind == "support") Text("仅可治疗受伤且存活的队友。")
+                    if (draft.kind == "rescue") Text("仅救援倒地队友，成功消耗该队友一次被救援机会；支援治疗需单独确认。")
                     raidActionTargets(s, draft.kind).forEach { member ->
                         Row(Modifier.fillMaxWidth().clickable(enabled = !changed) { model.selectRaidActionTarget(member.membershipId) }) {
                             RadioButton(selected = draft.membershipId == member.membershipId, enabled = !changed,
                                 onClick = { model.selectRaidActionTarget(member.membershipId) })
-                            Text("${member.displayName}${if (member.isMe) " · 我" else ""} · ${member.currentHp}/${member.maxHp}")
+                            Text("${member.displayName}${if (member.isMe) " · 我" else ""} · ${member.currentHp}/${member.maxHp}" + if(draft.kind=="rescue") " · 剩余 ${member.rescuesRemaining} 次" else "")
                         }
                     }
                 }

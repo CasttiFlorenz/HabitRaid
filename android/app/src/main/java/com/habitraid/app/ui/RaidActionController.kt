@@ -106,6 +106,7 @@ class RaidActionController(private val scope: CoroutineScope, private val battle
                 val cleared = runCatching { store.clear(owner, pending.runId) }.isSuccess
                 val effect = when (receipt.kind) { "attack" -> "造成 ${receipt.damage} 点伤害"
                     "defense" -> "为下次夜袭增加 ${receipt.shield ?: 0} 点护盾"
+                    "rescue" -> "救援成功，队友恢复 ${receipt.healed ?: 0} 点生命，可继续行动"
                     else -> "恢复 ${receipt.healed ?: 0} 点生命" }
                 mutableState.value = RaidActionState(RaidActionStage.Success, receipt = receipt,
                     pending = pending.takeUnless { cleared }, message = "$effect，消耗 ${receipt.charged} 行动点。" +
@@ -125,13 +126,13 @@ class RaidActionController(private val scope: CoroutineScope, private val battle
                     val stage = when (error.errorCode) {
                         "insufficient_action_points" -> RaidActionStage.Insufficient
                         "raid_ended" -> RaidActionStage.Ended
-                        "raid_version_stale", "raid_target_full", "raid_target_down", "raid_target_invalid" -> RaidActionStage.Stale
+                        "raid_version_stale", "raid_target_full", "raid_target_down", "raid_target_invalid", "raid_target_alive", "raid_rescue_exhausted" -> RaidActionStage.Stale
                         else -> RaidActionStage.Failed
                     }
                     val message = when (stage) {
                         RaidActionStage.Insufficient -> "行动点不足，本次未扣费，打卡后可重选"
                         RaidActionStage.Ended -> "本场已结束，本次未扣费"
-                        RaidActionStage.Stale -> "战况或目标已变化，本次未扣费；请重新选择"
+                        RaidActionStage.Stale -> if(error.errorCode=="raid_rescue_exhausted") "该队友救援次数已耗尽，本次未扣费；请刷新战况" else "战况或目标已变化，本次未扣费；请重新选择"
                         else -> "行动未被接受，请刷新后重选"
                     }
                     mutableState.value = RaidActionState(stage, pending = pending.takeUnless { cleared }, message = message)
