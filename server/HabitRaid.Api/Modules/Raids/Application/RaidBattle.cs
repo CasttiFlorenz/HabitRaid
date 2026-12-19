@@ -16,7 +16,8 @@ internal sealed record NightMember(Guid MembershipId, int HpBefore, int HpAfter)
 internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
 internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
     BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
-    BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents);
+    BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents,
+    DateTimeOffset ServerTime);
 
 internal sealed partial class RaidPreparationService
 {
@@ -85,7 +86,7 @@ internal sealed partial class RaidPreparationService
         return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),
             new(rules.TemplateName, run.BossHp, rules.BossMaxHp, rules.BossDefense),
             members, members.Sum(m => (long)m.Contribution), balance, costs, actions, risk?.NextMidnight,
-            characters[actorId].Alive ? risk?.Damage : null, events));
+            characters[actorId].Alive ? risk?.Damage : null, events, now));
     }
 
     private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, CancellationToken ct)

@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import time
+from datetime import datetime
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import ProxyHandler, Request, build_opener
@@ -20,6 +21,13 @@ inv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inv)
 db, request, check = inv.db, inv.request, inv.check
 db.PROJECT = f"habitraid-raid-http-{uuid4().hex[:10]}"
+
+
+def battle_state(snapshot):
+    """Compare persisted battle data while validating the per-query clock separately."""
+    server_time = datetime.fromisoformat(snapshot["serverTime"].replace("Z", "+00:00"))
+    check(server_time.utcoffset() is not None, "Server time must include a UTC offset")
+    return {key: value for key, value in snapshot.items() if key != "serverTime"}
 
 
 class RaidClient:
@@ -418,7 +426,10 @@ def exercise_start():
         state = request(lobby, token)
         check(state["phase"] == "active" and state["runId"] == run, "Reentry after restart")
         battle = request(runs + "current", token)
-        check(battle == request(runs + run, token) and battle["runId"] == run and battle["version"] == 1 and
+        by_id = request(runs + run, token)
+        check(battle_state(battle) == battle_state(by_id) and
+              datetime.fromisoformat(battle["serverTime"]) <= datetime.fromisoformat(by_id["serverTime"]) and
+              battle["runId"] == run and battle["version"] == 1 and
               battle["boss"]["currentHp"] == first["bossHp"] - 3 and battle["teamContribution"] == 3 and
               battle["myBalance"] == balance and battle["actions"]["attack"] == bool(balance) and
               battle["recentEvents"][0]["kind"] == "attack", "Current state or caller balance incorrect")
@@ -460,7 +471,7 @@ def exercise_start():
         confirm(token, next_input)
     next_run = request(start, owner, 200, next_input)["runId"]
     check(next_run != run and request(runs + "current", peer)["runId"] == next_run and
-          request(runs + run, peer) == history, "Next run lost previous report")
+          battle_state(request(runs + run, peer)) == battle_state(history), "Next run lost previous report")
     inv.passed("settlement-concurrent-next-creation-and-preserved-history")
 
     exercise_attack(runs, next_run, peer, peer_account, owner, outsider, item, run)
@@ -483,7 +494,7 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previo
                    (SELECT count(*) FROM "RaidNights" WHERE "RaidRunId"='{run}'),
                    (SELECT count(*) FROM "RaidSettlements" WHERE "RaidRunId"='{run}');
         ''')
-        return request(battle, peer), counts.strip()
+        return battle_state(request(battle, peer)), counts.strip()
 
     before = snapshot()
     request(path, expected=401, payload=attack)
@@ -623,7 +634,7 @@ def exercise_team_actions(foreign_id):
         request(path, leader, 500, support)
     finally:
         db.sql('''ALTER TABLE "RaidActions" DROP CONSTRAINT "CK_HealFailure";''')
-    check(request(battle, leader) == before, "Failed support changed HP or points")
+    check(battle_state(request(battle, leader)) == battle_state(before), "Failed support changed HP or points")
     heal = request(path, leader, 200, support)
     check(request(path, leader, 200, support) == heal and heal["healed"] == heal["contribution"] == 2
           and heal["balance"] == 0 and heal["charged"] == 1 and heal["version"] == 2

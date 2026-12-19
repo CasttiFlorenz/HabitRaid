@@ -20,6 +20,9 @@ import retrofit2.http.Query
 import java.util.UUID
 
 interface HabitRaidApi {
+    @POST("api/v1/squads/{id}/raid-runs/{runId}/actions")
+    suspend fun raidAction(@Header("Authorization") token: String, @Path("id") id: String,
+        @Path("runId") runId: String, @Body request: RequestBody): Response<ResponseBody>
     @GET("api/v1/squads/{id}/raid-lobby")
     suspend fun raidLobby(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
     @POST("api/v1/squads/{id}/raid-preparation/cancel")
@@ -347,7 +350,7 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository(baseUrl: String = "http://10.0.2.2:8080/") : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository {
+class ServerRepository(baseUrl: String = "http://10.0.2.2:8080/") : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository {
     private val api = Retrofit.Builder()
         .baseUrl(baseUrl)
         .build()
@@ -609,6 +612,11 @@ class ServerRepository(baseUrl: String = "http://10.0.2.2:8080/") : AuthReposito
 
     override suspend fun raidBattle(token: String, squadId: String, runId: String): RaidBattleSnapshot =
         parseRaidBattle(read(api.raidRunOverview("Bearer $token", squadId, runId)))
+
+    override suspend fun raidAction(token: String, squadId: String, runId: String, input: RaidActionInput): RaidActionReceipt =
+        parseRaidAction(read(api.raidAction("Bearer $token", squadId, runId, body(JSONObject()
+            .put("requestId", input.requestId).put("kind", input.kind).put("expectedVersion", input.expectedVersion)
+            .put("targetMembershipId", input.targetMembershipId ?: JSONObject.NULL)))))
 
     override suspend fun startRaid(token: String, squadId: String, preparationId: String, version: Int): RaidStartReceipt =
         parseRaidStartReceipt(read(api.startRaid("Bearer $token", squadId, body(JSONObject()

@@ -12,6 +12,9 @@ import com.habitraid.app.data.RaidReadiness
 import com.habitraid.app.data.RaidBattleRepository
 import com.habitraid.app.data.RaidLiveTransport
 import com.habitraid.app.data.SignalRRaidTransport
+import com.habitraid.app.data.RaidActionRepository
+import com.habitraid.app.data.RaidActionStore
+import com.habitraid.app.data.EmptyRaidActionStore
 import com.habitraid.app.data.RaidLobby
 import com.habitraid.app.data.RaidRunOverview
 import com.habitraid.app.data.RaidContinuityRepository
@@ -208,7 +211,9 @@ class HomeViewModel(
     private val continuityRepository: RaidContinuityRepository? = repository as? RaidContinuityRepository,
     private val raidSelectionStore: RaidSelectionStore = EmptyRaidSelectionStore,
     private val battleRepository: RaidBattleRepository? = repository as? RaidBattleRepository,
-    private val raidTransport: RaidLiveTransport = SignalRRaidTransport()
+    private val raidTransport: RaidLiveTransport = SignalRRaidTransport(),
+    private val actionRepository: RaidActionRepository? = repository as? RaidActionRepository,
+    private val raidActionStore: RaidActionStore = EmptyRaidActionStore
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -246,16 +251,31 @@ class HomeViewModel(
         token = { ensureFreshSession().accessToken }, transport = raidTransport,
         unauthorized = { clearSession("登录已失效，请重新登录") })
     val battle = battleMonitor.state
+    private val actionController = RaidActionController(testScope ?: viewModelScope, { battle.value },
+        submit = { pending -> authenticated { actionRepository!!.raidAction(it, pending.squadId, pending.runId, pending.input) } },
+        refresh = { battleMonitor.refresh(); refreshHomeBalance(sessionEpoch, listRequestVersion) },
+        unauthorized = { clearSession("登录已失效，请重新登录") }, store = raidActionStore)
+    val raidAction = actionController.state
 
     init {
         if (battleRepository != null) (testScope ?: viewModelScope).launch {
-            squadPanel.map { it.raid.battleTarget }.distinctUntilChanged().collect { battleMonitor.open(it) }
+            squadPanel.map { it.raid.battleTarget }.distinctUntilChanged().collect {
+                battleMonitor.open(it)
+                if (actionRepository != null) actionController.attach(activeSession?.email, it)
+            }
         }
     }
 
     fun refreshBattle() = battleMonitor.refresh()
+    fun reconnectBattle() = battleMonitor.reconnect()
+    fun selectRaidAction(kind: String, displayedRunId: String, displayedVersion: Int) =
+        actionController.select(kind, displayedVersion, displayedRunId)
+    fun selectRaidActionTarget(id: String) = actionController.chooseTarget(id)
+    fun confirmRaidAction() = actionController.confirm()
+    fun retryRaidAction() = actionController.retry()
+    fun dismissRaidAction() = actionController.dismiss()
     fun onBackground() = battleMonitor.pause()
-    override fun onCleared() { battleMonitor.close(); super.onCleared() }
+    override fun onCleared() { battleMonitor.close(); actionController.clear(); super.onCleared() }
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring ||
@@ -380,6 +400,7 @@ class HomeViewModel(
     private fun setActiveSession(session: AuthSession, newEpoch: Boolean = false) {
         if (newEpoch) {
             battleMonitor.close()
+            actionController.clear()
             sessionEpoch++
             mutableSquadPanel.value = SquadPanelState()
             mutableRaidHome.value = RaidHomeState(selectedSquadId = runCatching { raidSelectionStore.read(session.email) }.getOrNull())
@@ -1219,6 +1240,7 @@ class HomeViewModel(
         val current = activeSession ?: return
         if (mutableState.value.busy) return
         battleMonitor.close()
+        actionController.clear()
         logoutInProgress = true
         logoutSession = current
         sessionEpoch++
@@ -1285,6 +1307,7 @@ class HomeViewModel(
             readiness = null, message = "备战状态未确认，请刷新重试"))
         mutableState.value = mutableState.value.copy(busy = false, message = message)
         if (battleRepository != null) battleMonitor.open(mutableSquadPanel.value.raid.battleTarget)
+        if (actionRepository != null) actionController.attach(activeSession?.email, mutableSquadPanel.value.raid.battleTarget)
     }
 
     fun retrySessionCleanup() {
@@ -1294,6 +1317,7 @@ class HomeViewModel(
 
     private fun clearSession(message: String? = null) {
         battleMonitor.close()
+        actionController.clear()
         runCatching { reminderScheduler.clearAll() }
         mutableSquadPanel.value = SquadPanelState()
         mutableRaidHome.value = RaidHomeState()

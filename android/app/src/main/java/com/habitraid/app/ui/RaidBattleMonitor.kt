@@ -9,14 +9,15 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class RaidConnectionStatus { Idle, Connecting, Live, Recovering, Paused, Unavailable }
 data class RaidBattleState(val target: BattleTarget? = null, val snapshot: RaidBattleSnapshot? = null,
     val connection: RaidConnectionStatus = RaidConnectionStatus.Idle, val refreshing: Boolean = false,
-    val message: String? = null)
+    val message: String? = null, val serverNowMillis: Long? = null)
 
 /** One session owns all requests, callbacks and timers; invalidation happens before disconnect. */
 class RaidBattleMonitor(private val scope: CoroutineScope,
     private val read: suspend (BattleTarget) -> RaidBattleSnapshot,
     private val token: suspend () -> String, private val transport: RaidLiveTransport,
     private val unauthorized: () -> Unit,
-    private val pollMillis: Long = 5_000, private val retryMillis: Long = 3_000) {
+    private val pollMillis: Long = 5_000, private val retryMillis: Long = 3_000,
+    private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 }, private val tickMillis: Long = 1_000) {
     private val mutableState = MutableStateFlow(RaidBattleState())
     val state = mutableState.asStateFlow()
     private var generation = 0L
@@ -42,6 +43,9 @@ class RaidBattleMonitor(private val scope: CoroutineScope,
                 val initial = CompletableDeferred<Unit>()
                 var requiredVersion = previous?.snapshot?.version ?: -1
                 var queriedVersion = -1
+                var serverAnchor: Long? = null
+                var elapsedAnchor = elapsedMillis()
+                var lastBoundaryQuery: Long? = null
                 val fetcher = launch {
                     for (ignored in queue) {
                         if (!current()) break
@@ -52,8 +56,12 @@ class RaidBattleMonitor(private val scope: CoroutineScope,
                             require(snapshot.runId == target.runId && snapshot.version >= 0) { "Wrong battle identity" }
                             queriedVersion = snapshot.version
                             val old = mutableState.value.snapshot
-                            if (old == null || snapshot.version >= old.version)
-                                mutableState.value = mutableState.value.copy(snapshot = snapshot, message = null)
+                            if (old == null || snapshot.version >= old.version) {
+                                serverAnchor = raidInstant(snapshot.serverTime)
+                                elapsedAnchor = elapsedMillis()
+                                mutableState.value = mutableState.value.copy(snapshot = snapshot, message = null,
+                                    serverNowMillis = serverAnchor)
+                            }
                         } catch (error: Exception) {
                             if (error is CancellationException && error !is TimeoutCancellationException) throw error
                             if (!current()) break
@@ -72,6 +80,22 @@ class RaidBattleMonitor(private val scope: CoroutineScope,
                     }
                 }
                 queue.trySend(Unit)
+                launch {
+                    while (isActive) {
+                        delay(tickMillis)
+                        if (!current()) break
+                        val anchor = serverAnchor ?: continue
+                        val now = anchor + (elapsedMillis() - elapsedAnchor).coerceAtLeast(0)
+                        val snapshot = mutableState.value.snapshot ?: continue
+                        if (snapshot.phase != "active") continue
+                        mutableState.value = mutableState.value.copy(serverNowMillis = now)
+                        val due = listOfNotNull(raidInstant(snapshot.endsAt), raidInstant(snapshot.nextMidnight)).any { it <= now }
+                        if (due && (lastBoundaryQuery == null || elapsedMillis() - lastBoundaryQuery!! >= pollMillis)) {
+                            lastBoundaryQuery = elapsedMillis()
+                            queue.trySend(Unit) // Never change HP here. Only the server may settle a night.
+                        }
+                    }
+                }
                 // Poll whenever push is unavailable, or a hint is ahead of the queried snapshot.
                 launch {
                     while (isActive) {
@@ -119,6 +143,11 @@ class RaidBattleMonitor(private val scope: CoroutineScope,
     fun refresh() {
         if (job?.isActive != true && foreground) open(mutableState.value.target)
         else requests?.trySend(Unit)
+    }
+    fun reconnect() {
+        val target = mutableState.value.target ?: return
+        job?.cancel(); job = null
+        open(target)
     }
     fun pause() {
         foreground = false; generation++; job?.cancel(); job = null; requests?.close(); requests = null

@@ -401,12 +401,12 @@ private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onChe
     val target = state.raid.battleTarget ?: return
     val live by model.battle.collectAsStateWithLifecycle()
     val battle = live.takeIf { it.target?.runId == target.runId && it.target.squadId == target.squadId }
+    if (battle != null) { RaidBattleSnapshotPanel(battle, model, onCheckIns); return }
     Text(when (battle?.snapshot?.phase ?: target.phase) { "settling" -> "正在结算"; "completed" -> "场次结算"; else -> "副本进行中" },
         style = MaterialTheme.typography.headlineMedium)
     if (state.raid.saved != null) RaidPreparationFeedbackPanel(state.raid, state.selected?.myRole, model)
     Text("场次编号：${target.runId}")
-    if (battle != null) RaidBattleSnapshotPanel(battle)
-    else state.runOverview?.let { run ->
+    state.runOverview?.let { run ->
         Text(run.bossName, style = MaterialTheme.typography.titleLarge)
         Text("Boss 生命 ${run.bossHp} / ${run.bossMaxHp}")
         Text("截止时间：${beijingRaidTime(run.endsAt)}")
@@ -415,8 +415,7 @@ private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onChe
     }
     state.message?.let { Text(it) }
     Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = onCheckIns) { Text("返回首页打卡") }
-    TextButton(enabled = !state.busy, onClick = { if (battle != null) model.refreshBattle()
-        else model.openRaidFromLobby(target.squadId) }) { Text("刷新战况") }
+    TextButton(enabled = !state.busy, onClick = { model.openRaidFromLobby(target.squadId) }) { Text("刷新战况") }
     TextButton(onClick = model::closeBattleEntry) { Text("返回小队与备战") }
 }
 

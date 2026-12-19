@@ -14,7 +14,8 @@ data class RaidBattleEvent(val kind: String, val at: String, val version: Int?, 
 data class RaidBattleSnapshot(val runId: String, val version: Int, val phase: String, val endsAt: String,
     val endReason: String?, val boss: RaidBattleBoss, val members: List<RaidBattleMember>,
     val teamContribution: Long, val myBalance: Long, val costs: RaidCosts, val actions: RaidBattleActions,
-    val nextMidnight: String?, val myRisk: RaidBattleRisk?, val recentEvents: List<RaidBattleEvent>)
+    val nextMidnight: String?, val myRisk: RaidBattleRisk?, val recentEvents: List<RaidBattleEvent>,
+    val serverTime: String? = null)
 
 interface RaidBattleRepository {
     suspend fun raidBattle(token: String, squadId: String, runId: String): RaidBattleSnapshot
@@ -47,5 +48,5 @@ internal fun parseRaidBattle(raw: String): RaidBattleSnapshot {
             RaidBattleEvent(e.getString("kind"), e.getString("at"), e.number("version"), e.text("actorMembershipId"),
                 e.text("targetMembershipId"), e.number("amount"), e.text("businessDate"),
                 if (team == null) emptyList() else List(team.length()) { j -> team.getJSONObject(j).let {
-                    RaidNightMember(it.getString("membershipId"), it.getInt("hpBefore"), it.getInt("hpAfter")) } }) } })
+                    RaidNightMember(it.getString("membershipId"), it.getInt("hpBefore"), it.getInt("hpAfter")) } }) } }, root.text("serverTime"))
 }
