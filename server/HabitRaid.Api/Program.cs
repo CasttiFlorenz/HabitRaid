@@ -118,6 +118,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<SettlementDelivery>();
     builder.Services.AddSingleton(RaidIntervals.Read(builder.Configuration));
     builder.Services.AddHostedService<SettlementDeliveryWorker>();
+    builder.Services.AddScoped<RaidHistoryQueries>();
     builder.Services.AddHostedService<RaidSettlementWorker>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();
@@ -173,6 +174,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapInvitationEndpoints();
     app.MapSquadJoinEndpoints();
     app.MapRaidPreparationEndpoints();
+    app.MapRaidHistoryEndpoints();
 }
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
