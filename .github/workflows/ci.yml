@@ -284,6 +284,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Test native input replacement
+        run: python3 scripts/test-android-ui-input.py
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
