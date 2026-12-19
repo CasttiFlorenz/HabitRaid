@@ -19,6 +19,9 @@ class UI:
         for attempt in range(4):
             raw=adb('exec-out','uiautomator','dump','/dev/tty')
             if '<?xml' in raw:return ET.fromstring(raw[raw.index('<?xml'):raw.index('</hierarchy>')+12])
+            if 'null root node' in raw:
+                adb('shell','input','keyevent','KEYCODE_WAKEUP')
+                adb('shell','wm','dismiss-keyguard')
             time.sleep(.5)
         raise AssertionError('Native hierarchy unavailable')
     def texts(self,tree):return [n.get('text') for n in tree.iter('node') if n.get('package')==APP and n.get('text')]
@@ -39,14 +42,26 @@ class UI:
             else:time.sleep(.3)
         raise AssertionError('Missing UI control: '+label+'; visible='+repr(self.texts(tree)))
     def tap(self,label,scroll=True):self.tap_node(self.find(label,scroll))
-    def input(self,label,value):
-        self.find(label)
+    def field(self,label):
         tree=self.tree();fields=[n for n in tree.iter('node') if n.get('class')=='android.widget.EditText']
         matches=[n for n in fields if any(label in (child.get('text','')+' '+child.get('hint','')) for child in n.iter('node'))]
         assert matches,'Missing input '+label
-        self.tap_node(matches[0]);time.sleep(.3)
-        adb('shell','input','keycombination','KEYCODE_CTRL_LEFT','KEYCODE_A');adb('shell','input','keyevent','KEYCODE_DEL')
+        return matches[0]
+    def input(self,label,value):
+        self.find(label)
+        self.tap_node(self.field(label));time.sleep(.3)
+        # Ctrl+A is not reliable for secure Compose fields on every emulator.
+        # Move to the end and delete the exposed character count, then verify.
+        for attempt in range(2):
+            previous=self.field(label).get('text','')
+            adb('shell','input','keyevent','KEYCODE_MOVE_END',*(['KEYCODE_DEL']*max(1,len(previous))))
+            if not self.field(label).get('text',''):break
+        else:raise AssertionError('Input was not cleared: '+label)
         adb('shell','input','text',value)
+        current=self.field(label)
+        entered=current.get('text','')
+        valid=len(entered)==len(value) if current.get('password')=='true' else entered==value
+        assert valid,'Input replacement verification failed: '+label
         adb('shell','input','keyevent','KEYCODE_BACK')
     def back(self):adb('shell','input','keyevent','KEYCODE_BACK');time.sleep(.3)
     def record(self,label,width):
@@ -56,10 +71,11 @@ class UI:
         return self.texts(tree)
 def main():
     global OUT
-    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');options=args.parse_args()
+    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');args.add_argument('--login-only',action='store_true');options=args.parse_args()
     if options.records_only:OUT=ROOT/'artifacts/android-records-267'
     if options.rotation_only:OUT=ROOT/'artifacts/android-rotation-267'
     if options.timer_raid_only:OUT=ROOT/'artifacts/android-timer-raid-267'
+    if options.login_only:OUT=ROOT/'artifacts/android-login-267'
     OUT.mkdir(parents=True,exist_ok=True);report=dict(status='failed',cases=[]);ui=UI();restore=None;rotation=None
     try:
         size=adb('shell','wm','size');density=adb('shell','wm','density');font=adb('shell','settings','get','system','font_scale').strip()
@@ -144,6 +160,9 @@ def main():
             ui.input('邮箱',email);ui.input('密码','WrongPass123');ui.tap('登录',False);ui.find('邮箱或密码错误，请修改后重试',False)
             ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建');ui.record('home-empty-'+str(width),width)
             print('PASS login/error/empty '+str(width),flush=True)
+            if options.login_only:
+                report['cases'].append(dict(width=width,fontScale=scale,wrongPasswordThenReplacement=True,authenticated=True))
+                continue
             ui.tap('新建');ui.input('习惯名称','Daily267'+str(width));ui.tap('设置打卡目标')
             ui.tap('保存手动方案');ui.find('新建');ui.find('Daily267'+str(width));ui.tap('去打卡')
             ui.tap('提交打卡');ui.find('今日已完成');ui.record('check-in-'+str(width),width)
