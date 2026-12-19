@@ -1,0 +1,70 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "runId": "b6545f1d-0c6e-43a2-8f2a-9654f7ec4fa2",
+      "reason": "Victory",
+      "settlements": 1,
+      "actions": 4,
+      "players": [
+        {"actor": "击败人物甲", "hp": 0, "rescuesUsed": 0, "contribution": 10, "balance": 1, "rewardRows": 2, "experience": 10, "items": ["leaf"]},
+        {"actor": "击败人物乙", "hp": 16, "rescuesUsed": 0, "contribution": 6, "balance": 1, "rewardRows": 2, "experience": 10, "items": ["leaf"]}
+      ],
+      "endedAttackAndRescueRejected": true,
+      "restartReloginReportsStable": true
+    },
+    {
+      "runId": "f45ef096-0b91-4778-9742-fd60189282e4",
+      "reason": "Wipe",
+      "settlements": 1,
+      "actions": 0,
+      "players": [
+        {"actor": "团灭人物甲", "hp": 0, "rescuesUsed": 1, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []},
+        {"actor": "团灭人物乙", "hp": 0, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []}
+      ],
+      "endedAttackAndRescueRejected": true,
+      "restartReloginReportsStable": true,
+      "nextRound": {
+        "runId": "dfd1dad0-b581-4ea3-81db-c82aff8af604",
+        "players": [
+          {
+            "hp": 16,
+            "maxHp": 16,
+            "rescuesUsed": 0
+          },
+          {
+            "hp": 16,
+            "maxHp": 16,
+            "rescuesUsed": 0
+          }
+        ],
+        "oldRunUnchanged": true
+      }
+    },
+    {
+      "runId": "10cca503-9d4c-49be-9f92-2f2317c61a39",
+      "reason": "Timeout",
+      "settlements": 1,
+      "actions": 0,
+      "players": [
+        {"actor": "超时人物甲", "hp": 12, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []},
+        {"actor": "超时人物乙", "hp": 12, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []}
+      ],
+      "endedAttackAndRescueRejected": true,
+      "restartReloginReportsStable": true
+    },
+    {
+      "runId": "73402b73-39f5-46f0-bcbc-146fa12e8f65",
+      "reason": "Timeout",
+      "settlements": 1,
+      "actions": 0,
+      "players": [
+        {"actor": "截止人物甲", "hp": 12, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []},
+        {"actor": "截止人物乙", "hp": 12, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []}
+      ],
+      "endedAttackAndRescueRejected": true,
+      "restartReloginReportsStable": true
+    }
+  ],
+  "cleanupExitCode": 0
+}
