@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'artifacts/raid-night-return-2
 spec=importlib.util.spec_from_file_location('night_inv',ROOT/'scripts/test-squad-invitations.py')
 inv=importlib.util.module_from_spec(spec);spec.loader.exec_module(inv)
 db=inv.db;db.PROJECT='habitraid-night-return-'+uuid4().hex[:8]
-def main():
+def main(verify=None):
     OUT.mkdir(parents=True,exist_ok=True);report=dict(status='failed',issues=[218,219])
     try:
         db.start_api('--build');db.wait_for_api();print('Disposable API ready',flush=True)
@@ -36,6 +36,7 @@ def main():
         (OUT/'gradle.log').write_text(result.stdout+result.stderr,encoding='utf-8');assert result.returncode==0,'Client integration failed; inspect gradle.log'
         client=json.loads((OUT/'client.json').read_text(encoding='utf-8'));assert client['status']=='passed' and client['runId']==run
         assert db.sql(f'''SELECT count(*) FROM "RaidActions" WHERE "RaidRunId"='{run}' AND "AccountId"='{aid}';''')=='1'
+        if verify:verify(inv,squad,run,a,b)
         # Valid chronological history for read/privacy checks, with synthetic settled damage.
         day=today-timedelta(days=1)
         db.sql(f'''UPDATE "RaidRuns" SET "StartedAt"='{day}T01:00:00Z',"StateVersion"=2 WHERE "Id"='{run}';

@@ -1,0 +1,95 @@
+{
+  "status": "passed",
+  "records": [
+    {
+      "runId": "32cb479b-cfd5-4821-8cb9-b2b547dccfe1",
+      "bothClients": {
+        "version": 3,
+        "bossHp": 6,
+        "contribution": 15,
+        "members": [
+          {
+            "membershipId": "36489162-0854-4647-8879-bab0685ecaa3",
+            "currentHp": 16,
+            "contribution": 15
+          },
+          {
+            "membershipId": "d42fd4f4-2a15-4d48-9ad7-f9f14d8ad4e7",
+            "currentHp": 15,
+            "contribution": 0
+          }
+        ]
+      },
+      "balances": [
+        0,
+        1
+      ],
+      "actions": [
+        {
+          "actionId": "372032d9-b36d-457d-b977-5bb81359a9a5",
+          "ledgerId": "19cdfd88-2ccf-4bcb-a265-f84cadce2ad4",
+          "kind": "attack",
+          "cost": 1,
+          "amount": 1,
+          "direction": "Debit",
+          "version": 1
+        },
+        {
+          "actionId": "ca1de0dc-8f81-4bb2-b8e1-b0698075b6fb",
+          "ledgerId": "86082e2a-b065-451f-9278-85c1151c9333",
+          "kind": "support",
+          "cost": 1,
+          "amount": 1,
+          "direction": "Debit",
+          "version": 2
+        },
+        {
+          "actionId": "0a6b00e7-3ad1-478f-aebf-ba274036c112",
+          "ledgerId": "13934e92-e00f-46d5-aff2-98bd6ac10c37",
+          "kind": "attack",
+          "cost": 1,
+          "amount": 1,
+          "direction": "Debit",
+          "version": 3
+        }
+      ],
+      "outsiderSubscriptionDenied": true
+    },
+    {
+      "runId": "b258cb3d-b41d-41c1-9ad9-9006656a5a97",
+      "bothClients": {
+        "version": 1,
+        "bossHp": 11,
+        "contribution": 5,
+        "members": [
+          {
+            "membershipId": "a519cf78-b6f0-4bd5-a394-1ef6248bc545",
+            "currentHp": 16,
+            "contribution": 0
+          },
+          {
+            "membershipId": "be643637-85c1-4863-9e34-7c0c0895d284",
+            "currentHp": 16,
+            "contribution": 5
+          }
+        ]
+      },
+      "balances": [
+        0,
+        1
+      ],
+      "actions": [
+        {
+          "actionId": "4d681f03-c554-4548-a0fb-b27f89e125f2",
+          "ledgerId": "388c5f79-b2a4-4091-b923-28d78a058ca5",
+          "kind": "attack",
+          "cost": 1,
+          "amount": 1,
+          "direction": "Debit",
+          "version": 1
+        }
+      ],
+      "outsiderSubscriptionDenied": true
+    }
+  ]
+}

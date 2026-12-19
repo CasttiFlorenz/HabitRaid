@@ -1,0 +1,79 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "scenario": "baseline",
+      "runId": "b91b525e-0ef5-40f3-80b4-1469188b19d4",
+      "firstNight": [
+        {
+          "player": 0,
+          "damage": 6,
+          "hp": 10
+        },
+        {
+          "player": 1,
+          "damage": 10,
+          "hp": 6
+        },
+        {
+          "player": 2,
+          "damage": 14,
+          "hp": 2
+        }
+      ],
+      "daytimeActionsWithoutRetaliation": 3
+    },
+    {
+      "scenario": "two-weekly-exemptions",
+      "runId": "6ba81ad1-1965-4567-9de4-4b3b6fa675c7",
+      "firstNight": [
+        {
+          "player": 0,
+          "damage": 6,
+          "hp": 10
+        },
+        {
+          "player": 1,
+          "damage": 10,
+          "hp": 6
+        },
+        {
+          "player": 2,
+          "damage": 10,
+          "hp": 6
+        }
+      ],
+      "daytimeActionsWithoutRetaliation": 0
+    },
+    {
+      "scenario": "week-reset-rescue-wipe",
+      "weeklyExempt": 0,
+      "rescueHp": 4,
+      "rescueCost": 1,
+      "nights": 3
+    },
+    {
+      "scenario": "full-attendance",
+      "runId": "100ddbfe-d71b-4cc4-b5b3-dfadf06965a1",
+      "firstNight": [
+        {
+          "player": 0,
+          "damage": 0,
+          "hp": 16
+        },
+        {
+          "player": 1,
+          "damage": 0,
+          "hp": 16
+        },
+        {
+          "player": 2,
+          "damage": 0,
+          "hp": 16
+        }
+      ],
+      "daytimeActionsWithoutRetaliation": 0
+    }
+  ],
+  "reused": "Existing #202 evidence covers shield, offline catch-up and transaction rollback; not rerun here"
+}
