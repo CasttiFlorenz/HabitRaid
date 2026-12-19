@@ -1,0 +1,87 @@
+{
+  "status": "passed",
+  "environment": {
+    "baseSha": "9057345",
+    "base": "2026-12-20T15:50:00+00:00",
+    "image": "habitraid-endings:9057345",
+    "application": "HabitRaid 连续流程验收",
+    "applicationId": "com.habitraid.acceptance.continuity",
+    "apkSha256": "3f364ac4b20f6a162d9e9a2f58fdb3d3c1dc6af85eb39ca0c782aa4a7de7e5d3"
+  },
+  "squadId": "dbe0e4f3-7221-4f1a-8662-a2cd655b7c0c",
+  "first": {
+    "runId": "9c712f0e-b50c-48af-bd2e-0d95a032d0a1",
+    "reason": "Victory",
+    "phase": "Completed",
+    "endedAtUtc": "2026-12-20T16:00:00+00:00",
+    "completedAtUtc": "2026-12-20T16:00:00+00:00",
+    "bossHp": 0,
+    "count": 1
+  },
+  "second": {
+    "runId": "05f0ffdb-13b2-4ce0-b4fc-2a57842ca933",
+    "reason": "Timeout",
+    "phase": "Completed",
+    "endedAtUtc": "2026-12-21T16:01:00+00:00",
+    "completedAtUtc": "2026-12-21T16:01:00+00:00",
+    "bossHp": 16,
+    "count": 1
+  },
+  "firstBeforeEnd": [
+    {"actor": "击败人物乙", "level": 1, "maxHp": 16, "hp": 16, "attack": 6, "defense": 4, "rescuesUsed": 0, "rescueLimit": 1},
+    {"actor": "击败人物甲", "level": 1, "maxHp": 16, "hp": 4, "attack": 6, "defense": 4, "rescuesUsed": 1, "rescueLimit": 1}
+  ],
+  "secondAtStart": [
+    {"actor": "击败人物乙", "level": 2, "maxHp": 18, "hp": 18, "attack": 7, "defense": 4, "rescuesUsed": 0, "rescueLimit": 1},
+    {"actor": "击败人物甲", "level": 2, "maxHp": 18, "hp": 18, "attack": 7, "defense": 4, "rescuesUsed": 0, "rescueLimit": 1}
+  ],
+  "afterSecond": [
+    {"actor": "击败人物乙", "level": 2, "maxHp": 18, "hp": 14, "attack": 7, "defense": 4, "rescuesUsed": 0, "rescueLimit": 1},
+    {"actor": "击败人物甲", "level": 2, "maxHp": 18, "hp": 14, "attack": 7, "defense": 4, "rescuesUsed": 0, "rescueLimit": 1}
+  ],
+  "persistentAccounts": [
+    {"actor": "击败人物乙", "balance": 0, "level": 2, "experience": 10, "items": ["leaf"]},
+    {"actor": "击败人物甲", "balance": 1, "level": 2, "experience": 10, "items": ["leaf"]}
+  ],
+  "incomeAndDebits": {
+    "ledger": [
+      {"id": "025ac896-ebc6-4214-a6ca-adc42689d89f", "accountId": "600841e0-3214-41ab-9ed0-3993852dca50", "checkInId": null, "runId": "9c712f0e-b50c-48af-bd2e-0d95a032d0a1", "actionId": "83d5c2bb-efbb-4536-815c-4f46b94f05f0", "direction": "Debit", "amount": 1},
+      {"id": "3bfa778b-119e-4728-a63b-5dcb24ff5fef", "accountId": "600841e0-3214-41ab-9ed0-3993852dca50", "checkInId": "5b9b8fbb-faab-48cf-97e4-c74f8e87bbea", "runId": null, "actionId": null, "direction": "Credit", "amount": 1},
+      {"id": "78f19348-6c4b-414d-83f4-305ee08433f5", "accountId": "84aa092a-967d-42b2-a216-52151e7dfca5", "checkInId": "a9c7a4d6-6273-4c05-a6b7-b907c0ff296c", "runId": null, "actionId": null, "direction": "Credit", "amount": 1},
+      {"id": "7c4fc976-1345-411c-ad49-4f834b1f31c8", "accountId": "84aa092a-967d-42b2-a216-52151e7dfca5", "checkInId": "9339f9e0-59e8-4b5f-a90d-dbcc0c93649f", "runId": null, "actionId": null, "direction": "Credit", "amount": 1},
+      {"id": "98a0af54-6c15-4a10-9c56-a45ec135c687", "accountId": "84aa092a-967d-42b2-a216-52151e7dfca5", "checkInId": null, "runId": "9c712f0e-b50c-48af-bd2e-0d95a032d0a1", "actionId": "d2d51175-8bc3-4ad7-a860-dfbe495daecc", "direction": "Debit", "amount": 1},
+      {"id": "acb0a15f-ec97-4255-ad5a-00aa3a1f242d", "accountId": "84aa092a-967d-42b2-a216-52151e7dfca5", "checkInId": "122c0693-fa9e-4096-b96b-2a06c34bd0fe", "runId": null, "actionId": null, "direction": "Credit", "amount": 1},
+      {"id": "c6d0c2f6-e3b6-4354-ab53-c891fdaa5802", "accountId": "84aa092a-967d-42b2-a216-52151e7dfca5", "checkInId": null, "runId": "9c712f0e-b50c-48af-bd2e-0d95a032d0a1", "actionId": "973bf439-2638-408a-91e5-8a9e036ef2db", "direction": "Debit", "amount": 1},
+      {"id": "cb21cce0-8fcd-4409-ad2a-0750e2dd9d48", "accountId": "600841e0-3214-41ab-9ed0-3993852dca50", "checkInId": "bc604582-8f22-4694-b957-9ad4f22d71b9", "runId": null, "actionId": null, "direction": "Credit", "amount": 1},
+      {"id": "d477bffb-bfd8-4509-9caa-b0d6b4854620", "accountId": "600841e0-3214-41ab-9ed0-3993852dca50", "checkInId": null, "runId": "9c712f0e-b50c-48af-bd2e-0d95a032d0a1", "actionId": "f7f0dfd4-012d-40b4-8ddf-2fa21ff67363", "direction": "Debit", "amount": 1},
+      {"id": "f3f64ab6-8c1f-4bc5-b547-f1717332e758", "accountId": "600841e0-3214-41ab-9ed0-3993852dca50", "checkInId": null, "runId": "9c712f0e-b50c-48af-bd2e-0d95a032d0a1", "actionId": "0b5c0d66-1c6e-4309-9173-122c8a01a676", "direction": "Debit", "amount": 1},
+      {"id": "f80c75ca-3e74-4ab5-aeb7-94c020237fca", "accountId": "600841e0-3214-41ab-9ed0-3993852dca50", "checkInId": "ed4adbbf-57ac-465f-96dd-5e4fc291a9b7", "runId": null, "actionId": null, "direction": "Credit", "amount": 1}
+    ],
+    "allocations": [
+      {"debitId": "025ac896-ebc6-4214-a6ca-adc42689d89f", "creditId": "cb21cce0-8fcd-4409-ad2a-0750e2dd9d48", "amount": 1, "offset": 0},
+      {"debitId": "98a0af54-6c15-4a10-9c56-a45ec135c687", "creditId": "78f19348-6c4b-414d-83f4-305ee08433f5", "amount": 1, "offset": 0},
+      {"debitId": "c6d0c2f6-e3b6-4354-ab53-c891fdaa5802", "creditId": "7c4fc976-1345-411c-ad49-4f834b1f31c8", "amount": 1, "offset": 0},
+      {"debitId": "d477bffb-bfd8-4509-9caa-b0d6b4854620", "creditId": "3bfa778b-119e-4728-a63b-5dcb24ff5fef", "amount": 1, "offset": 0},
+      {"debitId": "f3f64ab6-8c1f-4bc5-b547-f1717332e758", "creditId": "f80c75ca-3e74-4ab5-aeb7-94c020237fca", "amount": 1, "offset": 0}
+    ]
+  },
+  "grants": {
+    "experienceEntries": 2,
+    "rewardRows": 4,
+    "secondRewardRows": 0
+  },
+  "offlineCompletion": {
+    "hostObservedAtUtc": "2026-12-19T13:23:14.106529+00:00",
+    "clockAdvancedAtHostUtc": "2026-12-19T13:23:11.438367+00:00",
+    "runId": "05f0ffdb-13b2-4ce0-b4fc-2a57842ca933",
+    "reason": "Timeout",
+    "phase": "Completed",
+    "endedAtUtc": "2026-12-21T16:01:00+00:00",
+    "completedAtUtc": "2026-12-21T16:01:00+00:00",
+    "bossHp": 16,
+    "count": 1
+  },
+  "missedInboxHistoryRecovered": true,
+  "restartReloginBothReportsStable": true,
+  "growthAndBalanceContinuous": true
+}

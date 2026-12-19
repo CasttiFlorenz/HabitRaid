@@ -42,7 +42,9 @@ def environment():
     build=env.run('docker','build','-t',image,'-f','deploy/Dockerfile','.')
     (OUT/'build.log').write_text(build.stdout+build.stderr,encoding='utf-8')
     config={'services':{'db':{'image':'postgres:17','environment':{'POSTGRES_USER':'habitraid','POSTGRES_DB':'habitraid','POSTGRES_PASSWORD':db.ENV['POSTGRES_PASSWORD']},'volumes':['data:/var/lib/postgresql/data']},
-        'api':{'image':image,'ports':['127.0.0.1:19084:8080'],'environment':{'ASPNETCORE_URLS':'http://+:8080','ASPNETCORE_ENVIRONMENT':'Testing','Testing__ClockFile':'/acceptance/clock.txt','Database__Host':'db','Database__Password':db.ENV['POSTGRES_PASSWORD'],'Database__MigrateOnStartup':'true','Resend__ApiKey':db.ENV['RESEND_API_KEY'],'DataProtection__KeyPath':'/app/keys','Raids__ScanSeconds':'1'},'volumes':[str(OUT)+':/acceptance:ro','keys:/app/keys'],'depends_on':['db']}},'volumes':{'data':{},'keys':{}}}
+        'api':{'image':image,'ports':[db.BASE_URL.removeprefix('http://')+':8080'],'environment':{'ASPNETCORE_URLS':'http://+:8080','ASPNETCORE_ENVIRONMENT':'Testing','Testing__ClockFile':'/acceptance/clock.txt','Database__Host':'db','Database__Password':db.ENV['POSTGRES_PASSWORD'],'Database__MigrateOnStartup':'true','Resend__ApiKey':db.ENV['RESEND_API_KEY'],'DataProtection__KeyPath':'/app/keys','Raids__ScanSeconds':'1'},'volumes':[str(OUT)+':/acceptance:ro','keys:/app/keys'],'depends_on':['db']}},'volumes':{'data':{},'keys':{}}}
+    config['services']['db']['healthcheck']={'test':['CMD-SHELL','pg_isready -U habitraid -d habitraid'],'interval':'1s','timeout':'3s','retries':40}
+    config['services']['api']['depends_on']={'db':{'condition':'service_healthy'}}
     (OUT/'compose.json').write_text(json.dumps(config,indent=2),encoding='utf-8')
     env.compose('up','-d');env.inv.wait_for_api()
     (OUT/'environment.json').write_text(json.dumps(dict(baseSha=sha,base=base.isoformat(),image=image),indent=2),encoding='utf-8')
