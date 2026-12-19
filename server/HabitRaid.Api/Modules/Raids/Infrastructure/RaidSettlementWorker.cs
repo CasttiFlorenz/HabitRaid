@@ -1,0 +1,37 @@
+using HabitRaid.Api.Modules.Raids.Application;
+
+namespace HabitRaid.Api.Modules.Raids.Infrastructure;
+
+internal sealed class RaidSettlementWorker(IServiceScopeFactory scopes, TimeProvider clock,
+    ILogger<RaidSettlementWorker> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), clock);
+        do
+        {
+            try
+            {
+                await using var scan = scopes.CreateAsyncScope();
+                var store = scan.ServiceProvider.GetRequiredService<RaidSettlementStore>();
+                foreach (var runId in await store.UnfinishedAsync(stoppingToken))
+                {
+                    try
+                    {
+                        await using var job = scopes.CreateAsyncScope();
+                        await job.ServiceProvider.GetRequiredService<RaidSettlementService>()
+                            .ProcessAsync(runId, stoppingToken);
+                    }
+                    catch (Exception error) when (!stoppingToken.IsCancellationRequested)
+                    {
+                        logger.LogWarning(error, "Settlement for raid {RaidRunId} will retry.", runId);
+                    }
+                }
+            }
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning(error, "The raid settlement scan will retry.");
+            }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}
