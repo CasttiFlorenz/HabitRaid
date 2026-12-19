@@ -12,9 +12,28 @@ internal sealed record ProfileResponse(Guid Id, string Email, string? Nickname, 
     long Experience, long ExperienceInLevel, long? ExperienceRequiredForLevelUp,
     long? ExperienceRemainingForLevelUp, bool IsMaxLevel);
 internal sealed record UpdateProfileRequest(string? Nickname, string? Avatar, string? TimeZone);
+internal sealed record OwnedProfileItem(string Id, string Category, string Name, string Resource,
+    bool Equipped, Guid[] SourceRaidRunIds);
 
 internal sealed class ProfileService(HabitRaidDbContext db)
 {
+    internal async Task<OwnedProfileItem[]> ReadItemsAsync(Guid accountId, CancellationToken ct)
+    {
+        var rows = await db.UserItems.AsNoTracking().Where(i => i.AccountId == accountId).OrderBy(i => i.ItemId)
+            .Select(i => new
+            {
+                i.ItemId,
+                Equipped = db.UserProgresses.Any(p => p.AccountId == accountId && p.EquippedFrameId == i.ItemId),
+                Sources = db.SettlementRewards.Where(r => r.AccountId == accountId && r.ItemId == i.ItemId)
+                    .OrderBy(r => r.RaidRunId).Select(r => r.RaidRunId).ToArray()
+            }).ToArrayAsync(ct);
+        return rows.Select(row =>
+        {
+            var (item, category) = ProfileItems.DescribeOwned(row.ItemId);
+            return new OwnedProfileItem(item.Id, category, item.Name, item.Resource, row.Equipped, row.Sources);
+        }).ToArray();
+    }
+
     public async Task<string?> UpdateAsync(Guid accountId, UpdateProfileRequest input, CancellationToken ct)
     {
         var nickname = input.Nickname?.Trim();

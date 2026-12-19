@@ -29,7 +29,7 @@ internal sealed class RaidSettlementStore(HabitRaidDbContext db)
         db.RaidSettlements.AsNoTracking().Include(s => s.Contributions)
             .SingleOrDefaultAsync(s => s.RaidRunId == runId, ct);
 
-    // Include interrupted and failed work. Claiming a task is a separate write transaction.
+    // Include interrupted and failed work. The worker claims the row inside its settlement transaction.
     public Task<Guid[]> UnfinishedAsync(CancellationToken ct) =>
         db.RaidSettlements.AsNoTracking().Where(s => s.CompletedAtUtc == null)
             .OrderBy(s => s.EndedAtUtc).ThenBy(s => s.RaidRunId).Select(s => s.RaidRunId).ToArrayAsync(ct);

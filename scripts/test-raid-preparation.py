@@ -442,15 +442,24 @@ def exercise_start():
     inv.passed("restart-restores-same-current-version-and-only-personal-balance")
 
     db.sql(f'''
+        ALTER TABLE "SettlementNotifications" ADD CONSTRAINT "TestLobbySettlementHold"
+            CHECK ("RaidRunId" <> '{run}') NOT VALID;
         UPDATE "RaidRuns" SET "Status"='Ended',"BossHp"=0 WHERE "Id"='{run}';
         INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
           VALUES ('{run}','Victory',now(),0,'Pending');
+        INSERT INTO "RaidSettlementContributions" ("RaidRunId","AccountId","Contribution","FinalHp")
+        SELECT p."RaidRunId",p."AccountId",p."Contribution",c."CurrentHp"
+        FROM "RaidRunParticipants" p JOIN "RaidCharacters" c
+          ON c."RaidRunId"=p."RaidRunId" AND c."AccountId"=p."AccountId"
+        WHERE p."RaidRunId"='{run}';
     ''')
     check(request(lobby, owner)["phase"] == "settling", "Pending settlement hidden")
     reject(cancel, owner, current, 409, "raid_roster_locked")
     check(not any(request(runs + run, peer)["actions"].values()), "Settling run allowed actions")
+    # Navigation still uses a synthetic completed result. Hold the real worker while checking the intermediate phase.
     db.sql(f'''UPDATE "RaidSettlements" SET "Phase"='Completed',"CompletedAtUtc"=now()
-               WHERE "RaidRunId"='{run}';''')
+               WHERE "RaidRunId"='{run}';
+               ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "TestLobbySettlementHold";''')
     check(request(lobby, owner)["canCreate"] and not request(lobby, peer)["canCreate"], "New raid permissions")
     history = request(runs + run, peer)
     check(history["phase"] == "completed" and history["endReason"] == "Victory", "Missing report")
@@ -568,10 +577,14 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previo
     check(not reconnected.events, "Unsubscribed client notified")
     reconnected.close()
     ended = snapshot()
-    check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] == "settling" and ended[1] == "2|2|2|0|1",
+    check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] in ("settling", "completed") and ended[1] == "2|2|2|0|1",
           "Lethal attack failed to stage exactly one settlement")
     rejected(peer, dict(requestId=str(uuid4()), expectedVersion=2, kind="attack"), "raid_ended")
-    check(snapshot() == ended, "Ended battle changed")
+    after_end, after_counts = snapshot()
+    check(after_counts == ended[1] and
+          {k: v for k, v in after_end.items() if k != "phase"} == {k: v for k, v in ended[0].items() if k != "phase"} and
+          (after_end["phase"] == ended[0]["phase"] or after_end["phase"] == "completed"),
+          "Ended battle changed beyond the settlement phase")
     inv.passed("attack-overkill-clamped-and-ended-rejected")
 
 
