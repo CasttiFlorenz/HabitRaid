@@ -48,7 +48,7 @@ fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("夜袭原因与昨日战报", style = MaterialTheme.typography.titleMedium)
-            Text(raidRiskExplanation(s))
+            Text(if(raidIsSpectating(s)) "本人已倒地，救援后重新计算本人责任与夜袭风险。" else raidRiskExplanation(s))
             Text("完成今日打卡或当周目标可豁免对应习惯；北京时间 00:00 结算上一日，跨周先算周日。行动不触发反击，防御用于下一次夜袭。", style = MaterialTheme.typography.bodySmall)
             val yesterday = raidYesterdayReport(s)
             if (yesterday == null) Text("近期记录中暂无昨日已结算战报") else {

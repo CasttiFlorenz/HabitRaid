@@ -18,11 +18,13 @@ fun raidNightReports(snapshot: RaidBattleSnapshot): List<RaidBattleEvent> = snap
     .distinctBy { it.businessDate ?: it.at }.sortedByDescending { it.businessDate ?: it.at }
 
 fun raidActionCost(snapshot: RaidBattleSnapshot, kind: String) = when (kind) {
-    "attack" -> snapshot.costs.attack; "defense" -> snapshot.costs.defense; "support" -> snapshot.costs.support; else -> Int.MAX_VALUE
+    "attack" -> snapshot.costs.attack; "defense" -> snapshot.costs.defense; "support" -> snapshot.costs.support; "rescue" -> snapshot.costs.rescue; else -> Int.MAX_VALUE
 }
 fun raidActionTargets(snapshot: RaidBattleSnapshot, kind: String): List<RaidBattleMember> = when (kind) {
     "defense" -> snapshot.members.filter { !it.down }
     "support" -> snapshot.members.filter { !it.isMe && !it.down && it.currentHp < it.maxHp }
+    "rescue" -> snapshot.members.filter { !it.isMe && it.down && it.rescuesRemaining > 0 &&
+        (it.canRescue || it.rescueBlockedReason == "insufficient_action_points") }
     else -> emptyList()
 }
 fun raidActionDisabled(state: RaidBattleState, kind: String): String? {
@@ -36,6 +38,22 @@ fun raidActionDisabled(state: RaidBattleState, kind: String): String? {
     if (s.myBalance < raidActionCost(s, kind)) return "行动点不足"
     if (kind == "defense" && s.nextMidnight == null) return "截止前无下一次夜袭"
     if (kind == "support" && raidActionTargets(s, kind).isEmpty()) return "没有受伤且存活的队友"
-    val allowed = when (kind) { "attack" -> s.actions.attack; "defense" -> s.actions.defense; "support" -> s.actions.support; else -> false }
+    if (kind == "rescue" && raidActionTargets(s, kind).isEmpty()) return "没有可救援队友，或救援次数已耗尽"
+    val allowed = when (kind) { "attack" -> s.actions.attack; "defense" -> s.actions.defense; "support" -> s.actions.support; "rescue" -> s.actions.rescue; else -> false }
     return if (allowed) null else "当前状态不允许此行动，请刷新"
+}
+
+fun raidIsSpectating(s: RaidBattleSnapshot) = s.members.any { it.isMe && it.down }
+fun raidSpectatorMessage(s: RaidBattleSnapshot): String {
+    val remaining=s.members.firstOrNull{it.isMe}?.rescuesRemaining ?: 0
+    return "倒地期间不能行动，仍会同步队友战况并可查看战报。" +
+        if(remaining>0) "本场剩余可被救援 $remaining 次，等待队友救援后恢复操作。" else "本场救援次数已耗尽，可继续观战。"
+}
+fun raidRescueStatus(member: RaidBattleMember): String = when {
+    member.rescuesRemaining <= 0 -> "救援次数已耗尽"
+    member.rescueBlockedReason == "insufficient_action_points" -> "行动点不足，可打卡补点后返回"
+    member.canRescue -> "可以救援"
+    member.rescueBlockedReason == "raid_ended" -> "本场已结束"
+    member.rescueBlockedReason == "raid_character_down" -> "本人倒地，无法救援"
+    else -> "暂不可救援，请刷新战况"
 }
