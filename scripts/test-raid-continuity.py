@@ -99,12 +99,20 @@ def main():
         assert q(f'squads/{other}/raid-lobby', a)['phase'] == 'none'
         assert q(base + '/raid-lobby', a)['phase'] == 'active'
         passed('multiple-squads-have-independent-lobbies')
-        db.sql(f'''UPDATE "RaidRuns" SET "Status"='Victory',"BossHp"=0 WHERE "Id"='{run}';
+        db.sql(f'''ALTER TABLE "SettlementNotifications" ADD CONSTRAINT "TestContinuitySettlementHold"
+            CHECK ("RaidRunId" <> '{run}') NOT VALID;
+            UPDATE "RaidRuns" SET "Status"='Ended',"BossHp"=0 WHERE "Id"='{run}';
             INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
-            VALUES ('{run}','Victory',now(),0,'Pending');''')
+            VALUES ('{run}','Victory',now(),0,'Pending');
+            INSERT INTO "RaidSettlementContributions" ("RaidRunId","AccountId","Contribution","FinalHp")
+            SELECT p."RaidRunId",p."AccountId",p."Contribution",c."CurrentHp"
+            FROM "RaidRunParticipants" p JOIN "RaidCharacters" c
+              ON c."RaidRunId"=p."RaidRunId" AND c."AccountId"=p."AccountId"
+            WHERE p."RaidRunId"='{run}';''')
         settling = q(base + '/raid-lobby', a)
         assert settling['phase'] == 'settling' and settling['runId'] == run and not settling['canCreate']
-        db.sql(f'''UPDATE "RaidSettlements" SET "Phase"='Completed',"CompletedAtUtc"=now() WHERE "RaidRunId"='{run}';''')
+        db.sql(f'''UPDATE "RaidSettlements" SET "Phase"='Completed',"CompletedAtUtc"=now() WHERE "RaidRunId"='{run}';
+            ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "TestContinuitySettlementHold";''')
         completed = q(base + '/raid-lobby', a)
         assert completed['phase'] == 'completed' and completed['canCreate']
         assert q(base + '/raid-runs/' + run, fresh_b)['phase'] == 'completed'

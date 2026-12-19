@@ -6,6 +6,12 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
+if (args is ["--opening-acceptance", var openingConnection, var openingReport])
+{
+    await OpeningAcceptanceTests.RunAsync(openingConnection, openingReport);
+    return;
+}
+
 if (args is ["--spend-withdrawal", var connection, var reportPath])
 {
     await RaidActionPostgresTests.SpendWithdrawalRegressionAsync(connection, reportPath);
@@ -71,11 +77,21 @@ if (args is ["--recover-notifications", var notificationPort, var dbId, var noti
     return;
 }
 
+if (args is ["--recover-settlement", var settlementPort, var settlementDb, var settlementRun])
+{
+    await using var db = new HabitRaidDbContext(TestDatabase(int.Parse(settlementPort), Guid.Parse(settlementDb)));
+    var completed = RaidActionPostgresTests.NewSettlementService(db, TimeProvider.System)
+        .ProcessAsync(Guid.Parse(settlementRun), default);
+    Console.WriteLine($"Settlement worker {Environment.ProcessId}: {(await completed ? "completed" : "already claimed")}");
+    return;
+}
+
 LevelProgressTests.Run();
 PostingServiceTests.Rules();
 RaidPreparationRulesTests.Run();
 RaidOpeningRulesTests.Run();
 RaidRiskTests.Rules();
+RaidRewardRulesTests.Run();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 await RaidRiskTests.RunAsync(TestDatabase(port, Guid.NewGuid()));

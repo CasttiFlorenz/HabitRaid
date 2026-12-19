@@ -350,7 +350,7 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository(baseUrl: String = "http://10.0.2.2:8080/") : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository {
+class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository {
     private val api = Retrofit.Builder()
         .baseUrl(baseUrl)
         .build()

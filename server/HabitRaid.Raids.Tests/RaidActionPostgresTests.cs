@@ -152,6 +152,8 @@ internal static partial class RaidActionPostgresTests
         Require(!await db.Accounts.AnyAsync(e => e.Id == first) &&
             !await db.ActionPointLedgerEntries.AnyAsync(e => e.AccountId == first), "Personal records were retained");
         await CheckWithdrawalAsync(options, db);
+        await CheckSettlementIncomeAsync(options, db);
+        await CheckSettlementRecoveryAsync(options, db, port, databaseId);
         Console.WriteLine($"Raid actions {(upgrade ? "legacy upgrade" : "empty database")}: two debits, version 0→1→2, HP 24→20→17, replay and rollback verified");
 
         async Task RejectAsync(string state, FormattableString sql)

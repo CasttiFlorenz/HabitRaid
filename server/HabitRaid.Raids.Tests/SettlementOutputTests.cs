@@ -1,7 +1,9 @@
 using System.Diagnostics;
+using HabitRaid.Api.Modules.Identity.Application;
 using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Modules.Notifications.Domain;
 using HabitRaid.Api.Modules.Notifications.Infrastructure;
+using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Rewards.Domain;
@@ -25,6 +27,7 @@ internal static class SettlementOutputTests
         // The previous tests leave a second run with one participant. Add a second live member.
         var run = await db.RaidRuns.Include(r => r.Participants).SingleAsync(r => r.Status == "Active");
         var first = run.Participants.Single().AccountId;
+        run.Participants.Single().Contribution = 1;
         var second = Guid.NewGuid();
         var outsider = await db.Accounts.Where(a => a.Email == "calendar@example.test").Select(a => a.Id).SingleAsync();
         var membership = new SquadMembership
@@ -73,20 +76,37 @@ internal static class SettlementOutputTests
             await db.Database.MigrateAsync();
             if (await db.ExperienceEntries.CountAsync() != entries ||
                 !await db.UserItems.AnyAsync(i => i.AccountId == first && i.ItemId == "leaf") ||
+                await db.ExperienceEntries.AnyAsync(e => e.ExperienceBefore != null || e.LevelBefore != null || e.LevelAfter != null) ||
                 await db.SettlementRewards.AnyAsync() || await db.SettlementNotifications.AnyAsync())
                 throw new Exception("Upgrade changed existing sources or created phantom grants");
         }
 
         var rewards = new SettlementRewardStore(db);
         var notices = new SettlementNotificationStore(db);
+        var experience = new ExperienceService(db, TimeProvider.System);
+        var grantService = new RaidSettlementGrants(db, experience, rewards);
+        var settlement = (await new RaidSettlementStore(db).FindAsync(run.Id, default))!;
+        var plan = RaidRewardRules.Calculate(settlement, ended.Rules).ToDictionary(g => g.AccountId);
+        var originalProgress = await db.UserProgresses.AsNoTracking().Where(p => p.AccountId == first || p.AccountId == second)
+            .ToDictionaryAsync(p => p.AccountId);
+        var outsiderItems = await db.UserItems.Where(i => i.AccountId == outsider).CountAsync();
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
-            await rewards.TryReserveExperienceAsync(run.Id, first, 10, default);
-            await notices.EnqueueAsync(run.Id, first, now, default);
+            // Model a later configured medal and a failure after both types of posting are staged.
+            if (await grantService.GrantExperienceAsync(run.Id, plan[second], 1, default) is not { Amount: 10 } ||
+                await grantService.GrantItemAsync(run.Id, plan[second] with { ItemId = "first" }, default) is
+                    not { Id: "first", Category: "medal", Resource: "medal_first" } ||
+                !await db.UserItems.AnyAsync(i => i.AccountId == second && i.ItemId == "first"))
+                throw new Exception("Failed to post XP or medal in the transaction");
+            await notices.EnqueueAsync(run.Id, second, now, default);
             await tx.RollbackAsync();
         }
-        if (await db.SettlementRewards.AnyAsync() || await db.SettlementNotifications.AnyAsync())
-            throw new Exception("Settlement rollback left a grant or notification");
+        if (await db.SettlementRewards.AnyAsync() || await db.SettlementNotifications.AnyAsync() ||
+            await db.ExperienceEntries.AnyAsync(e => e.SourceId == run.Id) ||
+            await db.UserItems.AnyAsync(i => i.AccountId == second) ||
+            await db.UserProgresses.Where(p => p.AccountId == second).Select(p => p.Experience).SingleAsync() !=
+                originalProgress[second].Experience)
+            throw new Exception("Settlement rollback left XP, inventory, a grant or notification");
 
         // The source FK is checked at commit. Another player's inventory cannot satisfy it.
         await RejectAsync("23503", async () =>
@@ -106,22 +126,22 @@ internal static class SettlementOutputTests
             await rewards.TryReserveExperienceAsync(run.Id, outsider, 10, default);
         });
 
+        var experienceReports = new Dictionary<Guid, RaidExperienceReport>();
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             foreach (var player in new[] { first, second })
             {
-                if (!await rewards.TryReserveExperienceAsync(run.Id, player, 10, default) ||
-                    !await rewards.TryReserveItemAsync(run.Id, player, "leaf", default) ||
-                    !await notices.EnqueueAsync(run.Id, player, now, default))
-                    throw new Exception("First grant or notification failed");
-                var change = await new ExperienceService(db, TimeProvider.System)
-                    .PostAsync(player, run.Id, 10, 1, default);
-                if (!change.Added || change.After != change.Before + 10 || change.LevelAfter != 2)
+                var report = await grantService.GrantExperienceAsync(run.Id, plan[player], 1, default);
+                if (report is not { Amount: 10, LevelAfter: 2 } ||
+                    report.ExperienceBefore != originalProgress[player].Experience ||
+                    report.ExperienceAfter != originalProgress[player].Experience + 10 ||
+                    report.LevelBefore != originalProgress[player].Level)
                     throw new Exception("Settlement did not apply the 10 XP grant");
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO "UserItems" ("AccountId","ItemId") VALUES ({player},'leaf')
-                    ON CONFLICT ("AccountId","ItemId") DO NOTHING
-                    """);
+                experienceReports[player] = report;
+                if (await grantService.GrantItemAsync(run.Id, plan[player], default) is
+                    not { Id: "leaf", Category: "avatarFrame", Resource: "frame_leaf" } ||
+                    !await notices.EnqueueAsync(run.Id, player, now, default))
+                    throw new Exception("First item grant or notification failed");
             }
             await db.SaveChangesAsync();
             if ((await notices.DueAsync(now, 10, default)).Length != 0)
@@ -132,11 +152,31 @@ internal static class SettlementOutputTests
         }
 
         var grants = await rewards.ForSettlementAsync(run.Id, default);
+        var profile = await new ProfileService(db).ReadAsync(second, default);
         if (grants.Length != 4 || grants.Count(r => r.ItemId == "leaf" && r.Amount == 1) != 2 ||
             grants.Count(r => r.ExperienceSourceId == run.Id && r.Amount == 10) != 2 ||
+            profile is not { Level: 2 } || profile.Experience != originalProgress[second].Experience + 10 ||
             !await db.UserProgresses.AnyAsync(p => p.AccountId == first && p.EquippedFrameId == "tide") ||
-            await db.UserItems.CountAsync(i => (i.AccountId == first || i.AccountId == second) && i.ItemId == "leaf") != 2)
+            await db.UserItems.CountAsync(i => (i.AccountId == first || i.AccountId == second) && i.ItemId == "leaf") != 2 ||
+            await db.UserItems.CountAsync(i => i.AccountId == outsider) != outsiderItems)
             throw new Exception("Missing provenance or inventory changed");
+
+        await using (var tx = await db.Database.BeginTransactionAsync())
+        {
+            // A subsequent reward advances the profile; the first raid's report must stay historical.
+            await experience.PostAsync(first, Guid.NewGuid(), 20, 1, default);
+            foreach (var player in new[] { first, second })
+            {
+                if (await grantService.GrantExperienceAsync(run.Id, plan[player], 1, default) != experienceReports[player] ||
+                    await grantService.GrantItemAsync(run.Id, plan[player], default) is not { Id: "leaf" })
+                    throw new Exception("Replay rewrote the historical reward report");
+            }
+            if (await db.UserProgresses.Where(p => p.AccountId == first).Select(p => p.Experience).SingleAsync() !=
+                originalProgress[first].Experience + 30 ||
+                await db.UserItems.CountAsync(i => i.AccountId == first && i.ItemId == "leaf") != 1)
+                throw new Exception("Reward replay duplicated experience or inventory");
+            await tx.CommitAsync();
+        }
 
         await RejectAsync("23505", () => db.Database.ExecuteSqlRawAsync("""
             INSERT INTO "SettlementRewards" SELECT * FROM "SettlementRewards" LIMIT 1

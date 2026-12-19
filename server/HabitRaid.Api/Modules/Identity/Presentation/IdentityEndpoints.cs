@@ -18,7 +18,17 @@ internal static class IdentityEndpoints
         auth.MapPost("/refresh", Refresh).RequireRateLimiting("identity-refresh");
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         auth.MapGet("/me", MeAsync).RequireAuthorization();
+        auth.MapGet("/me/items", ItemsAsync).RequireAuthorization();
         auth.MapPut("/me", UpdateProfileAsync).RequireAuthorization();
+    }
+
+    private static async Task<IResult> ItemsAsync(ClaimsPrincipal user, ProfileService profiles,
+        HttpContext context, CancellationToken ct)
+    {
+        if (ActiveLoginSessionRequirement.ReadSession(user) is not { } session)
+            return Results.Unauthorized();
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new { items = await profiles.ReadItemsAsync(session.AccountId, ct) });
     }
 
     private static async Task<IResult> UpdateProfileAsync(UpdateProfileRequest input, ClaimsPrincipal user,

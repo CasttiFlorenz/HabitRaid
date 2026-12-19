@@ -297,6 +297,32 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 已结算优先返回结算错误。未结算时，已消费优先返回消费错误。所有拒绝均保留原打卡、余额与流水。撤回与副本扣点争用最后一点时只有一个操作入账。
 
+### 本人已获得的装饰物品（#232）
+
+`GET /api/v1/auth/me/items` 要求有效 Bearer 会话，服务端从会话确定账号。成功返回 `200 { "items": [...] }`，按物品编号稳定排序。未登录、无效凭据或已撤销会话返回 `401`。
+
+| 字段 | 含义 |
+| --- | --- |
+| `id` | 稳定物品编号 |
+| `category` | `avatarFrame`（头像框）或 `medal`（勋章） |
+| `name`、`resource` | 显示名称及资源键 |
+| `equipped` | 是否为当前佩戴的头像框，勋章为 false |
+| `sourceRaidRunIds` | 已登记该物品奖励来源的场次编号数组，旧库存无来源时为空 |
+
+示例中，用户原有潮汐头像框和第一次打卡勋章，本次获得新叶，并在两场胜利中均获得新叶。当前佩戴选择仍是潮汐。
+
+```json
+{
+  "items": [
+    {"id":"first","category":"medal","name":"第一次打卡","resource":"medal_first","equipped":false,"sourceRaidRunIds":[]},
+    {"id":"leaf","category":"avatarFrame","name":"新叶","resource":"frame_leaf","equipped":false,"sourceRaidRunIds":["10000000-0000-4000-8000-000000000001","10000000-0000-4000-8000-000000000002"]},
+    {"id":"tide","category":"avatarFrame","name":"潮汐","resource":"frame_tide","equipped":true,"sourceRaidRunIds":[]}
+  ]
+}
+```
+
+新账号或没有获得过物品的旧账号返回 `{"items":[]}`。免费基础框仍由 `GET /api/v1/auth/me` 返回。该接口仅查询，`GET /api/v1/auth/me` 的头像框字段继续表示正在佩戴的物品。
+
 ## F03 习惯详情、编辑、归档和删除（#115）
 
 以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。设置可见性不开放跨账号读取接口，共享展示规则留待后续。

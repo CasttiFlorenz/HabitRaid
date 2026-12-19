@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
 using HabitRaid.Api.Modules.Rewards.Infrastructure;
+using HabitRaid.Api.Modules.Rewards.Application;
 using HabitRaid.Api.Modules.Notifications.Infrastructure;
 using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Presentation;
@@ -109,7 +110,15 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<RaidCharacterStore>();
     builder.Services.AddScoped<RaidSettlementStore>();
     builder.Services.AddScoped<SettlementRewardStore>();
+    builder.Services.AddScoped<ExperienceService>();
+    builder.Services.AddScoped<RaidSettlementGrants>();
     builder.Services.AddScoped<SettlementNotificationStore>();
+    builder.Services.AddScoped<RaidSettlementService>();
+    builder.Services.AddScoped<RaidReportService>();
+    builder.Services.AddScoped<SettlementDelivery>();
+    builder.Services.AddSingleton(RaidIntervals.Read(builder.Configuration));
+    builder.Services.AddHostedService<SettlementDeliveryWorker>();
+    builder.Services.AddHostedService<RaidSettlementWorker>();
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();
     builder.Services.AddScoped<RaidNightService>();

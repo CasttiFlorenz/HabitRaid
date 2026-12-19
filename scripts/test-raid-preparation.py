@@ -1,7 +1,8 @@
-"""Authenticated API regression for #188–193 and #207–212. Uses a disposable Compose project."""
+"""Authenticated API regression for #188–193, #207–213 and #235–237. Uses a disposable Compose project."""
 import argparse
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import time
@@ -23,10 +24,16 @@ db, request, check = inv.db, inv.request, inv.check
 db.PROJECT = f"habitraid-raid-http-{uuid4().hex[:10]}"
 
 
-def battle_state(snapshot):
-    """Compare persisted battle data while validating the per-query clock separately."""
-    server_time = datetime.fromisoformat(snapshot["serverTime"].replace("Z", "+00:00"))
+def server_clock(snapshot):
+    # Python 3.10 expects six fractional digits, .NET emits up to seven.
+    stamp = re.sub(r"\.(\d{1,7})(?=Z|[+-])", lambda m: "." + m[1].ljust(6, "0")[:6], snapshot["serverTime"])
+    server_time = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     check(server_time.utcoffset() is not None, "Server time must include a UTC offset")
+    return server_time
+
+
+def battle_state(snapshot):
+    server_clock(snapshot)
     return {key: value for key, value in snapshot.items() if key != "serverTime"}
 
 
@@ -39,6 +46,7 @@ class RaidClient:
         result = json.loads(self.exchange("POST", b"", "/negotiate?negotiateVersion=1"))
         self.url += "?id=" + quote(result["connectionToken"], safe="")
         self.events = []
+        self.notices = []
         self.exchange("GET")
         self.send(dict(protocol="json", version=1))
         check(self.read() == [{}], "Invalid SignalR handshake")
@@ -59,6 +67,9 @@ class RaidClient:
         while True:
             for message in self.read():
                 if message["type"] == 1:
+                    if message["target"] == "RaidReportReady":
+                        self.notices.extend(message["arguments"])
+                        continue
                     check(message["target"] == "RaidChanged", "Unexpected event")
                     self.events.extend(message["arguments"])
                 elif message["type"] == 3:
@@ -428,7 +439,7 @@ def exercise_start():
         battle = request(runs + "current", token)
         by_id = request(runs + run, token)
         check(battle_state(battle) == battle_state(by_id) and
-              datetime.fromisoformat(battle["serverTime"]) <= datetime.fromisoformat(by_id["serverTime"]) and
+              server_clock(battle) <= server_clock(by_id) and
               battle["runId"] == run and battle["version"] == 1 and
               battle["boss"]["currentHp"] == first["bossHp"] - 3 and battle["teamContribution"] == 3 and
               battle["myBalance"] == balance and battle["actions"]["attack"] == bool(balance) and
@@ -442,15 +453,24 @@ def exercise_start():
     inv.passed("restart-restores-same-current-version-and-only-personal-balance")
 
     db.sql(f'''
+        ALTER TABLE "SettlementNotifications" ADD CONSTRAINT "TestLobbySettlementHold"
+            CHECK ("RaidRunId" <> '{run}') NOT VALID;
         UPDATE "RaidRuns" SET "Status"='Ended',"BossHp"=0 WHERE "Id"='{run}';
         INSERT INTO "RaidSettlements" ("RaidRunId","Reason","EndedAtUtc","FinalBossHp","Phase")
           VALUES ('{run}','Victory',now(),0,'Pending');
+        INSERT INTO "RaidSettlementContributions" ("RaidRunId","AccountId","Contribution","FinalHp")
+        SELECT p."RaidRunId",p."AccountId",p."Contribution",c."CurrentHp"
+        FROM "RaidRunParticipants" p JOIN "RaidCharacters" c
+          ON c."RaidRunId"=p."RaidRunId" AND c."AccountId"=p."AccountId"
+        WHERE p."RaidRunId"='{run}';
     ''')
     check(request(lobby, owner)["phase"] == "settling", "Pending settlement hidden")
     reject(cancel, owner, current, 409, "raid_roster_locked")
     check(not any(request(runs + run, peer)["actions"].values()), "Settling run allowed actions")
+    # Navigation still uses a synthetic completed result. Hold the real worker while checking the intermediate phase.
     db.sql(f'''UPDATE "RaidSettlements" SET "Phase"='Completed',"CompletedAtUtc"=now()
-               WHERE "RaidRunId"='{run}';''')
+               WHERE "RaidRunId"='{run}';
+               ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "TestLobbySettlementHold";''')
     check(request(lobby, owner)["canCreate"] and not request(lobby, peer)["canCreate"], "New raid permissions")
     history = request(runs + run, peer)
     check(history["phase"] == "completed" and history["endReason"] == "Victory", "Missing report")
@@ -475,6 +495,14 @@ def exercise_start():
     inv.passed("settlement-concurrent-next-creation-and-preserved-history")
 
     exercise_attack(runs, next_run, peer, peer_account, owner, outsider, item, run)
+
+
+def wait_sql(statement, expected):
+    for _ in range(50):
+        if db.sql(statement).strip() == expected:
+            return
+        time.sleep(.4)
+    raise AssertionError("Timed out waiting for " + expected)
 
 
 def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previous):
@@ -561,17 +589,68 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previo
     reconnected = RaidClient(owner)
     reconnected.call(run)
     reconnected.call(run, "Unsubscribe")
+    report = f"raid-runs/{run}/report"
+    request(report, expected=401)
+    request(report, outsider, 404)
+    check(request(report, peer, 409)["errorCode"] == "raid_not_ended", "Premature report")
+    db.sql(f"""ALTER TABLE "SettlementNotifications" ADD CONSTRAINT "HoldReport"
+               CHECK ("RaidRunId" <> '{run}') NOT VALID;""")
     win = request(path, peer, 200, last)
     check(win["damage"] == 2 and win["bossHp"] == 0 and win["contribution"] == 7 and win["version"] == 2
           and request(path, peer, 200, last) == win, "Lethal hit or replay failed")
     reconnected.call(run)
     check(not reconnected.events, "Unsubscribed client notified")
+    pending = request(report, peer)
+    check(pending["phase"] == "settling" and pending.get("reward") is None, "Pending showed zero grant")
+    wait_sql(f"""SELECT "Phase" FROM "RaidSettlements" WHERE "RaidRunId"='{run}'""", "Failed")
+    db.sql('ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "HoldReport";')
+    inbox = "raid-runs/notifications"
+    wait_sql(f"""SELECT count(*) FROM "SettlementNotifications" WHERE "RaidRunId"='{run}'
+                 AND "Status"='Retry' AND "Attempts">0""", "2")
+    notice, = request(inbox, owner)
+    for _ in range(20):
+        reconnected.call(run)
+        if reconnected.notices:
+            break
+        time.sleep(.2)
+    check(reconnected.notices == [notice] and notice["runId"] == run and notice["target"] == "raid-report",
+          "SignalR recipient differed from inbox")
     reconnected.close()
+    mine = request(report, peer)
+    other = request(report + "?accountId=" + peer_account, owner)
+    check(mine["reason"] == "Victory" and mine["phase"] == "completed" and mine["finalBossHp"] == 0
+          and mine["myFinalHp"] > 0 and mine["teamContribution"] == mine["myContribution"] == 7
+          and mine["reward"]["experience"]["amount"] > 0 and mine["reward"]["items"]
+          and other["myContribution"] == 0 and other["reward"]["noRewardReason"] == "no_contribution"
+          and other["reward"]["experience"]["amount"] == 0 and not other["reward"]["items"],
+          "Report wrong or exposed another reward")
+    request(report, outsider, 404)
+    inv.passed("report-pending-failure-recovery-and-recipient-privacy")
+    offline, = request(inbox, peer)
+    ack = inbox + "/" + offline["notificationId"] + "/ack"
+    request(ack, owner, 404, method="POST")
+    db.sql(f"""UPDATE "SettlementNotifications" SET "NextAttemptAtUtc"="LastAttemptAtUtc"+interval '1 millisecond'
+               WHERE "Id"='{offline["notificationId"]}';""")
+    inv.restart_api()
+    wait_sql(f"""SELECT "Attempts" FROM "SettlementNotifications" WHERE "Id"='{offline["notificationId"]}'""", "2")
+    check(request(inbox, peer) == [offline] and request(report, peer) == mine, "Lost stable offline result")
+    for _ in range(2):
+        request(ack, peer, 204, method="POST")
+    check(not request(inbox, peer) and request(inbox, owner) == [notice], "Ack scope or replay")
+    wait_sql(f"""SELECT "Status","Attempts" FROM "SettlementNotifications"
+                 WHERE "Id"='{offline["notificationId"]}'""", "Delivered|2")
+    check(db.sql(f"""SELECT count(*) FROM "ExperienceEntries" WHERE "SourceId"='{run}'""").strip() == "1",
+          "Retry posted experience again")
+    inv.passed("signalr-and-offline-retry-delivered-on-second-attempt-single-grant")
     ended = snapshot()
-    check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] == "settling" and ended[1] == "2|2|2|0|1",
+    check(ended[0]["endReason"] == "Victory" and ended[0]["phase"] in ("settling", "completed") and ended[1] == "2|2|2|0|1",
           "Lethal attack failed to stage exactly one settlement")
     rejected(peer, dict(requestId=str(uuid4()), expectedVersion=2, kind="attack"), "raid_ended")
-    check(snapshot() == ended, "Ended battle changed")
+    after_end, after_counts = snapshot()
+    check(after_counts == ended[1] and
+          {k: v for k, v in after_end.items() if k != "phase"} == {k: v for k, v in ended[0].items() if k != "phase"} and
+          (after_end["phase"] == ended[0]["phase"] or after_end["phase"] == "completed"),
+          "Ended battle changed beyond the settlement phase")
     inv.passed("attack-overkill-clamped-and-ended-rejected")
 
 
@@ -645,12 +724,17 @@ def exercise_team_actions(foreign_id):
     guarded = defense | dict(targetMembershipId=me, expectedVersion=2, requestId=str(uuid4()))
     check(request(path, leader, 200, guarded)["shield"] == 4, "Self defense failed")
     earn_point(leader, item)
-    db.sql(f'''UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day',
-               "EndsAt"=date_trunc('day',now()+interval '8 hours')+interval '16 hours' WHERE "Id"='{run}';''')
     observer = RaidClient(friend)
     observer.call(run)
+    db.sql(f'''UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day',
+               "EndsAt"=date_trunc('day',now()+interval '8 hours')+interval '16 hours' WHERE "Id"='{run}';''')
+    wait_sql(f"""SELECT count(*) FROM "RaidNights" WHERE "RaidRunId"='{run}'""", "1")
     reject(guarded | dict(requestId=str(uuid4()), expectedVersion=3), "raid_version_stale")
-    observer.call(run)
+    for _ in range(20):
+        observer.call(run)
+        if observer.events:
+            break
+        time.sleep(.2)
     check(observer.events == [dict(runId=run, version=4)], "Night did not emit exactly one update")
     observer.close()
     caught = request(battle, leader)
@@ -665,13 +749,14 @@ def exercise_team_actions(foreign_id):
           and not any(m["shield"] for m in final["members"]), "Defense available at deadline midnight")
     inv.passed("self-defense-and-no-night-cutoff")
 
-    db.sql(f"""UPDATE "RaidRuns" SET "EndsAt"=now()-interval '1 second' WHERE "Id"='{run}';""")
-    for _ in range(30):
-        if db.sql(f"""SELECT "Reason" FROM "RaidSettlements" WHERE "RaidRunId"='{run}';""").strip() == "Timeout":
-            break
-        time.sleep(0.4)
-    else:
-        raise AssertionError("No offline timeout")
+    db.compose("stop", "api")
+    db.sql(f"""UPDATE "RaidRuns" SET "EndsAt"=now()+interval '1 second' WHERE "Id"='{run}';""")
+    time.sleep(1.2)
+    inv.restart_api(recreate=True)
+    wait_sql(f"""SELECT "Reason","Phase" FROM "RaidSettlements" WHERE "RaidRunId"='{run}'""", "Timeout|Completed")
+    wait_sql(f"""SELECT count(*) FROM "SettlementNotifications" WHERE "RaidRunId"='{run}' AND "Attempts">0""", "2")
+    check(request(f"raid-runs/{run}/report", leader)["reward"]["noRewardReason"] == "raid_timeout",
+          "Timeout reason missing")
     reject(guarded | dict(requestId=str(uuid4()), expectedVersion=5), "raid_ended")
     expired = request(battle, leader)
     check(expired["version"] == 5 and expired["myBalance"] == 1 and expired["endReason"] == "Timeout",

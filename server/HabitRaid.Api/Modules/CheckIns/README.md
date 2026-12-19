@@ -4,9 +4,15 @@
 
 `POST /api/v1/check-ins/{checkInId}/withdraw` 需要本人会话，无请求体。成功返回 `200`，包含 `checkInId`、`status`（`Withdrawn`）、`pointsReversed` 和 `actionPointBalance`。重复请求返回已经完成的撤回与当时读取到的余额。历史查询保留撤回记录，周进度只统计有效记录。重放原打卡请求仍返回原始提交快照。
 
-有效记录未参与结算（`SettledAtUtc` 为空），且余额足以冲销原发点时，可撤回。返回 `404 check_in_not_found` 表示无本人记录，`409 check_in_already_settled` 表示已参与结算，`409 insufficient_action_point_balance` 表示余额不足。流水缺失时返回 `409 check_in_credit_missing` 或 `409 check_in_debit_missing`。撤回状态、余额扣减与 Debit 流水原子提交，原 Credit 流水保留。后续结算写入方应锁定同一记录，在结算事务内校验有效状态并写入 `SettledAtUtc`。
+有效记录未参与结算（`SettledAtUtc` 为空），原收入尚未消费且余额足以冲销原发点时，可撤回。返回 `404 check_in_not_found` 表示无本人记录，`409 check_in_already_settled` 表示已参与结算，`409 check_in_already_spent` 表示所获点数已用于副本，`409 insufficient_action_point_balance` 表示余额不足。流水缺失时返回 `409 check_in_credit_missing` 或 `409 check_in_debit_missing`。撤回状态、余额扣减与 Debit 流水原子提交，原 Credit 流水保留。
 
 现有 CI 通过 `python scripts/test-checkins.py` 验证账号隔离、结算限制、余额边界、并发重放及失败回滚。
+
+## 副本结算打卡锁定（#233）
+
+结算编排（#234）在同一个数据库事务中领取 #228 已冻结的场次，调用 `CheckInService.LockForSettlementAsync(runId, settledAt, ct)`。服务根据副本支出的收入分摊记录找出实际用过的打卡，按 ID 顺序锁定这些行，刷新并核实 Valid 状态，再给首次锁定的记录写入 UTC 时间。返回本次新增标记数量。其他打卡仍按原规则撤回。已有结算时间保持原值，事务回滚自动撤销此次标记。
+
+与撤回共用打卡行锁。结算提交后即使还有余额，已锁定记录也返回 `check_in_already_settled`。调用方必须持有结算事务，在同一事务内完成其余发奖及阶段更新。调用示例及双连接验收见[奖励计算与打卡结算锁定验收](../../../../docs/testing/奖励计算与打卡结算锁定验收/report.md)。
 
 ## 每日打卡、周进度和行动点
 
