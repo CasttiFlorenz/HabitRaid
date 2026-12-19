@@ -1,0 +1,77 @@
+{
+  "status": "passed",
+  "environment": {
+    "baseSha": "5c05108",
+    "base": "2026-12-20T15:50:00+00:00",
+    "image": "habitraid-endings:5c05108",
+    "application": "HabitRaid 终局验收",
+    "applicationId": "com.habitraid.acceptance.endings",
+    "apkSha256": "c348f851057fc3b3caa22c46664c4ef6cea5f167b191e41ada6b8b6127e56d6c"
+  },
+  "cases": [
+    {
+      "runId": "97c192fa-65ad-4106-8c33-f6e134cb30b4",
+      "reason": "Victory",
+      "settlements": 1,
+      "actions": 4,
+      "players": [
+        {"actor": "击败人物甲", "hp": 0, "rescuesUsed": 0, "contribution": 10, "balance": 1, "rewardRows": 2, "experience": 10, "items": ["leaf"]},
+        {"actor": "击败人物乙", "hp": 16, "rescuesUsed": 0, "contribution": 6, "balance": 1, "rewardRows": 2, "experience": 10, "items": ["leaf"]}
+      ],
+      "phase": "Completed",
+      "finalBossHp": 0,
+      "finalHp": [
+        0,
+        16
+      ]
+    },
+    {
+      "runId": "f0b56595-4e40-4195-9e83-103516547c07",
+      "reason": "Wipe",
+      "settlements": 1,
+      "actions": 0,
+      "players": [
+        {"actor": "团灭人物甲", "hp": 0, "rescuesUsed": 1, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []},
+        {"actor": "团灭人物乙", "hp": 0, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []}
+      ],
+      "phase": "Completed",
+      "finalBossHp": 16,
+      "finalHp": [
+        0,
+        0
+      ]
+    },
+    {
+      "runId": "30acaf2c-daaf-40e7-b8f3-2c42480725b3",
+      "reason": "Timeout",
+      "settlements": 1,
+      "actions": 0,
+      "players": [
+        {"actor": "超时人物甲", "hp": 12, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []},
+        {"actor": "超时人物乙", "hp": 12, "rescuesUsed": 0, "contribution": 0, "balance": 3, "rewardRows": 0, "experience": 0, "items": []}
+      ],
+      "phase": "Completed",
+      "finalBossHp": 16,
+      "finalHp": [
+        12,
+        12
+      ]
+    }
+  ],
+  "nextRoundAtStart": {
+    "runId": "03125dad-4af5-4a2f-b489-c50bdfd480f6",
+    "players": [
+      {
+        "hp": 16,
+        "maxHp": 16,
+        "rescuesUsed": 0
+      },
+      {
+        "hp": 16,
+        "maxHp": 16,
+        "rescuesUsed": 0
+      }
+    ],
+    "oldRunUnchanged": true
+  }
+}
