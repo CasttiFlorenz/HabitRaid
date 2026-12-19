@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "scope": "Controlled-clock PostgreSQL service integration; physical device disconnect/relogin and recordings are separate",
+  "cases": [
+    {
+      "scenario": "offline-down-and-rescue",
+      "runId": "a3b2ecbf-5adb-42d3-85c1-313f637b4bd5",
+      "midnightUtc": "2026-12-13T16:00:00+00:00",
+      "night": {
+        "aHpBefore": 2,
+        "aHpAfter": 0,
+        "aDamage": 2,
+        "bHpAfter": 16,
+        "bWeeklyExempt": 1
+      },
+      "freshContextReentryMatches": true,
+      "final": {
+        "version": 2,
+        "aHp": 4,
+        "bHp": 16,
+        "aBalance": 0,
+        "bBalance": 0,
+        "contribution": 4,
+        "debitCount": 1
+      },
+      "rescue": {
+        "ActionId": "c00ff61f-7457-4a62-b322-06de9a03bd4e",
+        "RunId": "a3b2ecbf-5adb-42d3-85c1-313f637b4bd5",
+        "RequestId": "879a5222-39fd-479e-8504-cb60ee11f4d6",
+        "Kind": "rescue",
+        "Charged": 1,
+        "Balance": 0,
+        "Damage": 0,
+        "BossHp": 16,
+        "Contribution": 4,
+        "Version": 2,
+        "TargetMembershipId": "6765b103-45ae-4a94-9465-6ac4a9c39cf0",
+        "Healed": 4,
+        "ActorMembershipId": "e97646e8-e784-4b82-b878-a29c3a4c1380"
+      }
+    },
+    {
+      "scenario": "check-in-before-midnight",
+      "runId": "f3535f65-cb45-45ea-8af0-956a2c788057",
+      "midnightUtc": "2026-12-13T16:00:00+00:00",
+      "night": {
+        "aHpBefore": 2,
+        "aHpAfter": 2,
+        "aDamage": 0,
+        "bHpAfter": 16,
+        "bWeeklyExempt": 1
+      },
+      "freshContextReentryMatches": true,
+      "final": {
+        "version": 1,
+        "aHp": 2,
+        "bHp": 16,
+        "aBalance": 1,
+        "bBalance": 1,
+        "contribution": 0,
+        "debitCount": 0
+      },
+      "rescue": null
+    }
+  ]
+}
