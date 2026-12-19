@@ -298,6 +298,7 @@ jobs:
           target: google_apis
           disable-animations: false
           script: |
+            python3 scripts/test-android-ui.py --account-switch-only
             python3 scripts/test-android-ui.py
             python3 scripts/test-android-ui.py --records-only
             python3 scripts/test-android-ui.py --rotation-only
@@ -309,6 +310,7 @@ jobs:
           name: android-ui-267-results
           path: |
             artifacts/android-ui-267/
+            artifacts/android-switch-267/
             artifacts/android-records-267/
             artifacts/android-rotation-267/
             artifacts/android-timer-raid-267/
