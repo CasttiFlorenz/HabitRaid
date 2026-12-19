@@ -157,7 +157,9 @@ RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单�
 
 **写入方 #172** 在同一事务按账号扣减余额并插入 Reason 为 RaidAction 的支出。PostgreSQL 触发器锁定对应余额行，按收入的 PostedAtUtc、Id 先后顺序逐笔取用剩余额度。仅考虑本账号在支出时已入账、状态有效且未冲销的打卡收入。每笔取所需点数和该笔剩余额度中的较小值。收入不足会抛出 `23514 / CK_RaidIncomeAllocations_Funded`，调用方应回滚整个事务。触发器只负责分摊，调用方无需再次写分摊表。已经分摊的流水和明细受写保护。永久删除账号时，同一条删除语句清理该账号的全部流水并级联删除分摊。
 
-**查询方 #233** 在结算事务里调用 `CheckInService.UsedCheckInIdsAsync(runId, ct)` 取得本场所有成员实际用到的去重打卡编号，再锁行并复核有效性。查单个行动时使用 `ActionIncomeAsync(accountId, runId, actionId, ct)`。两个方法均不修改结算时间。见[两场分摊对照与查询](../testing/副本消费收入追溯验收/report.md)。
+**查询方 #233** 调用 `CheckInService.UsedCheckInIdsAsync(runId, ct)` 获取本场所有成员实际用到的去重打卡编号。查单个行动时使用 `ActionIncomeAsync(accountId, runId, actionId, ct)`。见[两场分摊对照与查询](../testing/副本消费收入追溯验收/report.md)。
+
+**结算锁定 #233** 在 #234 领取已冻结结算的事务内调用 `LockForSettlementAsync(runId, settledAt, ct)`。查询实际分摊、按打卡 ID 稳定排序取得行级写锁、重新检查 Valid 状态，再更新首次锁定的 SettledAtUtc。与撤回争用同一打卡行锁。共享收入先由其他场次完成结算时保留首次标记时间。提交后只影响该场实际用过的打卡，回滚则恢复调用前状态。参见[结算锁定实测](../testing/奖励计算与打卡结算锁定验收/report.md)。
 
 **旧库** 升级前备份并停止写入。旧流水没有逐笔使用记录，按账号和支出入账时间、流水编号顺序重建，收入采用相同的先入先出规则。重建值是规则推算，无法证明旧系统原来选用了哪笔收入。遇到无法覆盖的历史支出，迁移报出支出编号和缺口并回滚。应核对原始账本后重试，不能补造打卡或挪用其他账号收入。Down 保留原流水与余额，移除分摊及触发器，丢失实际分摊顺序。再次升级会重新推算，需精确保留原分摊时应从备份恢复。
 
