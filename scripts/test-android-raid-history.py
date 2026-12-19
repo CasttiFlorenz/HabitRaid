@@ -52,7 +52,7 @@ def main():
         (OUT/'gradle.log').write_text(build.stdout+build.stderr,encoding='utf-8'); assert build.returncode == 0, 'Inspect gradle.log'
         adb('install','-r',str(ROOT/'android/app/build/outputs/apk/debug/app-debug.apk'))
         adb('shell','wm','size','393x852'); adb('shell','wm','density','160'); adb('shell','settings','put','system','font_scale','1.0')
-        adb('shell','pm','clear',APP); adb('shell','am','start','-n',APP+'/com.habitraid.app.MainActivity')
+        adb('shell','pm','clear',APP); native.launch_app()
         def login(account):
             email = db.sql(f'''SELECT "Email" FROM "Accounts" WHERE "Id"='{account}';''')
             ui.input('邮箱',email); ui.input('密码','ValidPass123'); ui.tap('登录',False); ui.find('新建')
