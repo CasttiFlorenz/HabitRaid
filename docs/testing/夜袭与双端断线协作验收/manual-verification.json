@@ -1,0 +1,78 @@
+{
+  "run": {
+    "id": "7f255040-2a99-47eb-ae20-6e9c8f4b1f08",
+    "status": "Active",
+    "bossHp": 16,
+    "version": 3
+  },
+  "actions": [
+    {
+      "atUtc": "2026-12-19T06:04:29.084156+00:00",
+      "actor": "人物甲",
+      "actionId": "3c3f2ed6-138a-4a81-9ea2-5cc8ae996d2c",
+      "version": 1,
+      "kind": "attack",
+      "effect": 4,
+      "bossHp": 20,
+      "cost": 1,
+      "ledgerId": "db119efb-6f6b-48ab-b1e2-6aaf30524795",
+      "ledgerAmount": 1,
+      "direction": "Debit",
+      "balanceAfter": 3
+    },
+    {
+      "atUtc": "2026-12-19T06:31:08.961939+00:00",
+      "actor": "人物乙",
+      "actionId": "72fa5d3e-ac3b-4d37-94b7-a11e7cdc1d0e",
+      "version": 2,
+      "kind": "support",
+      "effect": 5,
+      "bossHp": 20,
+      "cost": 1,
+      "ledgerId": "37dcfe36-534d-4a3d-8bf6-ba019e6ec103",
+      "ledgerAmount": 1,
+      "direction": "Debit",
+      "balanceAfter": 1
+    },
+    {
+      "atUtc": "2026-12-19T06:33:48.80667+00:00",
+      "actor": "人物甲",
+      "actionId": "a398d852-d703-4c17-9ea3-bd06c614b767",
+      "version": 3,
+      "kind": "attack",
+      "effect": 4,
+      "bossHp": 16,
+      "cost": 1,
+      "ledgerId": "4c499f26-79fe-4d36-90c6-0bd96fd07683",
+      "ledgerAmount": 1,
+      "direction": "Debit",
+      "balanceAfter": 3
+    }
+  ],
+  "players": [
+    {
+      "nickname": "人物乙",
+      "hp": 16,
+      "contribution": 5,
+      "balance": 1
+    },
+    {
+      "nickname": "人物甲",
+      "hp": 15,
+      "contribution": 8,
+      "balance": 3
+    }
+  ],
+  "checkins": [
+    {
+      "atUtc": "2026-12-19T06:33:13.781564+00:00",
+      "actor": "人物甲",
+      "habit": "跑步",
+      "value": 1000,
+      "unit": "米",
+      "points": 1,
+      "balanceAfter": 4,
+      "ledgerId": "c140b9dc-9732-413f-ab58-7040665f7f0f"
+    }
+  ]
+}

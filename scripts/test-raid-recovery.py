@@ -21,7 +21,7 @@ spec.loader.exec_module(inv)
 db = inv.db
 db.PROJECT = 'habitraid-recovery-' + uuid4().hex[:8]
 
-def main():
+def main(verify=None):
     OUT.mkdir(parents=True, exist_ok=True)
     report = dict(issue=214, status='failed')
     try:
@@ -65,6 +65,7 @@ def main():
         evidence = json.loads((OUT/'versions.json').read_text(encoding='utf-8'))
         assert evidence['status'] == 'passed'
         assert all(stage['runId'] == run for stage in evidence['stages']), 'Evidence is not from this run'
+        if verify: verify(inv, squad, run, a, b)
         report.update(status='passed', runId=run, versions=[x['version'] for x in evidence['stages']])
         print(json.dumps(report), flush=True)
     except subprocess.CalledProcessError as error:
