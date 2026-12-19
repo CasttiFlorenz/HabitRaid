@@ -1,5 +1,7 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.data.RaidHistoryRepository
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitraid.app.data.ApiFailure
@@ -220,7 +222,8 @@ class HomeViewModel(
     private val raidActionStore: RaidActionStore = EmptyRaidActionStore,
     private val reportRepository: RaidReportRepository? = repository as? RaidReportRepository,
     private val reportNoticeStore: RaidReportNoticeStore = MemoryRaidReportNoticeStore(),
-    private val inventoryRepository: ProfileInventoryRepository? = repository as? ProfileInventoryRepository
+    private val inventoryRepository: ProfileInventoryRepository? = repository as? ProfileInventoryRepository,
+    private val historyRepository: RaidHistoryRepository? = repository as? RaidHistoryRepository
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -281,6 +284,20 @@ class HomeViewModel(
     fun dismissRaidCheckInReturn() = checkInReturnController.clear()
     fun interruptRaidReturnLookup() = checkInReturnController.interrupt()
 
+    private val historyController: RaidHistoryController = RaidHistoryController(testScope ?: viewModelScope,
+        { cursor -> authenticated { historyRepository!!.raidHistory(it, cursor) } },
+        { clearSession("登录已失效，请重新登录") })
+    val raidHistory = historyController.state
+    fun openRaidHistory() {
+        if (historyRepository != null && activeSession != null && !logoutInProgress) historyController.open()
+    }
+    fun closeRaidHistory() = historyController.close()
+    fun refreshRaidHistory() = historyController.refresh()
+    fun retryRaidHistory() = historyController.retry()
+    fun loadMoreRaidHistory() = historyController.more()
+    fun openHistoricalRaidReport(runId: String) {
+        if (raidHistory.value.open && raidHistory.value.items.any { it.raidRunId == runId }) openRaidReport(runId)
+    }
     private val reportController=RaidReportController(testScope ?: viewModelScope,
         {run->authenticated{reportRepository!!.raidReport(it,run)}},{clearSession("登录已失效，请重新登录")})
     val raidReport=reportController.state
@@ -307,11 +324,13 @@ class HomeViewModel(
     }
     fun closeRaidReport(){reportController.close();refreshRaidHome();refreshRaidReportNotices()}
     fun leaveRaidReportForProfile() {
+        historyController.close()
         closeRaidReport();raidNavigationRequest++;readinessRequestVersion++
         battleMonitor.close();actionController.clear();checkInReturnController.clear()
         mutableSquadPanel.value=SquadPanelState();refreshProfile()
     }
     fun leaveRaidReportForHall() {
+        historyController.close()
         closeRaidReport();raidNavigationRequest++;readinessRequestVersion++
         battleMonitor.close();actionController.clear();checkInReturnController.clear()
         mutableSquadPanel.value=SquadPanelState();loadSquads()
@@ -351,8 +370,8 @@ class HomeViewModel(
     fun confirmRaidAction() = actionController.confirm()
     fun retryRaidAction() = actionController.retry()
     fun dismissRaidAction() = actionController.dismiss()
-    fun onBackground() {battleMonitor.pause();reportController.pause();reportInboxController.pause()}
-    override fun onCleared() { battleMonitor.close(); actionController.clear(); checkInReturnController.clear();reportController.close();reportInboxController.pause();profileInventoryController.close();raidTransport.onReportReady{}; super.onCleared() }
+    fun onBackground() {historyController.pause();battleMonitor.pause();reportController.pause();reportInboxController.pause()}
+    override fun onCleared() { historyController.attach(null);battleMonitor.close(); actionController.clear(); checkInReturnController.clear();reportController.close();reportInboxController.pause();profileInventoryController.close();raidTransport.onReportReady{}; super.onCleared() }
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring ||
@@ -487,7 +506,7 @@ class HomeViewModel(
         }
         activeSession = session
         sessionToken = session.accessToken
-        if(newEpoch){profileInventoryController.attach(null);profileInventoryController.attach(session.email)}
+        if(newEpoch){historyController.attach(null);historyController.attach(session.email);profileInventoryController.attach(null);profileInventoryController.attach(session.email)}
         if(newEpoch && reportRepository!=null){reportController.attach(session.email);reportInboxController.attach(session.email)}
     }
 
@@ -1322,7 +1341,7 @@ class HomeViewModel(
         val current = activeSession ?: return
         if (mutableState.value.busy) return
         profileInventoryController.attach(null)
-        reportController.attach(null);reportInboxController.attach(null)
+        historyController.attach(null);reportController.attach(null);reportInboxController.attach(null)
         battleMonitor.close()
         actionController.clear()
         logoutInProgress = true
@@ -1393,6 +1412,7 @@ class HomeViewModel(
         mutableState.value = mutableState.value.copy(busy = false, message = message)
         if (battleRepository != null) battleMonitor.open(mutableSquadPanel.value.raid.battleTarget)
         if (actionRepository != null) actionController.attach(activeSession?.email, mutableSquadPanel.value.raid.battleTarget)
+        historyController.attach(activeSession?.email)
         if(reportRepository!=null){reportController.attach(activeSession?.email);reportInboxController.attach(activeSession?.email)}
         profileInventoryController.attach(activeSession?.email)
     }
@@ -1404,7 +1424,7 @@ class HomeViewModel(
 
     private fun clearSession(message: String? = null) {
         profileInventoryController.attach(null)
-        reportController.attach(null);reportInboxController.attach(null)
+        historyController.attach(null);reportController.attach(null);reportInboxController.attach(null)
         checkInReturnController.clear()
         battleMonitor.close()
         actionController.clear()
@@ -2356,6 +2376,7 @@ class HomeViewModel(
     }
 
     fun onForeground() {
+        historyController.resume()
         if (mutableHabitDetail.value.plan?.method == "timed" && !mutableHabitDetail.value.busy) refreshTimer()
         battleMonitor.resume()
         reportController.resume();refreshRaidReportNotices()

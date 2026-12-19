@@ -20,6 +20,9 @@ import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.habitraid.app.ui.RaidHistoryPanel
+import com.habitraid.app.ui.RaidHistoryState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
@@ -108,6 +111,9 @@ class MainActivity : ComponentActivity() {
             val profileInventory by model.profileInventory.collectAsStateWithLifecycle()
             val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
+            val rawRaidHistory by model.raidHistory.collectAsStateWithLifecycle()
+            val raidHistory = rawRaidHistory.takeIf { it.owner == state.email } ?: RaidHistoryState()
+            val raidHistoryScroll = key(state.email) { rememberLazyListState() }
             val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
             val ledgerRecord by model.ledgerRecord.collectAsStateWithLifecycle()
             val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -169,7 +175,7 @@ class MainActivity : ComponentActivity() {
                 if(!state.restoring)previousSignedInEmail = state.email
             }
             BackHandler(enabled = !state.restoring && state.email == null && !registering && !recovering) { finish() }
-            BackHandler(enabled = !squadPanel.open && (habitDetail.habit!=null || ledgerViewing || recordsViewing || profileViewing || profileEditing || creatingHabit || deletionView || registering || recovering)) {
+            BackHandler(enabled = !raidHistory.open && !squadPanel.open && (habitDetail.habit!=null || ledgerViewing || recordsViewing || profileViewing || profileEditing || creatingHabit || deletionView || registering || recovering)) {
                 when(appBackTarget(state.busy || habitDetail.busy || habitForm.saving,habitDetail.habit!=null,showingHistory,editingHabitPlan,
                     settings=showHabitSettings,profileEditor=profileEditing,accountSettings=deletionView,authForm=registering || recovering,fromRecords=recordsViewing)) {
                     AppBackTarget.Blocked -> Unit
@@ -241,12 +247,13 @@ class MainActivity : ComponentActivity() {
             val focusManager=LocalFocusManager.current
             val keyboard=LocalSoftwareKeyboardController.current
             val routeKey=listOf(state.email,creatingHabit,profileEditing,profileViewing,recordsViewing,ledgerViewing,deletionView,registering,recovering,
-                habitDetail.habit?.id,squadPanel.open,squadPanel.selected?.id,squadPanel.raid.open,raidReport.runId,raidCheckInReturn?.target?.runId).joinToString("|")
+                habitDetail.habit?.id,squadPanel.open,squadPanel.selected?.id,squadPanel.raid.open,raidHistory.open,raidReport.runId,raidCheckInReturn?.target?.runId).joinToString("|")
             var previousRoute by rememberSaveable{mutableStateOf("")}
             val closeReport: () -> Unit = {
-                profileViewing=false;recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
+                profileViewing=raidHistory.open;recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
                 model.closeRaidReport()
             }
+            BackHandler(enabled=raidHistory.open && raidReport.runId==null) { model.closeRaidHistory();profileViewing=true }
             BackHandler(enabled=raidReport.runId!=null,onBack=closeReport)
             LaunchedEffect(routeKey) {
                 if(previousRoute!=routeKey){mainScroll.scrollTo(0);focusManager.clearFocus();keyboard?.hide();previousRoute=routeKey}
@@ -256,7 +263,7 @@ class MainActivity : ComponentActivity() {
                   Column(Modifier.fillMaxSize().systemBarsPadding()) {
                     Column(
                         modifier = Modifier.imePadding()
-                            .weight(1f).verticalScroll(mainScroll)
+                            .weight(1f).then(if (raidHistory.open && raidReport.runId==null) Modifier else Modifier.verticalScroll(mainScroll))
                             .padding(horizontal = 20.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -278,6 +285,7 @@ class MainActivity : ComponentActivity() {
                             val detailHabit = habitDetail.habit
                             if(raidReport.runId!=null) {
                                 RaidReportPanel(raidReport,model::refreshRaidReport,closeReport,
+                                    closeLabel=if(raidHistory.open)"返回战报历史" else "返回首页",
                                     onProfile={
                                         recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false;profileViewing=true
                                         model.leaveRaidReportForProfile()
@@ -294,6 +302,12 @@ class MainActivity : ComponentActivity() {
                                         OutlinedButton(enabled=!profileInventory.loading,onClick=model::refreshProfileInventory){Text("重试刷新资料与物品")}
                                     }
                                 }
+                            } else if (raidHistory.open) {
+                                RaidHistoryPanel(raidHistory, raidHistoryScroll,
+                                    onBack = { model.closeRaidHistory(); profileViewing=true },
+                                    onRefresh=model::refreshRaidHistory, onRetry=model::retryRaidHistory,
+                                    onMore=model::loadMoreRaidHistory, onOpen=model::openHistoricalRaidReport,
+                                    modifier=Modifier.weight(1f))
                             } else if (detailHabit != null) {
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("‹ 返回首页") }
                                 val todayCompleted = habitDetail.progress?.todayAchieved == true ||
@@ -516,6 +530,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else if (profileViewing) {
                                 Text("我的", style = MaterialTheme.typography.headlineMedium)
+                                OutlinedButton(modifier=Modifier.fillMaxWidth(), onClick=model::openRaidHistory) {
+                                    AppIcon(AppSymbol.Records);Spacer(Modifier.width(8.dp));Text("副本战报历史")
+                                }
                                 TextButton(onClick = { profileViewing = false; model.clearMessage() }) { Text("返回首页") }
                                 if (state.busy) CircularProgressIndicator()
                                 state.showcase?.let { profile ->
@@ -869,7 +886,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (state.email != null && habitDetail.habit == null && !creatingHabit &&
-                        !profileEditing && !deletionView && !squadPanel.raid.open && raidReport.runId==null) {
+                        !profileEditing && !deletionView && !squadPanel.raid.open && raidReport.runId==null && !raidHistory.open) {
                         val navigationColors=NavigationBarItemDefaults.colors(
                             indicatorColor=MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor=MaterialTheme.colorScheme.primary,selectedTextColor=MaterialTheme.colorScheme.primary)

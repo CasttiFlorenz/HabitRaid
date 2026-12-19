@@ -45,7 +45,7 @@ fun raidReportSections(state:RaidReportState):List<RaidReportSection> {
         RaidReportSection("团队贡献",r?.let{listOf("团队最终贡献 ${it.teamContribution}","本人最终贡献 ${it.myContribution}")} ?: listOf("贡献数据待报告读取成功后显示")))
 }
 @Composable
-fun RaidReportPanel(state: RaidReportState,onRefresh: () -> Unit,onClose: () -> Unit,onProfile: () -> Unit,onHall: () -> Unit) {
+fun RaidReportPanel(state: RaidReportState,onRefresh: () -> Unit,onClose: () -> Unit,onProfile: () -> Unit,onHall: () -> Unit,closeLabel: String = "返回首页") {
     Text("副本结算报告",style=MaterialTheme.typography.headlineSmall)
     if(state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
     raidReportSections(state).forEachIndexed{index,section->
@@ -68,7 +68,7 @@ fun RaidReportPanel(state: RaidReportState,onRefresh: () -> Unit,onClose: () -> 
         Text("场次编号：${state.runId}",style=MaterialTheme.typography.bodySmall)
         state.report?.let{Text("结束时间：${beijingRaidTime(it.endedAtUtc)}")}
     }
-    TextButton(onClick=onClose){Text("返回首页")}
+    TextButton(onClick=onClose){Text(closeLabel)}
 }
 
 @Composable
