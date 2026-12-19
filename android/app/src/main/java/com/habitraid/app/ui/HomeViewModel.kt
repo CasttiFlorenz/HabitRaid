@@ -15,6 +15,9 @@ import com.habitraid.app.data.SignalRRaidTransport
 import com.habitraid.app.data.RaidActionRepository
 import com.habitraid.app.data.RaidActionStore
 import com.habitraid.app.data.EmptyRaidActionStore
+import com.habitraid.app.data.RaidReportRepository
+import com.habitraid.app.data.RaidReportNoticeStore
+import com.habitraid.app.data.MemoryRaidReportNoticeStore
 import com.habitraid.app.data.RaidLobby
 import com.habitraid.app.data.RaidRunOverview
 import com.habitraid.app.data.RaidContinuityRepository
@@ -213,7 +216,9 @@ class HomeViewModel(
     private val battleRepository: RaidBattleRepository? = repository as? RaidBattleRepository,
     private val raidTransport: RaidLiveTransport = SignalRRaidTransport(),
     private val actionRepository: RaidActionRepository? = repository as? RaidActionRepository,
-    private val raidActionStore: RaidActionStore = EmptyRaidActionStore
+    private val raidActionStore: RaidActionStore = EmptyRaidActionStore,
+    private val reportRepository: RaidReportRepository? = repository as? RaidReportRepository,
+    private val reportNoticeStore: RaidReportNoticeStore = MemoryRaidReportNoticeStore()
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
     private val mutableState = MutableStateFlow(AccountState())
@@ -274,7 +279,41 @@ class HomeViewModel(
     fun dismissRaidCheckInReturn() = checkInReturnController.clear()
     fun interruptRaidReturnLookup() = checkInReturnController.interrupt()
 
+    private val reportController=RaidReportController(testScope ?: viewModelScope,
+        {run->authenticated{reportRepository!!.raidReport(it,run)}},{clearSession("登录已失效，请重新登录")})
+    val raidReport=reportController.state
+    private val reportInboxController=RaidReportInboxController(testScope ?: viewModelScope,reportNoticeStore,
+        {authenticated{reportRepository!!.raidReportNotices(it)}},
+        {id->authenticated{reportRepository!!.acknowledgeRaidReport(it,id)}},{clearSession("登录已失效，请重新登录")})
+    val raidReportInbox=reportInboxController.state
+    fun refreshRaidReport()=reportController.refresh()
+    fun refreshRaidReportNotices(){if(reportRepository!=null && !logoutInProgress)reportInboxController.refresh()}
+    fun openRaidReport(runId:String) {
+        if(reportRepository==null || activeSession==null || logoutInProgress)return
+        if(raidReport.value.runId==runId)return
+        raidNavigationRequest++;readinessRequestVersion++
+        checkInReturnController.clear();battleMonitor.close();actionController.clear()
+        mutableHabitDetail.value=HabitDetailState()
+        mutableSquadPanel.value=SquadPanelState()
+        reportController.open(runId)
+    }
+    fun closeRaidReport(){reportController.close();refreshRaidHome();refreshRaidReportNotices()}
+
     init {
+        if(reportRepository!=null) {
+            raidTransport.onReportReady { (testScope ?: viewModelScope).launch{refreshRaidReportNotices()} }
+            (testScope ?: viewModelScope).launch {
+                raidReport.map{it.stage}.distinctUntilChanged().collect{if(it==RaidReportStage.Completed)refreshRaidReportNotices()}
+            }
+            (testScope ?: viewModelScope).launch {
+                battle.collect {state->
+                    state.snapshot?.takeIf{it.phase in setOf("settling","completed")}?.let{openRaidReport(it.runId)}
+                }
+            }
+            (testScope ?: viewModelScope).launch {
+                battle.map{it.connection}.distinctUntilChanged().collect{if(it==RaidConnectionStatus.Live)refreshRaidReportNotices()}
+            }
+        }
         if (battleRepository != null) (testScope ?: viewModelScope).launch {
             squadPanel.map { it.raid.battleTarget }.distinctUntilChanged().collect {
                 battleMonitor.open(it)
@@ -291,8 +330,8 @@ class HomeViewModel(
     fun confirmRaidAction() = actionController.confirm()
     fun retryRaidAction() = actionController.retry()
     fun dismissRaidAction() = actionController.dismiss()
-    fun onBackground() = battleMonitor.pause()
-    override fun onCleared() { battleMonitor.close(); actionController.clear(); checkInReturnController.clear(); super.onCleared() }
+    fun onBackground() {battleMonitor.pause();reportController.pause();reportInboxController.pause()}
+    override fun onCleared() { battleMonitor.close(); actionController.clear(); checkInReturnController.clear();reportController.close();reportInboxController.pause();raidTransport.onReportReady{}; super.onCleared() }
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring ||
@@ -427,6 +466,7 @@ class HomeViewModel(
         }
         activeSession = session
         sessionToken = session.accessToken
+        if(newEpoch && reportRepository!=null){reportController.attach(session.email);reportInboxController.attach(session.email)}
     }
 
     fun refreshHabits() {
@@ -1259,6 +1299,7 @@ class HomeViewModel(
     fun signOut() {
         val current = activeSession ?: return
         if (mutableState.value.busy) return
+        reportController.attach(null);reportInboxController.attach(null)
         battleMonitor.close()
         actionController.clear()
         logoutInProgress = true
@@ -1329,6 +1370,7 @@ class HomeViewModel(
         mutableState.value = mutableState.value.copy(busy = false, message = message)
         if (battleRepository != null) battleMonitor.open(mutableSquadPanel.value.raid.battleTarget)
         if (actionRepository != null) actionController.attach(activeSession?.email, mutableSquadPanel.value.raid.battleTarget)
+        if(reportRepository!=null){reportController.attach(activeSession?.email);reportInboxController.attach(activeSession?.email)}
     }
 
     fun retrySessionCleanup() {
@@ -1337,6 +1379,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        reportController.attach(null);reportInboxController.attach(null)
         checkInReturnController.clear()
         battleMonitor.close()
         actionController.clear()
@@ -2279,6 +2322,7 @@ class HomeViewModel(
 
     fun onForeground() {
         battleMonitor.resume()
+        reportController.resume();refreshRaidReportNotices()
         if (continuityRepository != null) {
             refreshRaidHome()
             if (mutableSquadPanel.value.selected != null) refreshSelectedRaidLobby()

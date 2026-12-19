@@ -20,6 +20,12 @@ import retrofit2.http.Query
 import java.util.UUID
 
 interface HabitRaidApi {
+    @GET("api/v1/raid-runs/{runId}/report")
+    suspend fun raidReport(@Header("Authorization") token: String, @Path("runId") runId: String): Response<ResponseBody>
+    @GET("api/v1/raid-runs/notifications")
+    suspend fun raidReportNotices(@Header("Authorization") token: String): Response<ResponseBody>
+    @POST("api/v1/raid-runs/notifications/{id}/ack")
+    suspend fun acknowledgeRaidReport(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
     @POST("api/v1/squads/{id}/raid-runs/{runId}/actions")
     suspend fun raidAction(@Header("Authorization") token: String, @Path("id") id: String,
         @Path("runId") runId: String, @Body request: RequestBody): Response<ResponseBody>
@@ -350,7 +356,10 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository {
+class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository {
+    override suspend fun raidReport(token: String, runId: String)=parseRaidReport(read(api.raidReport("Bearer $token",runId)))
+    override suspend fun raidReportNotices(token: String)=parseRaidReportNotices(read(api.raidReportNotices("Bearer $token")))
+    override suspend fun acknowledgeRaidReport(token: String, notificationId: String){read(api.acknowledgeRaidReport("Bearer $token",notificationId))}
     private val api = Retrofit.Builder()
         .baseUrl(baseUrl)
         .build()

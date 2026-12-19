@@ -40,6 +40,9 @@ import com.habitraid.app.ui.HabitRaidTheme
 import com.habitraid.app.ui.HomeBalancePanel
 import com.habitraid.app.ui.RaidHomePanel
 import com.habitraid.app.ui.RaidCheckInReturnPanel
+import com.habitraid.app.ui.RaidReportPanel
+import com.habitraid.app.ui.RaidReportInboxPanel
+import com.habitraid.app.data.AndroidRaidReportNoticeStore
 import com.habitraid.app.data.AndroidRaidSelectionStore
 import com.habitraid.app.data.AndroidRaidActionStore
 import com.habitraid.app.data.KeystoreSessionStore
@@ -55,7 +58,8 @@ class MainActivity : ComponentActivity() {
                 HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext),
                     reminderScheduler = AndroidHabitReminderScheduler(applicationContext),
                     raidSelectionStore = AndroidRaidSelectionStore(applicationContext),
-                    raidActionStore = AndroidRaidActionStore(applicationContext)) as T
+                    raidActionStore = AndroidRaidActionStore(applicationContext),
+                    reportNoticeStore = AndroidRaidReportNoticeStore(applicationContext)) as T
         }
     }
 
@@ -78,6 +82,8 @@ class MainActivity : ComponentActivity() {
             val habitList by model.habitList.collectAsStateWithLifecycle()
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             val raidHome by model.raidHome.collectAsStateWithLifecycle()
+            val raidReport by model.raidReport.collectAsStateWithLifecycle()
+            val raidReportInbox by model.raidReportInbox.collectAsStateWithLifecycle()
             val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
             val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
@@ -193,8 +199,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val mainScroll = rememberScrollState()
-            LaunchedEffect(raidCheckInReturn?.target?.runId,habitDetail.habit?.id,squadPanel.raid.battleTarget?.runId) {
-                if(raidCheckInReturn!=null || squadPanel.raid.battleTarget!=null)mainScroll.scrollTo(0)
+            val closeReport: () -> Unit = {
+                profileViewing=false;recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
+                model.closeRaidReport()
+            }
+            BackHandler(enabled=raidReport.runId!=null,onBack=closeReport)
+            LaunchedEffect(raidCheckInReturn?.target?.runId,habitDetail.habit?.id,squadPanel.raid.battleTarget?.runId,raidReport.runId) {
+                if(raidCheckInReturn!=null || squadPanel.raid.battleTarget!=null || raidReport.runId!=null)mainScroll.scrollTo(0)
             }
             HabitRaidTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -211,6 +222,8 @@ class MainActivity : ComponentActivity() {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
                         } else if (signedInEmail != null) {
+                            if(raidReport.runId==null && !squadPanel.raid.open && habitDetail.habit==null)
+                                RaidReportInboxPanel(raidReportInbox,model::refreshRaidReportNotices,model::openRaidReport)
                             raidCheckInReturn?.takeIf { squadPanel.raid.battleTarget==null }?.let { ticket ->
                                 RaidCheckInReturnPanel(ticket,habitList,model,busy=habitDetail.busy || habitForm.saving) {
                                     profileViewing=false;recordsViewing=false;ledgerViewing=false
@@ -219,7 +232,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             val detailHabit = habitDetail.habit
-                            if (detailHabit != null) {
+                            if(raidReport.runId!=null) {
+                                RaidReportPanel(raidReport,model::refreshRaidReport,closeReport)
+                            } else if (detailHabit != null) {
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("‹ 返回首页") }
                                 val todayCompleted = habitDetail.progress?.todayAchieved == true ||
                                     habitDetail.successfulCheckIn != null
@@ -803,7 +818,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (state.email != null && habitDetail.habit == null && !creatingHabit &&
-                        !profileEditing && !deletionView && !squadPanel.raid.open) {
+                        !profileEditing && !deletionView && !squadPanel.raid.open && raidReport.runId==null) {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             NavigationBarItem(selected = !squadPanel.open && !profileViewing && !recordsViewing,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); raidEntry = false;
