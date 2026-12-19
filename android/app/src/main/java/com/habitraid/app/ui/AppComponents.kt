@@ -1,6 +1,5 @@
 package com.habitraid.app.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,13 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
@@ -51,28 +44,31 @@ fun AppTextField(value:String,onValueChange:(String)->Unit,modifier:Modifier=Mod
 }
 
 enum class AppSymbol { Home, People, Shield, Records, Person, Check, Leaf, Clock, Coin, Plus, Back }
-/** Original 24-unit line drawings, no emoji or external icon dependency. */
+/** Native vector paths retain smooth round edges at every density and size. */
 @Composable
 fun AppIcon(symbol:AppSymbol,description:String?=null,modifier:Modifier=Modifier,tint:Color=LocalContentColor.current,size:Dp=24.dp) {
-    Canvas(modifier.size(size).then(if(description==null)Modifier else Modifier.semantics{contentDescription=description})) {
-        val unit=this.size.minDimension/24f
-        withTransform({scale(unit,unit,Offset.Zero)}) {
-            fun path(vararg points:Float){val p=Path();p.moveTo(points[0],points[1]);for(i in 2 until points.size step 2)p.lineTo(points[i],points[i+1]);drawPath(p,tint,style=Stroke(1.8f,cap=StrokeCap.Round,join=StrokeJoin.Round))}
-            when(symbol) {
-                AppSymbol.Home->{path(3f,10f,12f,3f,21f,10f);path(5f,9f,5f,21f,10f,21f,10f,14f,14f,14f,14f,21f,19f,21f,19f,9f)}
-                AppSymbol.People->{drawCircle(tint,3f,Offset(8f,7f),style=Stroke(1.8f));drawCircle(tint,2.5f,Offset(18f,9f),style=Stroke(1.8f));path(2f,21f,2f,17f,5f,13f,11f,13f,14f,17f,14f,21f);path(16f,15f,20f,15f,23f,19f,23f,21f)}
-                AppSymbol.Shield->{path(4f,4f,12f,2f,20f,4f,19f,14f,12f,22f,5f,14f,4f,4f);path(12f,6f,12f,17f);path(8f,11f,16f,11f)}
-                AppSymbol.Records->{path(6f,2f,19f,2f,19f,22f,5f,22f,5f,2f);path(9f,7f,15f,7f);path(9f,12f,15f,12f);path(9f,17f,13f,17f)}
-                AppSymbol.Person->{drawCircle(tint,4f,Offset(12f,7f),style=Stroke(1.8f));path(4f,22f,4f,18f,8f,14f,16f,14f,20f,18f,20f,22f)}
-                AppSymbol.Check->path(4f,12f,9f,17f,20f,6f)
-                AppSymbol.Leaf->{path(4f,19f,4f,11f,9f,5f,21f,3f,19f,15f,13f,20f,4f,19f);path(3f,22f,15f,10f)}
-                AppSymbol.Clock->{drawCircle(tint,9f,Offset(12f,12f),style=Stroke(1.8f));path(12f,6f,12f,12f,16f,14f)}
-                AppSymbol.Coin->{drawCircle(tint,9f,Offset(12f,12f),style=Stroke(1.8f));path(12f,6f,16f,12f,12f,18f,8f,12f,12f,6f)}
-                AppSymbol.Plus->{path(12f,4f,12f,20f);path(4f,12f,20f,12f)}
-                AppSymbol.Back->path(14f,5f,7f,12f,14f,19f)
-            }
-        }
+    val vector=remember(symbol){appSymbolVector(symbol)}
+    Icon(vector,description,modifier.size(size),tint)
+}
+internal fun appSymbolVector(symbol:AppSymbol): androidx.compose.ui.graphics.vector.ImageVector {
+    val circle="M21 12 A9 9 0 1 0 3 12 A9 9 0 1 0 21 12 Z"
+    val data=when(symbol){
+        AppSymbol.Home->"M3 10 L12 3 L21 10 M5 9 V21 H10 V14 H14 V21 H19 V9"
+        AppSymbol.People->"M11 7 A3 3 0 1 0 5 7 A3 3 0 1 0 11 7 Z M20.5 9 A2.5 2.5 0 1 0 15.5 9 A2.5 2.5 0 1 0 20.5 9 Z M2 21 V17 L5 13 H11 L14 17 V21 M16 15 H20 L23 19 V21"
+        AppSymbol.Shield->"M4 4 L12 2 L20 4 L19 14 L12 22 L5 14 Z M12 6 V17 M8 11 H16"
+        AppSymbol.Records->"M5 2 H19 V22 H5 Z M9 7 H15 M9 12 H15 M9 17 H13"
+        AppSymbol.Person->"M16 7 A4 4 0 1 0 8 7 A4 4 0 1 0 16 7 Z M4 22 V18 L8 14 H16 L20 18 V22"
+        AppSymbol.Check->"M4 12 L9 17 L20 6"
+        AppSymbol.Leaf->"M4 19 V11 L9 5 L21 3 L19 15 L13 20 Z M3 22 L15 10"
+        AppSymbol.Clock->"$circle M12 6 V12 L16 14"
+        AppSymbol.Coin->"$circle M12 6 L16 12 L12 18 L8 12 Z"
+        AppSymbol.Plus->"M12 4 V20 M4 12 H20"
+        AppSymbol.Back->"M14 5 L7 12 L14 19"
     }
+    return androidx.compose.ui.graphics.vector.ImageVector.Builder(symbol.name,24.dp,24.dp,24f,24f)
+        .addPath(androidx.compose.ui.graphics.vector.PathParser().parsePathString(data).toNodes(),
+            fill=null,stroke=SolidColor(Color.Black),strokeLineWidth=2f,
+            strokeLineCap=StrokeCap.Round,strokeLineJoin=StrokeJoin.Round).build()
 }
 @Composable
 fun AppIllustration(symbol:AppSymbol,modifier:Modifier=Modifier) {
@@ -83,7 +79,7 @@ fun AppIllustration(symbol:AppSymbol,modifier:Modifier=Modifier) {
 @Composable
 fun AppBrandHeader(subtitle:String) {
     Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-        RaidPixelPortrait("member","HabitRaid 像素冒险者")
+        RaidPixelPortrait("member","HabitRaid 冒险者")
         Column(Modifier.weight(1f)){Text("HabitRaid",style=MaterialTheme.typography.headlineMedium);Text(subtitle,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }

@@ -45,7 +45,7 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
                 HabitHomeAction.StartTimer -> "今日未达标 · 计时打卡"
                 HabitHomeAction.ContinueTimer -> when (card?.timer?.status) {
                     "Paused" -> "计时已暂停 · 已累计 ${card.timer?.elapsedSeconds ?: 0} 秒"
-                    else -> "计时中 · 已累计 ${card?.timer?.elapsedSeconds ?: 0} 秒"
+                    else -> "计时中 · 点击继续"
                 }
                 HabitHomeAction.Completed -> "今日已完成"
                 HabitHomeAction.Review -> "状态待刷新"

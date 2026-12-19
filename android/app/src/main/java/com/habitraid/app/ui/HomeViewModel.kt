@@ -1680,6 +1680,16 @@ class HomeViewModel(
         }
     }
 
+    fun returnToRaidHome() {
+        val panel=mutableSquadPanel.value
+        if(panel.busy || panel.raid.busy || sessionToken==null || logoutInProgress)return
+        raidNavigationRequest++;readinessRequestVersion++
+        battleMonitor.close();actionController.clear();checkInReturnController.clear()
+        // Reuse the initial raid entry instead of exposing an uninitialized team list.
+        mutableSquadPanel.value=SquadPanelState(open=true)
+        refreshRaidHome()
+    }
+
     fun loadSquads(page: Int = 1) = squadAction {
         val squads = authenticated { squadRepository.squads(it, page) }
         val leaders = mutableMapOf<String, String>()
@@ -2346,6 +2356,7 @@ class HomeViewModel(
     }
 
     fun onForeground() {
+        if (mutableHabitDetail.value.plan?.method == "timed" && !mutableHabitDetail.value.busy) refreshTimer()
         battleMonitor.resume()
         reportController.resume();refreshRaidReportNotices()
         if (continuityRepository != null) {

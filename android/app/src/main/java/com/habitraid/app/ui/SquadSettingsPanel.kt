@@ -20,52 +20,29 @@ import com.habitraid.app.data.SquadInfo
 
 /** Raid entry keeps preparation and selection separate from squad administration. */
 @Composable
-fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit = model::returnToCheckIns) {
+fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit = model::returnToCheckIns, onSquads: () -> Unit = { model.loadSquads() }) {
     BackHandler {
         when {
-            state.raid.battleTarget != null -> model.closeBattleEntry()
-            state.raid.open -> model.closeRaidPreparation()
-            state.selected != null -> model.closeSquadDetail()
+            state.busy || state.raid.busy -> Unit
+            state.raid.battleTarget != null || state.raid.open || state.selected != null -> model.returnToRaidHome()
             else -> model.closeSquads()
         }
     }
     CancelRaidPreparationDialog(state, model)
-    if (state.raid.battleTarget != null) { BattleEntryPanel(state, model, onCheckIns); return }
+    if (state.raid.battleTarget != null) { BattleEntryPanel(state, model, onCheckIns,model::returnToRaidHome); return }
     if (state.raid.open) {
-        RaidPreparationPanel(state, model, onCheckIns)
+        RaidPreparationPanel(state, model, onCheckIns,model::returnToRaidHome)
         return
     }
     val selected = state.selected
     if (selected != null) {
-        TextButton(onClick = model::closeSquadDetail) { Text("返回副本列表") }
+        TextButton(onClick = model::returnToRaidHome) { Text("返回我的副本") }
         SelectedRaidLobbyPanel(state, model)
         return
     }
-    Text("团队副本", style = MaterialTheme.typography.headlineMedium)
-    Text("选择一支小队，查看可用副本和备战配置",
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
-    TextButton(enabled = !state.busy, onClick = { model.loadSquads(state.page.page) }) { Text("刷新副本入口") }
-    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    state.message?.let { Text(it) }
-    if (state.page.items.isEmpty() && !state.busy)
-        AppEmptyState(AppSymbol.Shield,"还没有冒险队伍","先在小队页创建或加入一支小队")
-    state.page.items.forEach { team ->
-        OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(team.name, style = MaterialTheme.typography.titleLarge)
-                Text("${team.memberCount}/${team.memberLimit} 人 · ${if (team.myRole == "Leader") "我是队长" else "我是成员"}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                    onClick = { model.openRaidHall(team.id) }) { Text("查看副本与备战") }
-            }
-        }
-    }
-    if (state.page.page > 1 || state.page.hasMore) Row {
-        TextButton(enabled = !state.busy && state.page.page > 1,
-            onClick = { model.loadSquads(state.page.page - 1) }) { Text("上一页") }
-        TextButton(enabled = !state.busy && state.page.hasMore,
-            onClick = { model.loadSquads(state.page.page + 1) }) { Text("下一页") }
-    }
+    val home by model.raidHome.collectAsStateWithLifecycle()
+    RaidHomePanel(home.copy(loading = home.loading || state.busy), model,
+        onOpen = { id, createNew -> model.openRaidFromLobby(id, createNew) }, onSquads = onSquads)
 }
 
 @Composable
@@ -158,7 +135,7 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns:
         }
     }
     Text("已加入的小队", style = MaterialTheme.typography.titleLarge)
-    if (state.page.items.isEmpty() && !state.busy)
+    if (state.page.items.isEmpty() && !state.busy && state.message == null)
         AppEmptyState(AppSymbol.People,"组建你的冒险小队","创建小队，或通过邀请码与伙伴会合")
     state.page.items.forEach { team ->
         key(team.id) {
@@ -312,7 +289,7 @@ private fun SquadDetail(state: SquadPanelState, model: HomeViewModel) {
 }
 
 @Composable
-private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit) {
+private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit, onBack: () -> Unit = model::closeRaidPreparation) {
     val team = state.selected ?: return
     val raid = state.raid
     LaunchedEffect(team.id, raid.saved?.preparationId, raid.saved?.version) {
@@ -321,7 +298,7 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
     Text("副本备战", style = MaterialTheme.typography.headlineMedium)
     Text(team.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row {
-        TextButton(enabled = !raid.busy, onClick = model::closeRaidPreparation) { Text("返回小队") }
+        TextButton(enabled = !raid.busy, onClick = onBack) { Text("返回") }
         TextButton(enabled = !raid.busy, onClick = model::reloadRaidConfiguration) { Text("刷新服务器配置") }
     }
     RaidPreparationFeedbackPanel(raid, team.myRole, model)
@@ -403,11 +380,11 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
 }
 
 @Composable
-private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit) {
+private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () -> Unit, onBack: () -> Unit = model::closeBattleEntry) {
     val target = state.raid.battleTarget ?: return
     val live by model.battle.collectAsStateWithLifecycle()
     val battle = live.takeIf { it.target?.runId == target.runId && it.target.squadId == target.squadId }
-    if (battle != null) { RaidBattleSnapshotPanel(battle, model, onCheckIns); return }
+    if (battle != null) { RaidBattleSnapshotPanel(battle, model, onCheckIns, onBack); return }
     Text(when (battle?.snapshot?.phase ?: target.phase) { "settling" -> "正在结算"; "completed" -> "场次结算"; else -> "副本进行中" },
         style = MaterialTheme.typography.headlineMedium)
     if (state.raid.saved != null) RaidPreparationFeedbackPanel(state.raid, state.selected?.myRole, model)
@@ -422,7 +399,7 @@ private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onChe
     state.message?.let { Text(it) }
     Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = onCheckIns) { Text("返回首页打卡") }
     TextButton(enabled = !state.busy, onClick = { model.openRaidFromLobby(target.squadId) }) { Text("刷新战况") }
-    TextButton(onClick = model::closeBattleEntry) { Text("返回小队与备战") }
+    TextButton(onClick = onBack) { Text("返回") }
 }
 
 internal fun raidObjectiveLabel(value: String): String = when (value) {

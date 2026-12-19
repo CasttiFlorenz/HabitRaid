@@ -441,14 +441,15 @@ class MainActivity : ComponentActivity() {
                                                 onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
                                         } else {
                                             val timer = habitDetail.timer
+                                            val elapsedSeconds = com.habitraid.app.ui.rememberTimerSeconds(timer)
                                             Text("计时目标：${plan.targetDurationSeconds ?: 0} 秒")
-                                            Text("${(timer?.elapsedSeconds ?: 0) / 60}:${((timer?.elapsedSeconds ?: 0) % 60).toString().padStart(2, '0')}",
+                                            Text("${elapsedSeconds / 60}:${(elapsedSeconds % 60).toString().padStart(2, '0')}",
                                                 style = MaterialTheme.typography.headlineMedium,
                                                 color = MaterialTheme.colorScheme.primary)
                                             Text(appTimerLabel(timer?.status,habitDetail.timerLookup == com.habitraid.app.ui.TimerLookup.Ready),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             if (timer != null && (plan.targetDurationSeconds ?: 0) > 0)
-                                                LinearProgressIndicator(progress = { (timer.elapsedSeconds.toFloat() /
+                                                LinearProgressIndicator(progress = { (elapsedSeconds.toFloat() /
                                                     plan.targetDurationSeconds!!.toFloat()).coerceIn(0f, 1f) },
                                                     modifier = Modifier.fillMaxWidth())
                                             if (todayCompleted) Text("今日已达标，可查看本次到账与打卡历史")
@@ -506,7 +507,7 @@ class MainActivity : ComponentActivity() {
                                 if (habitDetail.busy) CircularProgressIndicator()
                                 habitDetail.message?.let { Text(it) }
                             } else if (squadPanel.open) {
-                                if (raidEntry) RaidLobbyPanel(squadPanel, model, returnToCheckIns)
+                                if (raidEntry) RaidLobbyPanel(squadPanel, model, returnToCheckIns, onSquads = { raidEntry=false; model.loadSquads() })
                                 else SquadSettingsPanel(squadPanel, model, returnToCheckIns)
                             } else if (ledgerViewing) {
                                 ActionPointLedgerPanel(ledgerState, ledgerRecord, model) {
@@ -883,7 +884,7 @@ class MainActivity : ComponentActivity() {
                                 icon = { AppIcon(AppSymbol.People) }, label = { Text("小队") })
                             NavigationBarItem(colors=navigationColors,selected = squadPanel.open && raidEntry,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
-                                    raidEntry = true; model.loadSquads() },
+                                    raidEntry = true; model.returnToRaidHome() },
                                 icon = { AppIcon(AppSymbol.Shield) }, label = { Text("副本") })
                             NavigationBarItem(colors=navigationColors,selected = recordsViewing,
                                 onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); profileViewing = false; recordsViewing = true },

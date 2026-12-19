@@ -148,6 +148,17 @@ class Issue166167Test {
         assertEquals(1, model.habitDetail.value.history.size)
         assertEquals(7L, model.habitDetail.value.actionPointBalance)
     }
+    @Test fun foregroundRequeriesServerTimerWithoutStartingAnother() {
+        val plans = FakePlans(initial.copy(method = "timed"))
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.timerValue = plans.timerValue.copy(status = "Paused", elapsedSeconds = 90, stateVersion = 2)
+        model.onBackground()
+        model.onForeground()
+        assertEquals("Paused", model.habitDetail.value.timer!!.status)
+        assertEquals(90, model.habitDetail.value.timer!!.elapsedSeconds)
+        assertEquals(0, plans.starts)
+    }
     @Test fun timerErrorsPreserveKnownTimerAndRecoveryReadsSameId() {
         for (failure in listOf(ApiFailure(500), ApiFailure(404, "habit_not_found"), IOException())) {
             val plans = FakePlans(initial.copy(method = "timed"))

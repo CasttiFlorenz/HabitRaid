@@ -56,9 +56,10 @@ class UI:
         return self.texts(tree)
 def main():
     global OUT
-    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');options=args.parse_args()
+    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');options=args.parse_args()
     if options.records_only:OUT=ROOT/'artifacts/android-records-267'
     if options.rotation_only:OUT=ROOT/'artifacts/android-rotation-267'
+    if options.timer_raid_only:OUT=ROOT/'artifacts/android-timer-raid-267'
     OUT.mkdir(parents=True,exist_ok=True);report=dict(status='failed',cases=[]);ui=UI();restore=None;rotation=None
     try:
         size=adb('shell','wm','size');density=adb('shell','wm','density');font=adb('shell','settings','get','system','font_scale').strip()
@@ -71,8 +72,18 @@ def main():
         build=subprocess.run(command,cwd=ROOT/'android',capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=300)
         (OUT/'gradle.log').write_text(build.stdout+build.stderr,encoding='utf-8');assert build.returncode==0,'Build failed; inspect gradle.log'
         adb('install','-r',str(ROOT/'android/app/build/outputs/apk/debug/app-debug.apk'))
-        for width,scale in ([(393,'1.0')] if options.rotation_only else [(393,'1.0'),(320,'1.3')]):
+        for width,scale in ([(393,'1.0')] if (options.rotation_only or options.timer_raid_only) else [(393,'1.0'),(320,'1.3')]):
             aid,token=inv.account();email=db.sql(f'''SELECT "Email" FROM "Accounts" WHERE "Id"='{aid}';''')
+            if options.timer_raid_only:
+                h=inv.request('habits',token,201,dict(name='Live timer267',requestId=str(uuid4())))['id']
+                inv.request('habits/'+h+'/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='timed',targetDurationSeconds=1200),method='PUT')
+                _,mate=inv.account();squad=inv.team(token);invitation=inv.create(squad,token)
+                inv.request('squad-invitations/join',mate,201,dict(code=invitation['code'],requestId=str(uuid4())))
+                base='squads/'+squad;roster=inv.request(base+'/members',token)['items'];option,=inv.request(base+'/raid-options',token)
+                config=dict(preparationId=None,expectedVersion=None,templateId=option['templateId'],templateVersion=option['templateVersion'],participantMembershipIds=[m['membershipId'] for m in roster],objective='defeat-boss',durationMinutes=1440,difficulty='normal')
+                saved=inv.request(base+'/raid-preparation',token,payload=config,method='PUT');identity=dict(preparationId=saved['preparationId'],version=saved['version'])
+                for actor in (token,mate):inv.request(base+'/raid-preparation/participation',actor,payload=identity|dict(participating=True),method='PUT')
+                run=inv.request(base+'/raid-preparation/start',token,payload=identity,method='POST')['runId']
             if options.records_only:
                 name='History267'+str(width)
                 h=inv.request('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
@@ -81,6 +92,33 @@ def main():
             adb('shell','wm','size',str(width)+'x852');adb('shell','wm','density','160');adb('shell','settings','put','system','font_scale',scale)
             adb('shell','pm','clear',APP);adb('shell','am','start','-n',APP+'/com.habitraid.app.MainActivity')
             ui.find('邮箱',False);ui.record('login-'+str(width),width)
+            if options.timer_raid_only:
+                ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('Live timer267')
+                ui.tap('开始计时');ui.find('开始计时');ui.tap('开始计时');ui.find('暂停计时');print('PASS timer started',flush=True)
+                def seconds():
+                    for attempt in range(8):
+                        values=[t for t in ui.texts(ui.tree()) if re.fullmatch(r'\d+:\d{2}',t)]
+                        if values:
+                            minutes,secs=map(int,values[0].split(':'));return minutes*60+secs
+                        ui.scroll(False)
+                    raise AssertionError('Timer display missing')
+                first=seconds();time.sleep(3);second=seconds();assert second>=first+2,'Running timer did not tick locally'
+                ui.tap('暂停计时');ui.find('继续计时');paused=seconds();time.sleep(3);assert seconds()==paused,'Paused timer still ticks';print('PASS live tick and pause',flush=True)
+                ui.tap('继续计时');ui.find('暂停计时');resumed=seconds();time.sleep(3);assert seconds()>=resumed+2,'Resumed timer did not tick'
+                # A server-side pause while backgrounded must override the local estimate on return.
+                adb('shell','input','keyevent','KEYCODE_HOME')
+                receipt=inv.request('habits/'+h+'/check-in-timers',token)
+                receipt=inv.request('habits/'+h+'/check-in-timers/'+receipt['id'],token,payload=dict(action='pause',stateVersion=receipt['stateVersion']),method='PATCH')
+                adb('shell','am','start','-n',APP+'/com.habitraid.app.MainActivity');ui.find('继续计时')
+                assert seconds()==receipt['elapsedSeconds'],'Foreground did not calibrate from server'
+                ui.record('timer-recalibrated',width);ui.back();ui.find('新建');ui.tap('副本');ui.find('返回战斗');ui.tap('返回战斗')
+                ui.find('返回');ui.back();ui.find('我的副本');ui.find('返回战斗');texts=ui.record('raid-back-initial',width)
+                assert '团队副本' not in texts and '还没有冒险队伍' not in texts,'Returned to obsolete intermediate page'
+                ui.tap('返回战斗');ui.find('返回');ui.tap('返回');ui.find('我的副本');ui.find('返回战斗')
+                assert inv.request(base+'/raid-lobby',token)['runId']==run,'Navigation changed the active run'
+                assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{h}';''')=='0','Display created an unintended check-in'
+                report['cases'].append(dict(width=width,liveTick=True,pause=True,resume=True,foregroundCalibration=True,systemBackToInitialRaid=True,buttonBackToInitialRaid=True,sameRun=True,noUnexpectedCheckIn=True))
+                print('PASS timer/tick/pause/resume/foreground and raid/back/same-run',flush=True);continue
             if options.rotation_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
                 ui.tap('我的');ui.tap('编辑资料');draft='Draft267'+str(width);ui.input('昵称（2–20 个字符）',draft)
@@ -116,7 +154,7 @@ def main():
             # A real team makes the summary and raid entry available without sending invitations externally.
             squad=inv.team(token);ui.tap('刷新');ui.find('Private readers');ui.tap('管理成员与邀请')
             ui.find('小队成员');ui.record('squad-detail-'+str(width),width);ui.back()
-            ui.tap('副本');ui.find('查看副本与备战');ui.tap('查看副本与备战');ui.find('创建备战');ui.record('raid-hall-'+str(width),width)
+            ui.tap('副本');ui.find('我的副本');ui.find('创建备战');ui.tap('创建备战');ui.find('副本备战');ui.back();ui.find('我的副本');ui.find('创建备战');ui.record('raid-hall-'+str(width),width)
             habits=inv.request('habits',token);assert len(habits)==1,'UI created duplicate habits'
             assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{habits[0]['id']}';''')=='1'
             assert db.sql(f'''SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId"='{aid}';''')=='1'
