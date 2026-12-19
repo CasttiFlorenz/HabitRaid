@@ -39,6 +39,7 @@ import com.habitraid.app.ui.HabitHomeCardView
 import com.habitraid.app.ui.HabitRaidTheme
 import com.habitraid.app.ui.HomeBalancePanel
 import com.habitraid.app.ui.RaidHomePanel
+import com.habitraid.app.ui.RaidCheckInReturnPanel
 import com.habitraid.app.data.AndroidRaidSelectionStore
 import com.habitraid.app.data.AndroidRaidActionStore
 import com.habitraid.app.data.KeystoreSessionStore
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
             val habitList by model.habitList.collectAsStateWithLifecycle()
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             val raidHome by model.raidHome.collectAsStateWithLifecycle()
+            val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
             val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
             val ledgerRecord by model.ledgerRecord.collectAsStateWithLifecycle()
@@ -190,12 +192,16 @@ class MainActivity : ComponentActivity() {
                     confirmation = ""
                 }
             }
+            val mainScroll = rememberScrollState()
+            LaunchedEffect(raidCheckInReturn?.target?.runId,habitDetail.habit?.id,squadPanel.raid.battleTarget?.runId) {
+                if(raidCheckInReturn!=null || squadPanel.raid.battleTarget!=null)mainScroll.scrollTo(0)
+            }
             HabitRaidTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                   Column(Modifier.fillMaxSize().systemBarsPadding()) {
                     Column(
                         modifier = Modifier.imePadding()
-                            .weight(1f).verticalScroll(rememberScrollState())
+                            .weight(1f).verticalScroll(mainScroll)
                             .padding(horizontal = 20.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -205,6 +211,13 @@ class MainActivity : ComponentActivity() {
                             Text("正在恢复登录状态")
                             CircularProgressIndicator()
                         } else if (signedInEmail != null) {
+                            raidCheckInReturn?.takeIf { squadPanel.raid.battleTarget==null }?.let { ticket ->
+                                RaidCheckInReturnPanel(ticket,habitList,model,busy=habitDetail.busy || habitForm.saving) {
+                                    profileViewing=false;recordsViewing=false;ledgerViewing=false
+                                    raidEntry=true;creatingHabit=false;profileEditing=false
+                                    model.resumeRaidAfterCheckIn()
+                                }
+                            }
                             val detailHabit = habitDetail.habit
                             if (detailHabit != null) {
                                 TextButton(enabled = !habitDetail.busy, onClick = model::closeHabit) { Text("‹ 返回首页") }
@@ -793,22 +806,22 @@ class MainActivity : ComponentActivity() {
                         !profileEditing && !deletionView && !squadPanel.raid.open) {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             NavigationBarItem(selected = !squadPanel.open && !profileViewing && !recordsViewing,
-                                onClick = { ledgerViewing = false; model.closeSquads(); raidEntry = false;
+                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); raidEntry = false;
                                     profileViewing = false; recordsViewing = false },
                                 icon = { Text("⌂") }, label = { Text("今日") })
                             NavigationBarItem(selected = squadPanel.open && !raidEntry,
-                                onClick = { ledgerViewing = false; profileViewing = false; recordsViewing = false;
+                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
                                     raidEntry = false; model.loadSquads() },
                                 icon = { Text("♧") }, label = { Text("小队") })
                             NavigationBarItem(selected = squadPanel.open && raidEntry,
-                                onClick = { ledgerViewing = false; profileViewing = false; recordsViewing = false;
+                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
                                     raidEntry = true; model.loadSquads() },
                                 icon = { Text("◇") }, label = { Text("副本") })
                             NavigationBarItem(selected = recordsViewing,
-                                onClick = { ledgerViewing = false; model.closeSquads(); profileViewing = false; recordsViewing = true },
+                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); profileViewing = false; recordsViewing = true },
                                 icon = { Text("▤") }, label = { Text("记录") })
                             NavigationBarItem(selected = profileViewing,
-                                onClick = { ledgerViewing = false; model.closeSquads(); recordsViewing = false;
+                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); recordsViewing = false;
                                     profileViewing = true; model.refreshProfile() },
                                 icon = { Text("○") }, label = { Text("我的") })
                         }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original HabitRaid pixel artwork for #218. Static, self-authored; no external asset. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#302B48" android:pathData="M8,2h8v2h2v7h-2v2h3v7h-3v2h-4v-3h-1v3H7v-2H5v-7h3v-2H6V4h2z"/>
+    <path android:fillColor="#8E78EE" android:pathData="M8,4h8v3H8zM7,13h10v5H7zM5,14h2v4H5zM17,14h2v4h-2z"/>
+    <path android:fillColor="#F0C59B" android:pathData="M8,7h8v4h-2v2h-4v-2H8z"/>
+    <path android:fillColor="#172D42" android:pathData="M8,18h3v3H8zM13,18h3v3h-3zM9,8h1v1H9zM14,8h1v1h-1z"/>
+    <path android:fillColor="#E6DDFF" android:pathData="M10,14h4v2h-4z"/>
+</vector>

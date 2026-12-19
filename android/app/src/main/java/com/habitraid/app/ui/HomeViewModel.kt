@@ -256,6 +256,23 @@ class HomeViewModel(
         refresh = { battleMonitor.refresh(); refreshHomeBalance(sessionEpoch, listRequestVersion) },
         unauthorized = { clearSession("登录已失效，请重新登录") }, store = raidActionStore)
     val raidAction = actionController.state
+    private val checkInReturnController = RaidCheckInReturnController(testScope ?: viewModelScope,
+        read={ target -> authenticated { battleRepository!!.raidBattle(it,target.squadId,target.runId) } },
+        completed={ ticket,snapshot ->
+            raidNavigationRequest++;readinessRequestVersion++
+            mutableHabitDetail.value=HabitDetailState()
+            mutableSquadPanel.value=SquadPanelState(open=true,selected=ticket.team,
+                raid=RaidPreparationState(squadId=ticket.target.squadId,open=true,
+                    battleTarget=ticket.target.copy(phase=snapshot.phase)))
+            refreshHomeBalance(sessionEpoch,listRequestVersion)
+        },unauthorized={clearSession("登录已失效，请重新登录")})
+    val raidCheckInReturn = checkInReturnController.state
+    fun resumeRaidAfterCheckIn() {
+        if(mutableHabitDetail.value.busy || mutableHabitForm.value.saving || logoutInProgress)return
+        checkInReturnController.resume(activeSession?.email)
+    }
+    fun dismissRaidCheckInReturn() = checkInReturnController.clear()
+    fun interruptRaidReturnLookup() = checkInReturnController.interrupt()
 
     init {
         if (battleRepository != null) (testScope ?: viewModelScope).launch {
@@ -275,7 +292,7 @@ class HomeViewModel(
     fun retryRaidAction() = actionController.retry()
     fun dismissRaidAction() = actionController.dismiss()
     fun onBackground() = battleMonitor.pause()
-    override fun onCleared() { battleMonitor.close(); actionController.clear(); super.onCleared() }
+    override fun onCleared() { battleMonitor.close(); actionController.clear(); checkInReturnController.clear(); super.onCleared() }
 
     fun restoreSession() {
         if (mutableState.value.busy || mutableState.value.restoring ||
@@ -401,6 +418,7 @@ class HomeViewModel(
         if (newEpoch) {
             battleMonitor.close()
             actionController.clear()
+            checkInReturnController.clear()
             sessionEpoch++
             mutableSquadPanel.value = SquadPanelState()
             mutableRaidHome.value = RaidHomeState(selectedSquadId = runCatching { raidSelectionStore.read(session.email) }.getOrNull())
@@ -634,6 +652,7 @@ class HomeViewModel(
     }
 
     fun openHabit(habit: HabitSummary) {
+        checkInReturnController.interrupt()
         if (sessionToken == null || mutableHabitDetail.value.busy) return
         val epoch = sessionEpoch
         val known = mutableHabitDetail.value.takeIf { it.habit?.id == habit.id }
@@ -722,6 +741,7 @@ class HomeViewModel(
     }
 
     fun closeHabit() {
+        checkInReturnController.interrupt()
         val detail = mutableHabitDetail.value
         if (detail.busy) return
         detail.habit?.let { habit ->
@@ -1242,6 +1262,7 @@ class HomeViewModel(
         battleMonitor.close()
         actionController.clear()
         logoutInProgress = true
+        checkInReturnController.clear()
         logoutSession = current
         sessionEpoch++
         mutableState.value = mutableState.value.copy(busy = true, message = null)
@@ -1316,6 +1337,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        checkInReturnController.clear()
         battleMonitor.close()
         actionController.clear()
         runCatching { reminderScheduler.clearAll() }
@@ -1405,6 +1427,7 @@ class HomeViewModel(
     }
 
     fun openRaidFromLobby(id: String, createNew: Boolean = false) {
+        checkInReturnController.clear()
         val source = continuityRepository ?: return
         if (sessionToken == null || logoutInProgress) return
         val epoch = sessionEpoch
@@ -1568,6 +1591,12 @@ class HomeViewModel(
     }
 
     fun returnToCheckIns() {
+        val panel=mutableSquadPanel.value
+        val owner=activeSession?.email
+        val target=panel.raid.battleTarget
+        if(battleRepository!=null && owner!=null && target!=null)
+            checkInReturnController.begin(owner,target,panel.selected)
+        else checkInReturnController.clear()
         raidNavigationRequest++
         readinessRequestVersion++
         mutableSquadPanel.value = SquadPanelState()
@@ -2055,6 +2084,7 @@ class HomeViewModel(
     }
 
     private fun squadAction(action: suspend () -> SquadPanelState) {
+        checkInReturnController.interrupt()
         val previous = mutableSquadPanel.value
         if (previous.busy || sessionToken == null || logoutInProgress) return
         val epoch = sessionEpoch
@@ -2327,6 +2357,7 @@ class HomeViewModel(
     }
 
     fun refreshProfile() {
+        checkInReturnController.interrupt()
         if (sessionToken == null) return
         val epoch = sessionEpoch
         if (mutableState.value.busy) return
