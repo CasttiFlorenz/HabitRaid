@@ -1,3 +1,4 @@
+using HabitRaid.Api.Modules.Notifications.Infrastructure;
 using System.Security.Claims;
 using HabitRaid.Api.Modules.Raids.Application;
 
@@ -7,6 +8,19 @@ internal static class RaidPreparationEndpoints
 {
     public static void MapRaidPreparationEndpoints(this WebApplication app)
     {
+        var raids = app.MapGroup("/api/v1/raid-runs").RequireAuthorization();
+        raids.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "private, no-store";
+            return await next(context);
+        });
+        raids.MapGet("/{runId:guid}/report", async (Guid runId, ClaimsPrincipal user,
+            RaidReportService reports, CancellationToken ct) => Response(await reports.ReadAsync(runId, Actor(user), ct)));
+        raids.MapGet("/notifications", async (ClaimsPrincipal user, SettlementDelivery delivery, CancellationToken ct) =>
+            Results.Ok(await delivery.InboxAsync(Actor(user), ct)));
+        raids.MapPost("/notifications/{id:guid}/ack", async (Guid id, ClaimsPrincipal user,
+            SettlementDelivery delivery, CancellationToken ct) =>
+            await delivery.AcknowledgeAsync(id, Actor(user), ct) ? Results.NoContent() : Results.NotFound());
         var squad = app.MapGroup("/api/v1/squads/{squadId:guid}").RequireAuthorization();
         squad.MapPost("/raid-runs/{runId:guid}/actions", async (Guid squadId, Guid runId, SubmitRaidAction input,
             ClaimsPrincipal user, RaidActionService service, CancellationToken ct) =>

@@ -3,11 +3,11 @@ using HabitRaid.Api.Modules.Raids.Application;
 namespace HabitRaid.Api.Modules.Raids.Infrastructure;
 
 internal sealed class RaidSettlementWorker(IServiceScopeFactory scopes, TimeProvider clock,
-    ILogger<RaidSettlementWorker> logger) : BackgroundService
+    RaidIntervals intervals, ILogger<RaidSettlementWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), clock);
+        using var timer = new PeriodicTimer(intervals.Scan, clock);
         do
         {
             try
@@ -24,13 +24,13 @@ internal sealed class RaidSettlementWorker(IServiceScopeFactory scopes, TimeProv
                     }
                     catch (Exception error) when (!stoppingToken.IsCancellationRequested)
                     {
-                        logger.LogWarning(error, "Settlement for raid {RaidRunId} will retry.", runId);
+                        logger.LogWarning("Settlement {RaidRunId} failed ({Type}), will retry", runId, error.GetType().Name);
                     }
                 }
             }
             catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogWarning(error, "The raid settlement scan will retry.");
+                logger.LogWarning("Settlement scan failed ({Type}), will retry", error.GetType().Name);
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }

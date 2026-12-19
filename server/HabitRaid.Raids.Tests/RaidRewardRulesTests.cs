@@ -1,3 +1,7 @@
+using HabitRaid.Api.Modules.Notifications.Domain;
+using HabitRaid.Api.Modules.Notifications.Infrastructure;
+using HabitRaid.Api.Modules.Raids.Application;
+using Microsoft.Extensions.Configuration;
 using HabitRaid.Api.Modules.Raids.Domain;
 
 internal static class RaidRewardRulesTests
@@ -15,6 +19,29 @@ internal static class RaidRewardRulesTests
             new() { RaidRunId = run, AccountId = contributor, Contribution = 1, FinalHp = 0 }
         ];
         var victory = new RaidSettlement { RaidRunId = run, Reason = RaidEndReason.Victory, Contributions = contributions };
+        var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        Require(RaidIntervals.Read(config) == new RaidIntervals(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30)),
+            "Invalid background defaults");
+        config["Raids:ScanSeconds"] = "0";
+        try { RaidIntervals.Read(config); throw new Exception("Zero interval accepted"); }
+        catch (InvalidOperationException) { }
+        var notice = new SettlementNotification { Id = Guid.NewGuid(), RaidRunId = run, AccountId = contributor };
+        var key = ReportNotice.From(notice);
+        notice.Attempts++;
+        Require(key == ReportNotice.From(notice) && key.NotificationId == notice.Id && key.RunId == run,
+            "Retry changed the report target");
+        var personal = new PersonalResult(new(10, 0, 10, 1, 2), [], null);
+        foreach (var phase in new[] { SettlementPhase.Failed, SettlementPhase.Processing, SettlementPhase.Pending })
+        {
+            victory.Phase = phase;
+            Require(RaidReportService.Project(victory, contributor, personal) is { Phase: "settling", Reward: null },
+                "Uncommitted reward visible");
+        }
+        victory.Phase = SettlementPhase.Completed;
+        victory.CompletedAtUtc = DateTimeOffset.UtcNow;
+        Require(RaidReportService.Project(victory, contributor, personal) is
+            { MyFinalHp: 0, MyContribution: 1, TeamContribution: 1, Reward.Experience.Amount: 10 },
+            "Report omitted downed contributor");
         var results = RaidRewardRules.Calculate(victory, frozen);
         Require(results.Single(g => g.AccountId == contributor) is
                 { Experience: 10, ItemId: "leaf", NoRewardReason: null },
