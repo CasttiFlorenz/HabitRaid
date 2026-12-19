@@ -1,0 +1,165 @@
+{
+  "status": "passed",
+  "stages": [
+    {
+      "stage": "process-killed-after-first-grants",
+      "phase": "Pending",
+      "committedExperience": 0,
+      "committedRewards": 0,
+      "lockedCredits": 0,
+      "probeReached": true,
+      "orphanDatabaseConnectionClosed": true
+    },
+    {
+      "stage": "startup-recovered-without-business-request",
+      "phase": "Completed",
+      "settlements": 1,
+      "experienceSources": 2,
+      "rewardRows": 4,
+      "notifications": 2,
+      "lockedCredits": 4
+    },
+    {
+      "stage": "delivery-worker-failed",
+      "financialStateUnchanged": true,
+      "attempts": [
+        0,
+        0
+      ],
+      "log": "Notification 2693750a-a233-4ad0-9a26-4cc1f995f5cc attempt 1 failed (PostgresException), will retry"
+    },
+    {
+      "stage": "restart-retry-and-duplicate-ack",
+      "financialStateUnchanged": true,
+      "foreignReportAndAck": 404,
+      "notificationsDelivered": 2
+    },
+    {
+      "stage": "replenish-then-withdraw",
+      "usedRejected": "check_in_already_settled",
+      "unusedWithdrawn": true,
+      "lockedCredits": 4
+    }
+  ],
+  "runId": "4bcbd601-f680-4344-b6f5-514c6b84cbb6",
+  "initialBalances": [
+    3,
+    3
+  ],
+  "recoveredState": {
+    "phase": "Completed",
+    "settlements": 1,
+    "experienceSources": 2,
+    "rewardRows": 4,
+    "notifications": 2,
+    "lockedCredits": 4,
+    "players": [
+      {
+        "actor": "A",
+        "experience": 10,
+        "level": 2,
+        "balance": 1,
+        "rewardRows": 2,
+        "experienceSources": 1,
+        "items": [
+          "leaf"
+        ]
+      },
+      {
+        "actor": "B",
+        "experience": 10,
+        "level": 2,
+        "balance": 1,
+        "rewardRows": 2,
+        "experienceSources": 1,
+        "items": [
+          "leaf"
+        ]
+      }
+    ]
+  },
+  "finalPlayers": [
+    {
+      "actor": "A",
+      "experience": 10,
+      "level": 2,
+      "balance": 2,
+      "rewardRows": 2,
+      "experienceSources": 1,
+      "items": [
+        "leaf"
+      ]
+    },
+    {
+      "actor": "B",
+      "experience": 10,
+      "level": 2,
+      "balance": 1,
+      "rewardRows": 2,
+      "experienceSources": 1,
+      "items": [
+        "leaf"
+      ]
+    }
+  ],
+  "checkins": [
+    {
+      "actor": "A",
+      "checkInId": "08aa6699-b2fd-44bc-8a76-2ed7a1540740",
+      "status": "Valid",
+      "settledAtUtc": "2026-12-19T08:20:32.21984+00:00"
+    },
+    {
+      "actor": "A",
+      "checkInId": "d40bc0cd-967f-4b75-9c55-f84f66c2a7ba",
+      "status": "Valid",
+      "settledAtUtc": "2026-12-19T08:20:32.21984+00:00"
+    },
+    {
+      "actor": "B",
+      "checkInId": "e5915398-beeb-4764-87de-b2510dab5200",
+      "status": "Valid",
+      "settledAtUtc": "2026-12-19T08:20:32.21984+00:00"
+    },
+    {
+      "actor": "B",
+      "checkInId": "3643f9e9-80de-45da-854b-4a378d8c4538",
+      "status": "Valid",
+      "settledAtUtc": "2026-12-19T08:20:32.21984+00:00"
+    },
+    {
+      "actor": "B",
+      "checkInId": "c7a7b373-1a13-4b56-afd9-f53b070abf01",
+      "status": "Valid",
+      "settledAtUtc": null
+    },
+    {
+      "actor": "A",
+      "checkInId": "eb20ce69-fe4c-4df3-a665-c18d2b22d804",
+      "status": "Valid",
+      "settledAtUtc": null
+    },
+    {
+      "actor": "A",
+      "checkInId": "bf640f40-8e2e-4fd6-b7a9-509c80b0a4e2",
+      "status": "Valid",
+      "settledAtUtc": null
+    },
+    {
+      "actor": "A",
+      "checkInId": "995c9ab8-f4a6-4420-9165-391807241fc0",
+      "status": "Withdrawn",
+      "settledAtUtc": null
+    }
+  ],
+  "notifications": [
+    {
+      "status": "Delivered",
+      "attempts": 1
+    },
+    {
+      "status": "Delivered",
+      "attempts": 1
+    }
+  ]
+}
