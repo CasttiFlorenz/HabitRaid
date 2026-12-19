@@ -76,6 +76,7 @@ PostingServiceTests.Rules();
 RaidPreparationRulesTests.Run();
 RaidOpeningRulesTests.Run();
 RaidRiskTests.Rules();
+RaidRewardRulesTests.Run();
 if (args is ["--unit"]) return;
 var port = int.Parse(args.Single());
 await RaidRiskTests.RunAsync(TestDatabase(port, Guid.NewGuid()));

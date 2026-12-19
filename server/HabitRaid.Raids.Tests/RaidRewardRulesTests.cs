@@ -1,0 +1,62 @@
+using HabitRaid.Api.Modules.Raids.Domain;
+
+internal static class RaidRewardRulesTests
+{
+    internal static void Run()
+    {
+        var frozen = new RaidRunRules(Guid.NewGuid(), "Squad", Guid.NewGuid(), "habits-guardian", "Guardian",
+            Guid.NewGuid(), 1, "defeat-boss", "normal", 1440, 2, 1, 24, 2, 2, 20, 1, 1, 1, 1, 10, "leaf");
+        var run = Guid.NewGuid();
+        var contributor = Guid.NewGuid();
+        var idle = Guid.NewGuid();
+        List<RaidSettlementContribution> contributions =
+        [
+            new() { RaidRunId = run, AccountId = idle, Contribution = 0, FinalHp = 16 },
+            new() { RaidRunId = run, AccountId = contributor, Contribution = 1, FinalHp = 0 }
+        ];
+        var victory = new RaidSettlement { RaidRunId = run, Reason = RaidEndReason.Victory, Contributions = contributions };
+        var results = RaidRewardRules.Calculate(victory, frozen);
+        Require(results.Single(g => g.AccountId == contributor) is
+                { Experience: 10, ItemId: "leaf", NoRewardReason: null },
+            "A contributor at the eligibility boundary lost the configured reward after being knocked down");
+        Require(results.Single(g => g.AccountId == idle) is
+                { Experience: 0, ItemId: null, NoRewardReason: "no_contribution" },
+            "A participant without contribution received a victory reward");
+        Require(results.SequenceEqual(RaidRewardRules.Calculate(victory, frozen)),
+            "Repeated calculations must be deterministic");
+        Require(contributions[0].Contribution == 0 && contributions[1].Contribution == 1 &&
+            contributions[1].FinalHp == 0, "Reward calculation modified the end snapshot");
+
+        var newer = frozen with { RuleVersion = 2, VictoryExperience = 15, VictoryItemId = "tide" };
+        Require(RaidRewardRules.Calculate(victory, newer).Single(g => g.AccountId == contributor) is
+                { Experience: 15, ItemId: "tide" } &&
+            results.SequenceEqual(RaidRewardRules.Calculate(victory, frozen)),
+            "Rewards must follow the supplied frozen rule version");
+
+        foreach (var reason in new[] { RaidEndReason.Wipe, RaidEndReason.Timeout })
+        {
+            var failure = new RaidSettlement { RaidRunId = run, Reason = reason, Contributions = contributions };
+            var expectedReason = reason == RaidEndReason.Wipe ? "raid_wipe" : "raid_timeout";
+            Require(RaidRewardRules.Calculate(failure, frozen).All(g =>
+                g.Experience == 0 && g.ItemId is null && g.NoRewardReason == expectedReason),
+                "A loss awarded the victory prize or omitted its reason");
+        }
+        var larger = new RaidSettlement
+        {
+            RaidRunId = run, Reason = RaidEndReason.Victory,
+            Contributions =
+            [
+                new() { RaidRunId = run, AccountId = contributor, Contribution = 12 },
+                new() { RaidRunId = run, AccountId = idle, Contribution = 3 }
+            ]
+        };
+        Require(RaidRewardRules.Calculate(larger, frozen).All(g => g.Experience == 10 && g.ItemId == "leaf"),
+            "Both positive contributors should receive the frozen v1 prize");
+        Console.WriteLine("Raid rewards: zero/positive contribution, knockout, deterministic replay, loss and frozen rules passed");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}
