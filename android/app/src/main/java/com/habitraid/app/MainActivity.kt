@@ -40,6 +40,7 @@ import com.habitraid.app.ui.HabitRaidTheme
 import com.habitraid.app.ui.HomeBalancePanel
 import com.habitraid.app.ui.RaidHomePanel
 import com.habitraid.app.data.AndroidRaidSelectionStore
+import com.habitraid.app.data.AndroidRaidActionStore
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
@@ -52,7 +53,8 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext),
                     reminderScheduler = AndroidHabitReminderScheduler(applicationContext),
-                    raidSelectionStore = AndroidRaidSelectionStore(applicationContext)) as T
+                    raidSelectionStore = AndroidRaidSelectionStore(applicationContext),
+                    raidActionStore = AndroidRaidActionStore(applicationContext)) as T
         }
     }
 
