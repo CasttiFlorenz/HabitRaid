@@ -323,6 +323,24 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 新账号或没有获得过物品的旧账号返回 `{"items":[]}`。免费基础框仍由 `GET /api/v1/auth/me` 返回。该接口仅查询，`GET /api/v1/auth/me` 的头像框字段继续表示正在佩戴的物品。
 
+### 本人参战历史（#238）
+
+`GET /api/v1/raid-runs/history?pageSize=20&cursor=<可选>` 需要有效 Bearer 会话。返回 `{items,nextCursor}`，每条含 `raidRunId`、`squadId`、`squadName`、`endedAtUtc`、`outcome`、`phase`。结果为 Victory、Wipe 或 Timeout，结算阶段为 Pending、Processing、Failed 或 Completed。队伍摘要来自开战快照，权限来自冻结参战名单。退队后可查本人历史，后来加入成员只能查其本人参加的场次。
+
+默认 20 条，页大小允许 1–100，非法参数或游标返回 `400 invalid_pagination`，无有效凭据返回 401。按结束时间、场次编号倒序，后续请求原样传回 nextCursor，末页值为 null。新增较晚场次不影响旧游标继续翻页，首次刷新省略 cursor。
+
+```json
+{
+  "items": [
+    {"raidRunId":"10000000-0000-4000-8000-000000000002","squadId":"20000000-0000-4000-8000-000000000001","squadName":"阅读小队","endedAtUtc":"2026-12-18T08:00:00+00:00","outcome":"Victory","phase":"Completed"},
+    {"raidRunId":"10000000-0000-4000-8000-000000000001","squadId":"20000000-0000-4000-8000-000000000001","squadName":"阅读小队","endedAtUtc":"2026-12-17T08:00:00+00:00","outcome":"Timeout","phase":"Completed"}
+  ],
+  "nextCursor": null
+}
+```
+
+空列表为 `{"items":[],"nextCursor":null}`。用选中条目的场次编号调用 `GET /api/v1/raid-runs/{runId}/report` 查看本人报告，该接口仍会复核参战资格。历史摘要不包含私人奖励。
+
 ## F03 习惯详情、编辑、归档和删除（#115）
 
 以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。设置可见性不开放跨账号读取接口，共享展示规则留待后续。
