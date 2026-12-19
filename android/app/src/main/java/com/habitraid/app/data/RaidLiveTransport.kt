@@ -15,7 +15,7 @@ interface RaidLiveTransport {
 }
 
 /** Pushes are invalidation hints. Only an authenticated HTTP snapshot updates battle data. */
-class SignalRRaidTransport(private val baseUrl: String = "http://10.0.2.2:8080/") : RaidLiveTransport {
+class SignalRRaidTransport(private val baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : RaidLiveTransport {
     override suspend fun connect(token: String, runId: String, changed: (RaidChanged) -> Unit,
         closed: () -> Unit): RaidLiveConnection {
         val hub = HubConnectionBuilder.create(baseUrl.trimEnd('/') + "/hubs/raid")

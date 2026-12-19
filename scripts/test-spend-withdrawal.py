@@ -7,7 +7,6 @@ from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'artifacts/spend-withdrawal'
 
 
 def run(*args, check=True):
@@ -17,9 +16,10 @@ def run(*args, check=True):
     return result
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    name = 'habitraid-177-' + uuid4().hex[:10]
+def main(entry='--spend-withdrawal', artifact='spend-withdrawal', prefix='habitraid-177-', database='spend_withdrawal', validate=None):
+    out = ROOT / 'artifacts' / artifact
+    out.mkdir(parents=True, exist_ok=True)
+    name = prefix + uuid4().hex[:10]
     pg = name + '-db'
     sdk = name + '-runner'
     network_created = False
@@ -34,7 +34,7 @@ def main():
             time.sleep(1)
         else:
             raise TimeoutError('Disposable PostgreSQL did not become ready')
-        connection = f'Host={pg};Username=postgres;Password=disposable;Database=spend_withdrawal'
+        connection = f'Host={pg};Username=postgres;Password=disposable;Database={database}'
         command = ['docker', 'run', '--rm', '--name', sdk, '--network', name,
             '--mount', f'type=bind,source={ROOT},target=/src', '-w', '/src',
             '-e', 'DOTNET_CLI_TELEMETRY_OPTOUT=1']
@@ -43,15 +43,18 @@ def main():
             command += ['--mount', f'type=bind,source={cache},target=/root/.nuget/packages']
         command += ['mcr.microsoft.com/dotnet/sdk:10.0', 'dotnet', 'run',
             '--project', 'server/HabitRaid.Raids.Tests', '--artifacts-path', '/tmp/build',
-            '--', '--spend-withdrawal', connection, '/src/artifacts/spend-withdrawal/results.json']
+            '--', entry, connection, f'/src/artifacts/{artifact}/results.json']
         result = run(*command, check=False)
-        (OUT / 'execution.log').write_text(result.stdout + result.stderr, encoding='utf-8')
+        (out / 'execution.log').write_text(result.stdout + result.stderr, encoding='utf-8')
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
-        report = json.loads((OUT / 'results.json').read_text(encoding='utf-8'))
-        assert report['status'] == 'passed' and len(report['cases']) == 3
+        report = json.loads((out / 'results.json').read_text(encoding='utf-8'))
+        if validate:
+            validate(report)
+        else:
+            assert report['status'] == 'passed' and len(report['cases']) == 3
         print(result.stdout)
-        print('Results: artifacts/spend-withdrawal/results.json')
+        print(f'Results: artifacts/{artifact}/results.json')
     finally:
         run('docker', 'rm', '-f', sdk, check=False)
         run('docker', 'rm', '-f', pg, check=False)
