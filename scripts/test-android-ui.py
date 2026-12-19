@@ -1,0 +1,138 @@
+"""#267: native accessibility UI acceptance, real isolated API, no screenshots/recordings.
+
+Run with an already booted emulator: python scripts/test-android-ui.py [--offline].
+Only the separate com.habitraid.uiacceptance package is installed. Display settings are restored.
+"""
+import argparse,importlib.util,json,os,re,shutil,subprocess,sys,time
+from pathlib import Path
+from uuid import uuid4
+from xml.etree import ElementTree as ET
+sys.dont_write_bytecode=True
+ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'artifacts/android-ui-267';APP='com.habitraid.uiacceptance'
+spec=importlib.util.spec_from_file_location('ui_inv',ROOT/'scripts/test-squad-invitations.py')
+inv=importlib.util.module_from_spec(spec);spec.loader.exec_module(inv);db=inv.db;db.PROJECT='habitraid-ui-'+uuid4().hex[:8]
+ADB=os.environ.get('ADB') or shutil.which('adb') or 'D:/Android/SDK/platform-tools/adb.exe'
+SERIAL=os.environ.get('ANDROID_SERIAL','emulator-5554')
+def adb(*args):return subprocess.check_output([ADB,'-s',SERIAL,*args],timeout=45).decode('utf-8',errors='replace')
+class UI:
+    def tree(self):
+        for attempt in range(4):
+            raw=adb('exec-out','uiautomator','dump','/dev/tty')
+            if '<?xml' in raw:return ET.fromstring(raw[raw.index('<?xml'):raw.index('</hierarchy>')+12])
+            time.sleep(.5)
+        raise AssertionError('Native hierarchy unavailable')
+    def texts(self,tree):return [n.get('text') for n in tree.iter('node') if n.get('package')==APP and n.get('text')]
+    def bounds(self,node):return list(map(int,re.findall(r'-?\d+',node.get('bounds'))))
+    def tap_node(self,node):
+        a,b,c,d=self.bounds(node);assert node.get('enabled')!='false','Control disabled'
+        adb('shell','input','tap',str((a+c)//2),str((b+d)//2));time.sleep(.4)
+    def scroll(self,down=True):
+        tree=self.tree();nodes=[n for n in tree.iter('node') if n.get('scrollable')=='true']
+        if not nodes:return
+        a,b,c,d=self.bounds(nodes[0]);x=str((a+c)//2);top=str(b+(d-b)//4);bottom=str(b+3*(d-b)//4)
+        adb('shell','input','swipe',x,bottom if down else top,x,top if down else bottom,'250')
+    def find(self,label,scroll=True):
+        for i in range(14 if scroll else 5):
+            tree=self.tree();nodes=[n for n in tree.iter('node') if n.get('package')==APP and n.get('text')==label]
+            if nodes:return nodes[0]
+            if scroll:self.scroll()
+            else:time.sleep(.3)
+        raise AssertionError('Missing UI control: '+label+'; visible='+repr(self.texts(tree)))
+    def tap(self,label,scroll=True):self.tap_node(self.find(label,scroll))
+    def input(self,label,value):
+        self.find(label)
+        tree=self.tree();fields=[n for n in tree.iter('node') if n.get('class')=='android.widget.EditText']
+        matches=[n for n in fields if any(label in (child.get('text','')+' '+child.get('hint','')) for child in n.iter('node'))]
+        assert matches,'Missing input '+label
+        self.tap_node(matches[0]);time.sleep(.3)
+        adb('shell','input','keycombination','KEYCODE_CTRL_LEFT','KEYCODE_A');adb('shell','input','keyevent','KEYCODE_DEL')
+        adb('shell','input','text',value)
+        adb('shell','input','keyevent','KEYCODE_BACK')
+    def back(self):adb('shell','input','keyevent','KEYCODE_BACK');time.sleep(.3)
+    def record(self,label,width):
+        tree=self.tree();(OUT/(label+'.xml')).write_bytes(ET.tostring(tree,encoding='utf-8'))
+        nodes=[n for n in tree.iter('node') if n.get('package')==APP and n.get('text')]
+        assert all(0<=self.bounds(n)[0]<=self.bounds(n)[2]<=width for n in nodes),'Horizontal text overflow'
+        return self.texts(tree)
+def main():
+    global OUT
+    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');options=args.parse_args()
+    if options.records_only:OUT=ROOT/'artifacts/android-records-267'
+    if options.rotation_only:OUT=ROOT/'artifacts/android-rotation-267'
+    OUT.mkdir(parents=True,exist_ok=True);report=dict(status='failed',cases=[]);ui=UI();restore=None;rotation=None
+    try:
+        size=adb('shell','wm','size');density=adb('shell','wm','density');font=adb('shell','settings','get','system','font_scale').strip()
+        restore=(re.search(r'Override size: (\d+x\d+)',size),re.search(r'Override density: (\d+)',density),font)
+        if options.rotation_only:rotation=(adb('shell','settings','get','system','accelerometer_rotation').strip(),adb('shell','settings','get','system','user_rotation').strip())
+        db.start_api('--build');db.wait_for_api();port=db.BASE_URL.rsplit(':',1)[1]
+        launcher=['cmd.exe','/c',str(ROOT/'android/gradlew.bat')] if os.name=='nt' else ['bash',str(ROOT/'android/gradlew')]
+        command=[*launcher,':app:assembleDebug','-PacceptanceApplicationId='+APP,'-PapiBaseUrl=http://10.0.2.2:'+port+'/','--console=plain']
+        if options.offline:command.append('--offline')
+        build=subprocess.run(command,cwd=ROOT/'android',capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=300)
+        (OUT/'gradle.log').write_text(build.stdout+build.stderr,encoding='utf-8');assert build.returncode==0,'Build failed; inspect gradle.log'
+        adb('install','-r',str(ROOT/'android/app/build/outputs/apk/debug/app-debug.apk'))
+        for width,scale in ([(393,'1.0')] if options.rotation_only else [(393,'1.0'),(320,'1.3')]):
+            aid,token=inv.account();email=db.sql(f'''SELECT "Email" FROM "Accounts" WHERE "Id"='{aid}';''')
+            if options.records_only:
+                name='History267'+str(width)
+                h=inv.request('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
+                plan=inv.request('habits/'+h+'/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1,unit='page'),method='PUT')
+                inv.request('habits/'+h+'/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1,unit='page'))
+            adb('shell','wm','size',str(width)+'x852');adb('shell','wm','density','160');adb('shell','settings','put','system','font_scale',scale)
+            adb('shell','pm','clear',APP);adb('shell','am','start','-n',APP+'/com.habitraid.app.MainActivity')
+            ui.find('邮箱',False);ui.record('login-'+str(width),width)
+            if options.rotation_only:
+                ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
+                ui.tap('我的');ui.tap('编辑资料');draft='Draft267'+str(width);ui.input('昵称（2–20 个字符）',draft)
+                adb('shell','settings','put','system','accelerometer_rotation','0')
+                adb('shell','settings','put','system','user_rotation','1');time.sleep(1)
+                ui.find('编辑本人资料',False)
+                adb('shell','settings','put','system','user_rotation','0');time.sleep(1)
+                ui.find(draft);ui.record('editor-restored-'+str(width),width);ui.back();ui.find('我的',False)
+                assert inv.request('auth/me',token).get('nickname') is None,'Rotation saved profile unexpectedly'
+                ui.tap('小队');ui.tap('创建小队');teamDraft='TeamDraft267';ui.input('队名（2–30 字）',teamDraft)
+                adb('shell','settings','put','system','user_rotation','1');time.sleep(1)
+                adb('shell','settings','put','system','user_rotation','0');time.sleep(1)
+                ui.find(teamDraft);ui.record('squad-draft-restored-'+str(width),width);ui.back();ui.find('我的小队',False)
+                assert inv.request('squads',token)['items']==[],'Rotation created a team unexpectedly'
+                report['cases'].append(dict(width=width,editorDraftRestored=True,squadDraftRestored=True,noUnexpectedSave=True,backToProfile=True))
+                print('PASS rotation/editor/back '+str(width),flush=True);continue
+            if options.records_only:
+                ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
+                ui.tap('记录');ui.find(name);ui.tap(name);ui.find('打卡历史');ui.record('history-'+str(width),width)
+                ui.back();ui.find('打卡记录');ui.record('records-'+str(width),width)
+                report['cases'].append(dict(width=width,fontScale=scale,directHistory=True,backToRecordList=True))
+                print('PASS records/history/back '+str(width),flush=True);continue
+            ui.input('邮箱',email);ui.input('密码','WrongPass123');ui.tap('登录',False);ui.find('邮箱或密码错误，请修改后重试',False)
+            ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建');ui.record('home-empty-'+str(width),width)
+            print('PASS login/error/empty '+str(width),flush=True)
+            ui.tap('新建');ui.input('习惯名称','Daily267'+str(width));ui.tap('设置打卡目标')
+            ui.tap('保存手动方案');ui.find('新建');ui.find('Daily267'+str(width));ui.tap('去打卡')
+            ui.tap('提交打卡');ui.find('今日已完成');ui.record('check-in-'+str(width),width)
+            ui.back();ui.find('新建');ui.tap('查看收支明细');ui.find('行动点收支明细',False);ui.record('ledger-'+str(width),width);ui.back()
+            ui.tap('我的');ui.find('编辑资料');ui.tap('编辑资料');ui.find('编辑本人资料',False);ui.back();ui.find('我的',False)
+            ui.record('profile-'+str(width),width);print('PASS create/check-in/ledger/profile/back '+str(width),flush=True)
+            ui.tap('小队');ui.find('创建小队');ui.record('squad-empty-'+str(width),width)
+            # A real team makes the summary and raid entry available without sending invitations externally.
+            squad=inv.team(token);ui.tap('刷新');ui.find('Private readers');ui.tap('管理成员与邀请')
+            ui.find('小队成员');ui.record('squad-detail-'+str(width),width);ui.back()
+            ui.tap('副本');ui.find('查看副本与备战');ui.tap('查看副本与备战');ui.find('创建备战');ui.record('raid-hall-'+str(width),width)
+            habits=inv.request('habits',token);assert len(habits)==1,'UI created duplicate habits'
+            assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{habits[0]['id']}';''')=='1'
+            assert db.sql(f'''SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId"='{aid}';''')=='1'
+            report['cases'].append(dict(width=width,fontScale=scale,loginError=True,createdHabits=1,checkIn=True,ledger=True,profileBack=True,squad=True,raidHall=True))
+            print('PASS squad/raid/navigation '+str(width),flush=True)
+        report['status']='passed'
+    except Exception as e:
+        report['error']=str(e);raise
+    finally:
+        if rotation:
+            adb('shell','settings','put','system','user_rotation',rotation[1]);adb('shell','settings','put','system','accelerometer_rotation',rotation[0])
+        if restore:
+            adb('shell','wm','size',restore[0].group(1) if restore[0] else 'reset')
+            adb('shell','wm','density',restore[1].group(1) if restore[1] else 'reset')
+            adb('shell','settings','put','system','font_scale',restore[2])
+        report['cleanupExitCode']=db.compose('down','-v','--remove-orphans',check=False).returncode
+        (OUT/'summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+        if report['status']=='passed':assert report['cleanupExitCode']==0
+if __name__=='__main__':main()

@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -199,6 +202,7 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
                 Text("当前缺项", style = MaterialTheme.typography.titleMedium)
                 feedback.missing.forEach { Text("• $it") }
             }
+            AppDisclosure("成员准备详情") {
             Text(if (feedback.stage == RaidFeedbackStage.Started) "参战名单" else "成员准备情况",
                 style = MaterialTheme.typography.titleMedium)
             if (feedback.members.isEmpty()) Text("成员名单待加载")
@@ -208,6 +212,7 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
                     Text("${member.name} · ${member.identity}", style = MaterialTheme.typography.titleMedium)
                     Text(member.status)
                 }
+            }
             }
             feedback.confirm?.let { action ->
                 Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(),

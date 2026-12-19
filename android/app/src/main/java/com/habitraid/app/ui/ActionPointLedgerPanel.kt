@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -66,7 +69,7 @@ fun ActionPointLedgerPanel(state: ActionPointLedgerState, record: LedgerRecordSt
     Text("收入、撤回冲销与副本消费", color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
     state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (state.isEmpty) Text("暂无行动点收支记录，完成习惯后可在这里查看收入。")
+    if (state.isEmpty) AppEmptyState(AppSymbol.Coin,"暂无收支记录","完成一次打卡，行动点会记录在这里")
     state.items.forEach { item ->
         val row = ledgerRowContent(item)
         OutlinedCard(Modifier.fillMaxWidth()) {
@@ -74,7 +77,7 @@ fun ActionPointLedgerPanel(state: ActionPointLedgerState, record: LedgerRecordSt
                 Text(row.title, style = MaterialTheme.typography.titleMedium)
                 Text(row.change, style = MaterialTheme.typography.titleLarge)
                 Text(row.time, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                row.source?.let { Text(it) }
+                row.source?.let { AppDisclosure("用途详情"){Text(it)} }
                 if (row.canOpenRecord) TextButton(onClick = { model.openLedgerRecord(item.id) }) {
                     Text("查看原打卡记录")
                 }

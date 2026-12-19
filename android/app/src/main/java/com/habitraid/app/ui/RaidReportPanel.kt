@@ -1,5 +1,8 @@
 package com.habitraid.app.ui
 
+import com.habitraid.app.ui.AppButton as Button
+import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
+import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -78,7 +81,7 @@ fun RaidReportInboxPanel(state: RaidReportInboxState,onRefresh: () -> Unit,onOpe
             if(state.loading)LinearProgressIndicator(Modifier.fillMaxWidth())
             if(expanded){
                 if(state.notices.isEmpty())Text("暂无已收到的结算通知")
-                state.notices.distinctBy{it.runId}.forEach{n->OutlinedButton(onClick={onOpen(n.runId)},modifier=Modifier.fillMaxWidth()){Text("查看结算报告 · ${n.runId.take(8)}")}}
+                state.notices.distinctBy{it.runId}.asReversed().forEachIndexed{index,n->OutlinedButton(onClick={onOpen(n.runId)},modifier=Modifier.fillMaxWidth()){AppIcon(AppSymbol.Records);Spacer(Modifier.width(8.dp));Text("查看结算报告 ${index+1}")}}
                 TextButton(enabled=!state.loading,onClick=onRefresh){Text("刷新结算通知")}
             }
         }
