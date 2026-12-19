@@ -1,5 +1,6 @@
 """Exercise private frozen-roster history and cursor pagination in disposable PostgreSQL."""
 import importlib.util
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -26,6 +27,9 @@ def exercise():
     runs = [settlement.stage(squad, first, second) for _ in range(2)]
     for run in runs:
         settlement.wait_phase(run, "Completed")
+    reports = {run: request(f"raid-runs/{run}/report", owner) for run in runs}
+    assert all(row["runId"] == run and row["reward"]["experience"]["amount"] == 10
+               for run, row in reports.items())
     db.sql(f"""
         UPDATE "RaidSettlements" SET "EndedAtUtc"='2026-12-01T08:00:00Z'
         WHERE "RaidRunId" IN ('{runs[0]}','{runs[1]}');
@@ -51,6 +55,9 @@ def exercise():
     assert len(request(route, member)["items"]) == 2
     assert request(route, newcomer) == {"items": [], "nextCursor": None}
     assert request(route + "?accountId=" + first, newcomer) == {"items": [], "nextCursor": None}
+    assert request(f"raid-runs/{runs[0]}/report", newcomer, 404)["errorCode"] == "raid_run_not_found"
+    retired_report = request(f"raid-runs/{runs[0]}/report", member)
+    assert retired_report["myContribution"] == 1 and retired_report["reward"]["experience"]["amount"] == 10
 
     # A newer completed raid must not cause an older cursor to repeat an entry.
     fresh_id = request("auth/me", newcomer)["id"]
@@ -60,10 +67,13 @@ def exercise():
     assert len(request(route, owner)["items"]) == 3
     assert len(request(route, member)["items"]) == 2
     assert [row["raidRunId"] for row in request(route, newcomer)["items"]] == [newest]
+    old_report = request(f"raid-runs/{runs[0]}/report", owner)
+    assert old_report["runId"] == runs[0] and old_report["myContribution"] == 12
+    assert old_report["reward"] == reports[runs[0]]["reward"]
+    assert request(f"raid-runs/{newest}/report", member, 404)["errorCode"] == "raid_run_not_found"
     for query in ("pageSize=0", "pageSize=101", "cursor=bad", "cursor=-1.bad", "cursor=9999999999999999999.bad"):
         assert request(route + "?" + query, owner, 400)["errorCode"] == "invalid_pagination"
     last = following["items"][-1]
-    from datetime import datetime
     # Reuse the last item's existing cursor representation from its known date and UUID.
     ticks = (datetime(2026, 12, 1, 8) - datetime(1, 1, 1)).days * 864000000000 + 8 * 36000000000
     assert request(f"{route}?cursor={ticks}.{UUID(last['raidRunId']).hex}", owner) == {
