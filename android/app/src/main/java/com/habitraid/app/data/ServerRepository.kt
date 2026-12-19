@@ -22,6 +22,10 @@ import java.util.UUID
 interface HabitRaidApi {
     @GET("api/v1/auth/me/items")
     suspend fun ownedProfileItems(@Header("Authorization") token: String): Response<ResponseBody>
+    @GET("api/v1/raid-runs/history")
+    suspend fun raidHistory(@Header("Authorization") token: String, @Query("cursor") cursor: String?,
+        @Query("pageSize") pageSize: Int): Response<ResponseBody>
+
     @GET("api/v1/raid-runs/{runId}/report")
     suspend fun raidReport(@Header("Authorization") token: String, @Path("runId") runId: String): Response<ResponseBody>
     @GET("api/v1/raid-runs/notifications")
@@ -358,8 +362,10 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository {
+class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository {
     override suspend fun ownedProfileItems(token: String)=parseOwnedProfileItems(read(api.ownedProfileItems("Bearer $token")))
+    override suspend fun raidHistory(token: String, cursor: String?, pageSize: Int) =
+        parseRaidHistory(read(api.raidHistory("Bearer $token", cursor, pageSize)))
     override suspend fun raidReport(token: String, runId: String)=parseRaidReport(read(api.raidReport("Bearer $token",runId)))
     override suspend fun raidReportNotices(token: String)=parseRaidReportNotices(read(api.raidReportNotices("Bearer $token")))
     override suspend fun acknowledgeRaidReport(token: String, notificationId: String){read(api.acknowledgeRaidReport("Bearer $token",notificationId))}

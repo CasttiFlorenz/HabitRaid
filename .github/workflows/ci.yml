@@ -300,6 +300,7 @@ jobs:
             python3 scripts/test-android-ui.py --records-only
             python3 scripts/test-android-ui.py --rotation-only
             python3 scripts/test-android-ui.py --timer-raid-only
+            python3 scripts/test-android-raid-history.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -309,6 +310,7 @@ jobs:
             artifacts/android-records-267/
             artifacts/android-rotation-267/
             artifacts/android-timer-raid-267/
+            artifacts/android-history-240/
 
   data-model:
     name: PostgreSQL migration integration
