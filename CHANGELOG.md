@@ -1,6 +1,6 @@
 # 变更记录
 ## 2026-12-20 AI 建议
-- [#317](https://github.com/CasttiFlorenz/HabitRaid/issues/317) 创建或调整习惯时，建议理由结合日程和偏好解释目标。饮水、睡眠、运动和护眼可引用中国疾控中心的公开资料，暂时无法检索时仍可生成试行方案。
+- [#317](https://github.com/CasttiFlorenz/HabitRaid/issues/317) 创建或调整习惯时，Agent 按输入动态检索相关文献，结合日程和偏好解释目标。没有合适资料时仍可生成试行方案。
 - 修复模型响应较慢时建议提前失败、重试误报生成中断的问题。超时后保留已填内容并提示重试。
 
 ## 2026-12-20  [#315](https://github.com/CasttiFlorenz/HabitRaid/issues/315)

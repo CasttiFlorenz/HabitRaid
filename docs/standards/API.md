@@ -187,6 +187,8 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 计数建议固定使用“次”。请求可省略 `unit`。旧客户端指定的单位不传给模型，模型返回的计数单位也统一规范为“次”。现存历史记录仍返回原单位。
 
+预览与草稿生成共用动态检索。后端先让配置的模型从目标中提取通用英文主题词，校验后用于 Crossref 公开文献查询。检索请求不附带原始表单、身份或偏好，主题词本身可能反映习惯类别。服务端将匹配资料作为独立上下文交给模型。未获得可用资料时继续生成试行方案。整个流程共享 55 秒预算，最多调用两次模型。
+
 新建习惯尚未保存时使用 `POST /api/v1/agent-drafts/preview`，携带 Bearer、非空 `requestId`、必填 `goal`，以及可选 preferences/preferredMethod/unit。成功为 `200 {recommendation}`，字段与已有草稿建议相同；输入无效 400，无效会话 401，模型失败或输出不合规 503，沿用 errorCode 和手动配置回退。此预览不写入习惯、方案、任务或草稿。Android 将建议回填至可编辑表单，用户保存时才创建习惯并提交最终方案，退出预览不保存。已有习惯的原样草稿可用确认接口。编辑后的方案通过 PUT 提交最终值，使用草稿对应的正式方案版本做乐观锁，保存成功后原待审草稿失效。校验失败不改变正式方案或草稿状态。
 
 本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。

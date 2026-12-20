@@ -27,6 +27,16 @@ RATIONALE = "晚间时间较集中，每次读一小段，每周安排三晚，�
 
 
 class FakeModel(BaseHTTPRequestHandler):
+    def reply(self, output):
+        body = json.dumps({"status": "completed", "output": [{"type": "message",
+            "content": [{"type": "output_text", "text": json.dumps(output)}]}],
+        }).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         if self.path != "/v1/responses":
             self.send_error(404)
@@ -34,9 +44,16 @@ class FakeModel(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert "tools" not in payload and payload["text"]["format"]["strict"] is True
         instructions = payload["instructions"]
+        model_input = json.loads(payload["input"])
+        if payload["text"]["format"]["name"] == "habitraid_search_topic":
+            assert instructions.startswith("【检索主题】")
+            assert set(model_input) == {"goal"}
+            # Empty topics exercise offline fallback and keep CI away from external search.
+            self.reply({"topic": ""})
+            return
+        assert "【不可信公开资料】" not in instructions
         for section in ("角色", "依据与安全", "方案设计", "推荐理由", "输出格式"):
             assert f"【{section}】" in instructions
-        model_input = json.loads(payload["input"])
         assert set(model_input) == {"goal", "preferences", "preferredMethod", "unit"}
         assert model_input["unit"] is None
         assert "history" not in payload["input"].lower()
@@ -51,15 +68,8 @@ class FakeModel(BaseHTTPRequestHandler):
             "reminderRecommendation": "晚上提醒", "riskNotice": "可按情况调整",
             "rationale": RATIONALE,
         }
-        body = json.dumps({"status": "completed", "output": [{"type": "message",
-            "content": [{"type": "output_text", "text": json.dumps(candidate)}]}],
-        }).encode()
         try:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self.reply(candidate)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             if model_input["preferences"] != "timeout":
                 raise
