@@ -97,8 +97,8 @@ def main():
             ledger = inv.request('action-points/ledger', token)
             data[actor['label']] = dict(totalCount=ledger['totalCount'], items=ledger['items'])
             if actor['label'] == 'pages-normal':
-                assert ledger['totalCount'] == 23 and ledger['hasMore']
-                assert {r['reason'] for r in ledger['items']} == {'CheckInCompleted','CheckInWithdrawn','RaidAction'}
+                assert ledger['totalCount'] == 22 and ledger['hasMore']
+                assert {r['reason'] for r in ledger['items']} == {'CheckInCompleted','RaidAction'}
             if actor['label'] == 'pages-max-empty':
                 assert ledger['totalCount'] == 0 and not ledger['items']
         report['cases'].append(dict(name='growth-and-mixed-empty-ledger-manual-fixtures', profiles=profiles, ledger=data))

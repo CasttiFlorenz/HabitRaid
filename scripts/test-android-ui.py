@@ -20,6 +20,29 @@ def launch_app():
     adb('shell','am','start','-W','-n',APP+'/com.habitraid.app.MainActivity')
 
 class UI:
+    def wait_for_login(self):
+        # am start -W can finish while the splash screen still owns accessibility.
+        # Poll only. Never tap a system dialog, dismiss a crash, or restart the app.
+        started=time.monotonic()
+        attempts=0
+        app_nodes=0
+        hierarchy=False
+        while time.monotonic()-started < 60:
+            attempts+=1
+            raw=adb('exec-out','uiautomator','dump','/dev/tty')
+            if '<?xml' in raw and '</hierarchy>' in raw:
+                tree=ET.fromstring(raw[raw.index('<?xml'):raw.index('</hierarchy>')+12])
+                hierarchy=True
+                nodes=[n for n in tree.iter('node') if n.get('package')==APP]
+                app_nodes=len(nodes)
+                if any(n.get('text')=='邮箱' or n.get('content-desc')=='邮箱' for n in nodes):
+                    print(f'Login ready after {attempts} probes ({time.monotonic()-started:.1f}s)',flush=True)
+                    return
+            time.sleep(.5)
+        windows=adb('shell','dumpsys','window','windows')
+        focused=any('mCurrentFocus=' in line and APP+'/' in line for line in windows.splitlines())
+        raise AssertionError(f'Cold start missing 邮箱: probes={attempts}, hierarchy={hierarchy}, '
+                             f'appNodes={app_nodes}, appFocused={focused}')
     def tree(self):
         for attempt in range(4):
             raw=adb('exec-out','uiautomator','dump','/dev/tty')
@@ -47,6 +70,16 @@ class UI:
             else:time.sleep(.3)
         raise AssertionError('Missing UI control: '+label+'; visible='+repr(self.texts(tree)))
     def tap(self,label,scroll=True):self.tap_node(self.find(label,scroll))
+    def record_tab(self,label):
+        # Both captions are always present. Only the active category owns its refresh action.
+        assert label in ('打卡记录','副本记录')
+        other='副本记录' if label=='打卡记录' else '打卡记录'
+        for _ in range(2):
+            nodes=[n for n in self.tree().iter('node') if n.get('package')==APP]
+            if any(n.get('content-desc')=='刷新'+label for n in nodes):return
+            if any(n.get('content-desc')=='刷新'+other for n in nodes):
+                self.tap_node(next(n for n in nodes if n.get('text')==label))
+        self.find('刷新'+label,False)
     def delete_keys(self,key,count):
         # Separate injections let Compose apply each edit before the next key.
         for index in range(count):
@@ -262,7 +295,7 @@ def main():
                 inv.request('habits/'+h+'/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1))
             adb('shell','wm','size',str(width)+'x852');adb('shell','wm','density','160');adb('shell','settings','put','system','font_scale',scale)
             adb('shell','pm','clear',APP);launch_app()
-            ui.find('邮箱',False);ui.record('login-'+str(width),width)
+            ui.wait_for_login();ui.record('login-'+str(width),width)
             if options.timer_raid_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('Live timer267')
                 ui.find('今日进度 0%');ui.tap('开始计时');ui.tap('配置方案');ui.find('每日提醒');ui.find('打卡方案')
@@ -323,7 +356,8 @@ def main():
             if options.records_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
                 ui.tap('记录');ui.find('打卡记录');ui.find(name);ui.find('收入 +1 行动点');ui.record('history-'+str(width),width)
-                ui.tap('副本记录');ui.tap('打卡记录');ui.find(name);ui.find('收入 +1 行动点')
+                ui.record_tab('副本记录');ui.find('还没有副本记录',False)
+                ui.record_tab('打卡记录');ui.find(name,False);ui.find('收入 +1 行动点',False)
                 assert '撤回' not in ui.record('records-'+str(width),width)
                 report['cases'].append(dict(width=width,fontScale=scale,directHistory=True,readOnly=True))
                 print('PASS records/raid tab/read-only '+str(width),flush=True);continue

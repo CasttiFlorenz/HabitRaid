@@ -127,22 +127,24 @@ def exercise():
     q(f'raid-runs/{run}/report',outsider,404)
     assert snapshot()==recovered,'Notification acknowledgement changed financial state'
     evidence['stages'].append(dict(stage='restart-retry-and-duplicate-ack',financialStateUnchanged=True,foreignReportAndAck=404,notificationsDelivered=2))
-    # Restore sufficient balance with genuine new income before checking settlement-specific rejection.
+    # Replenish the balance before checking that neither used nor spare credits can be withdrawn.
     for i in range(2):earn(a,f'After settlement credit {i}')
     used=json.loads(db.sql(f'''SELECT json_agg("Id") FROM "DailyCheckIns" WHERE "AccountId"='{aid}' AND "SettledAtUtc" IS NOT NULL;'''))
-    for checkin in used:
-        error=q(f'check-ins/{checkin}/withdraw',a,409,method='POST')
-        assert error['errorCode']=='check_in_already_settled'
     unused=next(c for c in credits[aid] if c not in used)
-    assert q(f'check-ins/{unused}/withdraw',a,200,method='POST')['status']=='Withdrawn'
+    assert len(used)==2
+    funded=snapshot()
+    for checkin in [*used,unused]:
+        q(f'check-ins/{checkin}/withdraw',a,404,method='POST')
+        assert q(f'check-ins/{checkin}',a)['checkIn']['status']=='Valid'
     final=snapshot()
+    assert final==funded
     assert final['lockedCredits']==4 and final['experienceSources']==2 and final['rewardRows']==4
     details=json.loads(db.sql(f'''SELECT json_agg(json_build_object('actor',CASE WHEN c."AccountId"='{aid}' THEN 'A' ELSE 'B' END,'checkInId',c."Id",'status',c."Status",'settledAtUtc',c."SettledAtUtc")) FROM "DailyCheckIns" c WHERE c."AccountId" IN ('{aid}','{bid}');'''))
     notices=json.loads(db.sql(f'''SELECT json_agg(json_build_object('status',"Status",'attempts',"Attempts")) FROM "SettlementNotifications" WHERE "RaidRunId"='{run}';'''))
     assert len(notices)==2 and all(n['status']=='Delivered' and n['attempts']>=1 for n in notices)
     evidence.update(status='passed',recoveredState=recovered,finalPlayers=final['players'],checkins=details,notifications=notices)
-    evidence['stages'].append(dict(stage='replenish-then-withdraw',usedRejected='check_in_already_settled',unusedWithdrawn=True,lockedCredits=4))
-    print('PASS #243 actual mid-grant process kill, startup recovery, delivery failure/retry, single grants and precise funded withdrawal rejection',flush=True)
+    evidence['stages'].append(dict(stage='retired-withdrawal',usedStatus=404,unusedStatus=404,lockedCredits=4))
+    print('PASS #243 mid-grant process kill, recovery, delivery retry, single grants and retired withdrawal route',flush=True)
 
 
 if __name__=='__main__':
