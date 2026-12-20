@@ -2,6 +2,10 @@
 
 账户、认证与角色权限。
 
+## 头像框
+
+`PUT /api/v1/auth/me/avatar-frame` 只接受本人的已拥有头像框，显式传 null 卸下，重复操作幂等。服务端从 UserItems 选择本人所有的物品并写入 UserProgresses，保留等级和经验。成功后个人资料、物品和活跃小队成员展示同一选择。详见 [API 契约](../../../../docs/standards/API.md)。
+
 ## 账号模块分层
 
 Presentation 承接 HTTP、Bearer 响应和会话授权。Application 的 IdentityService 校验注册输入，LoginService 校验密码、管理会话及生成刷新凭据。Infrastructure 在事务内消费验证码并保存账号，通过 PostgreSQL 条件更新原子轮换会话的刷新令牌摘要。刷新凭据只以摘要落库，30 天截止时间由会话创建时间计算。Program.cs 负责装配，共用的上下文与迁移在 Persistence。接口、数据表和兼容性见 [HTTP API 契约](../../../../docs/standards/API.md)与 [PostgreSQL 规约](../../../../docs/standards/DATABASE.md)。

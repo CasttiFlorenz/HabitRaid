@@ -14,7 +14,7 @@ internal static class RaidSnapshotPostgresTests
         var clock = new FixedClock(now);
         var squad = new Squad
         {
-            Id = Guid.NewGuid(), Name = "Original squad", Description = "", Visibility = "private",
+            Id = Guid.NewGuid(), Name = "Original squad", Description = "",
             MemberLimit = 5, CreatedAtUtc = now.UtcDateTime
         };
         var accounts = Enumerable.Range(0, 2).Select(index => new Account
@@ -116,6 +116,7 @@ internal static class RaidSnapshotPostgresTests
             var expectedBoss = RaidBalance.Get(definition).BossStats("hard", 2);
             Require(restored is not null && restored.Rules == original.Rules && restored.BossHp == expectedBoss.MaxHp
                 && restored.Rules.BossMaxHp == expectedBoss.MaxHp && restored.Rules.BossDefense == expectedBoss.Defense
+                && restored.Rules.VictoryExperience == definition.Rules.VictoryExperience * 2
                 && restored.StartedAt == now && restored.EndsAt == now.AddDays(2) && restored.Status == "Active"
                 && restored.PreparationVersion == 2 && restored.Participants.Count == 2
                 && restored.Participants.All(row => row.Contribution == 0)

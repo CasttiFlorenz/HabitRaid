@@ -16,10 +16,11 @@ internal sealed record NightMember(Guid MembershipId, int HpBefore, int HpAfter)
 internal sealed record BattleNightCause(int Missed, int WeeklyExempt, int RawDamage, int Mitigated, int HpBefore, int HpAfter);
 internal sealed record BattleRiskSummary(DateOnly BusinessDate, int TotalHabits, int CheckedToday, int WeeklyExempt, int Missed, int WeeklyTargetMet);
 internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
+internal sealed record BattleEffects(int Attack, int Defense, int Support, int Rescue);
 internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
     BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
     BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents,
-    DateTimeOffset ServerTime, BattleRiskSummary? MyRiskSummary);
+    DateTimeOffset ServerTime, BattleRiskSummary? MyRiskSummary, BattleEffects? Effects, int ShieldCap);
 
 internal sealed partial class RaidPreparationService
 {
@@ -27,7 +28,7 @@ internal sealed partial class RaidPreparationService
         BattleMember[] members)
     {
         var able = live && members.Any(m => m.IsMe && !m.Down);
-        return new(able && balance >= costs.Attack, able && night && balance >= costs.Defense,
+        return new(able && balance >= costs.Attack, able && balance >= costs.Defense,
             able && balance >= costs.Support && members.Any(m => !m.IsMe && !m.Down && m.CurrentHp < m.MaxHp),
             able && balance >= costs.Rescue && members.Any(m => !m.IsMe && m.CanRescue));
     }
@@ -57,7 +58,7 @@ internal sealed partial class RaidPreparationService
             characters.Values.Any(c => c.Alive);
         var night = live && RaidOpening.NextMidnight(now) < run.EndsAt;
         var shields = new Dictionary<Guid, int>();
-        if (night)
+        if (live)
         {
             var date = CheckInCalendar.DateAt(now.UtcDateTime);
             shields = await RaidShields.ForDay(db, run.Id, date).Where(a => a.CreatedAt <= now)
@@ -84,14 +85,21 @@ internal sealed partial class RaidPreparationService
         if (night)
             risk = await new RaidRiskService(db, clock).MineAsync(run.Id, actorId, shields.GetValueOrDefault(actorId), ct);
         var actions = AvailableActions(live, balance, costs, risk != null, members);
+        var actor = characters[actorId];
+        var definition = await new RaidCatalog(db).FindAsync(rules.RaidTemplateId, rules.RuleVersion, ct);
+        var effects = definition != null && RaidBalance.Find(definition) is { } profile
+            ? new BattleEffects(RaidBalance.CalculateAttackDamage(actor.Attack, rules.BossDefense, run.BossHp),
+                actor.Defense, profile.HealHp, profile.RescueHp)
+            : null;
         var events = await RecentEventsAsync(run, settlement, actorId, ct);
         return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),
             new(rules.TemplateName, run.BossHp, rules.BossMaxHp, rules.BossDefense),
-            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, risk?.NextMidnight,
+            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, live ? RaidOpening.NextMidnight(now) : null,
             characters[actorId].Alive ? risk?.Damage : null, events, now,
             characters[actorId].Alive && risk != null ? new BattleRiskSummary(risk.BusinessDate, risk.Habits.Length,
                 risk.Habits.Count(h => h.CheckedToday), risk.Habits.Count(h => h.Exempt), risk.Habits.Count(h => h.Missed),
-                risk.Habits.Count(h => h.AchievedDays >= h.Target.WeeklyTargetDays)) : null));
+                risk.Habits.Count(h => h.AchievedDays >= h.Target.WeeklyTargetDays)) : null,
+            effects, rules.NightDamageCap));
     }
 
     private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, Guid viewerId, CancellationToken ct)

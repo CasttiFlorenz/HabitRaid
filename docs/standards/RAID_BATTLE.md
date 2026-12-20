@@ -4,7 +4,7 @@
 
 ## 从大厅恢复
 
-登录或切换小队后请求 `GET /raid-lobby`。HTTP 200 示例为现任队长持有已满足条件的配置。
+首页和副本页读取全部本人活跃小队，按小队请求 `GET /raid-lobby`，每队一张卡片。同一账号可加入多个小队，各队独立备战和开场；同队未完成战斗或结算时不能另开一场。HTTP 200 示例为现任队长持有已满足条件的配置。
 
 ```json
 {
@@ -63,10 +63,14 @@ Content-Type: application/json
 
 - `GET /raid-runs/current` 按大厅阶段找回本人的场次，包括最近已完成场次。无场次或正在准备新场时返回 404。
 - `GET /raid-runs/{runId}` 按开场锁定的参战账号授权，校验所属小队。即使已新开一场，仍可用旧编号查询最终战况。完整奖励报告归 #237。
-- 时间使用 ISO 8601 带时区的绝对时间。北京时间 00:00 发生夜袭，午夜与截止重合时优先截止。未到下一次夜袭即截止时 nextMidnight 和 myRisk 为 null。倒地者无个人伤害试算。
+- 时间使用 ISO 8601 带时区的绝对时间。北京时间 00:00 发生夜袭，午夜与截止重合时优先截止。战斗进行中始终返回下一次北京午夜 nextMidnight。若该时间不早于 endsAt，本场不再发生夜袭，myRisk 为 null。倒地者无个人伤害试算。
 - version 是同一 runId 内从 0 开始的战况版本，低版本响应应丢弃，切换场次后重新建立基准。同版本下余额、风险和结算阶段仍可能更新，按最新请求刷新。它与备战配置版本独立。
 - actions 是按生命、可用目标、截止时间与本人行动点判断的操作资格。members[].canRescue 表示目标尚有被救机会，发起者还需满足 actions.rescue 且不能自救。普通攻击、防御、支援和救援共用行动入口，提交时仍需复核资格。
 - recentEvents 最多 10 条，按时间倒序。行动只返回成员标识、效果量和版本，夜袭提供业务日期、发生时间、战况版本及队员生命变化。myBalance 始终是调用者当前余额。风险仅含本人汇总。防御读取本北京时间自然日内 `defense` 行动对本人的 effectAmount，历史空目标按施放者处理，新请求必须明确指定目标，跨日失效。
+
+### 技能预览和护盾
+
+战况 `effects` 含 attack、defense、support、rescue，依次是考虑剩余首领生命后的攻击伤害、本次护盾增量、最大治疗量和救援恢复量。未找到对应规则时返回 null。治疗与救援以目标生命上限为限，是否允许执行以 actions 和目标状态为准。`shieldCap` 为单晚伤害上限，用于展示护盾的有效抵消量。实际护盾可以超过该值。使用 serverTime 对齐倒计时，endsAt 表示场次截止，nextMidnight 表示下一次北京午夜，场次结束后为空。
 
 ### HTTP 200 战斗中
 
@@ -163,7 +167,7 @@ Content-Type: application/json
 ### 自动验收
 
 - `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证参数、最低伤害、剩余生命上限。见 RaidOpeningRulesTests.cs。
-- `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 测试端口>` 覆盖空库、旧库升级、截止边界、并发消费和撤回。RaidIncomeAllocationTests.cs 按旧结构写入，验证旧流水未被填入虚构余额。
+- `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 测试端口>` 覆盖空库、旧库升级、截止边界、并发消费和旧版冲销兼容性。RaidIncomeAllocationTests.cs 按旧结构写入，验证旧流水未被填入虚构余额。
 - `python scripts/test-raid-preparation.py` 本次使用本地构建的 API 镜像，19 组通过。exercise_attack 以真实打卡收入发起攻击。用临时 CHECK 约束在扣点后拒绝行动写入，HTTP 500 后场次、余额、流水和分摊均保持原值。解除约束后并发重发得到 1 条行动、1 条支出、1 条分摊和 0 次夜袭。将首领剩余生命设为 2 后，第二击实际伤害 2，累计贡献 7，仅生成 1 份胜利结算。
 
 ## 防御和支援（#209、#210）
@@ -195,7 +199,7 @@ Content-Type: application/json
 | 防御后 | 4 | 0 | 0 |
 | 午夜结算后 | 0 | 按新一天重算 | 2 |
 
-按 D08，护盾只覆盖下一次北京时间午夜。用当日行动版本顺序分配实际减免，多次防御可叠加，未使用的部分失效。若无漏打，贡献为零。截止时刻早于或等于下次午夜时 actions.defense 为 false，提交返回 409 `raid_no_night`。余额不足、本人倒地或场次结束也禁用。#211 在场次锁内按业务日读取 RaidShields.ForDay 并调用 RaidNightStore.StageAsync 保存每人的 Mitigated 和防御贡献，同一笔事务保存生命及版本。无人操作时的定时调度由 #236 接入。
+按 D08，护盾只覆盖下一次北京时间午夜。用当日行动版本顺序分配实际减免，多次防御可叠加，未使用的部分失效。若无漏打，贡献为零。截止时刻早于或等于下次午夜时，仍可花费行动点防御，战况照常累加并显示护盾。未发生夜袭时不结算防御贡献。余额不足、本人倒地或场次结束时禁用。#211 在场次锁内按业务日读取 RaidShields.ForDay 并调用 RaidNightStore.StageAsync 保存每人的 Mitigated 和防御贡献，同一笔事务保存生命及版本。无人操作时的定时调度由 #236 接入。
 
 ### 支援
 
@@ -238,7 +242,7 @@ var nights = scope.ServiceProvider.GetRequiredService<RaidNightService>();
 var applied = await nights.ResolveThroughAsync(runId, new DateOnly(2026, 12, 14), ct);
 ```
 
-- 服务从开场日按时间补齐已到期、严格早于截止时刻的午夜。先完成周日，再按周一的新目标重新计算。开场日按开场时刻、后续日按当日零点冻结目标，截止后撤回不改变上一日结果。
+- 服务从开场日按时间补齐已到期、严格早于截止时刻的午夜。先完成周日，再按周一的新目标重新计算。开场日按开场时刻、后续日按当日零点冻结目标，历史数据中截止后发生的冲销不改变上一日结果。
 - 逐人排除当日已打和本周已达标的习惯。按本场规则计算封顶伤害，应用当夜护盾。倒地者保持 0 生命。零漏打也记录当晚结果，每晚只推进一个版本。全员倒地时按实际午夜写入 Wipe 待结算快照并停止补算。
 - 玩家行动和定时任务竞争相同场次锁。首次跨日请求先提交到期夜袭，旧版本新行动返回 409 raid_version_stale，团灭后返回 raid_ended。已成功的原请求可重放。刷新战况后再决定下一步，夜袭不扣行动点。无人在线时的调度入口由 #236 负责。
 - GET 战况的 recentEvents 通过已提交的夜袭记录发布。以下是脱敏节选，at 是北京时间午夜对应的 UTC 时刻，businessDate 是刚结束的北京日期。旧记录的 version 可空。队伍只能看到生命变化，无法从战报读取队友习惯或漏打清单。实时推送为 #213。

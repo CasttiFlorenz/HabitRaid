@@ -67,7 +67,7 @@ internal static class RaidPreparationRulesTests
         BattleMember me = new(Guid.NewGuid(), "me", true, 8, 16, false, false, 0);
         BattleMember ally = new(Guid.NewGuid(), "ally", false, 0, 16, true, true, 0);
         Check(RaidPreparationService.AvailableActions(true, 4, costs, false, [me, ally])
-            == new BattleActions(true, false, false, true), "rescue without night or support");
+            == new BattleActions(true, true, false, true), "defense and rescue without a remaining night");
         Check(RaidPreparationService.AvailableActions(true, 3, costs, true,
             [me, ally with { Down = false, CanRescue = false, CurrentHp = 3 }])
             == new BattleActions(true, true, true, false), "support injured teammate");

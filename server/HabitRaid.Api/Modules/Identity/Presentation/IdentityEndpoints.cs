@@ -19,7 +19,22 @@ internal static class IdentityEndpoints
         auth.MapPost("/logout", LogoutAsync).RequireAuthorization();
         auth.MapGet("/me", MeAsync).RequireAuthorization();
         auth.MapGet("/me/items", ItemsAsync).RequireAuthorization();
+        auth.MapPut("/me/avatar-frame", UpdateAvatarFrameAsync).RequireAuthorization();
         auth.MapPut("/me", UpdateProfileAsync).RequireAuthorization();
+    }
+
+    private static async Task<IResult> UpdateAvatarFrameAsync(UpdateAvatarFrameRequest input,
+        ClaimsPrincipal user, ProfileService profiles, CancellationToken ct)
+    {
+        if (ActiveLoginSessionRequirement.ReadSession(user) is not { } session)
+            return Results.Unauthorized();
+        var error = await profiles.SetAvatarFrameAsync(session.AccountId, input, ct);
+        return error switch
+        {
+            null => Results.NoContent(),
+            "avatar_frame_not_owned" => Results.Json(new { errorCode = error }, statusCode: 403),
+            _ => Results.BadRequest(new { errorCode = error })
+        };
     }
 
     private static async Task<IResult> ItemsAsync(ClaimsPrincipal user, ProfileService profiles,

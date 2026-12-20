@@ -3,10 +3,13 @@ package com.habitraid.app.data
 data class RaidDuration(val minimum: Int, val maximum: Int, val step: Int)
 data class RaidCosts(val attack: Int = 0, val defense: Int = 0, val support: Int = 0,
     val rescue: Int = 0, val unit: String = "action_points")
+data class RaidDifficultyStats(val bossMaxHp: Int, val bossDefense: Int, val hpPerExtraPlayer: Int,
+    val victoryExperience: Int)
 data class RaidOption(val templateId: String, val templateVersion: Int, val name: String,
     val selectable: Boolean, val disabledReasons: List<String>, val minimumPlayers: Int,
     val objectives: List<String>, val duration: RaidDuration, val difficulties: List<String>,
-    val minimumLevel: Int = 1, val costs: RaidCosts = RaidCosts())
+    val minimumLevel: Int = 1, val costs: RaidCosts = RaidCosts(),
+    val stats: Map<String, RaidDifficultyStats> = emptyMap())
 data class RaidPreparationMember(val membershipId: String, val participating: Boolean?)
 data class RaidPreparation(val preparationId: String, val version: Int, val templateId: String,
     val templateVersion: Int, val objective: String, val durationMinutes: Int, val difficulty: String,

@@ -21,47 +21,32 @@ fun RaidHomePanel(state: RaidHomeState, model: HomeViewModel, onOpen: (String, B
             AppRefreshButton("刷新副本入口", !state.loading, model::refreshRaidHome, state.loading)
         }
         state.message?.let { Text(it) }
-        var expanded by remember(state.selectedSquadId) { mutableStateOf(false) }
-        val selected = state.squads.find { it.id == state.selectedSquadId }
-        if (state.squads.isNotEmpty()) Box {
-            OutlinedButton(enabled = !state.loading, modifier = Modifier.fillMaxWidth(), onClick = { expanded = true }) {
-                Text("当前队伍", style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.width(10.dp))
-                Text(selected?.name ?: "请选择队伍", modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("▾")
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                state.squads.forEach { team -> DropdownMenuItem(enabled = !state.loading, text = { Text(team.name) }, onClick = {
-                    expanded = false; model.selectRaidSquad(team.id)
-                }) }
-            }
-        }
         if (state.loaded && state.squads.isEmpty() && state.message == null && !state.loading) {
             AppEmptyState(AppSymbol.People, "还没有小队", "和伙伴组队后即可备战")
             Button(onClick = onSquads, modifier = Modifier.fillMaxWidth()) { Text("前往小队大厅") }
-        } else if (selected != null) {
-            val content = raidLobbyContent(state.lobby)
-            RaidBanner(modifier = preparationLink(content, !state.loading) { onOpen(selected.id, false) },
-                victory = state.lobby?.phase == "completed") {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RaidPixelPortrait("boss", "副本首领")
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(content.title, style = MaterialTheme.typography.titleLarge)
-                        Text("小队成员 ${selected.memberCount}/${selected.memberLimit}",
-                            style = MaterialTheme.typography.bodyMedium)
+        }
+        state.squads.forEach { team ->
+            key(team.id) {
+                val lobby = state.lobbies[team.id]
+                val title = team.name
+                val canRestart = lobby?.phase == "completed" && lobby.canCreate
+                val create = canRestart && lobby?.runId == null
+                RaidBanner(modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(
+                    enabled = !state.loading, role = Role.Button, onClickLabel = title
+                ) { onOpen(team.id, create) }, victory = lobby?.phase == "completed") {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        RaidPixelPortrait("boss", "副本首领")
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 3,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                        AppIcon(AppSymbol.Arrow, tint = LocalContentColor.current)
                     }
-                    if (content.openPreparation) AppIcon(AppSymbol.Arrow)
+                    if (canRestart && !create) Button(onClick = { onOpen(team.id, true) },
+                        enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("再开一场") }
                 }
-                if (content.explanation.isNotEmpty() && (state.lobby?.phase != "active" || content.action == null))
-                    Text(content.explanation)
             }
-            content.action?.let { label -> Button(enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth(), onClick = { onOpen(selected.id, false) }) { Text(label) } }
-            if (state.lobby?.phase == "completed" && content.canCreate) OutlinedButton(
-                enabled = !state.loading, modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpen(selected.id, true) }) { Text("再开一场") }
         }
     }
 }
@@ -76,10 +61,11 @@ fun SelectedRaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, showHea
         state.message?.let { Text(it) }
     }
     RaidHeaderRow({
-        Row(preparationLink(content, !state.busy) { model.openRaidFromLobby(team.id) }
+        val canOpen = content.openPreparation || state.lobby?.runId != null
+        Row(preparationLink(canOpen, !state.busy) { model.openRaidFromLobby(team.id) }
             .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             AppBadge(content.title, symbol = AppSymbol.Shield)
-            if (content.openPreparation) AppIcon(AppSymbol.Arrow, tint = MaterialTheme.colorScheme.primary)
+            if (canOpen) AppIcon(AppSymbol.Arrow, tint = MaterialTheme.colorScheme.primary)
         }
     }) {
         AppRefreshButton("刷新队伍阶段", !state.busy, model::refreshSelectedRaidLobby, state.busy)
@@ -97,17 +83,15 @@ fun SelectedRaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, showHea
 }
 
 @Composable
-private fun preparationLink(content: RaidLobbyContent, enabled: Boolean, open: () -> Unit): Modifier =
-    if (content.openPreparation) Modifier.clip(MaterialTheme.shapes.large)
-        .clickable(enabled = enabled, role = Role.Button, onClickLabel = "进入备战", onClick = open)
+private fun preparationLink(canOpen: Boolean, enabled: Boolean, open: () -> Unit): Modifier =
+    if (canOpen) Modifier.clip(MaterialTheme.shapes.large)
+        .clickable(enabled = enabled, role = Role.Button, onClickLabel = "进入副本", onClick = open)
     else Modifier
 
 @Composable
 fun CancelRaidPreparationDialog(state: SquadPanelState, model: HomeViewModel) {
     if (state.cancelPreparation == null) return
-    AlertDialog(onDismissRequest = { model.askCancelRaidPreparation(false) },
-        title = { Text("取消本轮备战？") },
-        text = { Text("将取消当前版本的副本配置，双方已确认的准备状态都会失效。重新创建后需要双方重新确认；不会启动副本。") },
-        confirmButton = { TextButton(onClick = model::confirmCancelRaidPreparation) { Text("确认取消备战") } },
-        dismissButton = { TextButton(onClick = { model.askCancelRaidPreparation(false) }) { Text("保留备战") } })
+    RaidDialog(AppSymbol.Shield, "取消本轮备战？", "取消后，双方都需要重新确认备战。",
+        "确认取消备战", model::confirmCancelRaidPreparation, { model.askCancelRaidPreparation(false) },
+        dismissLabel = "保留备战", destructive = true)
 }

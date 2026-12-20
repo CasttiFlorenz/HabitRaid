@@ -21,7 +21,7 @@ fun raidRiskContent(state: RaidPreparationState): RaidRiskContent {
     val personal = preview.myRisk?.let { "本人预计漏打 ${it.missedHabits} 项，预计夜袭伤害 ${it.nightDamage}，当前预览护盾 ${it.shield}" }
         ?: if (preview.nextMidnight == null) "截止前无夜袭" else "本人夜袭风险暂不可用，请刷新预览"
     return RaidRiskContent(true, "现在开战，预计截止时间\n${beijingTime(preview.endsAt)}",
-        if (preview.nextMidnight == null) "本场截止前没有北京时间午夜，本场无夜袭"
+        if (preview.nextMidnight == null) "本场无夜袭"
         else beijingTime(preview.nextMidnight), personal,
         "预估伤害不代表已扣血，打卡后返回并刷新。")
 }

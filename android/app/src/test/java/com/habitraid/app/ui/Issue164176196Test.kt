@@ -127,7 +127,7 @@ class Issue164176196Test {
 
     private class Squads : SquadRepository {
         override suspend fun squads(token: String, page: Int) = SquadPage()
-        override suspend fun squad(token: String, id: String) = SquadInfo(id, "team", "", "private", 5, 2, 1,
+        override suspend fun squad(token: String, id: String) = SquadInfo(id, "team", "", 5, 2, 1,
             token == "leader", token == "leader", if (token == "leader") "Leader" else "Member")
         override suspend fun members(token: String, id: String, page: Int) = SquadMembersPage(
             listOf(SquadMember("m1", "Leader", "甲", null, token == "leader"),

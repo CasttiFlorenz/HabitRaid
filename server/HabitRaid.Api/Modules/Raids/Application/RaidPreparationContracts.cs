@@ -19,7 +19,8 @@ internal sealed record RaidPreparationMemberView(Guid MembershipId, bool? Partic
 internal sealed record RaidParticipationView(Guid PreparationId, int Version, Guid MembershipId, bool Participating,
     int ReadyCount);
 internal sealed record RaidDuration(int Minimum, int Maximum, int Step, string Unit);
-internal sealed record RaidDifficulty(string Code, Guid BossVersionId);
+internal sealed record RaidDifficulty(string Code, Guid BossVersionId, int BossMaxHp, int BossDefense,
+    int HpPerExtraPlayer, int VictoryExperience);
 internal sealed record RaidCosts(int Attack, int Defense, int Support, int Rescue, string Unit);
 internal sealed record RaidOption(Guid TemplateId, int TemplateVersion, string Code, string Name, int MinimumPlayers,
     int MinimumLevel, RaidCosts Costs, bool Selectable, string[] DisabledReasons, string[] Objectives,
@@ -40,7 +41,13 @@ internal sealed partial class RaidPreparationService
             new(rules.AttackCost, rules.DefenseCost, rules.SupportCost, rules.RescueCost, "action_points"),
             reasons.Count == 0, reasons.ToArray(), [balance.Goal],
             new(balance.MinimumDurationMinutes, balance.MaximumDurationMinutes, balance.DurationStepMinutes, "minutes"),
-            balance.Difficulties.Select(code => new RaidDifficulty(code, rules.RaidBossRuleId)).ToArray());
+            balance.Difficulties.Select(code =>
+            {
+                var stats = balance.BossStats(code, rules.MinimumPlayers);
+                return new RaidDifficulty(code, rules.RaidBossRuleId, stats.MaxHp, stats.Defense,
+                    definition.Boss.Difficulties.Single(d => d.Code == code).HpPerExtraPlayer,
+                    balance.VictoryExperience(code));
+            }).ToArray());
     }
 
     internal static bool ValidConfiguration(RaidOption option, SaveRaidPreparation input) =>

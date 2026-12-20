@@ -39,6 +39,7 @@ class Issue199200Test {
         val queries = mutableListOf<String>()
         val pending = mutableMapOf<String, CompletableDeferred<RaidLobby>>()
         var failure = false
+        var unauthorized = false
         var cancelCalls = 0
         var choices = 0
         var cancelGate: CompletableDeferred<Unit>? = null
@@ -50,7 +51,7 @@ class Issue199200Test {
         fun prep(id: String) = RaidPreparation("prep-$id", latestVersion, "template", 1, "defeat-boss", 1440, "normal", 2,
             listOf(RaidPreparationMember("$id-a", true), RaidPreparationMember("$id-b", true)))
         override suspend fun squads(token: String, page: Int) = SquadPage(if (page == 1) listOf(team("s1", token), team("s2", token)) else emptyList())
-        fun team(id: String, token: String) = SquadInfo(id, "队伍$id", "", "private", 5, 2, 1,
+        fun team(id: String, token: String) = SquadInfo(id, "队伍$id", "", 5, 2, 1,
             token == "leader", token == "leader", if (token == "leader") "Leader" else "Member")
         override suspend fun squad(token: String, id: String) = team(id, token)
         override suspend fun members(token: String, id: String, page: Int) = SquadMembersPage(listOf(
@@ -61,6 +62,7 @@ class Issue199200Test {
         override suspend fun disbandSquad(token: String, id: String, expectedVersion: Int) = Unit
         override suspend fun raidLobby(token: String, squadId: String): RaidLobby {
             queries += squadId
+            if (unauthorized) throw ApiFailure(401)
             if (failure || failAfterCancel && cancelCalls > 0) throw IOException()
             return pending[squadId]?.await() ?: lobby(phases.getValue(squadId),
                 run = if (phases[squadId] in setOf("active", "settling", "completed")) "run-$squadId" else null,
@@ -110,8 +112,12 @@ class Issue199200Test {
             assertNull(excluded.action)
             assertTrue(excluded.explanation.contains("未被选入"))
         }
-        assertEquals("返回战斗", raidLobbyContent(lobby("active")).action)
-        assertEquals("查看结算", raidLobbyContent(lobby("settling")).action)
+        val active = raidLobbyContent(lobby("active"))
+        assertNull(active.action)
+        assertTrue(active.explanation.isEmpty())
+        assertTrue(raidLobbyContent(lobby("active", null)).explanation.contains("不在当前参战名单"))
+        assertNull(raidLobbyContent(lobby("settling")).action)
+        assertNull(raidLobbyContent(lobby("completed")).action)
         assertTrue(raidLobbyContent(lobby("completed")).canCreate)
         assertFalse(raidLobbyContent(lobby("settling").copy(canCreate = true)).canCreate)
         assertNull(raidLobbyContent(lobby("active", null)).action)
@@ -119,11 +125,13 @@ class Issue199200Test {
         assertFalse(raidLobbyContent(lobby("future").copy(canCreate = true)).canCreate)
     }
 
-    @Test fun selectedSquadOnlyIsQueriedAndLateOldResponseIsIgnored() {
+    @Test fun allSquadCardsLoadAndLateOldSelectionIsIgnored() {
         val backend = Backend()
         val model = model(backend)
         model.refreshRaidHome()
-        assertEquals(listOf("s1"), backend.queries)
+        assertEquals(2, backend.queries.size)
+        assertEquals(setOf("s1", "s2"), backend.queries.toSet())
+        assertEquals(mapOf("s1" to "preparing", "s2" to "active"), model.raidHome.value.lobbies.mapValues { it.value.phase })
         backend.pending["s1"] = CompletableDeferred()
         model.selectRaidSquad("s1")
         model.selectRaidSquad("s2")
@@ -156,7 +164,9 @@ class Issue199200Test {
         model.returnToCheckIns()
         assertEquals(SquadPanelState(), model.squadPanel.value)
         assertEquals("s2", model.raidHome.value.selectedSquadId)
-        assertEquals("返回战斗", raidLobbyContent(model.raidHome.value.lobby).action)
+        assertEquals("active", model.raidHome.value.lobby?.phase)
+        assertEquals("run-s2", model.raidHome.value.lobby?.runId)
+        assertNull(raidLobbyContent(model.raidHome.value.lobby).action)
         model.openRaidFromLobby("s2")
         assertEquals("run-s2", model.squadPanel.value.raid.battleTarget?.runId)
     }
@@ -231,6 +241,42 @@ class Issue199200Test {
         assertNull(backend.lastSaved?.expectedVersion)
     }
 
+    @Test fun leaderCanBackOutThenSaveAndConfirmOnceWhileMemberOnlySeesReadiness() {
+        val backend = Backend().apply { phases["s1"] = "none" }
+        val leader = model(backend)
+        leader.openRaidFromLobby("s1")
+        assertTrue(leader.squadPanel.value.raid.open)
+        assertFalse(leader.squadPanel.value.raid.configuring)
+        leader.openRaidConfiguration("template")
+        leader.setRaidDifficulty("hard")
+        leader.closeRaidConfiguration()
+        assertNull(backend.lastSaved)
+        assertEquals("normal", leader.squadPanel.value.raid.difficulty)
+        leader.openRaidConfiguration("template")
+        leader.setRaidDifficulty("hard")
+        leader.saveRaidPreparation()
+        assertEquals("hard", backend.lastSaved?.difficulty)
+        assertEquals(1, backend.choices)
+        assertFalse(leader.squadPanel.value.raid.configuring)
+        assertNotNull(leader.squadPanel.value.raid.readiness)
+        val member = model(backend, login = "member")
+        member.openRaidFromLobby("s1")
+        member.openRaidConfiguration("template")
+        assertFalse(member.squadPanel.value.raid.configuring)
+        assertNotNull(member.squadPanel.value.raid.readiness)
+        assertEquals(1, backend.choices)
+    }
+
+    @Test fun expiredSessionInParallelLobbyLookupClearsAccountWithoutCancellingParent() {
+        val backend = Backend()
+        val leader = model(backend)
+        backend.unauthorized = true
+        leader.refreshRaidHome()
+        assertNull(leader.state.value.email)
+        assertTrue(leader.raidHome.value.squads.isEmpty())
+        assertTrue(scope.isActive)
+    }
+
     @Test fun failedReadIsNotNoRunAndRetryReturnsServerState() {
         val backend = Backend().apply { failure = true }
         val model = model(backend)
@@ -277,8 +323,7 @@ class Issue199200Test {
 
     @Test fun riskUsesBeijingTimesAndMakesForecastAndActualDamageDistinct() {
         val content = raidRiskContent(riskState())
-        assertTrue(content.midnight.contains("2026-12-19 00:00"))
-        assertTrue(content.midnight.contains("北京时间"))
+        assertEquals("2026-12-19 00:00", content.midnight)
         assertTrue(content.deadline.contains("2026-12-19 16:00"))
         assertTrue(content.personal.contains("预计漏打 1 项"))
         assertTrue(content.personal.contains("预计夜袭伤害 2"))
@@ -287,7 +332,7 @@ class Issue199200Test {
     }
 
     @Test fun noMidnightIsExplicitButMissingPreviewNeverMeansNoNightAttack() {
-        assertEquals("本场截止前没有北京时间午夜，本场无夜袭", raidRiskContent(riskState(midnight = null)).midnight)
+        assertEquals("本场无夜袭", raidRiskContent(riskState(midnight = null)).midnight)
         val missing = raidRiskContent(RaidPreparationState())
         assertFalse(missing.available)
         assertTrue(missing.notice.contains("不代表没有夜袭"))

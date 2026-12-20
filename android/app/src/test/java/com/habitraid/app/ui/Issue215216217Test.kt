@@ -36,6 +36,29 @@ class Issue215216217Test {
         fun select(kind:String="attack",id:String?=null) {controller.select(kind);if(id!=null)controller.chooseTarget(id)}
         fun close()=scope.cancel()
     }
+    @Test fun tappingTargetsIgnoresCancelledSwitchedAndRepeatedCastsEvenWithoutANight() {
+        val f = Fixture()
+        try {
+            f.battle = f.battle.copy(snapshot = snapshot().copy(nextMidnight = null, myRisk = null))
+            f.select()
+            val cancelled = checkNotNull(f.controller.state.value.draft)
+            f.controller.dismiss()
+            f.controller.cast(cancelled, null)
+            f.select()
+            val attack = checkNotNull(f.controller.state.value.draft)
+            f.controller.cast(attack, "me")
+            f.select("defense")
+            val defense = checkNotNull(f.controller.state.value.draft)
+            f.controller.cast(attack, null)
+            f.controller.cast(defense, null)
+            f.controller.cast(defense, "unknown")
+            assertTrue(f.sent.isEmpty())
+            f.controller.cast(defense, "me")
+            f.controller.cast(defense, "me")
+            assertEquals("defense", f.sent.single().input.kind)
+            assertEquals("me", f.sent.single().input.targetMembershipId)
+        } finally { f.close() }
+    }
     @Test fun threeActionsReturnDistinctFeedbackWithFrozenVersionAndTarget() {
         for(kind in listOf("attack","defense","support")) {
             val f=Fixture()

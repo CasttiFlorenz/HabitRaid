@@ -486,46 +486,14 @@ def checkins(a, b):
 
     path = 'check-ins/' + count_record["id"] + '/withdraw'
     request(path, b["token"], 404, method="POST")
-    record_id = count_record["id"]
-    db.sql(f'''UPDATE "DailyCheckIns" SET "SettledAtUtc"=now() WHERE "Id"='{record_id}';''')
-    locked = financial_state(a)
-    _, error = request(path, a["token"], 409, method="POST")
-    check(error["errorCode"] == "check_in_already_settled" and financial_state(a) == locked,
-          "Settled withdrawal error or state")
-    db.sql(f'''UPDATE "DailyCheckIns" SET "SettledAtUtc"=NULL WHERE "Id"='{record_id}';''')
-    before = verify_finances(a, "before-withdrawal")
-    db.sql(f'''UPDATE "ActionPointAccounts" SET "Balance"=0 WHERE "AccountId"='{a["id"]}';''')
-    underfunded = financial_state(a)
-    _, error = request(path, a["token"], 409, method="POST")
-    check(error["errorCode"] == "insufficient_action_point_balance" and financial_state(a) == underfunded,
-          "Underfunded withdrawal error or state")
-    db.sql(f'''UPDATE "ActionPointAccounts" SET "Balance"={before["balances"][0]["Balance"]}
-              WHERE "AccountId"='{a["id"]}';''')
-    check(financial_state(a) == before, "Withdrawal rejection changed restored fixture")
-    passed(124, "settled-and-insufficient-withdrawals-return-409-without-writes")
-    fail_ledger(a, "Debit", lambda: request(path, a["token"], 500, method="POST"), "withdrawal-debit-rollback")
-    check(verify_week(a, count_hid, "week-after-failed-withdrawal")["achievedDays"] == 1,
-          "Failed withdrawal reduced week")
-    passed(124, "withdrawal-failure-rolls-back-status-balance-and-debit")
-    results = overlap("ActionPointLedgerEntries", "CheckInId", count_record["id"],
-                      lambda: request(path, a["token"], method="POST"),
-                      lambda: request(path, a["token"], method="POST"), direction="Debit")
-    check(results[0] == results[1], "Repeated withdrawal changed result")
-    withdrawn = results[0][1]
-    check(withdrawn["status"] == "Withdrawn" and withdrawn["pointsReversed"] == 1, "Withdrawal response")
-    check(request(path, a["token"], method="POST")[1] == withdrawn, "Serial withdrawal deducted twice")
-    after = verify_finances(a, "after-concurrent-and-serial-withdrawal")
-    week = verify_week(a, count_hid, "week-after-successful-withdrawal")
-    check(week["achievedDays"] == 0 and not week["todayAchieved"], "Withdrawn day still counted")
-    check(after["balances"][0]["Balance"] == before["balances"][0]["Balance"]-1, "Withdrawal balance delta")
-    detail = get('check-ins/' + count_record["id"], a["token"])
-    check(detail["checkIn"] == {**old_detail["checkIn"], "status": "Withdrawn"}
-          and detail["plan"] == old_detail["plan"], "Withdrawal rewrote historical snapshot")
-    check(submit(a, count_hid, count_body, 200)[1] == count_record, "Submit replay changed after withdrawal")
-    evidence(124, "withdrawal-end-to-end", response=withdrawn, statuses=[200,200,200], gateReached=True,
-             recordDetail=detail, week=week,
-             beforeBalance=before["balances"][0]["Balance"], afterBalance=after["balances"][0]["Balance"])
-    passed(124, "withdrawal-once-history-status-week-and-points-retreat-together")
+    before = verify_finances(a, "before-retired-withdrawal")
+    for _ in range(2):
+        request(path, a["token"], 404, method="POST")
+    check(verify_finances(a, "after-retired-withdrawal") == before, "Retired route mutated finances")
+    check(verify_week(a, count_hid, "week-after-retired-withdrawal")["achievedDays"] == 1,
+          "Retired route changed weekly progress")
+    check(submit(a, count_hid, count_body, 200)[1] == count_record, "Submit replay changed")
+    passed(124, "retired-withdrawal-route-returns-404-without-writes")
 
     before = [financial_state(a), financial_state(b)]
     for account, other, hid, record in ((a,b,timer_hid,timer_record), (b,a,count_hid,count_record)):

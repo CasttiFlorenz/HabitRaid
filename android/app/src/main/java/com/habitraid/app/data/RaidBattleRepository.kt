@@ -13,11 +13,13 @@ data class RaidNightCause(val missed: Int, val weeklyExempt: Int, val rawDamage:
 data class RaidRiskSummary(val businessDate: String, val totalHabits: Int, val checkedToday: Int, val weeklyExempt: Int, val missed: Int, val weeklyTargetMet: Int? = null)
 data class RaidBattleEvent(val kind: String, val at: String, val version: Int?, val actorMembershipId: String?,
     val targetMembershipId: String?, val amount: Int?, val businessDate: String?, val team: List<RaidNightMember>, val myNight: RaidNightCause? = null)
+data class RaidSkillEffects(val attack: Int, val defense: Int, val support: Int, val rescue: Int)
 data class RaidBattleSnapshot(val runId: String, val version: Int, val phase: String, val endsAt: String,
     val endReason: String?, val boss: RaidBattleBoss, val members: List<RaidBattleMember>,
     val teamContribution: Long, val myBalance: Long, val costs: RaidCosts, val actions: RaidBattleActions,
     val nextMidnight: String?, val myRisk: RaidBattleRisk?, val recentEvents: List<RaidBattleEvent>,
-    val serverTime: String? = null, val myRiskSummary: RaidRiskSummary? = null)
+    val serverTime: String? = null, val myRiskSummary: RaidRiskSummary? = null,
+    val effects: RaidSkillEffects? = null, val shieldCap: Int? = null)
 
 interface RaidBattleRepository {
     suspend fun raidBattle(token: String, squadId: String, runId: String): RaidBattleSnapshot
@@ -54,5 +56,7 @@ internal fun parseRaidBattle(raw: String): RaidBattleSnapshot {
                     RaidNightMember(it.getString("membershipId"), it.getInt("hpBefore"), it.getInt("hpAfter")) } },
                 e.optJSONObject("myNight")?.let { RaidNightCause(it.getInt("missed"), it.getInt("weeklyExempt"), it.getInt("rawDamage"),
                     it.getInt("mitigated"), it.getInt("hpBefore"), it.getInt("hpAfter")) }) } }, root.text("serverTime"),
-        summary?.let { RaidRiskSummary(it.getString("businessDate"), it.getInt("totalHabits"), it.getInt("checkedToday"), it.getInt("weeklyExempt"), it.getInt("missed"), it.number("weeklyTargetMet")) })
+        summary?.let { RaidRiskSummary(it.getString("businessDate"), it.getInt("totalHabits"), it.getInt("checkedToday"), it.getInt("weeklyExempt"), it.getInt("missed"), it.number("weeklyTargetMet")) },
+        root.optJSONObject("effects")?.let { RaidSkillEffects(it.getInt("attack"), it.getInt("defense"),
+            it.getInt("support"), it.getInt("rescue")) }, root.number("shieldCap"))
 }

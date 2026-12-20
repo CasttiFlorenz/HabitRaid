@@ -87,14 +87,13 @@ def main():
             if days_ago:
                 db.sql(f'''UPDATE "DailyCheckIns" SET "CheckInDate"='{today - timedelta(days=days_ago)}'
                     WHERE "Id"='{record['id']}';''')
-        inv.request(f"check-ins/{record['id']}/withdraw", a, method='POST')
         run_id, action_id, _ = queries.raid_spend(aid, a)
         report['fixtureLimitations'] = [
             'Check-in dates shifted in disposable DB to exercise pagination.',
             'Raid expense seeded with existing raid_spend SQL fixture and real FIFO trigger; no public action endpoint.',
             'Upgrade seeded in UserProgresses; tests real auth/me and Android mapping, not settlement awarding.']
         fixture = dict(leaderEmail=leader_email, peerEmail=peer_email, squadId=squad,
-            ledgerCount=23, phase='before', level=1, experience=0, experienceInLevel=0,
+            ledgerCount=22, phase='before', level=1, experience=0, experienceInLevel=0,
             experienceRequiredForLevelUp=10)
         capture('profileBefore', 'auth/me', a)
         capture('ledgerPage1', 'action-points/ledger?page=1', a)

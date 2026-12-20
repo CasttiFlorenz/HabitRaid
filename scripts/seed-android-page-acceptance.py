@@ -63,12 +63,11 @@ def main():
             if days_ago:
                 test.sql(f'''UPDATE "DailyCheckIns" SET "CheckInDate"='{today - timedelta(days=days_ago)}'
                     WHERE "Id"='{record['id']}';''')
-        test.request(f"check-ins/{record['id']}/withdraw", normal['token'], method='POST')
         queries = load('pages_seed_queries', 'test-checkin-queries.py')
         queries.db, queries.request = SimpleNamespace(sql=test.sql), test.request
         queries.raid_spend(normal['accountId'], normal['token'])
         team = test.request('squads', normal['token'], 201, dict(name='界面验收' + uuid4().hex[:6],
-            description='成长/流水/启动专用测试队', visibility='private', memberLimit=5, requestId=str(uuid4())))
+            description='成长/流水/启动专用测试队', memberLimit=5, requestId=str(uuid4())))
         sid = team['id']
         invitation = test.request(f'squads/{sid}/invitations', normal['token'], 201, dict(requestId=str(uuid4())))
         test.request('squad-invitations/join', upgraded['token'], 201,
@@ -84,7 +83,7 @@ def main():
                 preparationId=prep['preparationId'], version=prep['version'], participating=True), method='PUT')
         state = dict(squadId=sid, squadName=team['name'], leader='pages-normal', member='pages-upgraded',
             profiles={a['label']: test.request('auth/me', a['token']) for a in (normal, upgraded, maximum)},
-            expectedNormalLedgerCount=23, note='Dedicated retained fixtures; progression and raid expense use SQL, not reward settlement.')
+            expectedNormalLedgerCount=22, note='Dedicated retained fixtures; progression and raid expense use SQL, not reward settlement.')
         (OUT / 'fixtures.json').write_text(json.dumps(state, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     finally:
         # Preserve partial fixtures too, so no created test account becomes inaccessible after a failure.

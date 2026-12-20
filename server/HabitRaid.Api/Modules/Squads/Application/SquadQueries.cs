@@ -1,13 +1,15 @@
 using System.Data;
+using HabitRaid.Api.Modules.Rewards.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Squads.Application;
 
 internal sealed record SquadPermissions(bool CanViewMembers, bool CanEdit, bool CanDisband);
-internal sealed record SquadView(Guid Id, string Name, string Description, string Visibility, int MemberLimit,
+internal sealed record SquadView(Guid Id, string Name, string Description, int MemberLimit,
     int MemberCount, string Status, int Version, string? MyRole, SquadPermissions Permissions);
-internal sealed record MemberView(Guid MembershipId, string Role, string? Nickname, string? Avatar, bool IsMe);
+internal sealed record MemberView(Guid MembershipId, string Role, string? Nickname, string? Avatar, bool IsMe,
+    ShowcaseItem? AvatarFrame);
 internal sealed record SquadPage<T>(List<T> Items, int Page, int PageSize, bool HasMore);
 
 internal sealed class SquadQueries(HabitRaidDbContext db)
@@ -18,9 +20,9 @@ internal sealed class SquadQueries(HabitRaidDbContext db)
         let active = squad.Status == "Active"
         let role = db.SquadMemberships.Where(m => m.SquadId == squad.Id && m.AccountId == accountId &&
             (active ? m.EndedAtUtc == null : m.EndReason == "Disbanded")).Select(m => m.Role).FirstOrDefault()
-        where mineOnly ? active && role != null : role != null || active && squad.Visibility == "public"
+        where role != null && (!mineOnly || active)
         orderby squad.CreatedAtUtc descending, squad.Id
-        select new SquadView(squad.Id, squad.Name, squad.Description, squad.Visibility, squad.MemberLimit,
+        select new SquadView(squad.Id, squad.Name, squad.Description, squad.MemberLimit,
             db.SquadMemberships.Count(m => m.SquadId == squad.Id &&
                 (active ? m.EndedAtUtc == null : m.EndReason == "Disbanded")),
             squad.Status, squad.Version, role,
@@ -45,9 +47,12 @@ internal sealed class SquadQueries(HabitRaidDbContext db)
             where member.SquadId == squadId && (active ? member.EndedAtUtc == null : member.EndReason == "Disbanded")
             join account in db.Accounts on member.AccountId equals account.Id into users
             from account in users.DefaultIfEmpty()
+            join progress in db.UserProgresses on member.AccountId equals progress.AccountId into progressRows
+            from progress in progressRows.DefaultIfEmpty()
             orderby member.Role == "Leader" descending, member.JoinedAtUtc, member.Id
             select new MemberView(member.Id, member.Role, active ? account.Nickname : null,
-                active ? account.Avatar : null, member.AccountId == accountId);
+                active ? account.Avatar : null, member.AccountId == accountId,
+                active ? ProfileItems.Frame(progress.EquippedFrameId) : null);
         var result = await PageAsync(roster, page, size, ct);
         await tx.CommitAsync(ct);
         return result;

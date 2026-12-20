@@ -17,7 +17,11 @@ internal static class CheckInUpgradeTests
         var saturday = new DateTime(2026, 12, 12, 17, 0, 0, DateTimeKind.Utc);
         db.Add(new UserItem { AccountId = account, ItemId = "leaf" });
         db.Add(new UserProgress { AccountId = account, Experience = 47, Level = 6, EquippedFrameId = "leaf" });
-        db.Add(new Habit { Id = habit, AccountId = account, Name = "Legacy", CreatedAtUtc = saturday.AddDays(-7) });
+        // Write the old schema explicitly. Current EF types lack Visibility and include the later HabitName field.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Habits" ("Id","AccountId","Name","CreatedAtUtc","Status","ReminderEnabled","Visibility")
+            VALUES ({habit},{account},'Legacy',{saturday.AddDays(-7)},'Active',false,'Detail')
+            """);
         db.Add(new CheckInPlan
         {
             Id = Guid.NewGuid(), HabitId = habit, Version = 1, Method = "Count", WeeklyTargetDays = 2,
@@ -32,8 +36,15 @@ internal static class CheckInUpgradeTests
             WeeklyTargetDays = 2, AchievedDaysAfterSubmit = days, BalanceAfterSubmit = days, PointsAwarded = 1
         };
         var second = Legacy(saturday.AddHours(8), 2);
-        db.AddRange(Legacy(saturday.AddHours(-1), 1, "Withdrawn"), Legacy(saturday, 1), second);
         await db.SaveChangesAsync();
+        foreach (var row in new[] { Legacy(saturday.AddHours(-1), 1, "Withdrawn"), Legacy(saturday, 1), second })
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "DailyCheckIns" ("Id","HabitId","AccountId","PlanVersion","RequestId","CheckInDate",
+                    "SubmittedAtUtc","Status","Method","ActualValue","TargetValue","Unit","RuleVersion",
+                    "WeeklyTargetDays","AchievedDaysAfterSubmit","BalanceAfterSubmit","PointsAwarded","Visibility")
+                VALUES ({row.Id},{habit},{account},1,{row.RequestId},{row.CheckInDate},{row.SubmittedAtUtc},
+                    {row.Status},'Count',1,1,'page',1,2,{row.AchievedDaysAfterSubmit},{row.BalanceAfterSubmit},1,'Summary')
+                """);
         db.ChangeTracker.Clear();
         await db.Database.ExecuteSqlRawAsync("""
             INSERT INTO "ActionPointLedgerEntries"

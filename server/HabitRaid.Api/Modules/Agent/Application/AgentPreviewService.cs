@@ -15,7 +15,7 @@ public sealed class AgentPreviewService(IPlanCandidateProvider provider)
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(TimeSpan.FromSeconds(9));
+            limit.CancelAfter(AgentGenerationTiming.Timeout);
             var result = await provider.GenerateAsync(input.Goal.Trim(), input.Preferences?.Trim(),
                 input.PreferredMethod, input.Unit?.Trim(), limit.Token);
             return PlanCandidateValidator.Validate(result.Candidate) is { } error

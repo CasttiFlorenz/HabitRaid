@@ -1,5 +1,7 @@
 # Rewards
 
+用户通过 [本人资料接口](../Identity/README.md#头像框) 佩戴或卸下拥有的头像框，佩戴选择与副本发奖独立。
+
 ## 副本奖励入账（#230、#231）
 
 `RaidSettlementGrants` 消费 #229 的 `RaidReward`。调用方在同一个结算事务内依次调用 `GrantExperienceAsync(runId, reward, experienceRuleVersion, ct)` 和 `GrantItemAsync(runId, reward, ct)`，保留实际获得的经验和物品报告数据。无经验或物品时相应方法返回 null。

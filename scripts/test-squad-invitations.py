@@ -68,7 +68,7 @@ CODES = []
 
 def team(owner, limit=5):
     return request("squads", owner, 201, dict(name="Private readers", description="Evening club",
-        visibility="private", memberLimit=limit, requestId=str(uuid4())))["id"]
+        memberLimit=limit, requestId=str(uuid4())))["id"]
 
 
 def create(squad, owner, request_id=None, expected=201):
@@ -172,8 +172,8 @@ def checks():
                          hashMatches=True,protectedCopyPresent=True))
     passed("cryptographic-code-hash-encrypted-copy-metadata-and-idempotency")
     shown=preview("  "+code+"  ",guest)
-    check(set(shown)=={"invitationId","squadId","name","description","visibility","memberLimit","memberCount","expiresAtUtc"},"Unexpected preview fields")
-    check(shown["squadId"]==squad and shown["memberCount"]==2 and shown["visibility"]=="private","Preview config")
+    check(set(shown)=={"invitationId","squadId","name","description","memberLimit","memberCount","expiresAtUtc"},"Unexpected preview fields")
+    check(shown["squadId"]==squad and shown["memberCount"]==2,"Preview config")
     request(f"squads/{squad}",guest,404)
     request(f"squads/{squad}/members",guest,404)
     check(preview(code,member,409)["errorCode"]=="already_squad_member","Existing member accepted")

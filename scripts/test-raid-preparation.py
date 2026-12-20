@@ -162,6 +162,9 @@ def exercise():
     check(item["duration"]["minimum"] <= 1440 <= item["duration"]["maximum"], "Bad duration range")
     check(any(d["code"] == "normal" and d["bossVersionId"] for d in item["difficulties"]),
           "Difficulty does not identify the boss version")
+    check({d["code"]: (d["bossMaxHp"], d["bossDefense"], d["hpPerExtraPlayer"], d["victoryExperience"])
+           for d in item["difficulties"]} == {"normal": (16, 1, 8, 10), "hard": (24, 2, 12, 20)},
+          "Difficulty stats or victory experience mismatch")
     inv.passed("authenticated-options-and-minimum-team-size")
 
     # Verify the simulation's opening income against the deployed check-in pipeline.
@@ -743,11 +746,16 @@ def exercise_team_actions(foreign_id):
           all(m["hpBefore"] == m["hpAfter"] for m in report["team"]) and
           caught["myBalance"] == 1, "Due night not published before version rejection")
     inv.passed("night-before-action-version-and-no-debit")
-    reject(guarded | dict(requestId=str(uuid4()), expectedVersion=4), "raid_no_night")
+    check(caught["actions"]["defense"] and caught.get("myRisk") is None and caught["nextMidnight"]
+          and caught["effects"]["defense"] == 4 and caught["shieldCap"] == 20, "Missing final-day defense")
+    last = guarded | dict(requestId=str(uuid4()), expectedVersion=4)
+    shield = request(path, leader, 200, last)
+    check(shield["shield"] == 4 and request(path, leader, 200, last) == shield, "Final defense replay")
     final = request(battle, leader)
-    check(not final["actions"]["defense"] and final["myBalance"] == 1 and final["version"] == 4
-          and not any(m["shield"] for m in final["members"]), "Defense available at deadline midnight")
-    inv.passed("self-defense-and-no-night-cutoff")
+    check(not final["actions"]["defense"] and final["myBalance"] == 0 and final["version"] == 5
+          and next(m for m in final["members"] if m["isMe"])["shield"] ==
+          next(m for m in caught["members"] if m["isMe"])["shield"] + 4, "Final-day shield or debit missing")
+    inv.passed("self-defense-without-another-night")
 
     db.compose("stop", "api")
     db.sql(f"""UPDATE "RaidRuns" SET "EndsAt"=now()+interval '1 second' WHERE "Id"='{run}';""")
@@ -759,7 +767,7 @@ def exercise_team_actions(foreign_id):
           "Timeout reason missing")
     reject(guarded | dict(requestId=str(uuid4()), expectedVersion=5), "raid_ended")
     expired = request(battle, leader)
-    check(expired["version"] == 5 and expired["myBalance"] == 1 and expired["endReason"] == "Timeout",
+    check(expired["version"] == 6 and expired["myBalance"] == 0 and expired["endReason"] == "Timeout",
           "Disconnected readback or timeout debit")
     inv.passed("offline-timeout-and-disconnected-readback")
     request("auth/logout", friend, 204, method="POST")

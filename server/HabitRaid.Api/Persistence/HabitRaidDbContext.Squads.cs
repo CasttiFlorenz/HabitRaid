@@ -40,7 +40,7 @@ public sealed partial class HabitRaidDbContext
             {
                 table.HasCheckConstraint("CK_Squads_Settings", """
                     "Name" = trim("Name") AND length("Name") BETWEEN 2 AND 30
-                    AND length("Description") <= 300 AND "Visibility" IN ('public', 'private')
+                    AND length("Description") <= 300
                     AND "MemberLimit" BETWEEN 2 AND 50 AND "Version" > 0
                     """);
                 table.HasCheckConstraint("CK_Squads_Status", """
@@ -52,7 +52,6 @@ public sealed partial class HabitRaidDbContext
             squad.Property(s => s.Id).ValueGeneratedNever();
             squad.Property(s => s.Name).HasMaxLength(30);
             squad.Property(s => s.Description).HasMaxLength(300);
-            squad.Property(s => s.Visibility).HasMaxLength(16);
             squad.Property(s => s.Status).HasMaxLength(16);
             squad.Property(s => s.Version).IsConcurrencyToken();
         });

@@ -21,8 +21,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.habitraid.app.ui.RaidHistoryPanel
-import com.habitraid.app.ui.RaidHistoryState
+import com.habitraid.app.ui.RecordsPanel
+import com.habitraid.app.ui.RecordsState
+import com.habitraid.app.data.AccountRecord
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,15 +40,15 @@ import com.habitraid.app.ui.AppBadge
 import com.habitraid.app.ui.AppTone
 import com.habitraid.app.ui.AppSectionTitle
 import com.habitraid.app.ui.HabitGroup
-import com.habitraid.app.ui.HabitRecordLink
-import com.habitraid.app.ui.CheckInHistoryCard
 import com.habitraid.app.ui.PlanEditor
 import com.habitraid.app.ui.durationLabel
 import com.habitraid.app.ui.HabitNameField
 import com.habitraid.app.ui.FocusTimerPage
+import com.habitraid.app.ui.CountCheckInPage
+import com.habitraid.app.ui.DeleteHabitDialog
+import com.habitraid.app.ui.ArchivedHabitCard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.habitraid.app.ui.ledgerRowContent
 import androidx.compose.ui.focus.onFocusChanged
 import com.habitraid.app.ui.AppEmptyState
 import com.habitraid.app.ui.AppDisclosure
@@ -67,7 +68,6 @@ import com.habitraid.app.ui.AppPageHeader
 import com.habitraid.app.ui.ProfileEditor
 import com.habitraid.app.ui.beijingTime
 import com.habitraid.app.ui.AppRefreshButton
-import com.habitraid.app.ui.ActionPointLedgerPanel
 import com.habitraid.app.ui.SquadSettingsPanel
 import com.habitraid.app.ui.RaidLobbyPanel
 import com.habitraid.app.ui.RegistrationRules
@@ -86,7 +86,6 @@ import com.habitraid.app.data.AndroidRaidActionStore
 import com.habitraid.app.data.KeystoreSessionStore
 import com.habitraid.app.data.AndroidHabitReminderScheduler
 import com.habitraid.app.data.HabitReminder
-import com.habitraid.app.data.toListItem
 
 class MainActivity : ComponentActivity() {
     private val model: HomeViewModel by viewModels {
@@ -111,7 +110,6 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),
@@ -124,15 +122,12 @@ class MainActivity : ComponentActivity() {
             val squadPanel by model.squadPanel.collectAsStateWithLifecycle()
             val raidHome by model.raidHome.collectAsStateWithLifecycle()
             val raidReport by model.raidReport.collectAsStateWithLifecycle()
-            val raidReportInbox by model.raidReportInbox.collectAsStateWithLifecycle()
             val profileInventory by model.profileInventory.collectAsStateWithLifecycle()
             val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
-            val rawRaidHistory by model.raidHistory.collectAsStateWithLifecycle()
-            val raidHistory = rawRaidHistory.takeIf { it.owner == state.email } ?: RaidHistoryState()
-            val raidHistoryScroll = key(state.email) { rememberLazyListState() }
-            val ledgerState by model.actionPointLedger.collectAsStateWithLifecycle()
-            val ledgerRecord by model.ledgerRecord.collectAsStateWithLifecycle()
+            val rawRecords by model.records.collectAsStateWithLifecycle()
+            val records = rawRecords.takeIf { it.owner == state.email } ?: RecordsState()
+            val recordsScroll = key(state.email, records.category) { rememberLazyListState() }
             var permissionOwner by rememberSaveable { mutableStateOf<String?>(null) }
             var permissionHabit by rememberSaveable { mutableStateOf<String?>(null) }
             var permissionTime by rememberSaveable { mutableStateOf<String?>(null) }
@@ -158,26 +153,25 @@ class MainActivity : ComponentActivity() {
             var editVersion by rememberSaveable { mutableIntStateOf(0) }
             var profileViewing by rememberSaveable { mutableStateOf(false) }
             var recordsViewing by rememberSaveable { mutableStateOf(false) }
-            var ledgerViewing by rememberSaveable { mutableStateOf(false) }
-            LaunchedEffect(ledgerViewing) {
-                if (ledgerViewing) model.loadActionPointLedger()
+            LaunchedEffect(recordsViewing, state.email) {
+                val current = model.records.value
+                if (recordsViewing && state.email != null && current.owner == state.email &&
+                    current.page == 0 && !current.busy && current.failedPage == null)
+                    model.selectRecords(current.category)
             }
             var raidEntry by rememberSaveable { mutableStateOf(false) }
             var nickname by rememberSaveable { mutableStateOf("") }
             var avatar by rememberSaveable { mutableStateOf("") }
             var resetToken by remember { mutableStateOf(intent?.data?.fragment?.removePrefix("token=") ?: "") }
             var creatingHabit by rememberSaveable { mutableStateOf(false) }
-            var editingHabitPlan by rememberSaveable { mutableStateOf(false) }
-            var showingHistory by rememberSaveable { mutableStateOf(false) }
             var previousHabitId by rememberSaveable { mutableStateOf<String?>(null) }
-            var historyEntryId by rememberSaveable { mutableStateOf<String?>(null) }
             var showHabitSettings by rememberSaveable(habitDetail.habit?.id){mutableStateOf(false)}
             var confirmingHabitDelete by remember { mutableStateOf(false) }
             var agentPreferences by rememberSaveable { mutableStateOf("") }
             var habitAgentPreferences by rememberSaveable { mutableStateOf("") }
             var previousSignedInEmail by rememberSaveable { mutableStateOf<String?>(null) }
             val returnToCheckIns = {
-                profileViewing = false; recordsViewing = false; ledgerViewing = false
+                profileViewing = false; recordsViewing = false
                 raidEntry = false; creatingHabit = false; profileEditing = false
                 model.returnToCheckIns()
             }
@@ -194,22 +188,18 @@ class MainActivity : ComponentActivity() {
                     profileEditing = false
                     profileViewing = false
                     recordsViewing = false
-                    ledgerViewing = false
                     raidEntry = false
                     creatingHabit = false
-                    editingHabitPlan = false
-                    agentPreferences = "";habitAgentPreferences="";nickname="";avatar="";historyEntryId=null
+                    agentPreferences = "";habitAgentPreferences="";nickname="";avatar=""
                 }
                 if(!state.restoring)previousSignedInEmail = state.email
             }
             BackHandler(enabled = !state.restoring && state.email == null && !registering && !recovering) { finish() }
-            BackHandler(enabled = !raidHistory.open && !squadPanel.open && (habitDetail.habit!=null || ledgerViewing || recordsViewing || profileViewing || profileEditing || creatingHabit || deletionView || registering || recovering)) {
-                when(appBackTarget(state.busy || habitDetail.busy || habitForm.saving,habitDetail.habit!=null,showingHistory,editingHabitPlan,
+            BackHandler(enabled = !squadPanel.open && (habitDetail.habit!=null || recordsViewing || profileViewing || profileEditing || creatingHabit || deletionView || registering || recovering)) {
+                when(appBackTarget(state.busy || habitDetail.busy || habitForm.saving,habitDetail.habit!=null,
                     settings=showHabitSettings,profileEditor=profileEditing,accountSettings=deletionView,authForm=registering || recovering,fromRecords=recordsViewing)) {
                     AppBackTarget.Blocked -> Unit
-                    AppBackTarget.History -> showingHistory=false
-                    AppBackTarget.Plan -> editingHabitPlan=false
-                    AppBackTarget.HabitSettings -> showHabitSettings=false
+                    AppBackTarget.History, AppBackTarget.Plan, AppBackTarget.HabitSettings -> showHabitSettings=false
                     AppBackTarget.Habit -> model.closeHabit()
                     AppBackTarget.Profile -> {profileEditing=false;deletionView=false;profileViewing=true}
                     AppBackTarget.Login -> {
@@ -221,7 +211,7 @@ class MainActivity : ComponentActivity() {
                         code = ""
                         model.clearMessage()
                     }
-                    AppBackTarget.Home -> {recordsViewing=false;ledgerViewing=false;profileViewing=false;creatingHabit=false;model.closeLedgerRecord()}
+                    AppBackTarget.Home -> {recordsViewing=false;profileViewing=false;creatingHabit=false}
                 }
             }
             LaunchedEffect(habitForm.saved) {
@@ -256,16 +246,9 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(habitDetail.habit?.id) {
                 if(previousHabitId!=habitDetail.habit?.id) {
-                editingHabitPlan = false
-                showingHistory = false
                 habitAgentPreferences = ""
                 confirmingHabitDelete = false
                 previousHabitId=habitDetail.habit?.id
-                }
-            }
-            LaunchedEffect(habitDetail.habit?.id,habitDetail.busy) {
-                if(historyEntryId!=null && historyEntryId==habitDetail.habit?.id && !habitDetail.busy) {
-                    showingHistory=true;historyEntryId=null;model.loadHistory()
                 }
             }
             LaunchedEffect(email, state.codeSentTo, state.codeSentAtMillis) {
@@ -294,32 +277,42 @@ class MainActivity : ComponentActivity() {
             val navigationScope=rememberCoroutineScope()
             val focusManager=LocalFocusManager.current
             val keyboard=LocalSoftwareKeyboardController.current
-            val routeKey=listOf(state.email,creatingHabit,profileEditing,profileViewing,recordsViewing,ledgerViewing,deletionView,registering,recovering,
-                habitDetail.habit?.id,squadPanel.open,squadPanel.selected?.id,squadPanel.raid.open,raidHistory.open,raidReport.runId,raidCheckInReturn?.target?.runId).joinToString("|")
+            val routeKey=listOf(state.email,creatingHabit,profileEditing,profileViewing,recordsViewing,deletionView,registering,recovering,
+                habitDetail.habit?.id,squadPanel.open,squadPanel.selected?.id,squadPanel.raid.open,squadPanel.raid.configuring,squadPanel.raid.saved?.preparationId,squadPanel.raid.battleTarget?.runId,raidReport.runId,raidCheckInReturn?.target?.runId).joinToString("|")
             var previousRoute by rememberSaveable{mutableStateOf("")}
             val closeReport: () -> Unit = {
-                profileViewing=raidHistory.open;recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
+                profileViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false
                 model.closeRaidReport()
             }
-            BackHandler(enabled=raidHistory.open && raidReport.runId==null) { model.closeRaidHistory();profileViewing=true }
             BackHandler(enabled=raidReport.runId!=null,onBack=closeReport)
             LaunchedEffect(routeKey) {
                 if(previousRoute!=routeKey){mainScroll.scrollTo(0);focusManager.clearFocus();keyboard?.hide();previousRoute=routeKey}
             }
-            var timerDetails by rememberSaveable(habitDetail.habit?.id) { mutableStateOf(false) }
             val focusTimer = habitDetail.plan?.let { plan ->
-                plan.method == "timed" && plan.targetDurationSeconds != null && plan.weeklyTargetDays != null &&
-                    !timerDetails && !recordsViewing && !showingHistory && !editingHabitPlan &&
-                    !showHabitSettings && (habitDetail.progress?.todayAchieved != true || habitDetail.successfulCheckIn != null)
+                plan.method == "timed" && plan.targetDurationSeconds != null &&
+                    plan.weeklyTargetDays != null && !recordsViewing && !showHabitSettings
             } == true
-            LaunchedEffect(focusTimer) { if (focusTimer) mainScroll.scrollTo(0) }
+            LaunchedEffect(showHabitSettings) {
+                mainScroll.scrollTo(0)
+                focusManager.clearFocus()
+                keyboard?.hide()
+            }
+            val inBattle = state.email != null && squadPanel.open && raidEntry &&
+                squadPanel.raid.battleTarget != null && raidReport.runId == null && habitDetail.habit == null
+            DisposableEffect(inBattle) {
+                val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !inBattle
+                controller.isAppearanceLightNavigationBars = !inBattle
+                onDispose { }
+            }
             HabitRaidTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Surface(Modifier.fillMaxSize(), color = if (inBattle) com.habitraid.app.ui.BattleInk
+                    else MaterialTheme.colorScheme.background) {
                   Column(Modifier.fillMaxSize().systemBarsPadding()) {
                     Column(
                         modifier = Modifier.imePadding()
-                            .weight(1f).then(if (raidHistory.open && raidReport.runId==null) Modifier else Modifier.verticalScroll(mainScroll))
-                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                            .weight(1f).then(if (recordsViewing && raidReport.runId==null) Modifier else Modifier.verticalScroll(mainScroll))
+                            .padding(horizontal = if (inBattle) 14.dp else 20.dp, vertical = if (inBattle) 6.dp else 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         val signedInEmail = state.email
@@ -330,153 +323,85 @@ class MainActivity : ComponentActivity() {
                         } else if (signedInEmail != null) {
                             raidCheckInReturn?.takeIf { squadPanel.raid.battleTarget==null && !focusTimer }?.let { ticket ->
                                 RaidCheckInReturnPanel(ticket,habitList,model, compact = habitDetail.habit != null || creatingHabit, busy=habitDetail.busy || habitForm.saving) {
-                                    profileViewing=false;recordsViewing=false;ledgerViewing=false
+                                    profileViewing=false;recordsViewing=false
                                     raidEntry=true;creatingHabit=false;profileEditing=false
                                     model.resumeRaidAfterCheckIn()
                                 }
                             }
                             val detailHabit = habitDetail.habit
-                            val withdrawal = habitDetail.withdrawalNotice?.takeIf { (id, notice) ->
-                                showingHistory && habitDetail.message == notice && habitDetail.history.any { it.id == id }
-                            }
                             if(raidReport.runId!=null) {
                                 RaidReportPanel(raidReport,model::refreshRaidReport,closeReport,
-                                    closeLabel=if(raidHistory.open)"返回战报历史" else "返回首页",
+                                    closeLabel=if(recordsViewing)"返回副本记录" else "返回首页",
+                                    squadName = records.items.filterIsInstance<AccountRecord.Raid>()
+                                        .firstOrNull { it.runId == raidReport.runId }?.squadName,
                                     onProfile={
-                                        recordsViewing=false;ledgerViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false;profileViewing=true
+                                        recordsViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false;profileViewing=true
                                         model.leaveRaidReportForProfile()
                                         navigationScope.launch{mainScroll.scrollTo(0)}
                                     },onHall={
-                                        recordsViewing=false;ledgerViewing=false;creatingHabit=false;profileEditing=false;profileViewing=false;raidEntry=true
+                                        recordsViewing=false;creatingHabit=false;profileEditing=false;profileViewing=false;raidEntry=true
                                         model.leaveRaidReportForHall()
                                         navigationScope.launch{mainScroll.scrollTo(0)}
                                     })
                                 if(raidReport.stage==RaidReportStage.Completed) {
-                                    if(profileInventory.loading)Text("正在刷新本人资料与物品")
                                     profileInventory.message?.let {
                                         Text(it)
                                         OutlinedButton(enabled=!profileInventory.loading,onClick=model::refreshProfileInventory){Text("重试")}
                                     }
                                 }
-                            } else if (raidHistory.open) {
-                                RaidHistoryPanel(raidHistory, raidHistoryScroll,
-                                    onBack = { model.closeRaidHistory(); profileViewing=true },
-                                    onRefresh=model::refreshRaidHistory, onRetry=model::retryRaidHistory,
-                                    onMore=model::loadMoreRaidHistory, onOpen=model::openHistoricalRaidReport,
-                                    modifier=Modifier.weight(1f))
                             } else if (detailHabit != null && focusTimer) {
                                 FocusTimerPage(habitDetail, model,
-                                    onDetails = { timerDetails = true },
+                                    onDetails = { showHabitSettings = true },
                                     onReturn = raidCheckInReturn?.let {
                                         {
                                             profileViewing = false
                                             recordsViewing = false
-                                            ledgerViewing = false
                                             raidEntry = true
                                             model.resumeRaidAfterCheckIn()
                                         }
                                     })
+                            } else if (detailHabit != null && !showHabitSettings &&
+                                habitDetail.plan?.method == "count" && habitDetail.plan?.weeklyTargetDays != null) {
+                                CountCheckInPage(habitDetail, model) { showHabitSettings = true }
                             } else if (detailHabit != null) {
-                                AppPageHeader(detailHabit.name, model::closeHabit,
-                                    if (recordsViewing) "返回记录" else "返回首页", enabled = !habitDetail.busy)
-                                val todayCompleted = habitDetail.progress?.todayAchieved == true ||
-                                    habitDetail.successfulCheckIn != null
-                                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                                    color = MaterialTheme.colorScheme.surface) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            when {
-                                                detailHabit.status == "Archived" -> AppBadge("已归档", tone = AppTone.Muted)
-                                                todayCompleted -> AppBadge("今日已完成", tone = AppTone.Success, symbol = AppSymbol.Check)
-                                                habitDetail.progress != null -> AppBadge("今天还未达标", symbol = AppSymbol.Target)
-                                            }
-                                            habitDetail.progress?.let { progress ->
-                                            Text("本周已完成 ${progress.achievedDays}/${progress.targetDays ?: "—"} 天")
-                                            val target = progress.targetDays
-                                            if (target != null && target > 0) LinearProgressIndicator(
-                                                progress = { (progress.achievedDays.toFloat() / target).coerceIn(0f, 1f) },
-                                                modifier = Modifier.fillMaxWidth())
+                                val configured = habitDetail.plan?.weeklyTargetDays != null
+                                AppPageHeader(if (habitDetail.plan == null) detailHabit.name else "配置方案", {
+                                    if (configured) showHabitSettings = false else model.closeHabit()
+                                }, if (configured) "返回" else "返回首页", enabled = !habitDetail.busy)
+                                if (habitDetail.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                habitDetail.message?.let { AppBadge(it) }
+                                if (habitDetail.plan == null && !habitDetail.busy) {
+                                    Button(onClick = { model.openHabit(detailHabit) }) { Text("重新加载") }
+                                }
+                                habitDetail.plan?.let { plan ->
+                                    HabitGroup {
+                                        var reminderEnabled by rememberSaveable(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.enabled) }
+                                        var reminderTime by rememberSaveable(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.time.orEmpty()) }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            AppSectionTitle("每日提醒", Modifier.weight(1f), AppSymbol.Clock)
+                                            Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it },
+                                                enabled = !habitDetail.busy && detailHabit.status != "Archived")
                                         }
+                                        OutlinedTextField(value = reminderTime, onValueChange = { reminderTime = it },
+                                            label = { Text("提醒时间") }, placeholder = { Text("20:30") }, modifier = Modifier.fillMaxWidth(),
+                                            enabled = !habitDetail.busy, singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                                        val reminder = HabitReminder(reminderEnabled, reminderTime.ifBlank { null })
+                                        val needsPermission = reminderEnabled && Build.VERSION.SDK_INT >= 33 &&
+                                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                        if (needsPermission || reminder != habitDetail.reminder) Button(
+                                            enabled = !habitDetail.busy && permissionTime == null && reminder.valid(),
+                                            onClick = {
+                                                if (needsPermission) {
+                                                    permissionOwner = state.email
+                                                    permissionHabit = detailHabit.id
+                                                    permissionTime = reminder.time
+                                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                } else model.saveHabitReminder(reminder)
+                                            }) { Text(if (needsPermission && reminder == habitDetail.reminder) "授权通知" else "保存提醒") }
                                     }
-                                }
-                                TextButton(onClick = { showHabitSettings = !showHabitSettings }) {
-                                    Text(if (showHabitSettings) "收起习惯设置" else "管理习惯与提醒")
-                                }
-                                if (showHabitSettings) {
-                                HabitGroup {
-                                    AppSectionTitle("每日提醒", symbol = AppSymbol.Clock)
-                                    var reminderEnabled by rememberSaveable(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.enabled) }
-                                    var reminderTime by rememberSaveable(detailHabit.id, habitDetail.reminder) { mutableStateOf(habitDetail.reminder.time.orEmpty()) }
-                                    Row {
-                                        Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it },
-                                            enabled = !habitDetail.busy && detailHabit.status != "Archived")
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(if (reminderEnabled) "已开启" else "已关闭")
-                                    }
-                                    OutlinedTextField(value = reminderTime, onValueChange = { reminderTime = it },
-                                        label = { Text("提醒时间（北京时间）") }, placeholder = { Text("20:30") },
-                                        enabled = !habitDetail.busy, singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                                    val reminder = HabitReminder(reminderEnabled, reminderTime.ifBlank { null })
-                                    val needsPermission = reminderEnabled && Build.VERSION.SDK_INT >= 33 &&
-                                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                                    Button(enabled = !habitDetail.busy && permissionTime == null && reminder.valid() &&
-                                        (needsPermission || reminder != habitDetail.reminder),
-                                        onClick = {
-                                            if (needsPermission) {
-                                                permissionOwner = state.email
-                                                permissionHabit = detailHabit.id
-                                                permissionTime = reminder.time
-                                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                            } else model.saveHabitReminder(reminder)
-                                        }) { Text(if (needsPermission && reminder == habitDetail.reminder) "授权通知" else "保存提醒") }
-                                    if (reminderEnabled) Text("归档后停止提醒", style = MaterialTheme.typography.bodySmall)
-                                }
-                                HabitGroup {
-                                    var editedHabitName by rememberSaveable(detailHabit.id, detailHabit.name) { mutableStateOf(detailHabit.name) }
-                                    var editedVisibility by rememberSaveable(detailHabit.id, detailHabit.visibility) { mutableStateOf(detailHabit.visibility) }
-                                    HabitNameField(editedHabitName, !habitDetail.busy, false) { editedHabitName = it }
-                                    Text("可见性")
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        listOf("private" to "仅自己", "summary" to "摘要", "detail" to "详情").forEach { (value, label) ->
-                                            FilterChip(selected = editedVisibility == value, onClick = { editedVisibility = value },
-                                                label = { Text(label) }, enabled = !habitDetail.busy)
-                                        }
-                                    }
-                                    Button(enabled = !habitDetail.busy && HabitNameRules.isValid(editedHabitName) &&
-                                        (editedHabitName.trim() != detailHabit.name || editedVisibility != detailHabit.visibility),
-                                        onClick = { model.updateHabit(editedHabitName, editedVisibility) }) { Text("保存习惯资料") }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (detailHabit.status == "Archived")
-                                            Button(enabled = !habitDetail.busy, onClick = { model.setHabitArchived(false) }) { Text("恢复习惯") }
-                                        else OutlinedButton(enabled = !habitDetail.busy, onClick = { model.setHabitArchived(true) }) { Text("归档习惯") }
-                                        TextButton(enabled = !habitDetail.busy, onClick = { confirmingHabitDelete = true }) {
-                                            Text("删除习惯", color = MaterialTheme.colorScheme.error)
-                                        }
-                                    }
-                                }
-                                if (habitDetail.showArchiveSuggestion) TextButton(onClick = { model.setHabitArchived(true) }) {
-                                    Text("归档并保留历史")
-                                }
-                                if (confirmingHabitDelete) AlertDialog(onDismissRequest = { confirmingHabitDelete = false },
-                                    title = { Text("确认删除习惯？") },
-                                    text = { Text("只有没有打卡历史的习惯可以删除。已有历史时请归档，以保留记录。") },
-                                    confirmButton = { TextButton(onClick = { confirmingHabitDelete = false; model.deleteHabit() }) { Text("确认删除") } },
-                                    dismissButton = { TextButton(onClick = { confirmingHabitDelete = false }) { Text("取消") } })
-                                }
-                                if (showingHistory) {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        AppSectionTitle("打卡历史", Modifier.weight(1f), AppSymbol.Records)
-                                        AppRefreshButton("刷新历史", !habitDetail.busy, { model.loadHistory() }, habitDetail.busy)
-                                    }
-                                    if (!recordsViewing) TextButton(onClick = { showingHistory = false }) { Text("返回打卡") }
-                                } else if (detailHabit.status == "Archived") {
-                                    Text("已归档习惯不能打卡或修改方案；仍可查看历史")
-                                } else habitDetail.plan?.let { plan ->
-                                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.surface) {
-                                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    if (editingHabitPlan || plan.weeklyTargetDays == null) {
-                                        AppSectionTitle("编辑习惯方案", symbol = AppSymbol.Target)
+                                    HabitGroup {
+                                        AppSectionTitle("打卡方案", symbol = AppSymbol.Target)
                                         PlanEditor(
                                             busy = habitDetail.busy,
                                             preferences = habitAgentPreferences,
@@ -488,78 +413,33 @@ class MainActivity : ComponentActivity() {
                                             request = { model.requestHabitAgentSuggestion(habitAgentPreferences) },
                                             save = model::saveEditedFields
                                         )
-                                        if (plan.weeklyTargetDays != null) TextButton(
-                                            enabled = !habitDetail.busy, onClick = { editingHabitPlan = false }
-                                        ) { Text("返回打卡") }
-                                    } else {
-                                        Text(if (plan.method == "count") "次数打卡" else "计时打卡",
-                                            style = MaterialTheme.typography.titleLarge)
-                                        plan.targetCount?.let { AppBadge("每日次数 $it", symbol = AppSymbol.Target) }
-                                                var actual by rememberSaveable(plan.version, detailHabit.id) { mutableStateOf((plan.targetCount ?: 1).toString()) }
-                                        if (plan.method == "count") {
-                                            if (!todayCompleted) OutlinedTextField(value = actual, onValueChange = { actual = it }, label = { Text("本次完成数量") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                            if (!todayCompleted) Button(enabled = !habitDetail.busy && !habitDetail.balancePending && actual.toIntOrNull()?.let { it > 0 } == true,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                onClick = { model.submitCheckIn(actual.toIntOrNull() ?: 0) }) { Text("提交打卡") }
-                                        } else if (!todayCompleted) {
-                                            AppBadge("目标 ${durationLabel(plan.targetDurationSeconds)}", symbol = AppSymbol.Clock)
-                                            Button(enabled = !habitDetail.busy, onClick = {
-                                                showHabitSettings = false
-                                                timerDetails = false
-                                            }) { Text("进入专注计时") }
-                                        }
-                                        OutlinedButton(enabled = !habitDetail.busy, onClick = { editingHabitPlan = true }) { Text("修改方案") }
                                     }
-                                    }
-                                    }
-                                }
-                                habitDetail.successfulCheckIn?.let {
-                                    AppBadge("本次所得 +${it.pointsAwarded} 行动点", tone = AppTone.Success, symbol = AppSymbol.Coin)
-                                }
-                                habitDetail.actionPointBalance?.let { AppBadge("当前余额 $it 行动点", symbol = AppSymbol.Coin) }
-                                if (habitDetail.balancePending) {
-                                    Text("当前行动点余额：待刷新")
-                                    Button(enabled = !habitDetail.busy, onClick = model::refreshActionPointBalance) { Text("重试余额查询") }
-                                }
-                                if (!showingHistory) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !habitDetail.busy, onClick = {
-                                    showingHistory = true
-                                    model.loadHistory()
-                                }) { Text("查看打卡历史") }
-                                if (showingHistory) {
-                                    if (habitDetail.historyLoaded && habitDetail.history.isEmpty()) AppEmptyState(AppSymbol.Records, "暂无打卡记录", "完成一次打卡后可查看当时的目标")
-                                    habitDetail.history.forEach { record ->
-                                    CheckInHistoryCard(record, habitDetail.busy,
-                                            withdrawal?.takeIf { it.first == record.id }?.second) {
-                                            model.withdrawCheckIn(record)
-                                        }
-                                    }
-                                    if (habitDetail.historyHasMore) Button(enabled = !habitDetail.busy,
-                                        onClick = { model.loadHistory(habitDetail.historyPage + 1) }) { Text("加载更多") }
-                                    habitDetail.ledger?.let { ledger ->
-                                        AppSectionTitle("行动点流水", symbol = AppSymbol.Coin)
-                                        if (ledger.items.isEmpty()) AppBadge("暂无行动点流水", tone = AppTone.Muted)
-                                        ledger.items.forEach { entry ->
-                                            val item = ledgerRowContent(entry.toListItem())
-                                            HabitGroup {
-                                                Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                                AppBadge(item.change, tone = if (entry.direction == "Credit") AppTone.Success else AppTone.Primary)
-                                                Text(item.time, style = MaterialTheme.typography.bodySmall)
+                                    HabitGroup {
+                                        AppSectionTitle("习惯资料", symbol = AppSymbol.Leaf)
+                                        var editedHabitName by rememberSaveable(detailHabit.id, detailHabit.name) { mutableStateOf(detailHabit.name) }
+                                        HabitNameField(editedHabitName, !habitDetail.busy, false) { editedHabitName = it }
+                                        if (editedHabitName.trim() != detailHabit.name)
+                                            Button(enabled = !habitDetail.busy && HabitNameRules.isValid(editedHabitName),
+                                                onClick = { model.updateHabit(editedHabitName) }) { Text("保存名称") }
+                                        HorizontalDivider()
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(modifier = Modifier.weight(1f), enabled = !habitDetail.busy,
+                                                onClick = { model.setHabitArchived(true) }) { Text("归档习惯") }
+                                            TextButton(modifier = Modifier.weight(1f), enabled = !habitDetail.busy,
+                                                onClick = { confirmingHabitDelete = true }) {
+                                                Text("删除习惯", color = MaterialTheme.colorScheme.error)
                                             }
                                         }
-                                        if (ledger.hasMore) Button(enabled = !habitDetail.busy,
-                                            onClick = model::loadMoreLedger) { Text("加载更多流水") }
+                                    }
+                                    if (confirmingHabitDelete) DeleteHabitDialog(detailHabit.name,
+                                        { confirmingHabitDelete = false }) {
+                                        confirmingHabitDelete = false
+                                        model.deleteHabit()
                                     }
                                 }
-                                if (habitDetail.busy) CircularProgressIndicator()
-                                if (withdrawal == null) habitDetail.message?.let { Text(it) }
                             } else if (squadPanel.open) {
                                 if (raidEntry) RaidLobbyPanel(squadPanel, model, returnToCheckIns, onSquads = { raidEntry=false; model.loadSquads() })
-                                else SquadSettingsPanel(squadPanel, model, returnToCheckIns)
-                            } else if (ledgerViewing) {
-                                ActionPointLedgerPanel(ledgerState, ledgerRecord, model) {
-                                    ledgerViewing = false
-                                    model.closeLedgerRecord()
-                                }
+                                else SquadSettingsPanel(squadPanel, model)
                             } else if (profileViewing) {
                                 val loading = state.busy || profileInventory.loading
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -581,12 +461,8 @@ class MainActivity : ComponentActivity() {
                                         model.clearMessage()
                                     }
                                 }
-                                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = model::openRaidHistory) {
-                                    AppIcon(AppSymbol.Records)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("副本战报历史")
-                                }
-                                ProfileInventoryPanel(profileInventory, model::refreshProfileInventory, profile = state.showcase)
+                                ProfileInventoryPanel(profileInventory, model::refreshProfileInventory, profile = state.showcase,
+                                    onEquip = model::equipAvatarFrame)
                                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                                         TextButton(enabled = !state.busy, onClick = {
@@ -668,23 +544,7 @@ class MainActivity : ComponentActivity() {
                                     habitForm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 }
                             } else if (recordsViewing) {
-                                AppSectionTitle("打卡记录", symbol = AppSymbol.Records)
-                                OutlinedButton(onClick = {
-                                    model.closeLedgerRecord()
-                                    ledgerViewing = true
-                                }, modifier = Modifier.fillMaxWidth()) { Text("查看行动点收支明细") }
-                                if (habitList.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                habitList.message?.let { Text(it) }
-                                if (!habitList.loading && habitList.message == null &&
-                                    habitList.items.isEmpty() && habitList.archived.isEmpty()) {
-                                    AppEmptyState(AppSymbol.Records, "还没有打卡记录", "完成习惯后可回看历史")
-                                }
-                                (habitList.items + habitList.archived).forEach { habit ->
-                                    HabitRecordLink(habit, habitList.cards[habit.id]) {
-                                        historyEntryId = habit.id
-                                        model.openHabit(habit)
-                                    }
-                                }
+                                RecordsPanel(records, recordsScroll, model, Modifier.weight(1f))
                             } else {
                                 val latestAwards by rememberUpdatedState(habitList.recentAwards)
                                 DisposableEffect(Unit) {
@@ -692,16 +552,14 @@ class MainActivity : ComponentActivity() {
                                         if (latestAwards.isNotEmpty()) model.clearRecentAwards()
                                     }
                                 }
-                                HomeProfileHeader(state.showcase, signedInEmail, raidReportInbox,
+                                HomeProfileHeader(state.showcase, signedInEmail,
                                     onProfile = { profileViewing = true; model.refreshProfile() },
-                                    onRefresh = model::refreshRaidReportNotices, onOpen = model::openRaidReport,
-                                    balance = habitList.actionPointBalance, pending = habitList.balancePending,
-                                    onDetails = { model.closeLedgerRecord(); ledgerViewing = true })
+                                    balance = habitList.actionPointBalance, pending = habitList.balancePending)
                                 RaidHomePanel(raidHome, model, onOpen = { id, createNew ->
-                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = true
+                                    profileViewing = false; recordsViewing = false; raidEntry = true
                                     model.openRaidFromLobby(id, createNew)
                                 }, onSquads = {
-                                    profileViewing = false; recordsViewing = false; ledgerViewing = false; raidEntry = false
+                                    profileViewing = false; recordsViewing = false; raidEntry = false
                                     model.loadSquads()
                                 })
                                 if (state.busy) CircularProgressIndicator()
@@ -737,9 +595,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (habitList.archived.isNotEmpty()) {
                                     AppDisclosure("已归档习惯") {
-                                    habitList.archived.forEach { habit ->
-                                        TextButton(onClick = { model.openHabit(habit) }) { Text(habit.name) }
-                                    }
+                                        habitList.archived.forEach { habit ->
+                                            ArchivedHabitCard(habit, !habitList.loading, model)
+                                        }
                                     }
                                 }
 
@@ -869,28 +727,30 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     if (state.email != null && habitDetail.habit == null && !creatingHabit &&
-                        !profileEditing && !deletionView && !squadPanel.raid.open && raidReport.runId==null && !raidHistory.open) {
+                        !profileEditing && !deletionView && !squadPanel.raid.open && !inBattle && raidReport.runId==null) {
                         val navigationColors=NavigationBarItemDefaults.colors(
                             indicatorColor=MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor=MaterialTheme.colorScheme.primary,selectedTextColor=MaterialTheme.colorScheme.primary)
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                             NavigationBarItem(colors=navigationColors,selected = !squadPanel.open && !profileViewing && !recordsViewing,
-                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); raidEntry = false;
+                                onClick = { model.interruptRaidReturnLookup(); model.closeSquads(); raidEntry = false;
                                     profileViewing = false; recordsViewing = false },
                                 icon = { AppIcon(AppSymbol.Home) }, label = { Text("今日") })
                             NavigationBarItem(colors=navigationColors,selected = squadPanel.open && !raidEntry,
-                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
+                                onClick = { model.interruptRaidReturnLookup(); profileViewing = false; recordsViewing = false;
                                     raidEntry = false; model.loadSquads() },
                                 icon = { AppIcon(AppSymbol.People) }, label = { Text("小队") })
                             NavigationBarItem(colors=navigationColors,selected = squadPanel.open && raidEntry,
-                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; profileViewing = false; recordsViewing = false;
+                                onClick = { model.interruptRaidReturnLookup(); profileViewing = false; recordsViewing = false;
                                     raidEntry = true; model.returnToRaidHome() },
                                 icon = { AppIcon(AppSymbol.Shield) }, label = { Text("副本") })
                             NavigationBarItem(colors=navigationColors,selected = recordsViewing,
-                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); profileViewing = false; recordsViewing = true },
+                                onClick = { model.interruptRaidReturnLookup(); model.closeSquads(); profileViewing = false
+                                    if (!recordsViewing) model.selectRecords(model.records.value.category)
+                                    recordsViewing = true },
                                 icon = { AppIcon(AppSymbol.Records) }, label = { Text("记录") })
                             NavigationBarItem(colors=navigationColors,selected = profileViewing,
-                                onClick = { model.interruptRaidReturnLookup(); ledgerViewing = false; model.closeSquads(); recordsViewing = false;
+                                onClick = { model.interruptRaidReturnLookup(); model.closeSquads(); recordsViewing = false;
                                     profileViewing = true; model.refreshProfile() },
                                 icon = { AppIcon(AppSymbol.Person) }, label = { Text("我的") })
                         }

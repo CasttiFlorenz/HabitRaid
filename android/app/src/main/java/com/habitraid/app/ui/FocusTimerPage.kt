@@ -39,7 +39,7 @@ internal fun FocusTimerPage(detail: HabitDetailState, model: HomeViewModel,
     val clock = remainingClock(target, elapsed)
     AppPageHeader(detail.habit?.name.orEmpty(), model::closeHabit, enabled = !detail.busy) {
         IconButton(enabled = !detail.busy, onClick = onDetails) {
-            AppIcon(AppSymbol.Settings, "习惯详情与设置")
+            AppIcon(AppSymbol.Settings, "配置方案")
         }
     }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,

@@ -52,6 +52,9 @@ internal sealed class RaidBalance
     public int RescueHp => input.RescueHp;
     public int RescuesPerPlayer => input.RescuesPerPlayer;
 
+    public int VictoryExperience(string difficulty) =>
+        checked(definition.Rules.VictoryExperience * (difficulty == "hard" ? 2 : 1));
+
     public (int MaxHp, int Defense) BossStats(string difficulty, int playerCount)
     {
         if (playerCount < definition.Rules.MinimumPlayers)

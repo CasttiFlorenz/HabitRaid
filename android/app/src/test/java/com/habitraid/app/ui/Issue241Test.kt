@@ -10,6 +10,57 @@ class Issue241Test {
     private fun snapshot(level:Int=2)=ProfileInventorySnapshot(ProfileShowcase("a",level=level,experience=if(level==1)0 else 10),
         if(level==1)emptyList()else listOf(OwnedProfileItem("leaf","avatarFrame","新叶","frame_leaf",false,listOf("run"))))
     private suspend fun await(test:()->Boolean)=withTimeout(2000){while(!test())delay(1)}
+    @Test fun onlyOwnedFramesCanBeEquippedAndUnequipped() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var data = snapshot()
+        val writes = mutableListOf<String?>()
+        val controller = ProfileInventoryController(scope, { data }, {}, {})
+        val update: suspend (String?) -> Unit = { id ->
+            writes += id
+            data = data.copy(items = data.items.map { it.copy(equipped = it.id == id) })
+        }
+        try {
+            controller.attach("a")
+            controller.refresh()
+            await { !controller.state.value.loading }
+            controller.equip("unknown", update)
+            controller.equip(null, update)
+            assertTrue(writes.isEmpty())
+            controller.equip("leaf", update)
+            controller.equip("leaf", update)
+            await { !controller.state.value.loading }
+            assertTrue(controller.state.value.snapshot!!.items.single().equipped)
+            controller.equip(null, update)
+            await { !controller.state.value.loading }
+            assertFalse(controller.state.value.snapshot!!.items.single().equipped)
+            assertEquals(listOf("leaf", null), writes)
+        } finally { scope.cancel() }
+    }
+
+    @Test fun frameWriteFailureKeepsPreviousSnapshotAndAccountChangeCancelsReadback() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val gate = CompletableDeferred<Unit>()
+        var applied = 0
+        val controller = ProfileInventoryController(scope, { snapshot() }, { applied++ }, {})
+        try {
+            controller.attach("a")
+            controller.refresh()
+            await { !controller.state.value.loading }
+            controller.equip("leaf") { throw ApiFailure(403, "avatar_frame_not_owned") }
+            await { controller.state.value.message != null }
+            assertEquals(snapshot(), controller.state.value.snapshot)
+            controller.equip("leaf") { withContext(NonCancellable) { gate.await() } }
+            yield()
+            controller.refresh()
+            assertTrue(controller.state.value.changingFrame)
+            controller.attach("b")
+            gate.complete(Unit)
+            yield()
+            assertNull(controller.state.value.snapshot)
+            assertEquals(1, applied)
+        } finally { gate.complete(Unit); scope.cancel() }
+    }
+
     @Test fun serverSnapshotReplacesGrowthAndInventoryWithoutLocalAddition()=runBlocking {
         val scope=CoroutineScope(coroutineContext+SupervisorJob());var data=snapshot(1);var applied:ProfileShowcase?=null
         val c=ProfileInventoryController(scope,{data},{applied=it},{})

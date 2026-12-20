@@ -13,6 +13,40 @@ class Issue166167Test {
     private val habit = HabitSummary("habit-1", "reading")
     private val initial = CheckInPlan(habit.id, 1, "count", 3, 5, null, "页")
 
+    @Test fun countIncrementsOnceAndOnlyFinishesAtDailyGoal() {
+        val plans = FakePlans(initial.copy(targetCount = 2)).apply { increments = 0 }
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        assertEquals(0, model.habitDetail.value.todayCount)
+        model.submitCheckIn()
+        val partial = model.habitDetail.value
+        assertEquals(1, partial.todayCount)
+        assertEquals(false, partial.progress?.todayAchieved)
+        assertTrue(partial.history.isEmpty())
+        assertNull(partial.successfulCheckIn)
+        assertNull(partial.pendingCheckInRequestId)
+        assertTrue(model.habitList.value.recentAwards.isEmpty())
+        model.closeHabit()
+        assertEquals(1, model.habitList.value.cards[habit.id]?.todayCount)
+        model.openHabit(habit)
+        assertEquals(1, model.habitDetail.value.todayCount)
+        model.submitCheckIn()
+        model.submitCheckIn()
+        assertEquals(2, plans.submitIds.distinct().size)
+        assertEquals(2, plans.submitIds.size)
+        assertEquals(true, model.habitDetail.value.progress?.todayAchieved)
+        assertEquals(1, model.habitDetail.value.progress?.achievedDays)
+        assertEquals(1, model.habitDetail.value.history.single().pointsAwarded)
+    }
+
+    @Test fun percentageUsesSameBoundsForBothMethods() {
+        assertEquals(0, todayPercent(0, 2))
+        assertEquals(50, todayPercent(1, 2))
+        assertEquals(50, todayPercent(900, 1800))
+        assertEquals(99, todayPercent(99999, 100000))
+        assertEquals(100, todayPercent(1801, 1800))
+    }
+
     @Test fun homeCardUsesPlanProgressAndTimerState() {
         val configured = habit.copy(currentPlan = PlanReference("plan-1", 1))
         val waiting = WeeklyProgress(0, 3, false, false)
@@ -55,8 +89,8 @@ class Issue166167Test {
         assertEquals(HabitHomeAction.Count,
             habitHomeAction(model.habitList.value.items.single(), model.habitList.value.cards[habit.id]))
         model.openHabit(habit)
-        model.submitCheckIn(5)
-        model.submitCheckIn(5)
+        model.submitCheckIn()
+        model.submitCheckIn()
         assertEquals(1, plans.submitIds.size)
         assertEquals(1, model.habitDetail.value.successfulCheckIn?.pointsAwarded)
         plans.progress = WeeklyProgress(1, 3, false, true)
@@ -199,7 +233,7 @@ class Issue166167Test {
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
         plans.submitFailure = IOException("response lost")
-        fun submit() { if (timed) model.submitTimedCheckIn() else model.submitCheckIn(5) }
+        fun submit() { if (timed) model.submitTimedCheckIn() else model.submitCheckIn() }
         submit()
         val id = model.habitDetail.value.pendingCheckInRequestId
         plans.balance = 9
@@ -217,14 +251,14 @@ class Issue166167Test {
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
         plans.balanceFailure = ApiFailure(500)
-        if (timed) model.submitTimedCheckIn() else model.submitCheckIn(5)
+        if (timed) model.submitTimedCheckIn() else model.submitCheckIn()
         assertTrue(model.habitDetail.value.balancePending)
         assertNull(model.habitDetail.value.actionPointBalance)
         assertNull(model.habitDetail.value.pendingCheckInRequestId)
         assertEquals(1, model.habitDetail.value.history.size)
         plans.balanceFailure = null
         plans.balance = 11
-        if (timed) model.submitTimedCheckIn() else model.submitCheckIn(5)
+        if (timed) model.submitTimedCheckIn() else model.submitCheckIn()
         assertEquals(1, plans.submitIds.size)
         assertEquals(11L, model.habitDetail.value.actionPointBalance)
         assertFalse(model.habitDetail.value.balancePending)
@@ -234,7 +268,7 @@ class Issue166167Test {
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
         plans.progressFailure = IOException()
-        model.submitCheckIn(5)
+        model.submitCheckIn()
         assertNull(model.habitDetail.value.pendingCheckInRequestId)
         assertEquals(1, model.habitDetail.value.history.size)
         assertEquals(7L, model.habitDetail.value.actionPointBalance)
@@ -307,7 +341,7 @@ class Issue166167Test {
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
         plans.balanceFailure = IOException()
-        model.submitCheckIn(5)
+        model.submitCheckIn()
         assertTrue(model.habitDetail.value.balancePending)
         assertEquals(1, model.habitDetail.value.history.size)
         plans.balanceFailure = null
@@ -398,8 +432,11 @@ class Issue166167Test {
         var saveFailure: ApiFailure? = null
         var submitFailure: Exception? = null
         var submitApiFailure: ApiFailure? = null
-        var withdrawFailure: ApiFailure? = null
         var pendingSubmit: CompletableDeferred<Unit>? = null
+        var increments: Int? = null
+        override suspend fun todayProgress(token: String) = increments?.let {
+            listOf(TodayProgress(habit.id, plan.version, it, 2, it == 2, "2026-12-20"))
+        }.orEmpty()
         val submitIds = mutableListOf<UUID>()
         var history = emptyList<CheckInRecord>()
         var balance = 7L
@@ -409,7 +446,7 @@ class Issue166167Test {
             return ActionPointLedgerPage(listOf(ActionPointEntry("ledger-$page", null, "Credit", 1,
                 "CheckIn", "2026-12-15T00:00:00Z", 1)), page, 1, 2, page == 1)
         }
-        var progress = WeeklyProgress(1, 3, false, true)
+        var progress = WeeklyProgress(0, 3, false, false)
         override suspend fun getPlan(token: String, habitId: String) = plan
         override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
             saveFailure?.let { throw it }
@@ -423,7 +460,13 @@ class Issue166167Test {
             pendingSubmit?.await()
             submitApiFailure?.let { throw it }
             submitFailure?.let { throw it }
-            return CheckInRecord("record-1", habitId, "Valid", count, 1, 7)
+            increments?.let {
+                assertEquals(1, count)
+                increments = it + 1
+                if (it == 0) return CheckInRecord("partial", habitId, "InProgress", 1, 0, 6)
+                progress = WeeklyProgress(1, 3, false, true)
+            }
+            return CheckInRecord("record-1", habitId, "Valid", increments ?: count, 1, 7)
         }
         override suspend fun startTimer(token: String, habitId: String, plan: CheckInPlan, requestId: UUID): CheckInTimer { starts++; return timerValue }
         override suspend fun currentTimer(token: String, habitId: String): CheckInTimer { timerFailure?.let { throw it }; return timerValue }
@@ -435,12 +478,6 @@ class Issue166167Test {
         override suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan,
             timer: CheckInTimer, requestId: UUID): CheckInRecord = submitCheckIn(token, habitId, plan, 1800, requestId)
         override suspend fun listCheckIns(token: String, habitId: String, page: Int) = history
-        override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord {
-            withdrawFailure?.let { throw it }
-            progress = WeeklyProgress(0, 3, false, false)
-            balance = 6
-            return CheckInRecord(id, "", "Withdrawn", null, -1, 6)
-        }
         override suspend fun actionPointBalance(token: String): Long { balanceFailure?.let { throw it }; return balance }
     }
 }

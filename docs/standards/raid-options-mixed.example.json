@@ -27,10 +27,18 @@
     "difficulties": [
       {
         "code": "normal",
+        "bossMaxHp": 16,
+        "bossDefense": 1,
+        "hpPerExtraPlayer": 8,
+        "victoryExperience": 10,
         "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
       },
       {
         "code": "hard",
+        "bossMaxHp": 24,
+        "bossDefense": 2,
+        "hpPerExtraPlayer": 12,
+        "victoryExperience": 20,
         "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
       }
     ]
@@ -65,10 +73,18 @@
     "difficulties": [
       {
         "code": "normal",
+        "bossMaxHp": 16,
+        "bossDefense": 1,
+        "hpPerExtraPlayer": 8,
+        "victoryExperience": 10,
         "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
       },
       {
         "code": "hard",
+        "bossMaxHp": 24,
+        "bossDefense": 2,
+        "hpPerExtraPlayer": 12,
+        "victoryExperience": 20,
         "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
       }
     ]

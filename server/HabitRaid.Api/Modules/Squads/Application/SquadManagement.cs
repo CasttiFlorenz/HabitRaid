@@ -5,16 +5,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Squads.Application;
 
-internal sealed record SquadSettings(string? Name, string? Description, string? Visibility, int MemberLimit,
+internal sealed record SquadSettings(string? Name, string? Description, int MemberLimit,
     int ExpectedVersion)
 {
-    public bool IsValid() => ExpectedVersion > 0 && ValidFields(Name, Description, Visibility, MemberLimit);
+    public bool IsValid() => ExpectedVersion > 0 && ValidFields(Name, Description, MemberLimit);
 
-    internal static bool ValidFields(string? nameInput, string? description, string? visibility, int memberLimit) =>
+    internal static bool ValidFields(string? nameInput, string? description, int memberLimit) =>
         nameInput?.Trim() is { Length: > 0 } name && !name.Contains('\0') &&
         name.EnumerateRunes().Count() is >= 2 and <= 30 &&
         description is not null && !description.Contains('\0') && description.EnumerateRunes().Count() <= 300 &&
-        visibility is "public" or "private" && memberLimit is >= 2 and <= 50;
+        memberLimit is >= 2 and <= 50;
 }
 
 internal sealed record DisbandRequest(bool Confirmed, int ExpectedVersion);
@@ -49,7 +49,6 @@ internal sealed class SquadManagement(HabitRaidDbContext db, SquadQueries querie
             if (settings.MemberLimit < await current.CountAsync(ct)) return new(null, "below_member_count");
             squad.Name = settings.Name!.Trim();
             squad.Description = settings.Description!.Trim();
-            squad.Visibility = settings.Visibility!;
             squad.MemberLimit = settings.MemberLimit;
             squad.Version++;
         }

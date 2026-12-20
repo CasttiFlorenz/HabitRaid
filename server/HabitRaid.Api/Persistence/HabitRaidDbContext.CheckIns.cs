@@ -9,6 +9,7 @@ namespace HabitRaid.Api.Persistence;
 public sealed partial class HabitRaidDbContext
 {
     public DbSet<DailyCheckIn> DailyCheckIns => Set<DailyCheckIn>();
+    internal DbSet<CountIncrement> CountIncrements => Set<CountIncrement>();
     public DbSet<ActionPointAccount> ActionPointAccounts => Set<ActionPointAccount>();
     public DbSet<ActionPointLedgerEntry> ActionPointLedgerEntries => Set<ActionPointLedgerEntry>();
     internal DbSet<RaidIncomeAllocation> RaidIncomeAllocations => Set<RaidIncomeAllocation>();
@@ -18,11 +19,22 @@ public sealed partial class HabitRaidDbContext
     {
         model.Entity<Habit>().HasAlternateKey(habit => new { habit.Id, habit.AccountId });
         model.Entity<CheckInPlan>().HasAlternateKey(plan => new { plan.HabitId, plan.Version });
+        model.Entity<CountIncrement>(step =>
+        {
+            step.ToTable("CountIncrements", table =>
+                table.HasCheckConstraint("CK_CountIncrements_ActualValue", """ "ActualValue" BETWEEN 1 AND 100000 """));
+            step.HasKey(x => new { x.AccountId, x.RequestId });
+            step.HasOne<Habit>().WithMany().HasForeignKey(x => new { x.HabitId, x.AccountId })
+                .HasPrincipalKey(h => new { h.Id, h.AccountId }).OnDelete(DeleteBehavior.Cascade);
+            step.HasOne<CheckInPlan>().WithMany().HasForeignKey(x => new { x.HabitId, x.PlanVersion })
+                .HasPrincipalKey(p => new { p.HabitId, p.Version }).OnDelete(DeleteBehavior.Cascade);
+            step.HasIndex(x => new { x.HabitId, x.PlanVersion, x.CheckInDate, x.ActualValue })
+                .IsUnique().HasFilter(""" "Open" """);
+        });
         model.Entity<DailyCheckIn>(record =>
         {
             record.ToTable("DailyCheckIns", table =>
             {
-                table.HasCheckConstraint("CK_DailyCheckIns_Visibility", "\"Visibility\" IN ('Private', 'Summary', 'Detail')");
                 table.HasCheckConstraint("CK_DailyCheckIns_Status", """ "Status" IN ('Valid', 'Withdrawn') """);
                 table.HasCheckConstraint("CK_DailyCheckIns_Measurement", """
                     "ActualValue" >= "TargetValue" AND "TargetValue" > 0
@@ -36,7 +48,6 @@ public sealed partial class HabitRaidDbContext
             });
             record.HasKey(value => value.Id);
             record.Property(value => value.Id).ValueGeneratedNever();
-            record.Property(value => value.Visibility).HasMaxLength(16).HasDefaultValue("Private").IsRequired();
             record.Property(value => value.Method).HasMaxLength(40);
             record.Property(value => value.Status).HasMaxLength(16);
             record.Property(value => value.Unit).HasMaxLength(40);

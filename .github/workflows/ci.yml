@@ -72,7 +72,7 @@ jobs:
         run: python3 scripts/test-habits.py
       - name: Test plan configuration and version history
         run: python3 scripts/test-plans.py
-      - name: Test check-in submission, timer lifecycle and withdrawal
+      - name: Test check-in progress, timers and rejection of retired withdrawal requests
         run: python3 scripts/test-checkins.py
       - name: Test profile defaults, inventory ownership and privacy
         run: python3 scripts/test-profile.py

@@ -52,7 +52,7 @@ internal static class RaidRiskTests
         db.AddRange(accounts);
         var squad = new Squad
         {
-            Id = Guid.NewGuid(), Name = "Night risk", Description = "", Visibility = "private",
+            Id = Guid.NewGuid(), Name = "Night risk", Description = "",
             MemberLimit = 5, CreatedAtUtc = clock.Now.UtcDateTime
         };
         db.Add(squad);

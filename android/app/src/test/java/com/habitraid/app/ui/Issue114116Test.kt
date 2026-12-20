@@ -41,12 +41,12 @@ class Issue114116Test {
         val model = HomeViewModel(auth, scope, squadRepository = squads)
         model.login("member@example.test", "password123")
         model.loadSquads()
-        model.createSquad(SquadCreationInput("A", "", "private", 1))
+        model.createSquad(SquadCreationInput("A", "", 1))
         assertEquals(0, squads.creations)
-        model.createSquad(SquadCreationInput("Study", "Daily", "public", 4))
+        model.createSquad(SquadCreationInput("Study", "Daily", 4))
         assertEquals(1, squads.creations)
         assertEquals("Study", model.squadPanel.value.selected?.name)
-        assertEquals("public", model.squadPanel.value.selected?.visibility)
+        assertEquals("Daily", model.squadPanel.value.selected?.description)
         assertEquals(4, model.squadPanel.value.selected?.memberLimit)
     }
 
@@ -107,7 +107,7 @@ class Issue114116Test {
     }
 
     private class FakeSquads : SquadRepository {
-        private var team = SquadInfo("s1", "Demo", "Testing", "private", 5, 2, 1, false, false, "Member")
+        private var team = SquadInfo("s1", "Demo", "Testing", 5, 2, 1, false, false, "Member")
         var joins = 0
         var creations = 0
         var full = false
@@ -119,15 +119,15 @@ class Issue114116Test {
         override suspend fun disbandSquad(token: String, id: String, expectedVersion: Int) = Unit
         override suspend fun members(token: String, id: String, page: Int) = SquadMembersPage()
         override suspend fun createSquad(token: String, name: String, description: String,
-            visibility: String, memberLimit: Int, requestId: UUID): SquadInfo {
+            memberLimit: Int, requestId: UUID): SquadInfo {
             creations++
-            team = SquadInfo("s1", name, description, visibility, memberLimit, 1, 1, true, true, "Leader")
+            team = SquadInfo("s1", name, description, memberLimit, 1, 1, true, true, "Leader")
             return team
         }
         override suspend fun currentInvitation(token: String, id: String): SquadInvitation = throw ApiFailure(404)
         override suspend fun previewInvitation(token: String, code: String): SquadInvitationPreview {
             if (code == "hr_expired") throw ApiFailure(410, "invitation_expired")
-            return SquadInvitationPreview("s1", "Demo", "Testing", "private", 1, 5, "tomorrow")
+            return SquadInvitationPreview("s1", "Demo", "Testing", 1, 5, "tomorrow")
         }
         override suspend fun joinSquad(token: String, code: String, requestId: UUID): String {
             joins++

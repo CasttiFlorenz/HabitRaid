@@ -118,5 +118,15 @@ class RaidReportInboxController(private val scope: CoroutineScope,private val st
     }
 }
 
-fun raidReportReason(reason: String)=when(reason){"Victory"->"胜利";"Wipe"->"全队倒地";"Timeout"->"时间耗尽";else->"未知结束原因（$reason）"}
-fun raidNoRewardReason(reason: String)=when(reason){"raid_wipe"->"全队倒地，本场无奖励";"raid_timeout"->"时间耗尽，本场无奖励";"no_contribution"->"本人无贡献，本场无奖励";"no_recorded_grant"->"历史记录没有发放凭据";else->"无奖励：$reason"}
+fun raidReportReason(reason: String) = when (reason) {
+    "Victory" -> "胜利"
+    "Wipe" -> "全队倒地"
+    "Timeout" -> "时间耗尽"
+    else -> "战斗结束"
+}
+
+fun raidNoRewardReason(reason: String) = when (reason) {
+    "no_contribution" -> "本场未贡献，未获奖励"
+    "no_recorded_grant" -> "暂无奖励记录"
+    else -> "本场无奖励"
+}

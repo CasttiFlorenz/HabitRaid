@@ -11,7 +11,7 @@ internal sealed class PlanRepository(HabitRaidDbContext db, TimeProvider clock)
         CancellationToken cancellationToken) =>
         db.CheckInPlans.AsNoTracking()
             .Where(plan => plan.HabitId == habitId && plan.CreatedAtUtc <= atUtc &&
-                db.Habits.Any(habit => habit.Id == habitId && habit.AccountId == accountId))
+                db.Habits.Any(habit => habit.Id == habitId && habit.AccountId == accountId && habit.Status != "Deleted"))
             .OrderByDescending(plan => plan.Version)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -31,7 +31,7 @@ internal sealed class PlanRepository(HabitRaidDbContext db, TimeProvider clock)
 
     internal async Task<Habit?> LockHabitAsync(Guid accountId, Guid habitId, CancellationToken ct) =>
         (await db.Habits.FromSqlInterpolated($"""
-            SELECT * FROM "Habits" WHERE "Id" = {habitId} AND "AccountId" = {accountId} FOR UPDATE
+            SELECT * FROM "Habits" WHERE "Id" = {habitId} AND "AccountId" = {accountId} AND "Status" <> 'Deleted' FOR UPDATE
             """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
 
     // Both manual writes and draft decisions hold the same habit lock until commit.

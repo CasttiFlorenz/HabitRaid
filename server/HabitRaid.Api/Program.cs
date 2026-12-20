@@ -57,7 +57,7 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveLoginSessionResultHandler>();
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddHttpClient<IPlanCandidateProvider, OpenAiPlanCandidateProvider>(client =>
-    client.Timeout = TimeSpan.FromSeconds(8));
+    client.Timeout = AgentGenerationTiming.Timeout);
 builder.Services.AddScoped<AgentDraftService>();
 builder.Services.AddScoped<AgentPreviewService>();
 builder.Services.AddRateLimiter(options =>

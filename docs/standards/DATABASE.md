@@ -113,13 +113,17 @@ dotnet ef migrations script --idempotent --project server/HabitRaid.Api --contex
 
 曾应用 #59 并保留其迁移产物的开发库可以应用此增量迁移。周目标保存在正式方案中，升级兼容保留的 `HabitSchedules` 和附加字段。回退本迁移会移除周目标列及对应约束，已配置的周目标随之清除。
 
-## 习惯管理与可见性快照（#115）
+## 习惯管理与成员范围
 
-迁移 `20261214061931_AddHabitManagementVisibility` 为 Habits 和 DailyCheckIns 添加非空 varchar(16) Visibility，默认 Private，并约束取值为 Private、Summary、Detail。旧记录及账号、习惯、方案标识不变。新打卡在持有习惯行锁的提交事务内复制可见性；修改习惯设置不更新历史快照。
+迁移 `20261220144545_RetireSharingSettings` 移除 Habits、DailyCheckIns、Squads 中废弃的共享设置列和相关约束，从 CountIncrements 的 JSON 响应快照删除旧设置键。原账号、名称、计数、计时、流水、队伍、成员关系及版本保持不变。旧建队幂等摘要只用于匹配同一账号的原请求，不作为成员权限凭证。头像框复用 UserProgresses 的 EquippedFrameId 和 UserItems 的归属外键，不新增物品。
 
-管理操作按 Accounts → Habits FOR UPDATE 加锁；#118 将管理和创建的账号锁设为 FOR NO KEY UPDATE，串行校验活跃数量，与打卡的账号 FOR KEY SHARE 兼容。删除首先检查所有状态的 DailyCheckIns；有历史拒绝删除。无历史时事务内清理计时、Agent 任务/草稿、方案和遗留日程，再删除习惯；出现异常一并回滚。保留显式清理，未引入级联删除。
+管理和打卡按 Accounts FOR NO KEY UPDATE → Habits FOR UPDATE 加锁，串行校验活跃数量及同账号跨进度、完成记录的请求编号。确认删除有历史习惯时将状态改为 Deleted，清除提醒、累计进度、未引用计时和 Agent 配置，保留方案与流水外键。没有历史时事务内清理配置并删除习惯，出现异常一并回滚。
 
-本迁移 Up 可用于旧库；Down 删除两列及约束，会丢失已保存的可见性选择和历史可见性快照，回退前需按环境要求备份。迁移设计器和模型快照随变更提交；CI 继续检查 EF 模型漂移及空库、旧库升级。
+### 当日计数与名称快照
+
+`20261220124116_AddCountIncrements` 新建 CountIncrements，以 AccountId 与 RequestId 为主键，关联本人习惯和正式方案，两者物理删除时级联清理进度。按 HabitId、PlanVersion、CheckInDate、ActualValue 建立仅覆盖 Open 的唯一索引。每次增量原响应以 JSON 文本保留供重试，达标后关闭本轮进度，原流水独立保留。`20261220124620_SnapshotCheckInHabitName` 仅为 DailyCheckIns 添加可空 HabitName，旧记录读取时回退到习惯名称。两项迁移均不修改 CheckInTimers。旧版应用可读升级后的结构，回退时应优先保留新表和列，避免丢失逐次点击与名称快照。旧版管理界面无法识别 Deleted，回退时暂停管理写入。
+
+回退前先备份，停止目标 API，再执行该迁移的 Down 脚本后切回上一版。降级时按仅本人及成员可见的默认值恢复三列，不还原以前的对外共享选择。升级前生成的响应快照已移除旧键。
 
 ## 邀请签发与密钥（#111）
 
@@ -147,7 +151,7 @@ Compose 使用独立 data-protection-keys 卷，API 通过 DataProtection__KeyPa
 
 迁移 `20261215071929_AddRaidDayTargets` 新增 HabitTargetRevisions 和 RaidDayTargets。正式方案插入触发器写入版本和周目标，归档、恢复、删除随业务事务写入有效期变更。每条记录从生效时间起有效，至下一条记录为止，同一时刻按记录编号取最新。空目标表示停用。退役习惯仅保留计算所需标识、时间与数值。账号删除时级联清除这两表中的个人记录。升级前缺少归档变更时间，仅回填当前活跃习惯已有的正式方案，无法准确重建旧归档区间。
 
-RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单，包含习惯编号、方案版本及周目标天数。开战事务调用 FreezeFirstDayAsync，后续日期首次读取时按当日零点补建，空清单同样冻结。CountMissedAsync 供夜袭使用，DetailsAsync 的访问者必须来自认证上下文且等于本人。截止时间为次日 00:00，使用 CheckInWithdrawn 流水的发生时间还原撤回前的有效日期。截止时刻及之后的撤回不改变当晚结果。
+RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单，包含习惯编号、方案版本及周目标天数。开战事务调用 FreezeFirstDayAsync，后续日期首次读取时按当日零点补建，空清单同样冻结。CountMissedAsync 供夜袭使用，DetailsAsync 的访问者必须来自认证上下文且等于本人。截止时间为次日 00:00，旧版 CheckInWithdrawn 流水仍依发生时间还原有效日期。截止时刻及之后的历史冲销不改变当晚结果，现有 HTTP 接口不支持新增冲销。
 
 升级前停止旧服务写入并备份。四项新增迁移均在 `20261215071637_AddRaidActionHistory` 之后执行。回退到 AddRaidActionHistory 会丢失角色、成长配置、目标历史及后续迁移的数据，恢复应使用备份。见[验收记录](../testing/副本角色与每日漏打验收/report.md)。
 
@@ -159,7 +163,7 @@ RaidAttendance 按账号、开战时刻、北京业务日期唯一保存清单�
 
 **查询方 #233** 调用 `CheckInService.UsedCheckInIdsAsync(runId, ct)` 获取本场所有成员实际用到的去重打卡编号。查单个行动时使用 `ActionIncomeAsync(accountId, runId, actionId, ct)`。见[两场分摊对照与查询](../testing/副本消费收入追溯验收/report.md)。
 
-**结算锁定 #233** 在 #234 领取已冻结结算的事务内调用 `LockForSettlementAsync(runId, settledAt, ct)`。查询实际分摊、按打卡 ID 稳定排序取得行级写锁、重新检查 Valid 状态，再更新首次锁定的 SettledAtUtc。与撤回争用同一打卡行锁。共享收入先由其他场次完成结算时保留首次标记时间。提交后只影响该场实际用过的打卡，回滚则恢复调用前状态。参见[结算锁定实测](../testing/奖励计算与打卡结算锁定验收/report.md)。
+**结算锁定 #233** 在 #234 领取已冻结结算的事务内调用 `LockForSettlementAsync(runId, settledAt, ct)`。查询实际分摊、按打卡 ID 稳定排序取得行级写锁、重新检查 Valid 状态，再更新首次锁定的 SettledAtUtc。沿用旧版冲销操作的打卡行锁。共享收入先由其他场次完成结算时保留首次标记时间。提交后只影响该场实际用过的打卡，回滚则恢复调用前状态。参见[结算锁定实测](../testing/奖励计算与打卡结算锁定验收/report.md)。
 
 **旧库** 升级前备份并停止写入。旧流水没有逐笔使用记录，按账号和支出入账时间、流水编号顺序重建，收入采用相同的先入先出规则。重建值是规则推算，无法证明旧系统原来选用了哪笔收入。遇到无法覆盖的历史支出，迁移报出支出编号和缺口并回滚。应核对原始账本后重试，不能补造打卡或挪用其他账号收入。Down 保留原流水与余额，移除分摊及触发器，丢失实际分摊顺序。再次升级会重新推算，需精确保留原分摊时应从备份恢复。
 

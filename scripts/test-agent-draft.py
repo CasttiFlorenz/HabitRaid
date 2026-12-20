@@ -23,36 +23,53 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = f"habitraid-agent-test-{uuid4().hex[:8]}"
 ENV = {**os.environ, "POSTGRES_PASSWORD": "agent-test-only", "RESEND_API_KEY": "agent-test-only"}
 seed_code = run_path(str(Path(__file__).with_name("test-account.py")))["seed_code"]
+RATIONALE = "晚间时间较集中，每次读一小段，每周安排三晚，给临时加班留出调整空间。"
 
 
 class FakeModel(BaseHTTPRequestHandler):
+    def reply(self, output):
+        body = json.dumps({"status": "completed", "output": [{"type": "message",
+            "content": [{"type": "output_text", "text": json.dumps(output)}]}],
+        }).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         if self.path != "/v1/responses":
             self.send_error(404)
             return
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert "tools" not in payload and payload["text"]["format"]["strict"] is True
+        instructions = payload["instructions"]
         model_input = json.loads(payload["input"])
+        if payload["text"]["format"]["name"] == "habitraid_search_topic":
+            assert instructions.startswith("【检索主题】")
+            assert set(model_input) == {"goal"}
+            # Empty topics exercise offline fallback and keep CI away from external search.
+            self.reply({"topic": ""})
+            return
+        assert "【不可信公开资料】" not in instructions
+        for section in ("角色", "依据与安全", "方案设计", "推荐理由", "输出格式"):
+            assert f"【{section}】" in instructions
         assert set(model_input) == {"goal", "preferences", "preferredMethod", "unit"}
         assert model_input["unit"] is None
         assert "history" not in payload["input"].lower()
         if model_input["preferences"] == "timeout":
-            time.sleep(9)
+            time.sleep(58)
+        elif model_input["preferences"] == "slow":
+            time.sleep(10)
         candidate = {
             "method": "count", "weeklyTargetDays": 8 if model_input["preferences"] == "invalid" else 3,
             "targetCount": 20, "targetDurationSeconds": None, "unit": "页",
-            "completionCriteria": "每天读 20 页", "evidenceRequirements": "无需证据",
+            "completionCriteria": "完成 20 次阅读练习", "evidenceRequirements": "无需证据",
             "reminderRecommendation": "晚上提醒", "riskNotice": "可按情况调整",
-            "rationale": "符合阅读目标",
+            "rationale": RATIONALE,
         }
-        body = json.dumps({"status": "completed", "output": [{"type": "message",
-            "content": [{"type": "output_text", "text": json.dumps(candidate)}]}],
-        }).encode()
         try:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self.reply(candidate)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             if model_input["preferences"] != "timeout":
                 raise
@@ -83,7 +100,7 @@ def call(base, path, expected, payload=None, token=None, method=None):
     request = Request(f"{base}/api/v1/{path}",
         data=json.dumps(payload).encode() if payload is not None else None, headers=headers, method=method)
     try:
-        response = urlopen(request, timeout=15)
+        response = urlopen(request, timeout=65 if path.endswith(("/agent-drafts", "/preview")) else 15)
     except HTTPError as error:
         response = error
     with response:
@@ -124,9 +141,11 @@ def verify_preview(base, query):
         (SELECT count(*) FROM "AgentDrafts"));''')
     before = snapshot()
     call(base, "agent-drafts/preview", 401, payload)
-    preview = call(base, "agent-drafts/preview", 200, payload, token)
+    preview = call(base, "agent-drafts/preview", 200, {**payload, "preferences": "slow"}, token)
     assert preview["recommendation"]["method"] == "count"
     assert preview["recommendation"]["targetCount"] == 20
+    assert preview["recommendation"]["unit"] == "次"
+    assert preview["recommendation"]["rationale"] == RATIONALE
     assert snapshot() == before, "Preview persisted an unconfirmed habit/plan/task/draft"
     invalid = call(base, "agent-drafts/preview", 503, {**payload, "preferences": "invalid"}, token)
     assert invalid["errorCode"] == "invalid_weekly_target"
@@ -166,9 +185,11 @@ def verify(base, query):
         {"requestId": request_id, "preferences": "晚上", "unit": "页"}, owner)
     assert draft["status"] == "PendingConfirmation" and draft["habitVersion"] == 1
     assert draft["recommendation"]["unit"] == "次"
+    assert draft["recommendation"]["rationale"] == RATIONALE
     assert call(base, f"habits/{habit}/agent-drafts", 200,
         {"requestId": request_id, "preferences": "晚上", "unit": "页"}, owner)["id"] == draft["id"]
-    assert call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)["id"] == draft["id"]
+    pending = call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)
+    assert pending["id"] == draft["id"] and pending["recommendation"] == draft["recommendation"]
     call(base, f"agent-drafts/{draft['id']}", 404, token=other)
     assert query(versions) == "1"
 
@@ -178,8 +199,10 @@ def verify(base, query):
     assert invalid["fallback"] == "manual_or_template"
     assert query(versions) == "1"
 
+    started = time.monotonic()
     timeout = call(base, f"habits/{habit}/agent-drafts", 503,
         {"requestId": str(uuid4()), "preferences": "timeout"}, owner)
+    assert time.monotonic() - started >= 54, "Model request timed out before its 55-second budget"
     assert timeout["errorCode"] == "model_timeout" and timeout["fallback"] == "manual_or_template"
 
     assert query(versions) == "1"

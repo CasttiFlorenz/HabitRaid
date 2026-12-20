@@ -32,7 +32,7 @@ internal static class OfflineMidnightTests
             var midnight = new DateTimeOffset(2026,12,13,16,0,0,TimeSpan.Zero);
             var clock = new Clock(midnight.AddDays(-2));
             var actors = new[] { "A", "B" }.Select(name => new Account { Id=Guid.NewGuid(),Email=$"{scenario}-{name}@example.test",PasswordHash="fixture",Nickname="Player "+name }).ToArray();
-            var squad = new Squad { Id=Guid.NewGuid(),Name=scenario,Description="",Visibility="private",MemberLimit=2,CreatedAtUtc=clock.Now.UtcDateTime };
+            var squad = new Squad { Id=Guid.NewGuid(),Name=scenario,Description="",MemberLimit=2,CreatedAtUtc=clock.Now.UtcDateTime };
             var roster = actors.Select((a,i) => new SquadMembership { Id=Guid.NewGuid(),SquadId=squad.Id,AccountId=a.Id,Role=i==0?"Leader":"Member",JoinedAtUtc=clock.Now.UtcDateTime }).ToArray();
             var habits = actors.Select(a => new Habit { Id=Guid.NewGuid(),AccountId=a.Id,Name="Daily responsibility",CreatedAtUtc=clock.Now.UtcDateTime }).ToArray();
             db.AddRange(actors);db.Add(squad);db.AddRange(roster);db.AddRange(habits);

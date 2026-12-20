@@ -1,79 +1,147 @@
 package com.habitraid.app.ui
 
-import com.habitraid.app.ui.AppButton as Button
-import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
-import com.habitraid.app.ui.AppTextField as OutlinedTextField
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
+import com.habitraid.app.data.RaidReport
+import com.habitraid.app.data.RaidReportReward
 
-data class RaidReportSection(val title:String,val lines:List<String>)
-fun raidReportCanViewProfile(state:RaidReportState)=state.stage==RaidReportStage.Completed && state.report?.reward!=null
-fun raidReportSections(state:RaidReportState):List<RaidReportSection> {
-    val r=state.report?.takeIf{state.stage in setOf(RaidReportStage.Settling,RaidReportStage.Completed)}
-    val resultTitle=if(r!=null)when(r.reason){
-        "Victory"->"胜利：击败首领";"Wipe"->"团灭：全队倒地";"Timeout"->"超时：时间耗尽"
-        else->raidReportReason(r.reason)
-    }else when(state.stage){
-        RaidReportStage.Failed->"报告读取失败";RaidReportStage.Denied->"无法查看报告"
-        RaidReportStage.NotEnded->"本场尚未结束";else->"正在读取结算报告"
+internal data class ReportContent(val title: String, val result: RaidReport?, val reward: RaidReportReward?) {
+    val levelChange: String? get() {
+        val xp = reward?.experience ?: return null
+        val before = xp.levelBefore ?: return null
+        val after = xp.levelAfter ?: return null
+        return if (after > before) "等级 $before → $after" else null
     }
-    val resultLines=buildList {
-        if(r!=null) {
-            add(when(r.reason){"Victory"->"首领已被击败，本场战斗结束。";"Wipe"->"全队角色均已倒地，本场战斗结束。";"Timeout"->"副本时限已到，本场战斗结束。";else->"请核对服务端报告中的结束原因。"})
-            add(if(state.stage==RaidReportStage.Completed)"结算已完成" else "结算处理中，每 5 秒重查；离开后停止刷新。")
-            add("首领最终生命 ${r.finalBossHp}")
-            add(r.myFinalHp?.let{"本人最终生命 $it，${if(it==0)"倒地" else "存活"}"} ?: "本人最终生命：历史记录未提供")
-        }else state.message?.let{add(it)}
+    val noReward: String? get() = reward?.noRewardReason?.let(::raidNoRewardReason)
+    val share: Float? get() = result?.takeIf { it.teamContribution > 0 }?.let {
+        (it.myContribution.toFloat() / it.teamContribution).coerceIn(0f, 1f)
     }
-    val rewardLines=buildList {
-        val reward=r?.reward?.takeIf{state.stage==RaidReportStage.Completed}
-        if(reward==null)add(if(state.stage==RaidReportStage.Settling)"奖励尚未确定，请等待结算完成。" else "报告读取完成前，无法确认本场所得。")
-        else {
-            reward.noRewardReason?.let{add(raidNoRewardReason(it))}
-            add("经验增量 +${reward.experience.amount}")
-            val xp=reward.experience
-            if(xp.levelBefore!=null && xp.levelAfter!=null)add("${if(xp.levelAfter>xp.levelBefore)"升级！" else ""}等级 ${xp.levelBefore} → ${xp.levelAfter}")
-            else add("本场没有等级变更快照")
-            if(reward.items.isEmpty())add("本场无物品")
-            reward.items.forEach{add("获得：${it.name}")}
-        }
-    }
-    return listOf(RaidReportSection(resultTitle,resultLines),RaidReportSection("本人奖励",rewardLines),
-        RaidReportSection("团队贡献",r?.let{listOf("团队最终贡献 ${it.teamContribution}","本人最终贡献 ${it.myContribution}")} ?: listOf("贡献数据待报告读取成功后显示")))
 }
+
+internal fun reportContent(state: RaidReportState): ReportContent {
+    val result = state.report?.takeIf {
+        it.runId == state.runId && state.stage in setOf(RaidReportStage.Completed, RaidReportStage.Settling)
+    }
+    val title = result?.let { raidReportReason(it.reason) } ?: when (state.stage) {
+        RaidReportStage.Failed -> "报告读取失败"
+        RaidReportStage.Denied -> "无法查看本场报告"
+        RaidReportStage.NotEnded -> "战斗尚未结束"
+        else -> "正在读取"
+    }
+    val reward = result?.reward?.takeIf { state.stage == RaidReportStage.Completed && result.phase == "completed" }
+    return ReportContent(title, result, reward)
+}
+
+fun raidReportCanViewProfile(state: RaidReportState) = reportContent(state).reward != null
+
 @Composable
-fun RaidReportPanel(state: RaidReportState,onRefresh: () -> Unit,onClose: () -> Unit,onProfile: () -> Unit,onHall: () -> Unit,closeLabel: String = "返回首页") {
-    AppPageHeader("副本结算报告", onClose, closeLabel) {
-        if (state.stage !in setOf(RaidReportStage.Completed, RaidReportStage.Denied, RaidReportStage.NotEnded))
+fun RaidReportPanel(state: RaidReportState, onRefresh: () -> Unit, onClose: () -> Unit,
+    onProfile: () -> Unit, onHall: () -> Unit, closeLabel: String = "返回首页", squadName: String? = null) {
+    val content = reportContent(state)
+    AppPageHeader("副本结算", onClose, closeLabel) {
+        if (state.stage in setOf(RaidReportStage.Settling, RaidReportStage.Failed))
             AppRefreshButton("刷新结算报告", !state.loading, onRefresh, state.loading)
     }
-    raidReportSections(state).forEachIndexed{index,section->
-        if (index == 0) {
-            RaidBanner(victory = state.report?.reason == "Victory") {
-                Text(section.title, style = MaterialTheme.typography.headlineSmall)
-                section.lines.forEach { Text(it) }
+    val report = content.result
+    if (report == null) {
+        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        else AppEmptyState(AppSymbol.Shield, content.title)
+    } else {
+        val victory = report.reason == "Victory"
+        RaidBanner(victory = victory) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Surface(shape = CircleShape, color = LocalContentColor.current.copy(alpha = .15f)) {
+                    AppIcon(if (victory) AppSymbol.Trophy else AppSymbol.Flag, modifier = Modifier.padding(12.dp),
+                        tint = if (victory) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surface,
+                        size = 34.dp)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    squadName?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                    Text(content.title, style = MaterialTheme.typography.headlineMedium)
+                    Text(beijingTime(report.endedAtUtc), style = MaterialTheme.typography.bodySmall)
+                }
             }
-        } else if (state.stage == RaidReportStage.Completed || state.stage == RaidReportStage.Settling) {
-            Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppSectionTitle(section.title, symbol = if (index == 1) AppSymbol.Spark else AppSymbol.People)
-                    section.lines.forEach { line ->
-                        if (line.startsWith("经验增量")) AppBadge(line, tone = AppTone.Success)
-                        else Text(line)
+        }
+        if (content.reward != null) RewardCard(content)
+        else AppBadge("奖励结算中", tone = AppTone.Muted, symbol = AppSymbol.Clock)
+        ContributionCard(content)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        AppSecondaryButton(onClick = onHall, modifier = Modifier.weight(1f)) { Text("副本大厅") }
+        if (content.reward != null)
+            AppButton(onClick = onProfile, modifier = Modifier.weight(1f)) { Text("我的资料") }
+    }
+}
+
+@Composable
+private fun RewardCard(content: ReportContent) {
+    val reward = content.reward ?: return
+    val colors = MaterialTheme.colorScheme
+    val empty = reward.experience.amount == 0L && reward.items.isEmpty()
+    Surface(shape = MaterialTheme.shapes.large, color = if (empty) colors.surfaceVariant else colors.tertiaryContainer,
+        contentColor = if (empty) colors.onSurfaceVariant else colors.onTertiaryContainer) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppIcon(AppSymbol.Spark)
+                Text(if (empty) content.noReward ?: "本场无奖励" else "+${reward.experience.amount} 经验",
+                    Modifier.weight(1f), style = if (empty) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
+                content.levelChange?.let { AppBadge(it, tone = AppTone.Success) }
+            }
+            reward.items.forEach { item ->
+                Surface(shape = MaterialTheme.shapes.medium, color = colors.surface.copy(alpha = .72f)) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val resource = ownedProfileItemResource(item.resource)
+                        if (resource == null) AppIcon(AppSymbol.Trophy, tint = colors.tertiary)
+                        else Image(painterResource(resource), null, Modifier.size(32.dp))
+                        Text(item.name, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
                     }
                 }
             }
         }
     }
-    Button(enabled=raidReportCanViewProfile(state),onClick=onProfile,modifier=Modifier.fillMaxWidth()){Text("查看本人资料")}
-    OutlinedButton(onClick=onHall,modifier=Modifier.fillMaxWidth()){Text("返回副本大厅")}
-    var details by remember(state.runId){mutableStateOf(false)}
-    TextButton(onClick={details=!details}){Text(if(details)"收起场次详情" else "场次详情")}
-    if(details){
-        Text("场次编号：${state.runId}",style=MaterialTheme.typography.bodySmall)
-        state.report?.let{Text("结束时间：${beijingTime(it.endedAtUtc)}")}
+}
+
+@Composable
+private fun ContributionCard(content: ReportContent) {
+    val report = content.result ?: return
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).clearAndSetSemantics {
+                    contentDescription = "我的贡献 ${report.myContribution}"
+                }) {
+                    Text("我的贡献", style = MaterialTheme.typography.labelLarge)
+                    Text(report.myContribution.toString(), color = colors.primary, style = MaterialTheme.typography.headlineSmall)
+                }
+                Column(Modifier.weight(1f).clearAndSetSemantics {
+                    contentDescription = "全队贡献 ${report.teamContribution}"
+                }, horizontalAlignment = Alignment.End) {
+                    Text("全队贡献", style = MaterialTheme.typography.labelLarge)
+                    Text(report.teamContribution.toString(), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            content.share?.let {
+                LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = colors.primary, trackColor = colors.primaryContainer)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("首领生命 ${report.finalBossHp}", Modifier.weight(1f), color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
+                report.myFinalHp?.let {
+                    Text("我的生命 $it", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
     }
 }
