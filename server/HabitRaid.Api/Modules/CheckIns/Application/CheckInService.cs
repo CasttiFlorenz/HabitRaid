@@ -35,7 +35,8 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
         {
             if (previous.HabitId != habitId || previous.PlanVersion != input.PlanVersion ||
                 previous.TimerId != input.TimerId ||
-                (input.TimerId is null && (previous.ActualValue != input.Count || previous.Unit != unit)))
+                (input.TimerId is null && (previous.ActualValue != input.Count ||
+                    (unit is not null && previous.Unit != unit))))
                 return Reject(409, "check_in_request_conflict");
             return CheckInResult<CheckInResponse>.Ok(ToResponse(previous, "Valid"));
         }
@@ -71,6 +72,8 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
         {
             if (plan.Method != "Count" || plan.TargetCount is not > 0)
                 return Reject(409, "check_in_method_conflict");
+            // Only older clients supply a unit. Keep the plan's value for historical reads.
+            unit ??= plan.TargetUnit;
             if (!string.Equals(unit, plan.TargetUnit, StringComparison.Ordinal))
                 return Reject(400, "check_in_unit_mismatch");
             actual = input.Count!.Value;

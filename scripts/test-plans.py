@@ -36,7 +36,7 @@ def main():
     plan(path, stranger, (404,), count)
     plan(path, owner, (400,), {**count, "weeklyTargetDays": 0})
     _, first = plan(path, owner, (200,), count)
-    assert (first["version"], first["weeklyTargetDays"], first["unit"]) == (2, 3, "pages")
+    assert (first["version"], first["weeklyTargetDays"], first["unit"]) == (2, 3, "次")
     assert plan(path, owner, (200,), count)[1] == first
     plan(path, owner, (409,), {**count, "targetCount": 99})
 

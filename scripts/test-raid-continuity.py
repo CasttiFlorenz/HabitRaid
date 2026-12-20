@@ -64,7 +64,7 @@ def main():
         habit = q('habits', a, 201, dict(name='Weekly exemption preview', requestId=str(uuid4())))
         hid = habit['id']
         plan = q(f'habits/{hid}/check-in-plan', a, payload=dict(expectedVersion=1, requestId=str(uuid4()),
-            weeklyTargetDays=1, method='count', targetCount=1, unit='page'), method='PUT')
+            weeklyTargetDays=1, method='count', targetCount=1), method='PUT')
         before = datetime.now(timezone.utc)
         ready = q(base + '/raid-preparation/readiness', a)
         after_clock = datetime.now(timezone.utc)
@@ -74,7 +74,7 @@ def main():
         assert preview['nextMidnight'] and datetime.fromisoformat(preview['nextMidnight'].replace('Z', '+00:00')) < deadline
         assert len(preview['characters']) == 2 and preview['myRisk']['missedHabits'] == 1
         assert q(base + '/raid-preparation/readiness', b)['preview']['myRisk']['missedHabits'] == 0
-        record = q(f'habits/{hid}/check-ins', a, 201, dict(requestId=str(uuid4()), planVersion=plan['version'], count=1, unit='page'))
+        record = q(f'habits/{hid}/check-ins', a, 201, dict(requestId=str(uuid4()), planVersion=plan['version'], count=1))
         today = datetime.now(timezone(timedelta(hours=8))).date()
         shifted = today.weekday() > 0
         if shifted:

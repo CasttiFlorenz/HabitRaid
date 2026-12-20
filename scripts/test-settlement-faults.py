@@ -39,8 +39,8 @@ def exercise():
     q('squad-invitations/join',b,201,dict(code=inv.create(team,a)['code'],requestId=str(uuid4())))
     def earn(token,name):
         habit=q('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
-        plan=q(f'habits/{habit}/check-in-plan',token,200,dict(expectedVersion=1,requestId=str(uuid4()),method='count',weeklyTargetDays=3,targetCount=1,unit='page'),method='PUT')
-        return q(f'habits/{habit}/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1,unit='page'))['id']
+        plan=q(f'habits/{habit}/check-in-plan',token,200,dict(expectedVersion=1,requestId=str(uuid4()),method='count',weeklyTargetDays=3,targetCount=1),method='PUT')
+        return q(f'habits/{habit}/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1))['id']
     credits={actor:[earn(token,f'Grant income {i}') for i in range(3)] for actor,token in [(aid,a),(bid,b)]}
     base=f'squads/{team}'
     roster=q(base+'/members',a)['items'];option,=q(base+'/raid-options',a)

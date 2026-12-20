@@ -97,7 +97,7 @@ def main():
             # Save a different current target; historical records must retain version 2.
             q(f"habits/{hid}/check-in-plan", owner, payload=dict(requestId=str(uuid4()),
                 expectedVersion=configured["version"], weeklyTargetDays=3, method="count",
-                targetCount=20, unit="pages"), method="PUT")
+                targetCount=20), method="PUT")
             draft = q(f"habits/{hid}/agent-drafts", owner, 201, dict(requestId=str(uuid4())))
             timed = queries.habit(owner, "Timer read contracts")
             timed_plan = queries.plan(owner, timed, timed=True)

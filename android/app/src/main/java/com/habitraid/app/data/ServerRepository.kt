@@ -255,7 +255,7 @@ data class ProfileShowcase(
     val email: String,
     val nickname: String? = null,
     val avatar: String? = null,
-    val timeZone: String = "UTC",
+    val timeZone: String = BEIJING_ZONE_ID,
     val level: Int = 1,
     val frame: DisplayItem = DisplayItem("基础头像框", "frame_default"),
     val medals: List<DisplayItem> = emptyList(),
@@ -275,7 +275,7 @@ interface AuthRepository {
     suspend fun currentAccount(accessToken: String): String
     suspend fun profileShowcase(accessToken: String): ProfileShowcase =
         ProfileShowcase(currentAccount(accessToken))
-    suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+    suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?) {
         throw UnsupportedOperationException("Profile editing is unavailable")
     }
     suspend fun logout(accessToken: String)
@@ -337,10 +337,10 @@ data class AgentDraft(val id: String, val habitId: String, val habitVersion: Int
 
 interface AgentRepository {
     suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String, preferences: String?,
-        preferredMethod: String?, unit: String?): AgentRecommendation = throw UnsupportedOperationException()
+        preferredMethod: String?): AgentRecommendation = throw UnsupportedOperationException()
     suspend fun pendingAgentDraft(token: String, habitId: String): AgentDraft? = null
     suspend fun agentDraft(token: String, draftId: String): AgentDraft = throw UnsupportedOperationException()
-    suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft
+    suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?): AgentDraft
     suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID, confirm: Boolean): String
 }
 
@@ -362,17 +362,16 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository {
+class ServerRepository internal constructor(private val api: HabitRaidApi) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository {
     override suspend fun ownedProfileItems(token: String)=parseOwnedProfileItems(read(api.ownedProfileItems("Bearer $token")))
     override suspend fun raidHistory(token: String, cursor: String?, pageSize: Int) =
         parseRaidHistory(read(api.raidHistory("Bearer $token", cursor, pageSize)))
     override suspend fun raidReport(token: String, runId: String)=parseRaidReport(read(api.raidReport("Bearer $token",runId)))
     override suspend fun raidReportNotices(token: String)=parseRaidReportNotices(read(api.raidReportNotices("Bearer $token")))
     override suspend fun acknowledgeRaidReport(token: String, notificationId: String){read(api.acknowledgeRaidReport("Bearer $token",notificationId))}
-    private val api = Retrofit.Builder()
-        .baseUrl(baseUrl)
-        .build()
-        .create(HabitRaidApi::class.java)
+    constructor(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : this(
+        Retrofit.Builder().baseUrl(baseUrl).build().create(HabitRaidApi::class.java)
+    )
 
     override suspend fun sendRegistrationCode(email: String) {
         read(api.sendRegistrationCode(body(JSONObject().put("email", email.trim()))))
@@ -399,11 +398,11 @@ class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_
         return parseProfileShowcase(read(api.currentAccount("Bearer $accessToken")))
     }
 
-    override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+    override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?) {
         read(api.updateProfile("Bearer $accessToken", body(JSONObject()
             .put("nickname", nickname ?: JSONObject.NULL)
             .put("avatar", avatar ?: JSONObject.NULL)
-            .put("timeZone", timeZone))))
+            .put("timeZone", BEIJING_ZONE_ID))))
     }
 
     override suspend fun logout(accessToken: String) {
@@ -438,20 +437,18 @@ class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_
         return HabitSummary(json.getString("id"), json.getString("name"))
     }
 
-    override suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft {
+    override suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID, goal: String, preferences: String?, preferredMethod: String?): AgentDraft {
         val json = JSONObject(read(api.generateAgentDraft("Bearer $token", habitId, body(JSONObject()
             .put("requestId", requestId.toString()).put("goal", goal)
-            .put("preferences", preferences ?: JSONObject.NULL).put("preferredMethod", preferredMethod ?: JSONObject.NULL)
-            .put("unit", unit ?: JSONObject.NULL)))))
+            .put("preferences", preferences ?: JSONObject.NULL).put("preferredMethod", preferredMethod ?: JSONObject.NULL)))))
         return json.agentDraft()
     }
 
     override suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String,
-        preferences: String?, preferredMethod: String?, unit: String?): AgentRecommendation =
+        preferences: String?, preferredMethod: String?): AgentRecommendation =
         JSONObject(read(api.previewAgentPlan("Bearer $token", body(JSONObject()
             .put("requestId", requestId.toString()).put("goal", goal)
-            .put("preferences", preferences ?: JSONObject.NULL).put("preferredMethod", preferredMethod ?: JSONObject.NULL)
-            .put("unit", unit ?: JSONObject.NULL))))).getJSONObject("recommendation").agentRecommendation()
+            .put("preferences", preferences ?: JSONObject.NULL).put("preferredMethod", preferredMethod ?: JSONObject.NULL))))).getJSONObject("recommendation").agentRecommendation()
 
     override suspend fun pendingAgentDraft(token: String, habitId: String): AgentDraft? {
         val response = api.pendingAgentDraft("Bearer $token", habitId)
@@ -519,7 +516,7 @@ class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_
     override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
         val request = JSONObject().put("method", plan.method).put("weeklyTargetDays", plan.weeklyTargetDays ?: JSONObject.NULL)
             .put("targetCount", plan.targetCount ?: JSONObject.NULL).put("targetDurationSeconds", plan.targetDurationSeconds ?: JSONObject.NULL)
-            .put("unit", plan.unit ?: JSONObject.NULL).put("requestId", UUID.randomUUID().toString()).put("expectedVersion", plan.version)
+            .put("requestId", UUID.randomUUID().toString()).put("expectedVersion", plan.version)
         return JSONObject(read(api.savePlan("Bearer $token", habitId, body(request)))).plan()
     }
 
@@ -530,7 +527,7 @@ class ServerRepository(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_
     }
 
     override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord {
-        val request = JSONObject().put("requestId", requestId.toString()).put("planVersion", plan.version).put("count", count).put("unit", plan.unit ?: "")
+        val request = JSONObject().put("requestId", requestId.toString()).put("planVersion", plan.version).put("count", count)
         return JSONObject(read(api.submitCheckIn("Bearer $token", habitId, body(request)))).checkIn()
     }
 
@@ -819,7 +816,7 @@ internal fun parseProfileShowcase(raw: String): ProfileShowcase {
         email = account.getString("email"),
         nickname = if (account.isNull("nickname")) null else account.getString("nickname"),
         avatar = if (account.isNull("avatar")) null else account.getString("avatar"),
-        timeZone = account.optString("timeZone", "UTC"),
+        timeZone = BEIJING_ZONE_ID,
         level = account.getInt("level"),
         experience = account.getLong("experience"),
         experienceInLevel = account.getLong("experienceInLevel"),

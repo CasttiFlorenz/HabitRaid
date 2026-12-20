@@ -67,7 +67,7 @@ def habit(token, name):
 def save_plan(token, hid, version, target):
     return request(f"habits/{hid}/check-in-plan", token, payload=dict(requestId=str(uuid4()),
                    expectedVersion=version, method="count", weeklyTargetDays=target,
-                   targetCount=10, unit="pages"), method="PUT")
+                   targetCount=10), method="PUT")
 
 
 def read(hid, token, anchor=None):
@@ -93,7 +93,7 @@ def delete(hid, token, expected=204):
 
 def submit(hid, token, version=2, expected=201):
     return request(f"habits/{hid}/check-ins", token, expected,
-        dict(requestId=str(uuid4()), planVersion=version, count=12, unit="pages"))
+        dict(requestId=str(uuid4()), planVersion=version, count=12))
 
 
 def snapshot(hid):
@@ -199,7 +199,7 @@ def checks():
     check(request("habits/archived",other)==[],"Other account archive leak")
     submit(hid,owner,expected=409)
     request(f"habits/{hid}/check-in-plan",owner)
-    save_input=dict(requestId=str(uuid4()),expectedVersion=2,weeklyTargetDays=3,method="count",targetCount=10,unit="pages")
+    save_input=dict(requestId=str(uuid4()),expectedVersion=2,weeklyTargetDays=3,method="count",targetCount=10)
     request(f"habits/{hid}/check-in-plan",owner,409,save_input,method="PUT")
     check(action(hid,owner,"restore")["status"]=="Active","Restore failed")
     action(hid,owner,"restore")

@@ -46,7 +46,7 @@ def plan(path, token, method, **fields):
 
 
 def count_input(version, **fields):
-    return {"requestId": str(uuid4()), "planVersion": version, "count": 10, "unit": "pages", **fields}
+    return {"requestId": str(uuid4()), "planVersion": version, "count": 10, **fields}
 
 
 def assert_db_rejects(statement, constraint):
@@ -63,7 +63,7 @@ def test_count_and_constraints(owner, other, owner_id, other_id):
     submits = f"{path}/check-ins"
     request(submits, None, 401, count_input(1))
     assert request(submits, owner, 409, count_input(1))[1]["errorCode"] == "check_in_unavailable"
-    version = plan(path, owner, "count", targetCount=10, unit="pages")
+    version = plan(path, owner, "count", targetCount=10)
     request(submits, other, 404, count_input(version))
     assert request(submits, owner, 409, count_input(1))[1]["errorCode"] == "plan_version_conflict"
     for count in (0, -1, 100001):
@@ -104,7 +104,7 @@ def test_count_and_constraints(owner, other, owner_id, other_id):
 
 def test_roll_back_points(owner, owner_id):
     path = new_habit(owner, "Rollback on ledger failure")
-    version = plan(path, owner, "count", targetCount=10, unit="pages")
+    version = plan(path, owner, "count", targetCount=10)
     function_name = f"test_fail_points_{uuid4().hex}"
     trigger_name = f"test_fail_points_{uuid4().hex}"
     sql(f"""
@@ -178,7 +178,7 @@ def test_timer(owner, other):
 
 def test_concurrent_credits_and_week(owner, accepted, submits, version):
     paths = [new_habit(owner, "Concurrent check-in one"), new_habit(owner, "Concurrent check-in two")]
-    payloads = [(path, count_input(plan(path, owner, "count", targetCount=10, unit="pages"))) for path in paths]
+    payloads = [(path, count_input(plan(path, owner, "count", targetCount=10))) for path in paths]
     with ThreadPoolExecutor(max_workers=2) as workers:
         results = list(workers.map(lambda pair: request(f"{pair[0]}/check-ins", owner, 201, pair[1])[1], payloads))
     assert sorted(entry["actionPointBalance"] for entry in results) == [4, 5]

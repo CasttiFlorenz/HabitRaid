@@ -2,11 +2,15 @@ package com.habitraid.app.ui
 
 import com.habitraid.app.ui.AppButton as Button
 import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
-import com.habitraid.app.ui.AppTextField as OutlinedTextField
-import androidx.compose.foundation.clickable
+import com.habitraid.app.data.RaidBattleSnapshot
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,11 +19,19 @@ fun raidConnectionLabel(status: RaidConnectionStatus): String = when (status) {
     RaidConnectionStatus.Idle -> "尚未进入场次"
     RaidConnectionStatus.Connecting -> "正在连接，自动查询战况"
     RaidConnectionStatus.Live -> "实时同步中"
-    RaidConnectionStatus.Recovering -> "连接中断，正在重连 · 当前为上次战况"
+    RaidConnectionStatus.Recovering -> "连接中断，正在重连，当前为上次战况"
     RaidConnectionStatus.Paused -> "已暂停，返回前台后更新"
     RaidConnectionStatus.Unavailable -> "场次无法访问"
 }
 private fun actionName(kind: String) = when (kind) { "attack" -> "攻击"; "defense" -> "防御"; "rescue" -> "救援"; else -> "支援" }
+private fun actionIcon(kind: String) = when (kind) {
+    "attack" -> AppSymbol.Target
+    "defense" -> AppSymbol.Shield
+    "rescue" -> AppSymbol.People
+    else -> AppSymbol.Plus
+}
+
+private val skills = listOf("attack", "defense", "support", "rescue")
 
 @Composable
 fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onCheckIns: () -> Unit, onBack: () -> Unit = model::closeBattleEntry) {
@@ -27,19 +39,27 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
     val s = state.snapshot
     val ended = s != null && s.phase != "active"
     val spectating = s?.let(::raidIsSpectating) == true
+    val canLeave = action.stage != RaidActionStage.Waiting
+    val needsPoints = s != null && !ended && !spectating &&
+        (skills.any { raidActionCost(s, it) > s.myBalance } || action.stage == RaidActionStage.Insufficient)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (ended) { if (s?.phase == "completed") "副本已结束" else "正在结算" } else "团队战斗", style = MaterialTheme.typography.headlineSmall)
-        Text(raidConnectionLabel(state.connection), color = if (state.connection == RaidConnectionStatus.Live)
-            MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+        RaidHeaderRow({
+            Text(if (ended) { if (s?.phase == "completed") "副本已结束" else "正在结算" } else "团队战斗",
+                style = MaterialTheme.typography.headlineSmall)
+        }) {
+            AppRefreshButton("刷新战况", !state.refreshing, model::refreshBattle, state.refreshing)
+        }
+        AppBadge(raidConnectionLabel(state.connection), tone = when (state.connection) {
+            RaidConnectionStatus.Live -> AppTone.Success
+            RaidConnectionStatus.Recovering, RaidConnectionStatus.Unavailable -> AppTone.Danger
+            else -> AppTone.Muted
+        })
         state.message?.let { Text(it) }
-        if (state.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.connection != RaidConnectionStatus.Live)
             OutlinedButton(onClick = model::reconnectBattle) { Text("重新连接") }
-        if (s == null) {
-            Text("正在取得敌我战况")
-        } else {
-            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (s != null) {
+            key(s.runId) {
+                RaidBanner {
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         RaidPixelPortrait("boss", "Habits守护者首领")
                         Column(Modifier.weight(1f)) {
@@ -47,7 +67,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
                             Text("Boss 生命 ${s.boss.currentHp} / ${s.boss.maxHp}", style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    LinearProgressIndicator(progress = { (s.boss.currentHp.toFloat() / s.boss.maxHp.coerceAtLeast(1)).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
+                    RaidHealth(s.boss.currentHp, s.boss.maxHp, MaterialTheme.colorScheme.primaryContainer)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(if (ended) "本场状态" else "副本截止倒计时")
@@ -58,100 +78,98 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
                 }
             }
             s.members.sortedByDescending { it.isMe }.forEach { m ->
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    RaidPixelPortrait("member", "${m.displayName}角色${if(m.down)"，已倒地" else ""}")
-                    Column(Modifier.weight(1f)) {
-                        Text("${m.displayName}${if (m.isMe) " · 我" else ""}${if (m.down) " · 已倒地" else ""}", style = MaterialTheme.typography.titleMedium)
-                        Text("生命 ${m.currentHp} / ${m.maxHp} · 护盾 ${m.shield}")
-                        LinearProgressIndicator(progress = { (m.currentHp.toFloat()/m.maxHp.coerceAtLeast(1)).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
+                key(s.runId, m.membershipId) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                            RaidPixelPortrait("member", "${m.displayName}角色${if(m.down)"，已倒地" else ""}")
+                            Column(Modifier.weight(1f)) {
+                                Text("${m.displayName}${if (m.isMe) "（我）" else ""}${if (m.down) "（已倒地）" else ""}", style = MaterialTheme.typography.titleMedium)
+                                Text("生命 ${m.currentHp} / ${m.maxHp}，护盾 ${m.shield}")
+                                Spacer(Modifier.height(6.dp))
+                                RaidHealth(m.currentHp, m.maxHp, if (m.down) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
+                            }
+                        }
                     }
                 }
             }
         }
-        if(spectating) {
-            Text("已倒地 · 正在观战",style=MaterialTheme.typography.titleMedium)
-            Text(raidSpectatorMessage(s!!))
+        if (s != null && spectating && !ended) {
+            AppBadge("已倒地，正在观战", tone = AppTone.Muted, symbol = AppSymbol.Shield)
+            Text(raidSpectatorMessage(s), style = MaterialTheme.typography.bodyMedium)
         }
-        if(!spectating) {
-        Text("攻击削减首领生命；防御抵挡下一次夜袭；支援治疗受伤且存活的队友。",style=MaterialTheme.typography.bodySmall)
-        Text("技能", style = MaterialTheme.typography.titleMedium)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val buttons: @Composable (Modifier) -> Unit = { modifier ->
-                listOf("attack", "defense", "support").forEach { kind ->
-                    Button(enabled = raidActionDisabled(state, kind) == null && !action.submissionBlocked && action.pending == null && action.stage != RaidActionStage.Waiting,
-                        onClick = { s?.let { model.selectRaidAction(kind, it.runId, it.version) } }, modifier = modifier) {
-                        Text("${actionName(kind)} · ${s?.let { raidActionCost(it, kind) } ?: "—"} 点")
+        if (s != null && !spectating && !ended) {
+            AppSectionTitle("技能", symbol = AppSymbol.Bolt)
+            val down = s.members.filter { !it.isMe && it.down }
+            val unavailable = skills.associateWith { raidActionDisabled(state, it) }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                skills.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { kind ->
+                            Button(
+                                enabled = unavailable[kind] == null && !action.submissionBlocked &&
+                                    action.pending == null && action.stage != RaidActionStage.Waiting,
+                                modifier = Modifier.weight(1f),
+                                onClick = { model.selectRaidAction(kind, s.runId, s.version) }
+                            ) {
+                                AppIcon(actionIcon(kind), size = 20.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(actionName(kind))
+                                    Text("${raidActionCost(s, kind)} 点", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                     }
                 }
             }
-            if (maxWidth < 320.dp) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { buttons(Modifier.fillMaxWidth()) }
-            else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { buttons(Modifier.weight(1f)) }
+            // The full-width check-in action already explains a low balance.
+            unavailable.entries.filter { it.value != null && it.value != "行动点不足" }
+                .groupBy { it.value }.forEach { (reason, entries) ->
+                val prefix = if (entries.size == skills.size) "" else
+                    entries.joinToString("、", postfix = "：") { actionName(it.key) }
+                Text("$prefix$reason", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            down.forEach {
+                val reason = if (needsPoints && it.rescueBlockedReason == "insufficient_action_points") ""
+                    else "，${raidRescueStatus(it)}"
+                Text("${it.displayName} 剩余救援 ${it.rescuesRemaining} 次$reason", style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        if (!ended && s != null) listOf("attack", "defense", "support").mapNotNull { kind ->
-            raidActionDisabled(state, kind)?.let { "${actionName(kind)}：$it" }
-        }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-        if(s!=null) {
-            Text("救援 · ${s.costs.rescue} 点",style=MaterialTheme.typography.titleMedium)
-            Text("救援使倒地队友复起，支援只治疗存活队友；两者分别选择并确认，不会自动消费。",style=MaterialTheme.typography.bodySmall)
-            val down=s.members.filter{!it.isMe && it.down}
-            if(down.isEmpty())Text("暂无倒地队友")
-            down.forEach { Text("${it.displayName} · 剩余可被救援 ${it.rescuesRemaining} 次 · ${raidRescueStatus(it)}") }
-            Button(enabled=raidActionDisabled(state,"rescue")==null && !action.submissionBlocked && action.pending==null && action.stage!=RaidActionStage.Waiting,
-                onClick={model.selectRaidAction("rescue",s.runId,s.version)},modifier=Modifier.fillMaxWidth()) { Text("选择救援队友 · ${s.costs.rescue} 点") }
-            raidActionDisabled(state,"rescue")?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        action.message?.let { message ->
+            when {
+                needsPoints && action.stage == RaidActionStage.Insufficient -> AppBadge("本次未扣费", tone = AppTone.Muted)
+                needsPoints && message == "行动点不足" -> Unit
+                else -> AppBadge(message, tone = when (action.stage) {
+                    RaidActionStage.Success -> AppTone.Success
+                    RaidActionStage.Waiting -> AppTone.Primary
+                    else -> AppTone.Danger
+                })
+            }
         }
+        if (needsPoints) Button(onClick = onCheckIns, enabled = canLeave, modifier = Modifier.fillMaxWidth()) {
+            Text("行动点不足，去打卡补点")
         }
-        action.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        if(s!=null && !ended && !spectating && (listOf(s.costs.attack,s.costs.defense,s.costs.support,s.costs.rescue).any { it>s.myBalance } || action.stage==RaidActionStage.Insufficient))
-            Button(onClick=onCheckIns,enabled=action.stage!=RaidActionStage.Waiting,modifier=Modifier.fillMaxWidth()) { Text("行动点不足，去打卡补点") }
         if (action.pending != null && action.stage != RaidActionStage.Waiting)
             Button(onClick = model::retryRaidAction, modifier = Modifier.fillMaxWidth()) { Text("查询原请求结果") }
-        if (s != null && !ended) {
-            if (s.nextMidnight == null) Text("本场截止前没有下一次午夜夜袭") else {
-                Text("夜袭倒计时：${raidCountdown(s.nextMidnight, state.serverNowMillis)}", style = MaterialTheme.typography.titleMedium)
-                Text(beijingRaidTime(s.nextMidnight))
-                s.myRisk?.let { Text("本人预计漏打 ${it.missedHabits} 项 · 基础伤害 ${it.baseDamage} · 护盾 ${it.shield} · 预计伤害 ${it.expectedDamage}") }
-                    ?: Text(if(spectating) "本人已倒地，救援后重新查询夜袭风险" else "本人风险暂不可用，请刷新")
-                Text("预计伤害随打卡和周目标达标变化，尚未结算时生命不变。归零仅查询，扣血由服务端结算。", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if(s!=null) RaidNightExplanationPanel(s,onCheckIns)
-        if (ended) Text(if (s?.phase == "completed") "本场已结算，可返回小队安排下一场。" else "结算处理中，完成前不能另开一场。")
-        if (s != null) {
-            var expanded by remember(s.runId) { mutableStateOf(false) }
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起贡献与战报" else "贡献与战报") }
-            if (expanded) {
-                Text("团队贡献 ${s.teamContribution}")
-                s.members.forEach { Text("${it.displayName} · 贡献 ${it.contribution}") }
-                s.recentEvents.filter{it.kind=="rescue" || it.kind=="support"}.forEach { event ->
-                    val target=s.members.find{it.membershipId==event.targetMembershipId}?.displayName ?: "队友"
-                    Text("${actionName(event.kind)} · $target · 恢复 ${event.amount ?: 0} 点生命")
-                }
-                Text("近期午夜战报", style = MaterialTheme.typography.titleMedium)
-                val reports = raidNightReports(s)
-                if (reports.isEmpty()) Text("暂无已结算的午夜战报")
-                reports.forEach { report ->
-                    Text("${report.businessDate ?: beijingRaidTime(report.at)} · 午夜结算")
-                    report.team.forEach { row ->
-                        Text("${s.members.find { it.membershipId == row.membershipId }?.displayName ?: "参战成员"}：生命 ${row.hpBefore} → ${row.hpAfter}")
+        if (s != null) key(s.runId) {
+            if (!ended) RaidNightForecast(s, state.serverNowMillis)
+            else AppBadge(if (s.phase == "completed") "已结算，可返回小队安排下一场" else "结算完成前不能另开一场")
+            RaidNightExplanationPanel(s, onCheckIns, canLeave)
+            AppDisclosure("贡献与战报") { BattleContributions(s) }
+            AppDisclosure("战况详情") {
+                Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppBadge("战况版本：${s.version}", tone = AppTone.Muted)
+                        Text("场次编号：${s.runId}", style = MaterialTheme.typography.bodyMedium)
+                        Text("截止 ${beijingTime(s.endsAt)}", style = MaterialTheme.typography.bodyMedium)
+                        Text("服务端时间：${beijingTime(s.serverTime)}", style = MaterialTheme.typography.bodyMedium)
                     }
-                    report.myNight?.let { Text(raidNightExplanation(it)) }
                 }
             }
-            var details by remember(s.runId) { mutableStateOf(false) }
-            TextButton(onClick = { details = !details }) { Text("战况详情") }
-            if (details) {
-                Text("场次编号：${s.runId}")
-                Text("战况版本：${s.version} · 截止 ${beijingRaidTime(s.endsAt)}")
-                Text("服务端时间：${beijingRaidTime(s.serverTime)}")
-            }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = model::refreshBattle, modifier = Modifier.weight(1f)) { Text("刷新战况") }
-            OutlinedButton(onClick = onCheckIns, enabled = action.stage != RaidActionStage.Waiting, modifier = Modifier.weight(1f)) { Text("返回打卡") }
-        }
-        TextButton(onClick = onBack) { Text("返回") }
-        Text("离开页面仅关闭战斗展示，不会退出本场。",style=MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onCheckIns, enabled = canLeave, modifier = Modifier.fillMaxWidth()) { Text("返回打卡") }
+        TextButton(onClick = onBack) { AppIcon(AppSymbol.Back, size = 18.dp); Text("返回") }
     }
     val draft = action.draft
     if (action.stage == RaidActionStage.Selecting && draft != null && s != null) {
@@ -159,7 +177,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
         val disabledReason = raidActionDisabled(state,draft.kind)
         AlertDialog(onDismissRequest = model::dismissRaidAction,
             title = { Text("确认${actionName(draft.kind)}") }, text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("消耗 ${raidActionCost(s, draft.kind)} 行动点")
                     Text(raidConfirmationTarget(s,draft))
                     Text(s.myRisk?.let { "当前本人夜袭风险：预计扣血 ${it.expectedDamage}，护盾 ${it.shield}；尚未实际扣血。" }
@@ -167,19 +185,45 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onChec
                     s.myRiskSummary?.let { Text("本周目标豁免 ${it.weeklyExempt} 项，预计漏打 ${it.missed} 项") }
                     if (changed) Text("战况已变化，请取消后重新选择；不会自动替换目标。")
                     disabledReason?.let { Text("暂不能提交：$it") }
-                    if (draft.kind == "defense") Text("选择本人或存活队友，护盾用于下一次午夜夜袭。")
+                    if (draft.kind == "defense") Text("选择本人或存活队友，护盾只抵挡下次夜袭。")
                     if (draft.kind == "support") Text("仅可治疗受伤且存活的队友。")
                     if (draft.kind == "rescue") Text("仅救援倒地队友，成功消耗该队友一次被救援机会；支援治疗需单独确认。")
                     raidActionTargets(s, draft.kind).forEach { member ->
-                        Row(Modifier.fillMaxWidth().clickable(enabled = !changed) { model.selectRaidActionTarget(member.membershipId) }) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(draft.membershipId == member.membershipId, enabled = !changed, role = Role.RadioButton, onClick = { model.selectRaidActionTarget(member.membershipId) }), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             RadioButton(selected = draft.membershipId == member.membershipId, enabled = !changed,
-                                onClick = { model.selectRaidActionTarget(member.membershipId) })
-                            Text("${member.displayName}${if (member.isMe) " · 我" else ""} · ${member.currentHp}/${member.maxHp}" + if(draft.kind=="rescue") " · 剩余 ${member.rescuesRemaining} 次" else "")
+                                onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("${member.displayName}${if (member.isMe) "（我）" else ""}，${member.currentHp}/${member.maxHp}" + if(draft.kind=="rescue") "，剩余 ${member.rescuesRemaining} 次" else "")
                         }
                     }
                 }
             }, confirmButton = {
                 TextButton(enabled = !changed && disabledReason==null && (draft.kind == "attack" || draft.membershipId != null), onClick = model::confirmRaidAction) { Text("确认提交") }
             }, dismissButton = { TextButton(onClick = model::dismissRaidAction) { Text("取消") } })
+    }
+}
+
+@Composable
+private fun BattleContributions(s: RaidBattleSnapshot) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppSectionTitle("团队贡献 ${s.teamContribution}", symbol = AppSymbol.Trophy)
+            s.members.forEach { member ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(member.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    AppBadge("贡献 ${member.contribution}", tone = AppTone.Gold)
+                }
+            }
+            s.recentEvents.filter { it.kind == "rescue" || it.kind == "support" }.forEach { event ->
+                val target = s.members.find { it.membershipId == event.targetMembershipId }?.displayName ?: "队友"
+                Text("${actionName(event.kind)}$target，恢复 ${event.amount ?: 0} 点生命", style = MaterialTheme.typography.bodyMedium)
+            }
+            HorizontalDivider()
+            AppSectionTitle("近期午夜战报", symbol = AppSymbol.Records)
+            val reports = raidNightReports(s)
+            if (reports.isEmpty()) Text("暂无已结算的午夜战报", style = MaterialTheme.typography.bodyMedium)
+            reports.forEach { report -> RaidNightReport(s, report) }
+        }
     }
 }

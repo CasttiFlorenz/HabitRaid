@@ -106,7 +106,6 @@ try {
         requestId = [guid]::NewGuid().ToString()
         preferences = (Read-Host 'Preferences (blank is allowed)')
         preferredMethod = 'count'
-        unit = 'times'
     } | ConvertTo-Json -Compress))
     $draft = Invoke-RestMethod "$api/habits/$habitId/agent-drafts" -Method Post `
         -Headers $auth -ContentType 'application/json; charset=utf-8' -Body $draftBody

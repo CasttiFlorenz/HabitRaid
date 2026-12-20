@@ -92,6 +92,13 @@ def main():
         ui.back(); ui.tap('退出登录'); ui.find('邮箱',False); login(empty); ui.tap('我的'); ui.tap('副本战报历史'); ui.find('还没有副本战报',False)
         texts = ui.record('new-account-empty',393)
         assert not any(t.startswith(('History-','Archive-')) for t in texts), 'Old account history leaked'
+        ui.back(); ui.tap('退出登录'); ui.find('邮箱',False); login(bid)
+        ui.tap('结算通知'); ui.tap('查看结算报告 1',False); ui.find('副本结算报告',False)
+        ui.tap('场次详情'); ui.scroll()
+        run_labels = {'场次编号：'+run for run in runs}
+        assert run_labels.intersection(ui.texts(ui.tree())), 'Inbox report not in settled runs'
+        ui.tap('返回首页'); ui.tap('结算通知'); ui.find('查看结算报告 1',False); ui.tap('关闭',False)
+        print('PASS inbox report and reopening from home',flush=True)
         result.update(status='passed',missedNotices=True,secondThenFirst=True,exactContributionsAndRewards=True,pagination=True,scrollRestored=True,retry=True,newAccountEmpty=True)
         print('PASS switched account empty state and isolation',flush=True)
     except Exception as error:

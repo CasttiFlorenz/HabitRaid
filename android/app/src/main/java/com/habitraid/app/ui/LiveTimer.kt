@@ -35,3 +35,14 @@ fun rememberTimerSeconds(timer: CheckInTimer?): Int {
     }
     return if (timer?.status == "Running") value else timer?.elapsedSeconds?.coerceAtLeast(0) ?: 0
 }
+
+internal fun timerDelayMillis(plan: com.habitraid.app.data.CheckInPlan, timer: CheckInTimer?): Long? {
+    val target = plan.targetDurationSeconds?.takeIf { it > 0 } ?: return null
+    if (timer == null || plan.method != "timed" || plan.version != timer.planVersion ||
+        plan.habitId != timer.habitId || timer.status !in setOf("Running", "Paused")) return null
+    val remaining = (target - timer.elapsedSeconds.coerceAtLeast(0)).coerceAtLeast(0)
+    return if (timer.status == "Paused" && remaining > 0) null else remaining * 1000L
+}
+
+internal fun timerRequestId(timer: CheckInTimer): java.util.UUID =
+    java.util.UUID.nameUUIDFromBytes("timed-check-in:${timer.id}".toByteArray())

@@ -13,6 +13,78 @@ class Issue107122125126Test {
     private val habit = HabitSummary("habit-1", "reading")
     private val initial = CheckInPlan(habit.id, 1, "ManualConfirmation", null, null, null, null)
 
+    @Test fun planFieldsPreserveSecondsAndRejectOverflow() {
+        val timed = PlanFields.from(initial.copy(method = "timed", targetDurationSeconds = 3691))
+        assertEquals(listOf("1", "1", "31"), listOf(timed.hours, timed.minutes, timed.seconds))
+        assertEquals(3691, timed.duration)
+        assertNull(timed.quantity)
+        val minimum = timed.copy(hours = "", minutes = "1", seconds = "0")
+        assertEquals(60, minimum.duration)
+        assertFalse(minimum.copy(minutes = "0", seconds = "59").valid)
+        val maximum = timed.copy(hours = "24", minutes = "0", seconds = "")
+        assertEquals(86400, maximum.duration)
+        for (bad in listOf(maximum.copy(seconds = "1"), minimum.copy(hours = "999999999999"),
+                minimum.copy(minutes = "60"), minimum.copy(seconds = "-1"), minimum.copy(seconds = "60"))) {
+            assertFalse(bad.valid)
+        }
+    }
+
+    @Test fun createFromFieldsDoesNotRequirePreviewAndValidatesBeforeWriting() {
+        val habits = FakeHabits()
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), habits, plans)
+        model.updateHabitName("读")
+        model.saveNewFields(PlanFields())
+        model.updateHabitName("读书")
+        for (bad in listOf(PlanFields(days = "8"), PlanFields(days = "0"),
+                PlanFields(count = "0"), PlanFields(count = "100001"))) model.saveNewFields(bad)
+        assertEquals(0, habits.createCalls)
+        model.saveNewFields(PlanFields(days = "1", count = "100000"))
+        assertEquals(1, habits.createCalls)
+        assertNull(plans.plan.unit)
+        assertEquals(100000, plans.plan.targetCount)
+        assertNull(plans.plan.targetDurationSeconds)
+    }
+
+    @Test fun previewIsEditableAndDoesNotWriteUntilSave() {
+        val habits = FakeHabits()
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), habits, plans)
+        model.updateHabitName("通勤阅读")
+        model.previewHabit()
+        model.requestAgentSuggestion("每天五页")
+        val form = model.habitForm.value
+        assertNotNull(form.suggestionKey)
+        assertNull(form.message)
+        val filled = PlanFields().fill(form.agentSuggestion!!)
+        assertEquals(0, habits.createCalls)
+        model.saveNewFields(filled.copy(count = "12", days = "5"))
+        assertEquals(12, plans.plan.targetCount)
+        assertEquals(5, plans.plan.weeklyTargetDays)
+        assertNull(plans.plan.unit)
+    }
+
+    @Test fun editedAdviceUsesVersionedSaveAndUnchangedAdviceConfirms() {
+        for (edit in listOf(true, false)) {
+            val auth = FakeAuth()
+            val plans = FakePlans(initial)
+            val model = model(auth, FakeHabits(), plans)
+            model.openHabit(habit)
+            model.requestHabitAgentSuggestion("通勤")
+            val filled = PlanFields().fill(model.habitDetail.value.agentDraft!!.recommendation)
+            model.saveEditedFields(if (edit) filled.copy(method = "timed", minutes = "1", seconds = "30") else filled)
+            if (edit) {
+                assertTrue(auth.decisions.isEmpty())
+                assertEquals(2, plans.plan.version)
+                assertEquals(90, plans.plan.targetDurationSeconds)
+                assertNull(plans.plan.unit)
+            } else {
+                assertTrue(auth.decisions.single().second)
+            }
+            assertNull(model.habitDetail.value.agentDraft)
+        }
+    }
+
     @Test fun manualTimedPlanCreatesOnlyWhenSavedAndReadsBack() {
         val auth = FakeAuth()
         val habits = FakeHabits()
@@ -24,7 +96,7 @@ class Issue107122125126Test {
         assertTrue(model.habitForm.value.manualMode)
         assertEquals(0, habits.createCalls)
 
-        model.saveCreatedHabitPlan("timed", 3, null, 1800, null)
+        model.saveCreatedHabitPlan("timed", 3, null, 1800)
 
         assertEquals(1, habits.createCalls)
         assertTrue(model.habitForm.value.saved)
@@ -36,13 +108,62 @@ class Issue107122125126Test {
         assertEquals(1800, model.habitDetail.value.plan?.targetDurationSeconds)
     }
 
+    @Test fun stalePlanUnauthorizedDoesNotLogOutNewAccount() {
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        val gate = CompletableDeferred<Unit>()
+        plans.pendingSave = gate
+        plans.saveFailure = ApiFailure(401)
+        model.savePlan("timed", 3, null, 90)
+        assertTrue(model.habitDetail.value.busy)
+        model.signOut()
+        model.login("b@example.com", "password123")
+        assertEquals("b@example.com", model.state.value.email)
+        gate.complete(Unit)
+        assertEquals("b@example.com", model.state.value.email)
+        assertNull(model.habitDetail.value.habit)
+    }
+
+    @Test fun manualPlanChangeRefreshesProgressAndReplacesPreviousTimerState() {
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.progress = WeeklyProgress(2, 5, false, false)
+        model.savePlan("timed", 5, null, 90)
+        val timed = model.habitDetail.value
+        assertEquals(plans.progress, timed.progress)
+        assertEquals(TimerLookup.Ready, timed.timerLookup)
+        assertEquals(2, timed.timer?.planVersion)
+        plans.progress = WeeklyProgress(2, 2, true, false)
+        model.savePlan("count", 2, 3, null)
+        val counted = model.habitDetail.value
+        assertEquals(plans.progress, counted.progress)
+        assertNull(counted.timer)
+        assertEquals(TimerLookup.Unknown, counted.timerLookup)
+        assertFalse(counted.busy)
+    }
+
+    @Test fun failedProgressReadKeepsSavedVersionAndDropsOldProgress() {
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        plans.progressFailure = IOException()
+        model.savePlan("count", 4, 5, null)
+        val detail = model.habitDetail.value
+        assertEquals(2, detail.plan?.version)
+        assertNull(detail.progress)
+        assertFalse(detail.busy)
+        assertTrue(detail.message!!.contains("已保存"))
+    }
+
     @Test fun planVersionConflictKeepsLoadedPlanForRetry() {
         val plans = FakePlans(initial.copy(method = "count", weeklyTargetDays = 3, targetCount = 5, unit = "页"))
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
         plans.saveFailure = ApiFailure(409, "plan_version_conflict")
 
-        model.savePlan("timed", 3, null, 1800, null)
+        model.savePlan("timed", 3, null, 1800)
 
         assertEquals(5, model.habitDetail.value.plan?.targetCount)
         assertTrue(model.habitDetail.value.message!!.contains("重新打开"))
@@ -68,7 +189,7 @@ class Issue107122125126Test {
         assertTrue(model.habitForm.value.manualMode)
         assertFalse(model.habitForm.value.saved)
         assertEquals(0, habits.createCalls)
-        model.saveCreatedHabitPlan(3, 5, "页")
+        model.saveCreatedHabitPlan(3, 5)
         assertTrue(model.habitForm.value.saved)
         assertEquals(1, habits.createCalls)
     }
@@ -106,7 +227,7 @@ class Issue107122125126Test {
         assertTrue(model.habitForm.value.saved)
         assertEquals(5, plans.plan.targetCount)
         assertEquals(3, plans.plan.weeklyTargetDays)
-        assertEquals("习惯和 Agent 方案已保存", model.habitForm.value.message)
+        assertNull(model.habitForm.value.message)
     }
 
     @Test fun latePreviewAfterLeavingCannotRestoreAnUnsavedForm() {
@@ -133,7 +254,7 @@ class Issue107122125126Test {
         model.decideHabitAgentSuggestion(false)
         assertNull(model.habitDetail.value.agentDraft)
         assertEquals(5, model.habitDetail.value.plan?.targetCount)
-        assertTrue(model.habitDetail.value.message!!.contains("手动编辑"))
+        assertNull(model.habitDetail.value.message)
     }
 
     @Test fun profileLoadingFailureAndSessionChangeDoNotMixAccounts() {
@@ -161,13 +282,73 @@ class Issue107122125126Test {
         val model = model(auth, FakeHabits(), FakePlans(initial))
         model.refreshProfile()
         auth.updateFailure = ApiFailure(409, "nickname_taken")
-        model.updateProfile("已占用", "", "UTC")
+        model.updateProfile("已占用", "")
         assertEquals("昵称已被使用", model.state.value.message)
         assertNull(model.state.value.showcase?.nickname)
+        assertEquals(0, model.state.value.profileSaveVersion)
         auth.updateFailure = null
-        model.updateProfile("新昵称", "", "Asia/Shanghai")
+        model.updateProfile("新昵称", "")
         assertEquals("新昵称", model.state.value.showcase?.nickname)
         assertEquals("Asia/Shanghai", model.state.value.showcase?.timeZone)
+        assertEquals(1, model.state.value.profileSaveVersion)
+    }
+
+    @Test fun savedProfileReadFailureDoesNotRepeatWriteOrReportSaveFailure() {
+        for (failure in listOf(ApiFailure(503), IOException())) {
+            val auth = FakeAuth()
+            val model = model(auth, FakeHabits(), FakePlans(initial))
+            model.refreshProfile()
+            auth.profileFailure = failure
+            model.updateProfile("新昵称", "guardian")
+            assertEquals(1, model.state.value.profileSaveVersion)
+            assertEquals("资料已保存，请刷新后核对", model.state.value.message)
+            assertFalse(model.state.value.busy)
+            assertNull(model.state.value.showcase?.nickname)
+            auth.profileFailure = null
+            model.refreshProfile()
+            assertEquals("新昵称", model.state.value.showcase?.nickname)
+            assertEquals(1, model.state.value.profileSaveVersion)
+            assertEquals(1, auth.profileWrites)
+        }
+    }
+
+    @Test fun waitingForProfileReadPreventsDuplicateSaveAndAdvancesOnlyOnce() {
+        val auth = FakeAuth()
+        val model = model(auth, FakeHabits(), FakePlans(initial))
+        val gate = CompletableDeferred<Unit>()
+        auth.pendingProfile = gate
+        model.updateProfile("晨读", "")
+        model.updateProfile("第二次", "")
+        assertTrue(model.state.value.busy)
+        assertEquals(0, model.state.value.profileSaveVersion)
+        gate.complete(Unit)
+        assertEquals(1, auth.profileWrites)
+        assertEquals("晨读", model.state.value.showcase?.nickname)
+        assertEquals(1, model.state.value.profileSaveVersion)
+        assertFalse(model.state.value.busy)
+    }
+
+    @Test fun profileReadbackCannotReplaceAccountOrExposeAnotherUsersDetails() {
+        val auth = FakeAuth()
+        val model = model(auth, FakeHabits(), FakePlans(initial))
+        model.refreshProfile()
+        auth.showcase = ProfileShowcase("b@example.com", "其他人")
+        model.updateProfile("晨读", "")
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals("a@example.com", model.state.value.showcase?.email)
+        assertEquals("资料已保存，请刷新后核对", model.state.value.message)
+        model.refreshProfile()
+        assertEquals("a@example.com", model.state.value.email)
+        assertEquals("a@example.com", model.state.value.showcase?.email)
+    }
+
+    @Test fun unauthorizedProfileReadbackEndsSessionWithoutSuccessSignal() {
+        val auth = FakeAuth()
+        val model = model(auth, FakeHabits(), FakePlans(initial))
+        auth.profileFailure = ApiFailure(401)
+        model.updateProfile("晨读", "")
+        assertNull(model.state.value.email)
+        assertEquals(0, model.state.value.profileSaveVersion)
     }
 
     @Test fun countRetryUsesSameRequestIdAndOldResponseCannotRestoreLoggedOutState() {
@@ -221,7 +402,7 @@ class Issue107122125126Test {
         assertNull(model.habitDetail.value.agentDraft)
         model.closeHabit()
         auth.pendingDraft = kotlinx.coroutines.runBlocking {
-            auth.generateAgentDraft("token", habit.id, UUID.randomUUID(), "reading", null, null, null)
+            auth.generateAgentDraft("token", habit.id, UUID.randomUUID(), "reading", null, null)
         }
         model.openHabit(habit)
         assertEquals(auth.pendingDraft, model.habitDetail.value.agentDraft)
@@ -239,6 +420,120 @@ class Issue107122125126Test {
         assertNull(model.habitDetail.value.agentDraft)
     }
 
+    @Test fun failedReplacementNeverLeavesAnOldPreviewToAccept() {
+        val auth = FakeAuth()
+        val habits = FakeHabits()
+        val model = model(auth, habits, FakePlans(initial))
+        model.updateHabitName("通勤阅读")
+        model.previewHabit()
+        model.requestAgentSuggestion("晚上")
+        assertNotNull(model.habitForm.value.agentSuggestion)
+        auth.agentFailure = IOException()
+        model.requestAgentSuggestion("早晨")
+        assertNull(model.habitForm.value.agentSuggestion)
+        assertTrue(model.habitForm.value.manualMode)
+        model.decideAgentSuggestion(true)
+        assertEquals(0, habits.createCalls)
+        model.requestAgentSuggestion("早晨")
+        model.requestAgentSuggestion("午休")
+        val ids = auth.agentRequestIds
+        assertNotEquals(ids[0], ids[1])
+        assertEquals(ids[1], ids[2])
+        assertNotEquals(ids[2], ids[3])
+    }
+
+    @Test fun decisionFailureRetainsTheOriginalChoiceAndRejectAllowsAnotherDraft() {
+        val auth = FakeAuth()
+        val model = model(auth, FakeHabits(), FakePlans(initial))
+        model.openHabit(habit)
+        model.requestHabitAgentSuggestion("晚上")
+        auth.decisionFailure = IOException()
+        model.decideHabitAgentSuggestion(false)
+        model.decideHabitAgentSuggestion(true)
+        assertNotNull(model.habitDetail.value.agentDraft)
+        assertEquals(1, auth.decisions.size)
+        auth.decisionFailure = null
+        model.decideHabitAgentSuggestion(false)
+        assertEquals(auth.decisions[0], auth.decisions[1])
+        assertNull(model.habitDetail.value.agentDraft)
+        model.requestHabitAgentSuggestion("午休")
+        assertNotEquals(auth.agentRequestIds[0], auth.agentRequestIds[1])
+        assertNotNull(model.habitDetail.value.agentDraft)
+        auth.decisionFailure = ApiFailure(409, "plan_version_conflict")
+        model.decideHabitAgentSuggestion(true)
+        assertNull(model.habitDetail.value.agentDraft)
+        assertEquals(initial, model.habitDetail.value.plan)
+    }
+
+    @Test fun retryAfterPlanSaveFailureKeepsOneHabit() {
+        val habits = FakeHabits()
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), habits, plans)
+        model.updateHabitName("通勤阅读")
+        model.previewHabit()
+        model.requestAgentSuggestion()
+        plans.saveFailure = ApiFailure(503)
+        model.decideAgentSuggestion(true)
+        assertEquals(habit, model.habitForm.value.createdHabit)
+        assertNotNull(model.habitForm.value.agentSuggestion)
+        assertFalse(model.habitForm.value.saved)
+        plans.saveFailure = null
+        model.decideAgentSuggestion(true)
+        assertEquals(1, habits.createCalls)
+        assertTrue(model.habitForm.value.saved)
+    }
+
+    @Test fun retryAfterSavedPlanResponseIsLostDoesNotAdvanceTheVersionAgain() {
+        val habits = FakeHabits()
+        val plans = FakePlans(initial)
+        val model = model(FakeAuth(), habits, plans)
+        model.updateHabitName("通勤阅读")
+        model.previewHabit()
+        model.requestAgentSuggestion()
+        plans.loseSaveResponse = true
+        model.decideAgentSuggestion(true)
+        assertFalse(model.habitForm.value.saved)
+        assertEquals(2, plans.plan.version)
+        plans.loseSaveResponse = false
+        model.decideAgentSuggestion(true)
+        assertEquals(1, habits.createCalls)
+        assertEquals(2, plans.plan.version)
+        assertTrue(model.habitForm.value.saved)
+    }
+
+    @Test fun withdrawalClearsOnlyTheMatchingSuccessAndInvalidatesStaleLedger() {
+        val plans = FakePlans(initial.copy(method = "count", weeklyTargetDays = 3, targetCount = 5, unit = "页"))
+        val model = model(FakeAuth(), FakeHabits(), plans)
+        model.openHabit(habit)
+        model.submitCheckIn(5)
+        val accepted = requireNotNull(model.habitDetail.value.successfulCheckIn)
+        plans.history = listOf(accepted, accepted.copy(id = "older"))
+        model.loadHistory()
+        assertNotNull(model.habitDetail.value.ledger)
+        plans.withdrawFailure = ApiFailure(409, "check_in_already_spent")
+        model.withdrawCheckIn(accepted)
+        assertTrue(model.habitDetail.value.message!!.contains("已用于副本"))
+        assertEquals(accepted, model.habitDetail.value.successfulCheckIn)
+        plans.withdrawFailure = null
+        plans.ledgerFailure = ApiFailure(503)
+        model.withdrawCheckIn(accepted)
+        assertNull(model.habitDetail.value.successfulCheckIn)
+        assertNull(model.habitDetail.value.ledger)
+        assertFalse(habit.id in model.habitList.value.recentAwards)
+        assertEquals("Withdrawn", model.habitDetail.value.history.first().status)
+        assertEquals("Valid", model.habitDetail.value.history.last().status)
+        model.submitCheckIn(5)
+        assertEquals(2, plans.submitIds.size)
+        assertNotEquals(plans.submitIds.first(), plans.submitIds.last())
+    }
+
+    @Test fun invalidResetDoesNotReportAnEmailOrPasswordFormatProblem() {
+        val auth = FakeAuth()
+        val model = HomeViewModel(auth, CoroutineScope(Dispatchers.Unconfined), FakeHabits(), planRepository = FakePlans(initial))
+        model.resetPassword("expired", "testPassword123")
+        assertTrue(model.state.value.message!!.contains("重置凭证"))
+    }
+
     private fun model(auth: FakeAuth, habits: FakeHabits, plans: FakePlans) =
         HomeViewModel(auth, CoroutineScope(Dispatchers.Unconfined), habits, planRepository = plans).also {
             it.login("a@example.com", "password123")
@@ -246,15 +541,21 @@ class Issue107122125126Test {
 
     private class FakeAuth : AuthRepository, AgentRepository {
         var showcase = ProfileShowcase("a@example.com")
-        var profileFailure: ApiFailure? = null
+        var profileFailure: Exception? = null
+        var pendingProfile: CompletableDeferred<Unit>? = null
+        var profileWrites = 0
         var updateFailure: ApiFailure? = null
-        var agentFailure: ApiFailure? = null
+        var agentFailure: Exception? = null
+        var decisionFailure: Exception? = null
+        val decisions = mutableListOf<Pair<UUID, Boolean>>()
+        override suspend fun resetPassword(token: String, newPassword: String): Unit =
+            throw ApiFailure(400, "invalid_password_reset")
         var pendingDraft: AgentDraft? = null
         var pendingPreview: CompletableDeferred<Unit>? = null
         override suspend fun previewAgentPlan(token: String, requestId: UUID, goal: String,
-            preferences: String?, preferredMethod: String?, unit: String?): AgentRecommendation {
+            preferences: String?, preferredMethod: String?): AgentRecommendation {
             pendingPreview?.await()
-            return generateAgentDraft(token, "", requestId, goal, preferences, preferredMethod, unit).recommendation
+            return generateAgentDraft(token, "", requestId, goal, preferences, preferredMethod).recommendation
         }
         override suspend fun pendingAgentDraft(token: String, habitId: String) = pendingDraft
         val agentRequestIds = mutableListOf<UUID>()
@@ -263,22 +564,28 @@ class Issue107122125126Test {
         override suspend fun login(email: String, password: String) = AuthSession(email, "test-token")
         override suspend fun currentAccount(accessToken: String) = showcase.email
         override suspend fun profileShowcase(accessToken: String): ProfileShowcase {
+            pendingProfile?.await()
             profileFailure?.let { throw it }
             return showcase
         }
-        override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?, timeZone: String) {
+        override suspend fun updateProfile(accessToken: String, nickname: String?, avatar: String?) {
+            profileWrites++
             updateFailure?.let { throw it }
-            showcase = showcase.copy(nickname = nickname, avatar = avatar, timeZone = timeZone)
+            showcase = showcase.copy(nickname = nickname, avatar = avatar)
         }
         override suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID,
-            goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft {
+            goal: String, preferences: String?, preferredMethod: String?): AgentDraft {
             agentRequestIds += requestId
             agentFailure?.let { throw it }
             return AgentDraft("draft-1", habitId, 1, "PendingConfirmation",
                 AgentRecommendation("count", 3, 5, null, "页", "完成 5 页", "无", "晚上", "适量", "容易坚持"))
         }
         override suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID,
-            confirm: Boolean) = if (confirm) "Confirmed" else "Rejected"
+            confirm: Boolean): String {
+            decisions += requestId to confirm
+            decisionFailure?.let { throw it }
+            return if (confirm) "Confirmed" else "Rejected"
+        }
         override suspend fun logout(accessToken: String) = Unit
     }
 
@@ -293,7 +600,10 @@ class Issue107122125126Test {
     }
 
     private inner class FakePlans(var plan: CheckInPlan) : HabitPlanRepository {
+        var pendingSave: CompletableDeferred<Unit>? = null
+        var progressFailure: IOException? = null
         var saveFailure: ApiFailure? = null
+        var loseSaveResponse = false
         var submitFailure: IOException? = null
         var withdrawFailure: ApiFailure? = null
         var pendingSubmit: CompletableDeferred<Unit>? = null
@@ -309,11 +619,16 @@ class Issue107122125126Test {
         var progress = WeeklyProgress(1, 3, false, true)
         override suspend fun getPlan(token: String, habitId: String) = plan
         override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
+            pendingSave?.await()
             saveFailure?.let { throw it }
             this.plan = plan.copy(version = plan.version + 1)
+            if (loseSaveResponse) throw IOException()
             return this.plan
         }
-        override suspend fun weeklyProgress(token: String, habitId: String) = progress
+        override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress {
+            progressFailure?.let { throw it }
+            return progress
+        }
         override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan,
             count: Int, requestId: UUID): CheckInRecord {
             submitIds += requestId

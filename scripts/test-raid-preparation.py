@@ -122,8 +122,8 @@ def earn_point(actor, item):
     path = "habits/" + habit["id"]
     plan = request(path + "/check-in-plan", actor, 200,
                    dict(requestId=str(uuid4()), expectedVersion=1, weeklyTargetDays=3,
-                        method="count", targetCount=10, unit="pages"), method="PUT")
-    submit = dict(requestId=str(uuid4()), planVersion=plan["version"], count=10, unit="pages")
+                        method="count", targetCount=10), method="PUT")
+    submit = dict(requestId=str(uuid4()), planVersion=plan["version"], count=10)
     request(path + "/check-ins", actor, 201, submit)
     request(path + "/check-ins", actor, 200, submit)
     check(request("action-points/balance", actor)["balance"] == item["costs"]["attack"],

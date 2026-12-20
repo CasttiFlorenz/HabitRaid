@@ -99,7 +99,17 @@ class Issue199200Test {
 
     @Test fun allFiveLobbyPhasesHaveCorrectActionsAndDoNotInventPermissions() {
         assertEquals("创建备战", raidLobbyContent(lobby("none")).action)
-        assertEquals("继续准备", raidLobbyContent(lobby("preparing")).action)
+        val preparing = raidLobbyContent(lobby("preparing"))
+        assertTrue(preparing.openPreparation)
+        assertNull(preparing.action)
+        assertTrue(preparing.explanation.isEmpty())
+        assertTrue(raidLobbyContent(lobby("preparing", leader = false)).openPreparation)
+        for (missing in listOf(null, "", " ")) {
+            val excluded = raidLobbyContent(lobby("preparing").copy(preparationId = missing))
+            assertFalse(excluded.openPreparation)
+            assertNull(excluded.action)
+            assertTrue(excluded.explanation.contains("未被选入"))
+        }
         assertEquals("返回战斗", raidLobbyContent(lobby("active")).action)
         assertEquals("查看结算", raidLobbyContent(lobby("settling")).action)
         assertTrue(raidLobbyContent(lobby("completed")).canCreate)

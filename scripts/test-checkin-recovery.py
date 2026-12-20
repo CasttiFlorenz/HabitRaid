@@ -30,13 +30,13 @@ for timed in (False, True):
             "RunningSinceUtc" = now() - interval '61 seconds' WHERE "Id" = '{timer["id"]}';''')
         payload = {'requestId': str(uuid4()), 'planVersion': version, 'timerId': timer['id']}
     else:
-        version = plan(path, a, 'count', targetCount=10, unit='pages')
+        version = plan(path, a, 'count', targetCount=10)
         payload = c['count_input'](version)
     before = request('action-points/balance', a, 200, method='GET')[1]['balance']
     # Server accepted; intentionally do not deliver this result to the simulated UI.
     accepted = request(f'{path}/check-ins', a, 201, payload)[1]
     other = new_habit(b, f'Other client {label}')
-    v2 = plan(other, b, 'count', targetCount=10, unit='pages')
+    v2 = plan(other, b, 'count', targetCount=10)
     request(f'{other}/check-ins', b, 201, c['count_input'](v2))
     replay = request(f'{path}/check-ins', a, 200, payload)[1]
     assert replay == accepted

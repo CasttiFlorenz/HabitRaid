@@ -24,6 +24,17 @@ class Issue198PreparationFeedbackTest {
             durationMinutes = 1440, difficulty = "normal", readiness = ready)
     }
 
+    @Test fun durationLabelsNeverRoundOrAlterMinuteBasedValidation() {
+        assertEquals("1 天", raidDurationLabel(1440))
+        assertEquals("7 天", raidDurationLabel(10080))
+        assertEquals("25 小时", raidDurationLabel(1500))
+        assertEquals("90 分钟", raidDurationLabel(90))
+        assertEquals("0 分钟", raidDurationLabel(0))
+        assertTrue(raidPreparationFeedback(state(), "Leader").summary.contains("1 天"))
+        assertFalse(state().copy(durationMinutes = 1500).canSave("Leader"))
+        assertTrue(state().copy(durationMinutes = 2880).canSave("Leader"))
+    }
+
     @Test fun oneUnpreparedMemberIsNamedAndBothSidesKnowWhoActsNext() {
         val leader = raidPreparationFeedback(state(), "Leader")
         assertEquals(RaidFeedbackStage.Pending, leader.stage)
@@ -37,7 +48,7 @@ class Issue198PreparationFeedbackTest {
         assertNull(member.start)
         assertTrue(member.confirm!!.enabled)
         assertTrue(member.nextStep.contains("请你"))
-        assertEquals("队员 · 我", member.members[1].identity)
+        assertEquals("队员（我）", member.members[1].identity)
     }
 
     @Test fun allReadyEnablesOnlyLeaderStartAndMemberWaitsForNamedLeader() {

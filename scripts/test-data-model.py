@@ -324,7 +324,7 @@ def test_legacy_account_upgrade():
     assert sql(f'SELECT "Id" FROM "Accounts" WHERE "Email" = \'{email}\';') == account_id
     token = api("login", 200, {"email": email, "password": password})["accessToken"]
     assert api("me", 200, token=token) == {
-        "id": account_id, "email": email, "nickname": None, "avatar": None, "timeZone": "UTC",
+        "id": account_id, "email": email, "nickname": None, "avatar": None, "timeZone": "Asia/Shanghai",
         "level": 1, "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
         "medals": [], "experience": 0, "experienceInLevel": 0, "experienceRequiredForLevelUp": 10,
         "experienceRemainingForLevelUp": 10, "isMaxLevel": False,

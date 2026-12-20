@@ -1,5 +1,67 @@
 # 开发日志
 
+## 2026-12-20 首页、习惯方案与专注计时（[#315](https://github.com/CasttiFlorenz/HabitRaid/issues/315)）
+
+本轮以本地 R07 为功能基线，合入主分支 #313 的输入焦点修复及 #314 的历史验收。保留紫色与薄荷绿的视觉规范、刷新图标、头像预览与保存回读，完善提醒、历史、战斗与资料的窄屏布局。后端应先于 Android 发布，旧版服务不接受省略单位的次数请求。
+
+### 首页和导航
+
+- **调整** 根据首轮反馈重排 #267 交互。退出结果顶部红色提示两秒后消失，登录页面不再保留提示。头像、居中昵称、行动点和结算信封共用页眉。点紫金闪电胶囊可查收支，未知余额和零点分开显示，大于 9999 时视觉缩写，辅助功能保留完整值。极窄屏优先保留左右 48 dp 热区。返回入口并入页眉。
+
+- **设计影响** 首页将副本放到习惯前，首页与副本页共用队伍选择器和备战入口，点卡片直接进入。未选中本人时保留原因并禁用该入口。通知以账号和场次区分本机已读状态，点战报后红点按场次消除，已读仍可打开。保留服务端通知确认、原场次重读和账号隔离。无迁移。
+
+- **测试** 新增 Issue315InboxTest.kt 并扩充 Issue199200Test.kt。原生脚本按无障碍名称点击通知、收支和返回按钮，计时脚本按目标时间减去倒计时校验。真实接口用例及脚本创建新计数方案、提交打卡时省略单位。输入替换测试 python -B scripts/test-android-ui-input.py 共 13 项通过。
+
+- **复测过程** 首次窄屏流程被其他界面打断，切换独占设备后复测。并行开发中一次性副本缺少 FocusTimerPage，导致换号测试未能编译。文件就位后重新复制，换号、历史记录返回在 393 dp / 字号 1.0 和 320 dp / 字号 1.3 通过，393 dp 资料编辑与小队草稿旋转恢复通过。使用 API 35、独立验收包和隔离 PostgreSQL 服务。
+
+- **复测结果** 6 组原生 UI 全部通过。通过独立 Compose 适配器离线执行 scripts/test-android-ui.py 默认、--account-switch-only、--records-only、--rotation-only、--timer-raid-only 和 scripts/test-android-raid-history.py。默认组在 393 dp 和 320 dp 大字体核对通知空态与刷新、页眉返回不落库、创建打卡、闪电进入流水、资料返回、小队建队入口和两处备战卡。320 dp 助手节点显示头像、行动点和信封均有 48 × 48 dp 触控区。393 dp 倒计时、暂停、继续、前台校时、系统与界面返回同一场次通过。22 场历史结算覆盖原场奖励、分页、位置恢复、断网重试、换号隔离、从通知进入结算后返回首页重开。仅验证退出提示不常驻，未人工验收 TalkBack 朗读。
+
+- **计时修复后补测** 首轮六套原生验收后，HomeViewModel 的退出失败恢复逻辑增加计时状态失效处理。以更新后的主代码在 API 35 再跑 --timer-raid-only，通过倒计时、暂停、恢复、前台读回校准、系统和页面返回同一场次，无额外打卡。原生测试使用的一次性服务已清理。最终计时副本和独立构建的演示 APK 副本中 src/main 均与当前工作区逐文件一致。
+
+### 目标编辑与建议
+
+- **习惯表单** Android 创建习惯和编辑方案共用 PlanEditor。首屏直接显示名称、可选偏好和打卡目标，名称按 Unicode 码点计数，必填字段标星，输入异常标红。次数固定显示“次”，不提供单位编辑。计时按时、分、秒输入，保存时校验 60 至 86400 秒，原 90 秒目标不丢精度。
+
+- **设计调整** 根据第一轮反馈调整 #267 的 UI-02 和 #107 方案设置流程。移除手动与 AI 分路、额外的预览入口及拒绝提示，建议回填原表单，说明区仅显示理由。点击保存才提交。新建使用最终编辑值，已有习惯未改动建议时确认原草稿，修改后按原方案版本 PUT。更新方案、次数打卡、AI 预览及草稿请求省略 unit，保留旧响应字段反序列化兼容。新旧客户端须配套验证服务端默认值。UI-02 原图待同步。
+
+- **复测** 请求测试初版依赖 Android 编译路径缺失的 com.sun.net.httpserver，改用 OkHttp 拦截 Retrofit 请求，逐一验证四种请求省略 unit。隔离副本首次缺少同步中的 FocusTimerPage，补齐后使用 JDK 17 离线执行 `./gradlew --offline --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*UnitlessCountRequestTest' --tests '*Issue107122125126Test' --tests '*Issue118128Test' --tests '*Issue166167Test' --tests '*HabitDetailPresentationTest'`，五组共 56 项通过，零跳过、零失败、零错误。覆盖名称及数字边界、秒级精度、建议后编辑、原值确认、版本化保存和旧单位不随请求回传。设备验收与完整回归由主控另记。
+
+- **真实接口专项复核** Windows PowerShell 执行 `& ./HabitRaid-review/runner315-real/real.ps1 all`，独立临时 Compose 项目分别运行 `scripts/test-{raid-recovery,raid-battle-actions,raid-night-return,raid-rescue-ui,raid-report-navigation,settlement-profile-inventory,settlement-page-navigation}.py`。JDK 17、PostgreSQL 17、API 镜像 `habitraid-api:fixed315`（ID 前缀 `01a05e6fc155`）。#214、#215/#216、#218/#219、#220、#239、#241、#242 七组均通过，核对每份 JUnit XML 均为 1 通过、0 跳过、0 错误、0 失败，临时项目清理成功。执行时七个副本的 Android app/src 各 109 个文件与工作区逐文件 SHA-256 一致。
+
+### 服务端与兼容性
+
+- **改动** 新建及更新的计数方案固定为“次”。显式传入的合法旧单位和模型推荐均不能改变该值。客户端生成建议、保存计数目标、提交打卡时都可省略单位。预览和草稿共用计数单位规范化逻辑。沿用限流、目标范围和版本校验，计时按 60 至 86400 整数秒保存。个人资料读写统一为北京时间，旧客户端合法时区可继续提交。
+
+- **设计差异** 参考 SRS §7.9、§9.3、§10.2 和 Design §3.2 Agent Plan Generation and Confirmation Sequence Diagram、§8.3 Human Confirmation Mechanism for the HabitRaid Agent。原方案允许建议带出不同计量单位。根据第一轮反馈，将计数解释为重复次数，消除用户手填单位及模型决定单位带来的歧义。对新习惯只预览，显式保存后才提交。已有草稿若修改目标，以原版本做乐观锁，PUT 成功后原待审草稿失效。保留原样确认接口。建议在下一版设计图 §3.2 标明编辑后提交与原样确认两个分支。
+
+- **影响** 新旧方案共用现有列和约束，无迁移。旧记录、旧方案原始请求重放、打卡重放仍返回原单位。未传单位的打卡按对应版本保存，旧客户端若显式传单位须与该版本一致。旧客户端保存新版本后须使用响应的固定单位或省略字段。同步修改 API 与模块说明、验收脚本和副本补点夹具。未调整历史业务日期、计分、结算或资源权限。
+
+- **验证** 隔离 .NET 10 执行 `dotnet build server/HabitRaid.Api --no-restore`，零警告、零错误。分别执行 `dotnet run --project server/HabitRaid.<模块>.Tests --no-restore`，模块为 Habits、Agent、Identity、CheckIns，四套通过。新增省略计数单位用例在原实现失败，修复后通过。独立 PostgreSQL 17 容器配合本机 Release API 与回环假模型，运行 `scripts/test-agent-draft.py` 的 verify_preview、verify，`scripts/test-profile.py` 的 verify、verify_level_up，以及 `scripts/test-plans.py`、`scripts/test-checkins.py` 两个 main 函数。使用本地 WSL SQL 适配器，首次在数据库约束异常检查时因 stderr 返回 bytes 导致断言类型错误，解码为文本后复测通过。覆盖旧单位与 AI 自创单位、90 秒保存、86401 秒拒绝、100 次并发确认重放、旧版打卡、撤回冲销、账号隔离和旧时区回读。独立数据库和进程已清理。Python 脚本仅做语法检查的部分（包括副本与结算类夹具）需以远程 CI 结果为准。未向外部模型发起测试。
+
+### 专注计时
+
+- 需求与差异。首页的开始或继续计时进入独立倒计时，紫色表示剩余时间，绿色表示已用时间。提醒、方案与历史保留在右上角设置。移除手动提交按钮，计数打卡流程保持不变。
+
+- 实现。MainActivity、ui/FocusTimerPage.kt、ui/HabitDetailComponents.kt、ui/LiveTimer.kt、ui/HomeViewModel.kt、Issue166167Test.kt。按服务端返回的计时快照安排协程，到时按计时记录 ID 派生稳定的请求 ID，复用原打卡接口。暂停取消未达标任务，恢复按剩余时间安排，离开详情后仍同步，核对会话代次。仅凭接口回执确认结果。断网时可重试同步，未改变服务端计分规则。
+
+- 验证。独立复制 Android 工程，Gradle --offline --no-daemon :app:testDebugUnitTest :app:assembleDebug，315 项中 308 通过、7 跳过、0 失败和错误。设备 HabitRaid_Preview API 35，5592，独立包 com.habitraid.focuscheck 和 QA 18080。新账号初始 0 条 0 点。通勤阅读 60 秒，开始、暂停、继续，归零自动显示今日已打卡，查询 check-ins 与 action-points/balance 为 1 条 1 点。肩颈放松 60 秒，启动后直接返回首页，未再打开详情即两项均已完成，接口为 2 条 2 点。截图与构建日志见同级 timer-check/。默认包独立构建已安装至 5592，默认服务 Healthy。计时相关文件 git diff --check 通过。
+
+- 限制。自动同步依赖 Android 进程和可用网络。进程被回收时不能保证到点即写入，下次加载有效计时快照再尝试。未单独实测跨日、杀进程、横屏、大字体或断网后的恢复。
+
+- 同一会话按习惯保留最近自动尝试的计时 ID。首页提交异常停止自动刷新循环，进入计时页可显式重试并复用该计时的请求 ID。自动与详情提交、进度及余额读回均处理 JSON 异常。
+
+- 回执丢失后查询到 timer_not_found，旧计时存在或正在恢复时重查今日进度与余额，读失败保持查询失败状态，已完成禁止再次启动。
+
+- 退出时取消并清理计时任务，退出失败后重读详情计时与首页。第一次回归发现快照完全相同会漏排任务，已在退出失败后将计时查询状态重置为 Unknown 再读回。
+
+- 本次仅更新 HomeViewModel.kt 与 Issue166167Test.kt。新增 failedAutomaticSubmissionRequiresExplicitRetry（429、异常 JSON、重复刷新、同 ID 重试）、malformedReceiptThenMissingTimerReconcilesProgressAndBalance、logoutFailureRearmsDeadlineAndSuccessfulLogoutCancelsIt。独立默认构建 timer-review/build.log 成功，XML 汇总 318 项中 311 通过、7 跳过、0 失败和错误。两文件与工作区 SHA-256 一致，git diff --check 通过。故障场景通过单元测试模拟，本轮未在用户设备注入故障或重新安装。首次失败记录见 timer-review/first-run.log。
+
+### 整合验收
+
+- 计时异常恢复合入后，执行 Gradle 8.11.1、JDK 17 的 `./gradlew --offline --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:compileDebugAndroidTestKotlin`。318 项中 311 通过、7 项条件跳过、0 失败。随后在隔离 PostgreSQL 17 和本轮 API 上重新执行上述 7 组接口专项，全部通过且无跳过。Android API 35 计时与返回原场次原生回归再次通过。
+
+- 本地未覆盖的场景包括系统实际发送定时通知、人工 TalkBack 朗读和杀进程时的准点提交。远程任务结果以关联 PR 的检查为准。
+
 ## 2026-12-19 原生 UI 换号输入焦点及时序修复（#240、#267）
 
 - **定位** [main 的 Actions 失败任务](https://github.com/CasttiFlorenz/HabitRaid/actions/runs/50487706536/job/155783290697) 基于 `9057345`，登录、创建打卡、收支、记录、旋转恢复、计时及战报分页/报告/网络恢复均已通过，最后退出账号后填写新账号邮箱时出现 `Input was not cleared`。此前登录重试专项只覆盖同页密码替换，未覆盖退出后的焦点恢复和较慢模拟器处理连续删除事件的情况。

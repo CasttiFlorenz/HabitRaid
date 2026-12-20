@@ -12,11 +12,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import java.time.LocalDate
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalTime
-import java.time.ZoneId
 
 data class ScheduledHabitReminder(val habitId: String, val name: String, val time: String)
+
+/** A delayed alarm can arrive after midnight. Keep today's occurrence if it is still ahead. */
+internal fun nextHabitReminder(time: String, clock: Clock = Clock.systemUTC()): Instant {
+    val now = clock.instant().atOffset(BEIJING_OFFSET)
+    val today = now.with(LocalTime.parse(time))
+    return (if (today.isAfter(now)) today else today.plusDays(1)).toInstant()
+}
 
 interface HabitReminderScheduler {
     fun reconcile(reminders: List<ScheduledHabitReminder>): Boolean
@@ -48,7 +55,7 @@ class AndroidHabitReminderScheduler(context: Context) : HabitReminderScheduler {
         val ids = preferences.getStringSet("ids", emptySet()).orEmpty().toMutableSet().also { it.add(reminder.habitId) }
         preferences.edit().putString("name_${reminder.habitId}", reminder.name)
             .putString("time_${reminder.habitId}", reminder.time).putStringSet("ids", ids).apply()
-        schedule(reminder.habitId, reminder.time, false)
+        schedule(reminder.habitId, reminder.time)
         return Build.VERSION.SDK_INT < 33 || app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
 
@@ -66,17 +73,13 @@ class AndroidHabitReminderScheduler(context: Context) : HabitReminderScheduler {
     fun restoreAll() {
         preferences.getStringSet("ids", emptySet()).orEmpty().toSet().forEach { id ->
             preferences.getString("time_$id", null)?.let { time ->
-                if (HabitReminder(true, time).valid()) schedule(id, time, false)
+                if (HabitReminder(true, time).valid()) schedule(id, time)
             }
         }
     }
 
-    private fun schedule(habitId: String, time: String, tomorrow: Boolean) {
-        val localTime = LocalTime.parse(time)
-        val now = java.time.ZonedDateTime.now()
-        var date = LocalDate.now(ZoneId.systemDefault())
-        if (tomorrow || !date.atTime(localTime).atZone(ZoneId.systemDefault()).isAfter(now)) date = date.plusDays(1)
-        val atMillis = date.atTime(localTime).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private fun schedule(habitId: String, time: String) {
+        val atMillis = nextHabitReminder(time).toEpochMilli()
         val intent = pendingIntent(habitId)
         if (Build.VERSION.SDK_INT >= 31 && !alarmManager.canScheduleExactAlarms())
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
@@ -96,7 +99,7 @@ class AndroidHabitReminderScheduler(context: Context) : HabitReminderScheduler {
         val time = preferences.getString("time_$habitId", null) ?: return
         val notifications = app.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            schedule(habitId, time, true)
+            schedule(habitId, time)
             return
         }
         notifications.createNotificationChannel(NotificationChannel(CHANNEL_ID, "习惯提醒", NotificationManager.IMPORTANCE_DEFAULT))
@@ -107,7 +110,7 @@ class AndroidHabitReminderScheduler(context: Context) : HabitReminderScheduler {
             .setAutoCancel(true)
             .build()
         notifications.notify(habitId.hashCode(), notification)
-        schedule(habitId, time, true)
+        schedule(habitId, time)
     }
 
     companion object {

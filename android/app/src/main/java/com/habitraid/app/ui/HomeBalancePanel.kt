@@ -1,44 +1,53 @@
 package com.habitraid.app.ui
 
-import com.habitraid.app.ui.AppButton as Button
-import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
-import com.habitraid.app.ui.AppTextField as OutlinedTextField
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+internal data class EnergyLabel(val number: String, val description: String)
+
+internal fun energyLabel(balance: Long?, pending: Boolean): EnergyLabel = when {
+    pending -> EnergyLabel("—", "行动点正在更新")
+    balance == null -> EnergyLabel("—", "暂无行动点数据")
+    else -> EnergyLabel(if (balance > 9999) "9999+" else balance.toString(), "当前行动点 $balance")
+}
+
 @Composable
-fun HomeBalancePanel(balance: Long?, pending: Boolean, onDetails: () -> Unit) {
-    Surface(onClick = onDetails, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primary) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            AppIcon(AppSymbol.Coin,tint=androidx.compose.ui.graphics.Color(0xFFF5B942))
-            Text("当前行动点", color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.titleMedium)
-            }
-            Text(if (pending || balance == null) "—" else balance.toString(),
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(if (pending) "正在更新" else "完成习惯，积攒行动点支援小队",
-                color = MaterialTheme.colorScheme.onPrimary,
-                style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onDetails, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onPrimary,
-                    contentColor = MaterialTheme.colorScheme.primary)) {
-                Text("查看收支明细")
-            }
+internal fun HomeBalancePanel(balance: Long?, pending: Boolean, onDetails: () -> Unit) {
+    val label = energyLabel(balance, pending)
+    val gold = Color(0xFFFFDD75)
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        .clip(CircleShape)
+        .clickable(role = Role.Button, onClick = onDetails)
+        .semantics {
+            contentDescription = "查看收支明细"
+            stateDescription = label.description
+        }, contentAlignment = Alignment.Center) {
+        Row(Modifier.widthIn(min = 48.dp).heightIn(min = 32.dp)
+            .background(Brush.linearGradient(listOf(Color(0xFF46329B), Color(0xFF6549CD))), CircleShape)
+            .border(1.dp, gold.copy(alpha = .65f), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) {
+            AppIcon(AppSymbol.Bolt, tint = gold, size = 18.dp)
+            Text(label.number, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

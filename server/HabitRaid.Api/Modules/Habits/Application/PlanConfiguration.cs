@@ -14,7 +14,7 @@ internal sealed record SavePlanRequest(Guid? RequestId, int? ExpectedVersion, st
         return Method switch
         {
             "count" when TargetCount is >= 1 and <= 100000 && TargetDurationSeconds is null &&
-                Unit?.Trim() is { Length: >= 1 and <= 40 } && !Unit.Contains('\0') => null,
+                (Unit is null || Unit.Trim() is { Length: >= 1 and <= 40 } unit && !unit.Contains('\0')) => null,
             "timed" when TargetDurationSeconds is >= 60 and <= 86400 && TargetCount is null &&
                 string.IsNullOrWhiteSpace(Unit) => null,
             "count" => "invalid_count_target",

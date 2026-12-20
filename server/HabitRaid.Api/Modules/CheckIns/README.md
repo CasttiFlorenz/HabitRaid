@@ -20,12 +20,12 @@
 
 | 方法与路径 | 请求 | 成功响应 |
 | --- | --- | --- |
-| `POST /check-ins` | `requestId`、`planVersion`，计数时传 `count` 与 `unit`，计时时只传 `timerId` | 首次记为 `201`，重放为 `200`，两者都返回原提交结果 |
+| `POST /check-ins` | `requestId`、`planVersion`，计数时只需传 `count`，计时时只传 `timerId` | 首次记为 `201`，重放为 `200`，两者都返回原提交结果 |
 | `POST /check-in-timers` | `requestId`、`planVersion` | `201` 开始计时，同一请求返回已有会话 |
 | `GET /check-in-timers` | 无 | `200` 查询生效方案的未完成计时会话 |
 | `PATCH /check-in-timers/{timerId}` | `action` 为 `pause` 或 `resume`，并传当前 `stateVersion` | `200` 返回新状态及递增后的版本 |
 
-计数按单次提交的整数数量判断，范围为 1–100,000。单位去除首尾空白并与方案区分大小写匹配。返回的 `completionRatio` 等于实际值除以目标值，例如 12 页相对于 10 页为 1.2。计数不足，或计时的有效秒数不足，返回 `422 check_in_target_not_met`，带回 `actualValue`、`targetValue` 和 `completionRatio`。此时没有打卡记录或行动点变更，计时会话可继续。
+计数按单次提交的整数数量判断，范围为 1–100,000。省略 `unit` 或传 null 时按对应方案记录原单位，重试以已存打卡记录为准。旧客户端显式提供的单位去除首尾空白后须与原值区分大小写匹配。返回的 `completionRatio` 等于实际值除以目标值，例如 12 相对于 10 为 1.2。计数不足，或计时的有效秒数不足，返回 `422 check_in_target_not_met`，带回 `actualValue`、`targetValue` 和 `completionRatio`。此时没有打卡记录或行动点变更，计时会话可继续。
 
 服务端计算时间，暂停区间不累计。一个习惯至多有一个可用计时会话，方案换版后可为新版本重新开始。当前规则在 25 小时后关闭会话，累计运行时间最多为 24 小时，留出提交全天目标的窗口。跨午夜的会话按提交时的北京日期计入。计时完成以提交打卡为准，和有效记录、入账一起提交。
 

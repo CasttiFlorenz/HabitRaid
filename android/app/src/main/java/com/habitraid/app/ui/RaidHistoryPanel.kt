@@ -17,12 +17,11 @@ fun RaidHistoryPanel(state: RaidHistoryState, scroll: LazyListState, onBack: () 
     onRefresh: () -> Unit, onRetry: () -> Unit, onMore: () -> Unit, onOpen: (String) -> Unit,
     modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("副本战报历史", style = MaterialTheme.typography.headlineMedium)
+        AppSectionTitle("副本战报历史", symbol = AppSymbol.Trophy)
         Row(Modifier.fillMaxWidth().zIndex(1f), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text("返回我的") }
-            TextButton(enabled = !state.loading, onClick = onRefresh) { Text("刷新战报历史") }
+            AppRefreshButton("刷新战报历史", !state.loading, onRefresh, state.loading)
         }
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.message?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
             AppSecondaryButton(onClick = onRetry, enabled = !state.loading) { Text("重试加载战报") }
@@ -38,10 +37,12 @@ fun RaidHistoryPanel(state: RaidHistoryState, scroll: LazyListState, onBack: () 
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(entry.squadName, style = MaterialTheme.typography.titleMedium)
-                            Text(beijingRaidTime(entry.endedAtUtc), style = MaterialTheme.typography.bodyMedium,
+                            Text(beijingTime(entry.endedAtUtc), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("${raidHistoryOutcome(entry.outcome)} · ${raidHistoryPhase(entry.phase)}",
-                                color = MaterialTheme.colorScheme.primary)
+                            AppBadge(raidHistoryOutcome(entry.outcome),
+                                tone = if (entry.outcome == "Victory") AppTone.Success else AppTone.Primary)
+                            Text(raidHistoryPhase(entry.phase), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         AppIcon(AppSymbol.Records, "查看战报", tint = MaterialTheme.colorScheme.primary)
                     }

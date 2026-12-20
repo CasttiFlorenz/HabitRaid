@@ -122,7 +122,8 @@ def verify_profile(account, token, label, query=""):
         'items', (SELECT COALESCE(json_agg(i."ItemId" ORDER BY i."ItemId"),'[]')
         FROM "UserItems" i WHERE i."AccountId"=a."Id")) FROM "Accounts" a
         LEFT JOIN "UserProgresses" p ON p."AccountId"=a."Id" WHERE a."Id"='{aid}';'''))
-    expected = {key: stored[key] for key in ("id", "email", "nickname", "avatar", "timeZone", "level")}
+    expected = {key: stored[key] for key in ("id", "email", "nickname", "avatar", "level")}
+    expected["timeZone"] = "Asia/Shanghai"
     expected.update(avatarFrame=CATALOG[stored["frame"]],
                     medals=[CATALOG[key] for key in stored["items"] if key in ("first", "streak")])
     actual = get("auth/me" + query, token)
@@ -139,7 +140,7 @@ def profiles(legacy):
     a = legacy
     session_a = login(a)
     defaults = verify_profile(a, session_a["accessToken"], "legacy-after-migration")
-    check(defaults == dict(id=a["id"], email=a["email"], nickname=None, avatar=None, timeZone="UTC",
+    check(defaults == dict(id=a["id"], email=a["email"], nickname=None, avatar=None, timeZone="Asia/Shanghai",
                           level=1, avatarFrame=CATALOG["default"], medals=[], experience=0, experienceInLevel=0,
                           experienceRequiredForLevelUp=10, experienceRemainingForLevelUp=10,
                           isMaxLevel=False), "Legacy defaults changed")
@@ -221,14 +222,14 @@ def habit(account, name, timed=False, version=1, hid=None, target_days=3):
         hid = request("habits", token, 201, dict(name=name, requestId=str(uuid4())))[1]["id"]
     body = dict(requestId=str(uuid4()), expectedVersion=version, weeklyTargetDays=target_days,
                 method="timed" if timed else "count")
-    body.update(dict(targetDurationSeconds=60) if timed else dict(targetCount=10, unit="pages"))
+    body.update(dict(targetDurationSeconds=60) if timed else dict(targetCount=10))
     plan = request(f"habits/{hid}/check-in-plan", token, payload=body, method="PUT")[1]
     return hid, plan["version"]
 
 
 def submission(version, timer=None):
     return dict(requestId=str(uuid4()), planVersion=version,
-                **(dict(timerId=timer) if timer else dict(count=12, unit="pages")))
+                **(dict(timerId=timer) if timer else dict(count=12)))
 
 
 def submit(account, hid, body, expected=201):

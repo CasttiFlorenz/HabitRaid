@@ -1,4 +1,5 @@
 using HabitRaid.Api.Modules.Rewards.Domain;
+using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
@@ -43,8 +44,12 @@ internal sealed class ProfileService(HabitRaidDbContext db)
         if (input.Avatar is { } avatar &&
             (avatar.Length is < 1 or > 64 || !Regex.IsMatch(avatar, @"\A[a-z][a-z0-9_]*\z")))
             return "invalid_avatar";
-        if (input.TimeZone is not { Length: >= 1 and <= 100 } zone ||
-            (zone != "UTC" && !Regex.IsMatch(zone, @"\A[A-Za-z]+(/[A-Za-z0-9_+-]+)+\z")))
+        // Older clients send a selectable IANA zone. Preserve validation even
+        // though the database trigger now sees only the canonical value.
+        if (input.TimeZone is { } zone && zone != Account.ProfileTimeZone && zone != "UTC" &&
+            (zone.Length > 100 || !Regex.IsMatch(zone, @"\A[A-Za-z]+(/[A-Za-z0-9_+-]+)+\z") ||
+             zone.StartsWith("posix/", StringComparison.Ordinal) || zone.StartsWith("right/", StringComparison.Ordinal) ||
+             !await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM pg_catalog.pg_timezone_names WHERE name = {zone}").AnyAsync(ct)))
             return "invalid_time_zone";
 
         try
@@ -53,7 +58,7 @@ internal sealed class ProfileService(HabitRaidDbContext db)
                 .ExecuteUpdateAsync(update => update
                     .SetProperty(account => account.Nickname, nickname)
                     .SetProperty(account => account.Avatar, input.Avatar)
-                    .SetProperty(account => account.TimeZone, zone), ct);
+                    .SetProperty(account => account.TimeZone, Account.ProfileTimeZone), ct);
             return changed == 1 ? null : "account_not_found";
         }
         catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation &&
@@ -77,7 +82,7 @@ internal sealed class ProfileService(HabitRaidDbContext db)
             from progress in progressRows.DefaultIfEmpty()
             select new
             {
-                account.Id, account.Email, account.Nickname, account.Avatar, account.TimeZone,
+                account.Id, account.Email, account.Nickname, account.Avatar,
                 Level = (int?)progress.Level ?? 1,
                 Experience = (long?)progress.Experience ?? 0,
                 progress.EquippedFrameId,
@@ -90,7 +95,7 @@ internal sealed class ProfileService(HabitRaidDbContext db)
         var progressBar = LevelProgress.Calculate(profile.Experience, await db.ReadThresholdsAsync(version, ct),
             profile.Level);
         return new ProfileResponse(profile.Id, profile.Email, profile.Nickname, profile.Avatar,
-            profile.TimeZone, progressBar.Level, ProfileItems.Frame(profile.EquippedFrameId),
+            Account.ProfileTimeZone, progressBar.Level, ProfileItems.Frame(profile.EquippedFrameId),
             profile.Items.Select(ProfileItems.Medal).OfType<ShowcaseItem>().ToArray(),
             profile.Experience, progressBar.Earned, progressBar.Required, progressBar.Remaining, progressBar.IsMaxLevel);
     }
