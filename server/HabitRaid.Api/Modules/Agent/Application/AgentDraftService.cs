@@ -83,7 +83,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(TimeSpan.FromSeconds(9));
+            limit.CancelAfter(AgentGenerationTiming.Timeout);
             generation = await provider.GenerateAsync(goal, preferences, input.PreferredMethod, unit, limit.Token);
             failure = PlanCandidateValidator.Validate(generation.Candidate);
         }
@@ -189,10 +189,10 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
         AgentTask task, string hash, CancellationToken ct)
     {
         if (task.InputHash != hash) return AgentServiceResult.Error(409, "request_id_reused");
-        if (task.Status == "Running") return AgentServiceResult.Error(
-            task.CreatedAtUtc < DateTime.UtcNow.AddSeconds(-30) ? 503 : 202,
-            task.CreatedAtUtc < DateTime.UtcNow.AddSeconds(-30)
-                ? "generation_interrupted" : "generation_in_progress");
+        if (task.Status == "Running")
+            return DateTime.UtcNow - task.CreatedAtUtc > AgentGenerationTiming.InterruptedAfter
+                ? AgentServiceResult.Error(503, "generation_interrupted")
+                : AgentServiceResult.Error(202, "generation_in_progress");
         if (task.Status == "Failed") return AgentServiceResult.Error(
             task.ErrorCode is "plan_version_conflict" or "habit_inactive" ? 409 : 503,
             task.ErrorCode ?? "generation_failed");

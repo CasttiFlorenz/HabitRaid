@@ -193,7 +193,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
 
-`GET /api/v1/agent-drafts/{draftId}` 与 `GET /api/v1/habits/{habitId}/agent-drafts/pending` 按本人身份过滤。重复请求编号和相同输入返回原草稿，不同输入返回 409。生成中返回 202；超时、模型不可用和无效输出返回 503，均带稳定 `errorCode` 和 `fallback: manual_or_template`。没有本人草稿返回 404。客户端保留输入并展示模板或手动配置入口。
+`GET /api/v1/agent-drafts/{draftId}` 与 `GET /api/v1/habits/{habitId}/agent-drafts/pending` 按本人身份过滤。重复请求编号和相同输入返回原草稿，不同输入返回 409。预览与生成单次模型等待上限均为 55 秒，超时返回 503 和 `model_timeout`。重复提交仍在生成的请求时，任务创建后 70 秒内返回 202 和 `generation_in_progress`，超过 70 秒仍未完成则返回 503 和 `generation_interrupted`。超时、模型不可用和无效输出均带稳定 `errorCode` 和 `fallback: manual_or_template`。没有本人草稿返回 404。客户端保留输入与可编辑的目标字段。
 
 ## 账号找回密码与注销（#117）
 

@@ -2,6 +2,13 @@ using HabitRaid.Api.Modules.Habits.Domain;
 
 namespace HabitRaid.Api.Modules.Agent.Application;
 
+internal static class AgentGenerationTiming
+{
+    internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(55);
+    // The running record spans the model request plus local validation and persistence.
+    internal static readonly TimeSpan InterruptedAfter = Timeout + TimeSpan.FromSeconds(15);
+}
+
 public sealed record GenerateDraftRequest(Guid RequestId, string? Goal, string? Preferences,
     string? PreferredMethod, string? Unit);
 

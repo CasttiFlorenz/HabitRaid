@@ -2,6 +2,9 @@ package com.habitraid.app.data
 
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
+import okhttp3.OkHttpClient
+import retrofit2.Invocation
+import java.util.concurrent.TimeUnit
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import org.json.JSONObject
@@ -18,6 +21,20 @@ import retrofit2.http.DELETE
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.UUID
+
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+private annotation class GeneratesPlan
+
+// Only model inference may outlive the normal read deadline. Keep authentication,
+// draft reads, confirmation and all other calls on the caller's original timeouts.
+internal fun habitApiClient() = OkHttpClient.Builder().addInterceptor { chain ->
+    val request = chain.request()
+    val method = request.tag(Invocation::class.java)?.method()
+    val next = if (method?.isAnnotationPresent(GeneratesPlan::class.java) == true)
+        chain.withReadTimeout(65, TimeUnit.SECONDS) else chain
+    next.proceed(request)
+}
 
 interface HabitRaidApi {
     @GET("api/v1/auth/me/items")
@@ -206,9 +223,11 @@ interface HabitRaidApi {
     @PATCH("api/v1/habits/{id}/check-in-timers/{timerId}")
     suspend fun changeTimer(@Header("Authorization") token: String, @Path("id") id: String, @Path("timerId") timerId: String, @Body request: RequestBody): Response<ResponseBody>
 
+    @GeneratesPlan
     @POST("api/v1/habits/{id}/agent-drafts")
     suspend fun generateAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
+    @GeneratesPlan
     @POST("api/v1/agent-drafts/preview")
     suspend fun previewAgentPlan(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
 
@@ -370,7 +389,7 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     override suspend fun raidReportNotices(token: String)=parseRaidReportNotices(read(api.raidReportNotices("Bearer $token")))
     override suspend fun acknowledgeRaidReport(token: String, notificationId: String){read(api.acknowledgeRaidReport("Bearer $token",notificationId))}
     constructor(baseUrl: String = com.habitraid.app.BuildConfig.API_BASE_URL) : this(
-        Retrofit.Builder().baseUrl(baseUrl).build().create(HabitRaidApi::class.java)
+        Retrofit.Builder().baseUrl(baseUrl).client(habitApiClient().build()).build().create(HabitRaidApi::class.java)
     )
 
     override suspend fun sendRegistrationCode(email: String) {

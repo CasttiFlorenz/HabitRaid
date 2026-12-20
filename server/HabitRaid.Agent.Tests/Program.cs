@@ -177,8 +177,8 @@ var invalid = await invalidService.GenerateAsync(owner, habit,
 Check(invalid.Status == 503 && invalid.ErrorCode == "invalid_weekly_target",
     "invalid output never saved");
 var timeoutService = new AgentDraftService(factory, new FailingProvider("model_timeout"));
-var timedOut = await timeoutService.GenerateAsync(owner, habit,
-    input with { RequestId = Guid.NewGuid() }, CancellationToken.None);
+var timeoutInput = input with { RequestId = Guid.NewGuid() };
+var timedOut = await timeoutService.GenerateAsync(owner, habit, timeoutInput, CancellationToken.None);
 Check(timedOut.Status == 503 && timedOut.ErrorCode == "model_timeout",
     "timeout gives recoverable result");
 await using (var db = await factory.CreateDbContextAsync())
@@ -186,6 +186,17 @@ await using (var db = await factory.CreateDbContextAsync())
     Check(await db.CheckInPlans.CountAsync() == 1, "draft does not activate formal plan");
     Check(await db.AgentDrafts.CountAsync() == 1, "invalid output did not create draft");
     Check(await db.AgentTasks.CountAsync() == 3, "tasks record success and failure");
+    foreach (var age in new[] { 40, 60, 80 })
+    {
+        var started = DateTime.UtcNow.AddSeconds(-age);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE AgentTasks SET Status='Running', CreatedAtUtc={started}, CompletedAtUtc=NULL, ErrorCode=NULL WHERE RequestId={timeoutInput.RequestId}");
+        var retry = await service.GenerateAsync(owner, habit, timeoutInput, CancellationToken.None);
+        Check(age < 70
+            ? retry.Status == 202 && retry.ErrorCode == "generation_in_progress"
+            : retry.Status == 503 && retry.ErrorCode == "generation_interrupted",
+            $"running task replay after {age} seconds");
+    }
 }
 await using (var db = new HabitRaidDbContext(new DbContextOptionsBuilder<HabitRaidDbContext>()
     .UseNpgsql("Host=localhost;Database=habitraid_test;Username=test;Password=test").Options))

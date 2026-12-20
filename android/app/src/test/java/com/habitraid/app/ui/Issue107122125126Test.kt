@@ -178,6 +178,7 @@ class Issue107122125126Test {
         model.previewHabit()
         auth.agentFailure = ApiFailure(503, "model_timeout")
         model.requestAgentSuggestion()
+        assertEquals("获取建议超时，请重试", model.habitForm.value.message)
         assertTrue(model.habitForm.value.manualMode)
         assertNull(model.habitForm.value.createdHabit)
         assertEquals(0, habits.createCalls)
@@ -192,6 +193,30 @@ class Issue107122125126Test {
         model.saveCreatedHabitPlan(3, 5)
         assertTrue(model.habitForm.value.saved)
         assertEquals(1, habits.createCalls)
+    }
+
+    @Test fun generationTimeoutLeavesInputsEditableAndUsesOriginalIdForTransportRetry() {
+        val auth = FakeAuth()
+        val model = model(auth, FakeHabits(), FakePlans(initial))
+        model.updateHabitName("通勤阅读")
+        model.previewHabit()
+        auth.agentFailure = java.net.SocketTimeoutException()
+        model.requestAgentSuggestion()
+        assertEquals("获取建议超时，请重试", model.habitForm.value.message)
+        assertEquals("通勤阅读", model.habitForm.value.name)
+        assertFalse(model.habitForm.value.saving)
+        model.requestAgentSuggestion()
+        assertEquals(auth.agentRequestIds[0], auth.agentRequestIds[1])
+
+        model.openHabit(habit)
+        model.requestHabitAgentSuggestion("午休")
+        assertEquals("获取建议超时，请重试", model.habitDetail.value.message)
+        auth.agentFailure = ApiFailure(503, "model_timeout")
+        model.requestHabitAgentSuggestion("午休")
+        assertEquals(auth.agentRequestIds[2], auth.agentRequestIds[3])
+        assertEquals("获取建议超时，请重试", model.habitDetail.value.message)
+        assertFalse(model.habitDetail.value.busy)
+        assertNull(model.habitDetail.value.agentDraft)
     }
 
     @Test fun leavingNameManualOrAgentPreviewDoesNotCreateAHabit() {

@@ -702,15 +702,17 @@ class HomeViewModel(
                 if (isCurrentForm())
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false,
                         manualMode = true, agentRequestId = null, previewInput = null, message = when (error.errorCode) {
-                        "model_unavailable", "model_timeout", "model_key_invalid", "model_network_forbidden" -> "AI 建议暂不可用"
+                        "model_timeout" -> "获取建议超时，请重试"
+                        "model_unavailable", "model_key_invalid", "model_network_forbidden" -> "AI 建议暂不可用"
                         "model_forbidden" -> "模型平台拒绝访问（403），请检查 API Key、模型权限和所属工作空间"
                         "invalid_output" -> "建议格式无效，请重试"
                         "active_habit_limit_reached" -> "活跃习惯已达到 20 个，请先归档一个习惯"
                         else -> "获取建议失败"
                     })
-            } catch (_: IOException) {
+            } catch (error: IOException) {
                 if (isCurrentForm())
-                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, manualMode = true, message = "网络不可用，请重试")
+                    mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, manualMode = true, message =
+                        if (error is java.net.SocketTimeoutException) "获取建议超时，请重试" else "网络不可用，请重试")
             } catch (_: JSONException) {
                 if (isCurrentForm())
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, manualMode = true, message = "建议格式无效，请重试")
@@ -875,8 +877,9 @@ class HomeViewModel(
                         "plan_version_conflict" -> "方案已变化，请重新打开习惯"
                         else -> "获取建议失败"
                     }))
-            } catch (_: IOException) {
-                publishDetail(epoch, habit.id, pending.copy(busy = false, message = "网络不可用，请重试"))
+            } catch (error: IOException) {
+                publishDetail(epoch, habit.id, pending.copy(busy = false, message =
+                        if (error is java.net.SocketTimeoutException) "获取建议超时，请重试" else "网络不可用，请重试"))
             } catch (_: JSONException) {
                 publishDetail(epoch, habit.id, pending.copy(busy = false, message = "建议格式无效，请重试"))
             }

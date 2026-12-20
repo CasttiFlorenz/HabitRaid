@@ -36,7 +36,9 @@ class FakeModel(BaseHTTPRequestHandler):
         assert model_input["unit"] is None
         assert "history" not in payload["input"].lower()
         if model_input["preferences"] == "timeout":
-            time.sleep(9)
+            time.sleep(58)
+        elif model_input["preferences"] == "slow":
+            time.sleep(10)
         candidate = {
             "method": "count", "weeklyTargetDays": 8 if model_input["preferences"] == "invalid" else 3,
             "targetCount": 20, "targetDurationSeconds": None, "unit": "页",
@@ -83,7 +85,7 @@ def call(base, path, expected, payload=None, token=None, method=None):
     request = Request(f"{base}/api/v1/{path}",
         data=json.dumps(payload).encode() if payload is not None else None, headers=headers, method=method)
     try:
-        response = urlopen(request, timeout=15)
+        response = urlopen(request, timeout=65 if path.endswith(("/agent-drafts", "/preview")) else 15)
     except HTTPError as error:
         response = error
     with response:
@@ -124,7 +126,7 @@ def verify_preview(base, query):
         (SELECT count(*) FROM "AgentDrafts"));''')
     before = snapshot()
     call(base, "agent-drafts/preview", 401, payload)
-    preview = call(base, "agent-drafts/preview", 200, payload, token)
+    preview = call(base, "agent-drafts/preview", 200, {**payload, "preferences": "slow"}, token)
     assert preview["recommendation"]["method"] == "count"
     assert preview["recommendation"]["targetCount"] == 20
     assert snapshot() == before, "Preview persisted an unconfirmed habit/plan/task/draft"
@@ -178,8 +180,10 @@ def verify(base, query):
     assert invalid["fallback"] == "manual_or_template"
     assert query(versions) == "1"
 
+    started = time.monotonic()
     timeout = call(base, f"habits/{habit}/agent-drafts", 503,
         {"requestId": str(uuid4()), "preferences": "timeout"}, owner)
+    assert time.monotonic() - started >= 54, "Model request timed out before its 55-second budget"
     assert timeout["errorCode"] == "model_timeout" and timeout["fallback"] == "manual_or_template"
 
     assert query(versions) == "1"
