@@ -24,7 +24,7 @@ internal static partial class RaidActionPostgresTests
         else
             await db.Database.MigrateAsync();
 
-        var (run, first, second) = await SeedAsync(db);
+        var (run, first, second) = await SeedAsync(db, legacy: upgrade);
         await db.Database.MigrateAsync();
         await FundAsync(options, first);
         await FundAsync(options, second);
@@ -287,14 +287,23 @@ internal static partial class RaidActionPostgresTests
         }
     }
 
-    private static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db, string prefix = "actions")
+    private static async Task<(Guid Run, Guid First, Guid Second)> SeedAsync(HabitRaidDbContext db,
+        string prefix = "actions", bool legacy = false)
     {
         var definition = (await new RaidCatalog(db).ListAvailableAsync(default)).Single();
         var rule = definition.Rules;
         var squad = new Squad { Id = Guid.NewGuid(), Name = "Action squad", Description = "",
             MemberLimit = 5, CreatedAtUtc = Start.UtcDateTime };
         var preparation = new RaidPreparation { Id = Guid.NewGuid(), SquadId = squad.Id, CurrentVersion = 1, IsClosed = true };
-        db.AddRange(squad, preparation, new RaidPreparationVersion
+        await using var legacyRoster = legacy ? await db.Database.BeginTransactionAsync() : null;
+        if (legacy)
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "Squads" ("Id","Name","Description","Visibility","MemberLimit","Status","Version","CreatedAtUtc")
+                VALUES ({squad.Id},{squad.Name},'','public',5,'Active',1,{squad.CreatedAtUtc})
+                """);
+        else
+            db.Add(squad);
+        db.AddRange(preparation, new RaidPreparationVersion
         {
             RaidPreparationId = preparation.Id, Version = 1, RaidRuleVersionId = rule.Id, CreatedAt = Start,
             Objective = "defeat-boss", Difficulty = "hard", DurationMinutes = 1440
@@ -311,6 +320,7 @@ internal static partial class RaidActionPostgresTests
         }).ToArray();
         db.AddRange(roster);
         await db.SaveChangesAsync();
+        if (legacyRoster != null) await legacyRoster.CommitAsync();
 
         var run = Guid.NewGuid();
         var rules = JsonSerializer.Serialize(new RaidRunRules(squad.Id, squad.Name, definition.Template.Id,
