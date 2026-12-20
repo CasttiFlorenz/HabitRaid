@@ -48,7 +48,7 @@ class Issue215216RealInterfaceTest {
             assertEquals(2,battle.snapshot!!.myRisk!!.expectedDamage);record("before-check-in")
             val hp=battle.snapshot!!.members.map{it.currentHp}
             withContext(Dispatchers.IO){
-                val body=JSONObject().put("requestId",UUID.randomUUID()).put("planVersion",env("PLAN").toInt()).put("count",1).put("unit","page")
+                val body=JSONObject().put("requestId",UUID.randomUUID()).put("planVersion",env("PLAN").toInt()).put("count",1)
                 val request=Request.Builder().url(env("BASE")+"api/v1/habits/"+env("HABIT")+"/check-ins")
                     .header("Authorization","Bearer $a").post(body.toString().toRequestBody("application/json".toMediaType())).build()
                 OkHttpClient().newCall(request).execute().use{assertEquals(201,it.code)}

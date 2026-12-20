@@ -10,7 +10,9 @@
 
 ## 接口
 
-- `POST /api/v1/habits/{habitId}/agent-drafts`：需要 Bearer 身份；请求 `{ "requestId": "UUID", "goal": "每天读书", "preferences": "晚上", "preferredMethod": "count", "unit": "页" }`。`goal` 可省略，默认使用本人习惯名。成功返回 201 和草稿；相同请求编号、同样内容重放返回 200 和原草稿。另一次主动重试应使用新的请求编号。
+预览与正式草稿都允许省略 `unit`。即使旧客户端指定单位，模型输入的单位也始终为空。模型应给出纯次数，服务端将所有新计数候选和新正式方案的单位统一为“次”，忽略模型自行推断的单位。计时方案仍使用秒数。Android 将数值回填至同一表单，单独展示推荐理由，用户可修改后再保存。
+
+- `POST /api/v1/habits/{habitId}/agent-drafts`：需要 Bearer 身份；请求 `{ "requestId": "UUID", "goal": "每天读书", "preferences": "晚上", "preferredMethod": "count" }`。`goal` 可省略，默认使用本人习惯名。成功返回 201 和草稿；相同请求编号、同样内容重放返回 200 和原草稿。另一次主动重试应使用新的请求编号。
 - `GET /api/v1/agent-drafts/{draftId}`：本人读取指定草稿。
 - `GET /api/v1/habits/{habitId}/agent-drafts/pending`：本人读取该习惯最新待确认草稿；没有时返回 404。
 

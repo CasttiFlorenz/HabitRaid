@@ -62,13 +62,13 @@ def habit(token, name):
 def plan(token, hid, version=1, timed=False):
     body = {"requestId": str(uuid4()), "expectedVersion": version, "weeklyTargetDays": 4 if timed else 3,
             "method": "timed" if timed else "count"}
-    body.update({"targetDurationSeconds": 60} if timed else {"targetCount": 10, "unit": "pages"})
+    body.update({"targetDurationSeconds": 60} if timed else {"targetCount": 10})
     return request(f"habits/{hid}/check-in-plan", token, payload=body, method="PUT")
 
 
 def submit(token, hid, version, timer=None):
     body = {"requestId": str(uuid4()), "planVersion": version}
-    body.update({"timerId": timer} if timer else {"count": 12, "unit": "pages"})
+    body.update({"timerId": timer} if timer else {"count": 12})
     return request(f"habits/{hid}/check-ins", token, 201, body), body
 
 

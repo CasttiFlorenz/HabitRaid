@@ -2,21 +2,14 @@ package com.habitraid.app.ui
 
 import com.habitraid.app.ui.AppButton as Button
 import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
-import com.habitraid.app.ui.AppTextField as OutlinedTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-fun beijingRaidTime(raw: String?): String = raw?.let {
-    runCatching { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(
-        OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.of("Asia/Shanghai"))) + "（北京时间）" }
-        .getOrDefault("时间暂不可用，请刷新")
-} ?: "时间待查询"
+import com.habitraid.app.data.RaidAffordability
 
 data class RaidRiskContent(val available: Boolean, val deadline: String, val midnight: String,
     val personal: String, val notice: String)
@@ -24,44 +17,78 @@ data class RaidRiskContent(val available: Boolean, val deadline: String, val mid
 fun raidRiskContent(state: RaidPreparationState): RaidRiskContent {
     val preview = state.readiness?.preview
     if (preview == null) return RaidRiskContent(false, "预计截止时间待查询", "夜袭信息待查询",
-        "双方确认且配置有效后可查看本场属性与本人风险", "请刷新预览；暂无数据不代表没有夜袭。")
-    val personal = preview.myRisk?.let { "本人预计漏打 ${it.missedHabits} 项 · 预计夜袭伤害 ${it.nightDamage} · 当前预览护盾 ${it.shield}" }
-        ?: if (preview.nextMidnight == null) "截止前无夜袭，不计算本人漏打伤害" else "本人风险未提供；不展示或推测队友的漏打明细"
-    return RaidRiskContent(true, "按当前时刻开场，预计截止：${beijingRaidTime(preview.endsAt)}",
+        "配置有效且双方确认后可预览夜袭风险", "暂无数据不代表没有夜袭，请刷新预览。")
+    val personal = preview.myRisk?.let { "本人预计漏打 ${it.missedHabits} 项，预计夜袭伤害 ${it.nightDamage}，当前预览护盾 ${it.shield}" }
+        ?: if (preview.nextMidnight == null) "截止前无夜袭" else "本人夜袭风险暂不可用，请刷新预览"
+    return RaidRiskContent(true, "现在开战，预计截止时间\n${beijingTime(preview.endsAt)}",
         if (preview.nextMidnight == null) "本场截止前没有北京时间午夜，本场无夜袭"
-        else "下次夜袭：${beijingRaidTime(preview.nextMidnight)}", personal,
-        "这是随打卡变化的预计伤害，不代表已扣血；打卡后返回并刷新。实际截止时间以开战后场次为准。")
+        else beijingTime(preview.nextMidnight), personal,
+        "预估伤害不代表已扣血，打卡后返回并刷新。")
 }
 
 @Composable
 fun RaidRiskPreviewPanel(state: RaidPreparationState, model: HomeViewModel, onCheckIns: () -> Unit) {
     val content = raidRiskContent(state)
-    if(state.saved!=null)Text(content.personal,style=MaterialTheme.typography.bodyMedium)
-    AppDisclosure("开战属性与夜袭规则") {
-            Text("Habits守护者 · 开战与午夜风险", style = MaterialTheme.typography.titleLarge)
-            Text("难度：${state.saved?.difficulty?.let(::raidDifficultyLabel) ?: "待保存"}")
-            state.readiness?.preview?.let { preview ->
-                Text("Boss 生命 ${preview.bossMaxHp} · 防御 ${preview.bossDefense}")
-                Text("双方角色属性", style = MaterialTheme.typography.titleMedium)
-                preview.characters.forEach { character ->
-                    val member = state.roster.firstOrNull { it.membershipId == character.membershipId }
-                    Text("${member?.nickname?.ifBlank { null } ?: "参战成员"}${if (member?.isMe == true) " · 我" else ""}",
-                        style = MaterialTheme.typography.titleMedium)
-                    Text("等级 ${character.level} · 生命 ${character.maxHp} · 攻击 ${character.attack} · 防御 ${character.defense}")
+    val preview = state.readiness?.preview
+    if (state.saved != null) {
+        val risk = preview?.myRisk
+        if (preview?.nextMidnight != null && risk != null) {
+            RaidNightCard(content.midnight) {
+                Box(Modifier.clearAndSetSemantics { contentDescription = content.personal }) {
+                    RaidStatGrid("预计漏打" to risk.missedHabits, "护盾" to risk.shield, "预计伤害" to risk.nightDamage)
                 }
             }
-            Text(content.deadline)
-            Text(content.midnight, style = MaterialTheme.typography.titleMedium)
-            Text(content.personal)
-            Text(content.notice)
-            Text("北京时间 00:00 逐人结算上一日漏打。当日已打卡、该周已达标的习惯豁免；跨周先算周日，漏打为 0 不扣血。")
-            Text("玩家行动不触发反击；防御抵挡下一次夜袭，离线照常结算。")
-            state.readiness?.canAfford?.let {
-                fun label(value: Boolean) = if (value) "可支付" else "行动点不足"
-                Text("本人支付能力：攻击${label(it.attack)}、防御${label(it.defense)}、支援${label(it.support)}、救援${label(it.rescue)}。余额不足不阻止开战。")
+        } else AppBadge(content.personal, tone = AppTone.Muted, symbol = AppSymbol.Clock)
+    }
+    AppDisclosure("开战属性与夜袭规则") {
+        if (preview != null) {
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val difficulty = state.saved?.difficulty?.let(::raidDifficultyLabel) ?: "待保存"
+                    AppSectionTitle("Boss 属性", symbol = AppSymbol.Shield) { AppBadge("难度：$difficulty") }
+                    RaidStatGrid("生命" to preview.bossMaxHp, "防御" to preview.bossDefense)
+                    preview.characters.forEach { character ->
+                        val member = state.roster.firstOrNull { it.membershipId == character.membershipId }
+                        val name = member?.nickname?.ifBlank { null } ?: "参战成员"
+                        Text(if (member?.isMe == true) "$name（我）" else name,
+                            style = MaterialTheme.typography.titleSmall)
+                        RaidStatGrid("等级" to character.level, "生命" to character.maxHp,
+                            "攻击" to character.attack, "防御" to character.defense)
+                    }
+                }
             }
-            OutlinedButton(enabled = !state.busy && state.saved != null, modifier = Modifier.fillMaxWidth(),
-                onClick = model::refreshRaidReadiness) { Text("刷新风险预览") }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (content.available) {
+                    Text(content.deadline, style = MaterialTheme.typography.bodyMedium)
+                    if (preview?.nextMidnight == null || preview.myRisk == null || state.saved == null)
+                        Text(content.midnight, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (state.saved == null) Text(content.personal, style = MaterialTheme.typography.bodyMedium)
+                if (!content.available || preview?.myRisk != null) {
+                    Text(content.notice, style = MaterialTheme.typography.bodySmall)
+                }
+                RaidNightRules()
+                state.readiness?.canAfford?.let { RaidAffordabilitySummary(it) }
+            }
+        }
+        RaidHeaderRow({
             Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = onCheckIns) { Text("返回首页打卡") }
+        }) {
+            if (state.saved != null) AppRefreshButton("刷新风险预览", !state.busy, model::refreshRaidReadiness, state.busy)
+        }
+    }
+}
+
+@Composable
+private fun RaidAffordabilitySummary(costs: RaidAffordability) {
+    val abilities = mapOf("攻击" to costs.attack, "防御" to costs.defense, "支援" to costs.support, "救援" to costs.rescue)
+    val missing = abilities.filterValues { !it }.keys
+    when (missing.size) {
+        0 -> AppBadge("所有技能均可支付", tone = AppTone.Success, symbol = AppSymbol.Coin)
+        abilities.size -> AppBadge("行动点不足，仍可开战", tone = AppTone.Gold, symbol = AppSymbol.Coin)
+        else -> AppBadge("${missing.joinToString("、")}行动点不足，仍可开战", tone = AppTone.Gold, symbol = AppSymbol.Coin)
     }
 }

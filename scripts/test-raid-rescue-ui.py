@@ -19,8 +19,8 @@ def main():
         for token,n in ((a,1),(b,2)):
             for i in range(n):
                 h=q('habits',token,201,dict(name='Rescue credit '+str(i),requestId=str(uuid4())))['id']
-                p=q(f'habits/{h}/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1,unit='page'),method='PUT')
-                q(f'habits/{h}/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=p['version'],count=1,unit='page'))
+                p=q(f'habits/{h}/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1),method='PUT')
+                q(f'habits/{h}/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=p['version'],count=1))
         squad=inv.team(a);code=inv.create(squad,a)['code'];q('squad-invitations/join',b,201,dict(code=code,requestId=str(uuid4())))
         path=f'squads/{squad}';members=q(path+'/members',a)['items'];option,=q(path+'/raid-options',a)
         p=q(path+'/raid-preparation',a,payload=dict(preparationId=None,expectedVersion=None,templateId=option['templateId'],templateVersion=option['templateVersion'],participantMembershipIds=[m['membershipId'] for m in members],objective='defeat-boss',durationMinutes=2880,difficulty='normal'),method='PUT')

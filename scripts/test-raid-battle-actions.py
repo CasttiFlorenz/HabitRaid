@@ -18,11 +18,11 @@ def main():
         aid,a=inv.account();bid,b=inv.account();q=inv.request
         def habit(token,name):
             h=q('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
-            p=q(f'habits/{h}/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1,unit='page'),method='PUT')
+            p=q(f'habits/{h}/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1),method='PUT')
             return h,p['version']
         for token,n in ((a,4),(b,2)):
             for i in range(n):
-                h,v=habit(token,'Action credit '+str(i));q(f'habits/{h}/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=v,count=1,unit='page'))
+                h,v=habit(token,'Action credit '+str(i));q(f'habits/{h}/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=v,count=1))
         risk,plan=habit(a,'Unfinished risk habit')
         squad=inv.team(a);code=inv.create(squad,a)['code'];q('squad-invitations/join',b,201,dict(code=code,requestId=str(uuid4())))
         path=f'squads/{squad}';members=q(path+'/members',a)['items'];option,=q(path+'/raid-options',a)

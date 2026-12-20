@@ -1,3 +1,5 @@
+using HabitRaid.Api.Modules.Habits.Domain;
+
 namespace HabitRaid.Api.Modules.Agent.Application;
 
 public sealed record GenerateDraftRequest(Guid RequestId, string? Goal, string? Preferences,
@@ -8,7 +10,12 @@ public sealed record PlanCandidate(string Method, int WeeklyTargetDays, int? Tar
     string EvidenceRequirements, string ReminderRecommendation, string RiskNotice,
     string Rationale);
 
-public sealed record PlanGenerationResult(PlanCandidate Candidate);
+public sealed class PlanGenerationResult(PlanCandidate candidate)
+{
+    public PlanCandidate Candidate { get; } = candidate.Method == "count"
+        ? candidate with { Unit = CheckInPlan.CountUnit }
+        : candidate;
+}
 
 public sealed record AgentDraftResponse(Guid Id, Guid HabitId, int Version, string Status,
     int HabitVersion, int RuleVersion, PlanCandidate Recommendation, DateTime CreatedAtUtc);

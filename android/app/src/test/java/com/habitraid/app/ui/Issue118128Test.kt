@@ -11,7 +11,7 @@ class Issue118128Test {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val auth = object : AuthRepository, AgentRepository {
         override suspend fun generateAgentDraft(token: String, habitId: String, requestId: UUID,
-            goal: String, preferences: String?, preferredMethod: String?, unit: String?): AgentDraft = throw UnsupportedOperationException()
+            goal: String, preferences: String?, preferredMethod: String?): AgentDraft = throw UnsupportedOperationException()
         override suspend fun decideAgentDraft(token: String, draft: AgentDraft, requestId: UUID, confirm: Boolean): String = throw UnsupportedOperationException()
         override suspend fun sendRegistrationCode(email: String) = Unit
         override suspend fun register(email: String, password: String, code: String) = Unit

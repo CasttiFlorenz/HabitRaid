@@ -69,7 +69,7 @@ class Issue164176196Test {
         assertEquals("打卡撤回冲销", debit.title)
         assertTrue(credit.canOpenRecord && debit.canOpenRecord)
         assertFalse(raid.canOpenRecord)
-        assertEquals("用途：副本行动 · 场次 run", raid.source)
+        assertEquals("用途：副本行动\n场次 run", raid.source)
         assertFalse(ledgerRowContent(expense.toListItem().copy(source = ActionPointSource(checkInId = "forged"))).canOpenRecord)
     }
 

@@ -38,8 +38,8 @@ def main(verify=None):
         for i in range(4):
             habit = q('habits', b, 201, dict(name='Recovery credit '+str(i), requestId=str(uuid4())))
             plan = q(f"habits/{habit['id']}/check-in-plan", b, payload=dict(expectedVersion=1,
-                requestId=str(uuid4()), weeklyTargetDays=1, method='count', targetCount=1, unit='page'), method='PUT')
-            q(f"habits/{habit['id']}/check-ins", b, 201, dict(requestId=str(uuid4()), planVersion=plan['version'], count=1, unit='page'))
+                requestId=str(uuid4()), weeklyTargetDays=1, method='count', targetCount=1), method='PUT')
+            q(f"habits/{habit['id']}/check-ins", b, 201, dict(requestId=str(uuid4()), planVersion=plan['version'], count=1))
         base = f'squads/{squad}'
         members = q(base+'/members', a)['items']
         option, = q(base+'/raid-options', a)

@@ -16,12 +16,12 @@ class Issue242Test {
     }
     @Test fun wipeExplainsTeamDownAndFinalContributionWithoutTimeout() {
         val s=state(report("Wipe",RaidReportReward(RaidReportExperience(0,null,null,null,null),emptyList(),"raid_wipe")))
-        val content=text(s);assertTrue(content.contains("全队倒地 · 团灭"));assertTrue(content.contains("全队角色均已倒地"))
+        val content=text(s);assertTrue(content.contains("团灭：全队倒地"));assertTrue(content.contains("全队角色均已倒地"))
         assertTrue(content.contains("本人最终贡献 1"));assertTrue(content.contains("本场无奖励"));assertFalse(content.contains("超时"))
     }
     @Test fun timeoutExplainsDeadlineAndDoesNotClaimWipe() {
         val content=text(state(report("Timeout",RaidReportReward(RaidReportExperience(0,null,null,null,null),emptyList(),"raid_timeout"))))
-        assertTrue(content.contains("时间耗尽 · 超时"));assertTrue(content.contains("副本时限已到"));assertFalse(content.contains("团灭"))
+        assertTrue(content.contains("超时：时间耗尽"));assertTrue(content.contains("副本时限已到"));assertFalse(content.contains("团灭"))
     }
     @Test fun settlingDoesNotDisplayRewardEvenIfUnexpectedPayloadContainsIt() {
         val s=state(stage=RaidReportStage.Settling);val content=text(s)

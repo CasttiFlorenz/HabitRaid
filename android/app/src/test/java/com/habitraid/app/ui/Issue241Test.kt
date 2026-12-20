@@ -28,7 +28,7 @@ class Issue241Test {
     }
     @Test fun firstLoadFailureDoesNotPretendInventoryIsEmpty()=runBlocking {
         val scope=CoroutineScope(coroutineContext+SupervisorJob());val c=ProfileInventoryController(scope,{throw IOException()},{},{})
-        try{c.attach("a");c.refresh();await{!c.state.value.loading};assertNull(c.state.value.snapshot);assertNotNull(c.state.value.message)}finally{scope.cancel()}
+        try{c.attach("a");c.refresh();await{!c.state.value.loading};assertNull(c.state.value.snapshot);assertNotNull(c.state.value.message);assertFalse(c.state.value.message!!.contains("上次"))}finally{scope.cancel()}
     }
     @Test fun inventoryFailureCannotPartiallyApplyNewProfile()=runBlocking {
         val scope=CoroutineScope(coroutineContext+SupervisorJob());var reads=0;var updates=0

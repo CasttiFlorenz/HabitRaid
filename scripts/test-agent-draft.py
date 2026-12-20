@@ -33,6 +33,7 @@ class FakeModel(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         model_input = json.loads(payload["input"])
         assert set(model_input) == {"goal", "preferences", "preferredMethod", "unit"}
+        assert model_input["unit"] is None
         assert "history" not in payload["input"].lower()
         if model_input["preferences"] == "timeout":
             time.sleep(9)
@@ -52,8 +53,9 @@ class FakeModel(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError):
-            pass  # The timed-out client has already closed its connection.
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            if model_input["preferences"] != "timeout":
+                raise
 
     def log_message(self, format, *args):
         pass
@@ -130,6 +132,18 @@ def verify_preview(base, query):
     assert invalid["errorCode"] == "invalid_weekly_target"
     call(base, "agent-drafts/preview", 400, {**payload, "goal": " "}, token)
     assert snapshot() == before, "Failed or abandoned previews persisted data"
+    # Persist the final edited fields only after the user saves the preview.
+    habit = call(base, "habits", 201, {"name": payload["goal"], "requestId": str(uuid4())}, token)
+    plan = f"habits/{habit['id']}/check-in-plan"
+    candidate = preview["recommendation"]
+    edited = {"requestId": str(uuid4()), "expectedVersion": 1, "method": candidate["method"],
+              "weeklyTargetDays": 5, "targetCount": 12, "unit": candidate["unit"]}
+    saved = call(base, plan, 200, edited, token, "PUT")
+    assert (saved["weeklyTargetDays"], saved["targetCount"], saved["unit"]) == (5, 12, "次")
+    assert call(base, plan, 200, token=token) == saved
+    entry = {"requestId": str(uuid4()), "planVersion": saved["version"], "count": 12}
+    receipt = call(base, f"habits/{habit['id']}/check-ins", 201, entry, token)
+    assert receipt["unit"] == "次" and receipt["pointsAwarded"] == 1
     print("Preview HTTP auth, validation, success, failure and zero persistence passed.", flush=True)
 
 
@@ -149,10 +163,11 @@ def verify(base, query):
     assert query(versions) == "1"
     request_id = str(uuid4())
     draft = call(base, f"habits/{habit}/agent-drafts", 201,
-        {"requestId": request_id, "preferences": "晚上"}, owner)
+        {"requestId": request_id, "preferences": "晚上", "unit": "页"}, owner)
     assert draft["status"] == "PendingConfirmation" and draft["habitVersion"] == 1
+    assert draft["recommendation"]["unit"] == "次"
     assert call(base, f"habits/{habit}/agent-drafts", 200,
-        {"requestId": request_id, "preferences": "晚上"}, owner)["id"] == draft["id"]
+        {"requestId": request_id, "preferences": "晚上", "unit": "页"}, owner)["id"] == draft["id"]
     assert call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)["id"] == draft["id"]
     call(base, f"agent-drafts/{draft['id']}", 404, token=other)
     assert query(versions) == "1"
@@ -202,19 +217,41 @@ def verify(base, query):
     assert query(versions) == "2"
     plan = f"habits/{habit}/check-in-plan"
     active = call(base, plan, 200, token=owner)
-    assert (active["version"], active["targetCount"], active["unit"]) == (2, 20, "页")
+    assert (active["version"], active["targetCount"], active["unit"]) == (2, 20, "次")
+    submits = f"habits/{habit}/check-ins"
+    entry = {"requestId": str(uuid4()), "planVersion": 2, "count": 20}
+    call(base, submits, 400, {**entry, "unit": "本"}, owner)
+    receipt = call(base, submits, 201, entry, owner)
+    assert receipt["unit"] == "次" and receipt["pointsAwarded"] == 1
+    assert call(base, submits, 200, {**entry, "unit": "次"}, owner) == receipt
+    call(base, submits, 409, {**entry, "unit": "本"}, owner)
     call(base, stale + "/confirm", 409, decision, owner)
     call(base, path + "/reject", 409, decline, owner)
     call(base, f"habits/{habit}/agent-drafts/pending", 404, token=owner)
     next_draft = call(base, f"habits/{habit}/agent-drafts", 201, {"requestId": str(uuid4())}, owner)
-    call(base, plan, 200, {"requestId": str(uuid4()), "expectedVersion": 2, "method": "timed",
-         "weeklyTargetDays": 2, "targetDurationSeconds": 120}, owner, "PUT")
+    edited = {"requestId": str(uuid4()), "expectedVersion": next_draft["habitVersion"],
+              "method": "timed", "weeklyTargetDays": 2, "targetDurationSeconds": 90}
+    call(base, plan, 400, {**edited, "targetDurationSeconds": 86401}, owner, "PUT")
+    assert call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)["id"] == next_draft["id"]
+    final = call(base, plan, 200, edited, owner, "PUT")
+    assert final["targetDurationSeconds"] == 90 and final["unit"] is None
+    assert call(base, plan, 200, token=owner) == final
+    assert call(base, f"agent-drafts/{next_draft['id']}", 200, token=owner)["status"] == "Superseded"
     call(base, f"agent-drafts/{next_draft['id']}/confirm", 409,
          {"requestId": str(uuid4()), "expectedPlanVersion": 2}, owner)
     assert call(base, path + "/confirm", 200, decision, owner) == replies[0]
     assert call(base, path, 200, token=owner)["status"] == "Confirmed"
     assert call(base, rejected, 200, token=owner)["status"] == "Rejected"
     assert query(versions) == "3"
+    count = {"requestId": str(uuid4()), "expectedVersion": 3, "method": "count",
+             "weeklyTargetDays": 5, "targetCount": 8}
+    saved = call(base, plan, 200, count, owner, "PUT")
+    assert (saved["version"], saved["unit"], saved["targetCount"]) == (4, "次", 8)
+    assert call(base, plan, 200, {**count, "unit": "次"}, owner, "PUT") == saved
+    assert call(base, plan, 200, {**count, "unit": "页"}, owner, "PUT") == saved
+    assert query(versions) == "4"
+    assert call(base, submits, 200, entry, owner) == receipt
+    assert query(f"""SELECT "TargetUnit" FROM "CheckInPlans" WHERE "HabitId"='{habit}' AND "Version"=2;""") == "次"
     print("Draft expiry, rejection, ownership, manual edits and 100 concurrent retries passed.")
 
     # Before #106 a manual save did not change the status of an existing draft.
@@ -223,9 +260,10 @@ def verify(base, query):
     payload = {"requestId": str(uuid4())}
     old = call(base, generate, 201, payload, other)
     old_path = f"agent-drafts/{old['id']}"
+    legacy_request = str(uuid4())
     query(f"""INSERT INTO "CheckInPlans" ("Id","HabitId","Version","Method","WeeklyTargetDays",
         "TargetCount","TargetUnit","CreatedAtUtc","RequestId")
-        VALUES ('{uuid4()}','{legacy}',2,'Count',3,12,'页',now(),'{uuid4()}');""")
+        VALUES ('{uuid4()}','{legacy}',2,'Count',3,12,'页',now(),'{legacy_request}');""")
     call(base, generate + "/pending", 404, token=other)
     superseded = call(base, old_path, 200, token=other)
     assert superseded["status"] == "Superseded"
@@ -236,6 +274,20 @@ def verify(base, query):
         assert result["errorCode"] == "plan_version_conflict"
     assert call(base, old_path, 200, token=other)["status"] == "Superseded"
     assert query(f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{legacy}';""") == "2"
+    legacy_submits = f"habits/{legacy}/check-ins"
+    legacy_entry = {"requestId": str(uuid4()), "planVersion": 2, "count": 12}
+    legacy_result = call(base, legacy_submits, 201, legacy_entry, other)
+    assert legacy_result["unit"] == "页"
+    updated = call(base, f"habits/{legacy}/check-in-plan", 200,
+                   {**count, "expectedVersion": 2, "requestId": str(uuid4()), "unit": "页"}, other, "PUT")
+    assert updated["unit"] == "次"
+    replay = call(base, f"habits/{legacy}/check-in-plan", 200,
+                  {"requestId": legacy_request, "expectedVersion": 1, "method": "count",
+                   "weeklyTargetDays": 3, "targetCount": 12, "unit": "页"}, other, "PUT")
+    assert replay["version"] == 2 and replay["unit"] == "页"
+    assert call(base, legacy_submits, 200, {**legacy_entry, "unit": "页"}, other) == legacy_result
+    assert call(base, legacy_submits, 200, legacy_entry, other) == legacy_result
+    assert call(base, f"check-ins/{legacy_result['id']}", 200, token=other)["plan"]["unit"] == "页"
     print("Pre-upgrade draft reads, generation replay and both decisions agree on supersession.")
 
 

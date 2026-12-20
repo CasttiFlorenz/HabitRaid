@@ -10,34 +10,48 @@ native=importlib.util.module_from_spec(spec);spec.loader.exec_module(native)
 
 class InputReplacementTest(unittest.TestCase):
     def exercise(self,previous,replacement,password=False,ignore_delete=False,truncate=False,
-                 ignore_end=False,lost_focus_once=False,never_focus=False):
+                 missed_taps=0,clipped=False,delayed=False,ignore_end=False,lose_focus=False):
         class FakeUI(native.UI):
             value=previous
             cursor=len(previous)//2
             typed=False
             focused=False
             taps=0
+            scrolled=False
+            lost=False
+            lag=False
             def tree(self):
                 root=ET.Element('hierarchy')
-                field=ET.SubElement(root,'node',{'class':'android.widget.EditText',
-                    'text':'•'*len(self.value) if password else self.value,'password':str(password).lower(),
-                    'focused':str(self.focused).lower()})
+                pane=ET.SubElement(root,'node',{'scrollable':'true','bounds':'[0,38][320,804]'})
+                bounds='[38,790][282,860]' if clipped and not self.scrolled else '[38,341][282,414]'
+                displayed='' if self.lag else self.value
+                self.lag=False
+                field=ET.SubElement(pane,'node',{'class':'android.widget.EditText','package':native.APP,
+                    'focused':str(self.focused).lower(),'bounds':bounds,
+                    'text':'•'*len(displayed) if password else displayed,'password':str(password).lower()})
                 ET.SubElement(field,'node',{'text':'Field'})
                 return root
             def find(self,*args,**kwargs):return self.field('Field')
-            def tap_node(self,node):
-                self.taps+=1
-                self.focused=not never_focus and (not lost_focus_once or self.taps>1)
             def command(self,*args):
-                if not self.focused:return ''
-                if args[:3]==('shell','input','keyevent'):
+                if args[:3]==('shell','input','swipe'):
+                    self.scrolled=True
+                elif args[:3]==('shell','input','tap'):
+                    assert (not clipped or self.scrolled) and args[3:]==('160','377')
+                    self.taps+=1
+                    self.focused=self.taps>missed_taps
+                elif args[:3]==('shell','input','keyevent'):
+                    assert self.focused
                     for key in args[3:]:
                         if key=='KEYCODE_MOVE_END' and not ignore_end:self.cursor=len(self.value)
+                        if key=='KEYCODE_MOVE_END' and lose_focus and not self.lost:
+                            self.focused=False;self.lost=True
                         if key=='KEYCODE_DEL' and self.cursor and not ignore_delete:
                             self.value=self.value[:self.cursor-1]+self.value[self.cursor:];self.cursor-=1
                         if key=='KEYCODE_FORWARD_DEL' and not ignore_delete:
                             self.value=self.value[:self.cursor]+self.value[self.cursor+1:]
                 elif args[:3]==('shell','input','text'):
+                    assert self.focused and not self.typed and not self.value
+                    self.lag=delayed
                     self.typed=True;text=args[3][:-1] if truncate else args[3]
                     self.value=self.value[:self.cursor]+text+self.value[self.cursor:];self.cursor+=len(text)
                 return ''
@@ -54,19 +68,37 @@ class InputReplacementTest(unittest.TestCase):
         self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test'))
     def test_empty_field_can_be_filled(self):
         self.assertEqual('draft',self.exercise('','draft'))
-    def test_refocuses_when_route_change_drops_first_focus(self):
-        self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test',lost_focus_once=True))
-    def test_ignored_move_end_still_clears_prefix_and_suffix(self):
-        self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test',ignore_end=True))
-    def test_unfocused_field_stops_before_typing(self):
-        with self.assertRaisesRegex(AssertionError,'receive focus'):
-            self.exercise('previous','replacement',never_focus=True)
     def test_failed_clear_stops_before_typing(self):
         with self.assertRaisesRegex(AssertionError,'not cleared'):
             self.exercise('previous','replacement',ignore_delete=True)
     def test_truncated_password_is_rejected_before_submission(self):
         with self.assertRaisesRegex(AssertionError,'verification failed'):
             self.exercise('','ValidPass123',password=True,truncate=True)
+    def test_clipped_field_scrolls_and_missed_tap_retries(self):
+        self.assertEqual('new',self.exercise('old','new',clipped=True,missed_taps=1))
+    def test_focus_loss_prevents_deleting_the_wrong_field(self):
+        self.assertEqual('new',self.exercise('old','new',lose_focus=True))
+    def test_unfocusable_field_never_receives_input(self):
+        with self.assertRaisesRegex(AssertionError,'gain focus'):
+            self.exercise('old','new',missed_taps=10)
+    def test_ignored_move_end_does_not_leave_password_suffix(self):
+        self.assertEqual('new',self.exercise('oldSecret','new',password=True,ignore_end=True))
+    def test_delayed_accessibility_update_does_not_type_twice(self):
+        self.assertEqual('new',self.exercise('old','new',delayed=True))
+    def test_label_must_be_exact_and_unique(self):
+        root=ET.Element('hierarchy')
+        def add(label):
+            field=ET.SubElement(root,'node',{'class':'android.widget.EditText','package':native.APP})
+            ET.SubElement(field,'node',{'text':label})
+            return field
+        add('确认密码')
+        password=add('密码')
+        self.assertIs(password,native.UI().field('密码',root))
+        add('密码')
+        with self.assertRaisesRegex(AssertionError,'found 2'):
+            native.UI().field('密码',root)
+    def test_refocuses_when_route_change_drops_first_focus(self):
+        self.assertEqual('new@example.test',self.exercise('old@example.test','new@example.test',missed_taps=1))
     def test_null_root_wakes_device_before_retry(self):
         responses=iter(['ERROR: null root node returned by UiTestAutomationBridge.',
             '<?xml version="1.0"?><hierarchy></hierarchy>'])

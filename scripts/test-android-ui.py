@@ -41,53 +41,77 @@ class UI:
         adb('shell','input','swipe',x,bottom if down else top,x,top if down else bottom,'250')
     def find(self,label,scroll=True):
         for i in range(14 if scroll else 5):
-            tree=self.tree();nodes=[n for n in tree.iter('node') if n.get('package')==APP and n.get('text')==label]
+            tree=self.tree();nodes=[n for n in tree.iter('node') if n.get('package')==APP and (n.get('text')==label or n.get('content-desc')==label)]
             if nodes:return nodes[0]
-            if scroll:self.scroll()
+            if scroll:self.scroll(i<7)
             else:time.sleep(.3)
         raise AssertionError('Missing UI control: '+label+'; visible='+repr(self.texts(tree)))
     def tap(self,label,scroll=True):self.tap_node(self.find(label,scroll))
-    def field(self,label):
-        tree=self.tree();fields=[n for n in tree.iter('node') if n.get('class')=='android.widget.EditText']
-        matches=[n for n in fields if any(label in (child.get('text','')+' '+child.get('hint','')) for child in n.iter('node'))]
-        assert matches,'Missing input '+label
-        return matches[0]
-    def focus_field(self,label):
-        for attempt in range(3):
-            field=self.field(label)
-            if field.get('focused')=='true':return field
-            self.tap_node(self.field(label))
-            field=self.field(label)
-            if field.get('focused')=='true':return field
-        raise AssertionError('Input did not receive focus: '+label)
     def delete_keys(self,key,count):
         # Separate injections let Compose apply each edit before the next key.
         for index in range(count):
             adb('shell','input','keyevent',key);time.sleep(.03)
+    def field(self,label,tree=None):
+        if tree is None:tree=self.tree()
+        fields=[n for n in tree.iter('node') if n.get('class')=='android.widget.EditText' and n.get('package')==APP]
+        matches=[n for n in fields if n.get('hint')==label or any(
+            child is not n and child.get('text')==label for child in n.iter('node'))]
+        assert len(matches)==1,f'Expected one input {label}, found {len(matches)}'
+        return matches[0]
+    def focus_input(self,label,reopen=False):
+        for attempt in range(4):
+            tree=self.tree()
+            field=self.field(label,tree)
+            if field.get('enabled')=='false':
+                time.sleep(.25)
+                continue
+            if field.get('focused')=='true' and not reopen:return field
+            left,top,right,bottom=self.bounds(field)
+            # Only scroll the viewport that actually contains the editor.
+            viewport=next((n for n in tree.iter('node') if n.get('scrollable')=='true'
+                           and field in n.iter('node')),None)
+            if viewport is not None:
+                x1,y1,x2,y2=self.bounds(viewport)
+                left,top,right,bottom=max(left,x1),max(top,y1),min(right,x2),min(bottom,y2)
+                if bottom-top<36 or (attempt and (top<=y1+8 or bottom>=y2-8)):
+                    delta=(top+bottom-y1-y2)//2
+                    if abs(delta)>20:
+                        x=str((x1+x2)//2)
+                        start=(y1+3*y2)//4 if delta>0 else (3*y1+y2)//4
+                        end=max(y1+8,min(y2-8,start-delta))
+                        adb('shell','input','swipe',x,str(start),x,str(end),'400')
+                        time.sleep(.4)
+                        continue
+            assert left<right and top<bottom,'Input outside viewport: '+label
+            adb('shell','input','tap',str((left+right)//2),str((top+bottom)//2))
+            reopen=False
+            time.sleep(.4)
+        raise AssertionError('Input did not gain focus: '+label)
     def input(self,label,value):
         self.find(label)
-        self.tap_node(self.field(label));time.sleep(.3)
-        # Reacquire focus after route changes, such as logout. Neither Ctrl+A
-        # nor an unpaced batch of delete events is reliable on every emulator.
-        for attempt in range(2):
-            previous=self.focus_field(label).get('text','')
-            if not previous:break
-            adb('shell','input','keyevent','KEYCODE_MOVE_END');time.sleep(.03)
-            self.delete_keys('KEYCODE_DEL',len(previous))
-            remaining=self.field(label).get('text','')
-            if remaining:
-                # Also clear the suffix if the IME ignored Move End.
-                self.focus_field(label)
-                self.delete_keys('KEYCODE_FORWARD_DEL',len(remaining))
-            if not self.field(label).get('text',''):break
-        else:raise AssertionError('Input was not cleared: '+label)
-        current=self.focus_field(label)
-        assert not current.get('text',''),'Input changed before typing: '+label
+        # A masked field may place the caret mid-string. Allow the IME to
+        # settle after moving, and remove both sides if the move was ignored.
+        for attempt in range(4):
+            current=self.focus_input(label,reopen=attempt==0)
+            count=len(current.get('text',''))
+            if not count:break
+            if attempt==3:raise AssertionError('Input was not cleared: '+label)
+            adb('shell','input','keyevent','KEYCODE_MOVE_END')
+            time.sleep(.15)
+            if self.field(label).get('focused')!='true':continue
+            self.delete_keys('KEYCODE_DEL',count)
+            if attempt and self.field(label).get('focused')=='true':
+                self.delete_keys('KEYCODE_FORWARD_DEL',count)
+            time.sleep(.25)
         adb('shell','input','text',value)
-        current=self.field(label)
-        entered=current.get('text','')
-        valid=len(entered)==len(value) if current.get('password')=='true' else entered==value
-        assert valid,'Input replacement verification failed: '+label
+        # Poll delayed accessibility updates without typing a second time.
+        for attempt in range(3):
+            current=self.field(label)
+            entered=current.get('text','')
+            valid=len(entered)==len(value) if current.get('password')=='true' else entered==value
+            if valid:break
+            time.sleep(.2)
+        else:raise AssertionError('Input replacement verification failed: '+label)
         adb('shell','input','keyevent','KEYCODE_BACK')
     def back(self):adb('shell','input','keyevent','KEYCODE_BACK');time.sleep(.3)
     def record(self,label,width):
@@ -130,8 +154,8 @@ def main():
             if options.records_only:
                 name='History267'+str(width)
                 h=inv.request('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
-                plan=inv.request('habits/'+h+'/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1,unit='page'),method='PUT')
-                inv.request('habits/'+h+'/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1,unit='page'))
+                plan=inv.request('habits/'+h+'/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1),method='PUT')
+                inv.request('habits/'+h+'/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1))
             adb('shell','wm','size',str(width)+'x852');adb('shell','wm','density','160');adb('shell','settings','put','system','font_scale',scale)
             adb('shell','pm','clear',APP);launch_app()
             ui.find('邮箱',False);ui.record('login-'+str(width),width)
@@ -142,7 +166,7 @@ def main():
                     for attempt in range(8):
                         values=[t for t in ui.texts(ui.tree()) if re.fullmatch(r'\d+:\d{2}',t)]
                         if values:
-                            minutes,secs=map(int,values[0].split(':'));return minutes*60+secs
+                            minutes,secs=map(int,values[0].split(':'));return 1200-(minutes*60+secs)
                         ui.scroll(False)
                     raise AssertionError('Timer display missing')
                 first=seconds();time.sleep(3);second=seconds();assert second>=first+2,'Running timer did not tick locally'
@@ -164,10 +188,10 @@ def main():
                 print('PASS timer/tick/pause/resume/foreground and raid/back/same-run',flush=True);continue
             if options.rotation_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
-                ui.tap('我的');ui.tap('编辑资料');draft='Draft267'+str(width);ui.input('昵称（2–20 个字符）',draft)
+                ui.tap('我的');ui.tap('编辑资料');draft='Draft267'+str(width);ui.input('昵称',draft)
                 adb('shell','settings','put','system','accelerometer_rotation','0')
                 adb('shell','settings','put','system','user_rotation','1');time.sleep(1)
-                ui.find('编辑本人资料',False)
+                ui.find('返回资料',False)
                 adb('shell','settings','put','system','user_rotation','0');time.sleep(1)
                 ui.find(draft);ui.record('editor-restored-'+str(width),width);ui.back();ui.find('我的',False)
                 assert inv.request('auth/me',token).get('nickname') is None,'Rotation saved profile unexpectedly'
@@ -189,6 +213,7 @@ def main():
             print('PASS login/error/empty '+str(width),flush=True)
             if options.account_switch_only:
                 ui.tap('我的');ui.tap('退出登录');ui.find('邮箱',False)
+                time.sleep(2.5);assert '已退出登录' not in ui.texts(ui.tree()),'Logout message persisted'
                 next_id,next_token=inv.account();next_email=db.sql(f'''SELECT "Email" FROM "Accounts" WHERE "Id"='{next_id}';''')
                 ui.input('邮箱',next_email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
                 ui.tap('我的');ui.find(next_email);ui.record('switched-'+str(width),width)
@@ -197,17 +222,37 @@ def main():
             if options.login_only:
                 report['cases'].append(dict(width=width,fontScale=scale,wrongPasswordThenReplacement=True,authenticated=True))
                 continue
-            ui.tap('新建');ui.input('习惯名称','Daily267'+str(width));ui.tap('设置打卡目标')
-            ui.tap('保存手动方案');ui.find('新建');ui.find('Daily267'+str(width));ui.tap('去打卡')
+            ui.tap('结算通知',False);ui.find('暂无结算通知',False);ui.tap('刷新结算通知',False)
+            ui.find('暂无结算通知',False);ui.tap('关闭',False)
+            ui.tap('新建');ui.find('每日次数');ui.tap('返回首页');ui.find('新建')
+            assert inv.request('habits',token)==[], 'Back from creation unexpectedly created a habit'
+            ui.tap('新建');ui.find('返回首页',False);ui.input('习惯名称','Daily267'+str(width));ui.find('每周达标天数')
+            ui.find('每日次数');ui.tap('保存方案');ui.find('新建');ui.find('Daily267'+str(width));ui.tap('去打卡')
             ui.tap('提交打卡');ui.find('今日已完成');ui.record('check-in-'+str(width),width)
-            ui.back();ui.find('新建');ui.tap('查看收支明细');ui.find('行动点收支明细',False);ui.record('ledger-'+str(width),width);ui.back()
-            ui.tap('我的');ui.find('编辑资料');ui.tap('编辑资料');ui.find('编辑本人资料',False);ui.back();ui.find('我的',False)
+            ui.back();ui.tap('查看收支明细');ui.find('行动点收支明细',False);ui.record('ledger-'+str(width),width);ui.back()
+            ui.tap('我的');ui.find('编辑资料');ui.tap('编辑资料');ui.find('返回资料',False);ui.back();ui.find('我的',False)
             ui.record('profile-'+str(width),width);print('PASS create/check-in/ledger/profile/back '+str(width),flush=True)
             ui.tap('小队');ui.find('创建小队');ui.record('squad-empty-'+str(width),width)
             # A real team makes the summary and raid entry available without sending invitations externally.
             squad=inv.team(token);ui.tap('刷新');ui.find('Private readers');ui.tap('管理成员与邀请')
             ui.find('小队成员');ui.record('squad-detail-'+str(width),width);ui.back()
             ui.tap('副本');ui.find('我的副本');ui.find('创建备战');ui.tap('创建备战');ui.find('副本备战');ui.back();ui.find('我的副本');ui.find('创建备战');ui.record('raid-hall-'+str(width),width)
+            _,mate=inv.account()
+            inv.request('squad-invitations/join',mate,201,dict(code=inv.create(squad,token)['code'],requestId=str(uuid4())))
+            base='squads/'+squad
+            roster=inv.request(base+'/members',token)['items']
+            option,=inv.request(base+'/raid-options',token)
+            config=dict(preparationId=None,expectedVersion=None,templateId=option['templateId'],
+                        templateVersion=option['templateVersion'],participantMembershipIds=[m['membershipId'] for m in roster],
+                        objective='defeat-boss',durationMinutes=1440,difficulty='normal')
+            inv.request(base+'/raid-preparation',token,payload=config,method='PUT')
+            for tab in ('副本','今日'):
+                ui.tap(tab);ui.tap('刷新副本入口');ui.find('正在备战')
+                texts=ui.record('preparing-'+('hall' if tab=='副本' else 'today')+'-'+str(width),width)
+                assert '继续准备' not in texts and '核对当前配置与双方确认状态' not in texts
+                assert '当前队伍' in texts and 'Private readers' in texts
+                ui.tap('正在备战');ui.find('副本备战');ui.back();ui.find('我的副本')
+            print('PASS inbox/create back and preparation from both tabs '+str(width),flush=True)
             habits=inv.request('habits',token);assert len(habits)==1,'UI created duplicate habits'
             assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{habits[0]['id']}';''')=='1'
             assert db.sql(f'''SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId"='{aid}';''')=='1'

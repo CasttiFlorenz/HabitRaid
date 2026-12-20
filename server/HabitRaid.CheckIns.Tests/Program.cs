@@ -18,8 +18,10 @@ foreach (var count in new int?[] { null, -1, 0, CheckInRules.MaximumCount + 1 })
     Check(!CheckInRules.IsCountInputValid(count, "pages"), $"Count {count} is invalid");
 foreach (var count in new[] { 1, 10, CheckInRules.MaximumCount })
     Check(CheckInRules.IsCountInputValid(count, "pages"), $"Count {count} is valid");
-foreach (var unit in new[] { null, "", new string('a', 41) })
-    Check(!CheckInRules.IsCountInputValid(10, unit), "Count needs a valid unit");
+Check(CheckInRules.IsCountInputValid(10, null), "New clients can omit the count unit");
+Check(!CheckInRules.IsCountInputValid(0, null), "An omitted unit must not bypass count bounds");
+foreach (var unit in new[] { "", new string('a', 41) })
+    Check(!CheckInRules.IsCountInputValid(10, unit), "Malformed explicit units are rejected");
 Check(CheckInRules.CompletionRatio(9, 10) == 0.9m && CheckInRules.CompletionRatio(10, 10) == 1m &&
     CheckInRules.CompletionRatio(12, 10) == 1.2m, "Completion ratio reflects the submitted amount");
 Check(CheckInRules.PointsFor("Count") == 1 && CheckInRules.PointsFor("Timer") == 1, "Version 1 awards one point");

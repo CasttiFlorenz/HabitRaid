@@ -37,7 +37,12 @@ class ProfileInventoryController(private val scope: CoroutineScope,
                 if(e is CancellationException && e !is TimeoutCancellationException)throw e
                 if(epoch!=generation)return@launch
                 if(e is ApiFailure && e.status==401){attach(null);unauthorized()}
-                else mutableState.value=mutableState.value.copy(loading=false,message="资料与物品刷新失败，请重试。现有内容为上次读取结果，结算报告仍可查看。")
+                else {
+                    val previous = mutableState.value
+                    val message = if (previous.snapshot == null) "资料与物品加载失败，报告仍可查看"
+                        else "刷新失败，显示上次结果。报告仍可查看"
+                    mutableState.value = previous.copy(loading = false, message = message)
+                }
             }
         }
     }

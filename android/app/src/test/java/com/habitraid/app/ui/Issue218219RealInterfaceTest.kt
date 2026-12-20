@@ -27,7 +27,7 @@ class Issue218219RealInterfaceTest {
         val returns=RaidCheckInReturnController(scope,{repo.raidBattle(a,it.squadId,it.runId)},{_,s->restored=s},{fail("Auth failed")})
         returns.begin("a",target,null)
         withContext(Dispatchers.IO){
-            val payload=JSONObject().put("requestId",UUID.randomUUID()).put("planVersion",env("PLAN").toInt()).put("count",1).put("unit","page")
+            val payload=JSONObject().put("requestId",UUID.randomUUID()).put("planVersion",env("PLAN").toInt()).put("count",1)
             val request=Request.Builder().url(env("BASE")+"api/v1/habits/"+env("HABIT")+"/check-ins").header("Authorization","Bearer $a")
                 .post(payload.toString().toRequestBody("application/json".toMediaType())).build()
             OkHttpClient().newCall(request).execute().use{assertEquals(201,it.code)}

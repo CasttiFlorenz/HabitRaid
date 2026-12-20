@@ -27,9 +27,17 @@ var count = new SavePlanRequest(Guid.NewGuid(), 1, "count", 3, 10, null, "pages"
 var timed = new SavePlanRequest(Guid.NewGuid(), 2, "timed", 4, null, 600, null);
 Check(count.Validate() is null && timed.Validate() is null, "valid count and timed targets");
 Check((count with { TargetDurationSeconds = 600 }).Validate() == "invalid_count_target", "count rejects duration");
-Check((count with { Unit = " " }).Validate() == "invalid_count_target", "count requires a unit");
+Check((count with { Unit = null }).Validate() is null, "count permits an omitted unit");
+foreach (var invalidUnit in new[] { "", " ", "a\0b", new string('a', 41) })
+    Check((count with { Unit = invalidUnit }).Validate() == "invalid_count_target", "reject malformed explicit unit");
+foreach (var invalidCount in new[] { 0, 100001 })
+    Check((count with { Unit = null, TargetCount = invalidCount }).Validate() == "invalid_count_target", "count bounds");
+Check((count with { WeeklyTargetDays = 0 }).Validate() == "invalid_weekly_target", "weekly target minimum");
 Check((count with { WeeklyTargetDays = 8 }).Validate() == "invalid_weekly_target", "weekly target bounds");
 Check((timed with { TargetDurationSeconds = 59 }).Validate() == "invalid_duration_target", "timer minimum duration");
+foreach (var seconds in new[] { 60, 90, 86400 })
+    Check((timed with { TargetDurationSeconds = seconds }).Validate() is null, "timer second precision and bounds");
+Check((timed with { TargetDurationSeconds = 86401 }).Validate() == "invalid_duration_target", "timer maximum");
 Check((timed with { TargetCount = 1 }).Validate() == "invalid_duration_target", "timer rejects count");
 Check((timed with { ExpectedVersion = null }).Validate() == "invalid_expected_version", "expected version required");
 for (var i = 1; i < Habit.ActiveLimit; i++)

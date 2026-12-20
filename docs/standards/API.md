@@ -37,9 +37,9 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
 
 ### 本人资料与装饰（#93、#94、#95、#120）
 
-`PUT /api/v1/auth/me` 使用当前会话更新本人资料。请求包含 `nickname`、`avatar` 和 `timeZone`。昵称去除首尾空白后须为 2–20 个字符，按不区分大小写的数据库键保持唯一。头像使用 1–64 字符的资源键，以小写字母开头，允许小写字母、数字和下划线。昵称和头像传 `null` 可清空。时区必填，使用 `UTC` 或服务端认可的 IANA 时区 ID。修改时区只更新资料。
+`PUT /api/v1/auth/me` 使用当前会话更新本人资料。请求包含 `nickname`、`avatar` 和可选的 `timeZone`。昵称去除首尾空白后须为 2–20 个字符，按不区分大小写的数据库键保持唯一。头像使用 1–64 字符的资源键，以小写字母开头，允许小写字母、数字和下划线。昵称和头像传 `null` 可清空。全体账号固定使用北京时间（UTC+08:00）。兼容旧客户端提交的 `UTC` 和符合格式的 IANA 时区，无论提交或省略，服务端统一按 `Asia/Shanghai` 处理，客户端不提供时区选择。
 
-成功返回 `204`，使用 `GET /api/v1/auth/me` 读回结果。输入校验失败返回 `400`，错误码为 `invalid_nickname`、`invalid_avatar` 或 `invalid_time_zone`。重名返回 `409 nickname_taken`，会话无效返回 `401`。所有字段以同一次数据库更新提交。
+成功返回 `204`，使用 `GET /api/v1/auth/me` 读回结果。输入校验失败返回 `400`，错误码为 `invalid_nickname`、`invalid_avatar` 或 `invalid_time_zone`（兼容字段格式不正确）。重名返回 `409 nickname_taken`，会话无效返回 `401`。所有字段以同一次数据库更新提交。
 
 `GET /api/v1/auth/me` 从会话确定账号，忽略传入的其他账号标识。无资料的旧账号返回下列缺省值。注册仍只返回 id 与 email。邮箱、时区、等级及个人持有清单仅供本人查看。
 
@@ -49,7 +49,7 @@ JSON 字段用 camelCase。标识符用 UUID 字符串，时间点用带 Z 的 U
   "email": "reader@example.test",
   "nickname": null,
   "avatar": null,
-  "timeZone": "UTC",
+  "timeZone": "Asia/Shanghai",
   "level": 1,
   "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
   "medals": [],
@@ -74,7 +74,7 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
 
 ### 本人等级与升级进度（#162）
 
-客户端用 `experienceInLevel` 和 `experienceRequiredForLevelUp` 绘制进度条。当 `isMaxLevel` 为 `true` 时显示满级。接口返回已入账的等级，并用最新发布的经验规则计算进度。规则调整后，累计经验低于已获等级门槛时，本级进度为 0，剩余经验仍按下一等级门槛减去实际累计经验计算。旧等级超过现行上限时，按现行最高级门槛计算本级经验。资料编辑只接受昵称、头像和时区。
+客户端用 `experienceInLevel` 和 `experienceRequiredForLevelUp` 绘制进度条。当 `isMaxLevel` 为 `true` 时显示满级。接口返回已入账的等级，并用最新发布的经验规则计算进度。规则调整后，累计经验低于已获等级门槛时，本级进度为 0，剩余经验仍按下一等级门槛减去实际累计经验计算。旧等级超过现行上限时，按现行最高级门槛计算本级经验。用户仅可编辑昵称和头像。
 
 | 字段 | JSON 类型 | 含义与缺省值 |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
   "email": "reader@example.test",
   "nickname": null,
   "avatar": null,
-  "timeZone": "UTC",
+  "timeZone": "Asia/Shanghai",
   "level": 2,
   "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
   "medals": [],
@@ -111,7 +111,7 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
   "email": "reader@example.test",
   "nickname": null,
   "avatar": null,
-  "timeZone": "UTC",
+  "timeZone": "Asia/Shanghai",
   "level": 3,
   "avatarFrame": {"id": "default", "name": "基础头像框", "resource": "frame_default"},
   "medals": [],
@@ -161,10 +161,10 @@ nickname 和 avatar 可以为空。头像是公开资源键，不接收文件路
 
 使用 `Authorization: Bearer <accessToken>` 访问 `/api/v1/habits/{habitId}/check-in-plan`。GET 读取当前生效版本，可用 ISO 8601 时间参数 `atUtc` 查询指定时点有效的版本。只读本人习惯。
 
-PUT 提交新的配置，`requestId` 为非空 UUID，`expectedVersion` 为目前读取的版本，`weeklyTargetDays` 为 1–7。计数方案使用 `method: "count"`，填写 1–100000 的 `targetCount` 和 1–40 字符的 `unit`。计时方案使用 `method: "timed"`，填写以秒为单位的 `targetDurationSeconds`，范围 60–86400。
+PUT 提交新的配置，`requestId` 为非空 UUID，`expectedVersion` 为目前读取的版本，`weeklyTargetDays` 为 1–7。计数方案使用 `method: "count"`，填写 1–100000 的 `targetCount`。新方案固定使用“次”。客户端应省略 `unit`，旧客户端显式传入的合法单位（去除首尾空白后 1–40 字符）统一按“次”处理，包括请求重放。历史版本及其原始请求的重放结果保持不变。计时方案使用 `method: "timed"`，将界面选择的时、分、秒换算为整数秒后填写 `targetDurationSeconds`，范围 60–86400，不能携带非空计数单位。
 
 ```json
-{"requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111","expectedVersion":1,"method":"count","weeklyTargetDays":3,"targetCount":10,"unit":"页"}
+{"requestId":"df7c51ab-67e7-4ce6-8db9-669e1340c111","expectedVersion":1,"method":"count","weeklyTargetDays":3,"targetCount":10}
 ```
 
 GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`method`、`weeklyTargetDays`、`targetCount`、`targetDurationSeconds`、`unit` 和 `effectiveAtUtc`。旧的初始化方案可返回 `ManualConfirmation`，周目标为 `null` 时表示未配置。保存生成新版本并立即生效，原版本保留。
@@ -185,7 +185,9 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 ## Agent 草稿生成与确认（#105、#106）
 
-新建习惯尚未保存时使用 `POST /api/v1/agent-drafts/preview`，携带 Bearer、非空 `requestId`、必填 `goal`，以及可选 preferences/preferredMethod/unit。成功为 `200 {recommendation}`，字段与已有草稿建议相同；输入无效 400，无效会话 401，模型失败或输出不合规 503，沿用 errorCode 和手动配置回退。此预览不写入习惯、方案、任务或草稿。Android 只在用户点击保存手动方案或确认建议时创建习惯并保存方案，拒绝或退出预览不保存。已有习惯仍使用下列持久化草稿与确认接口。
+计数建议固定使用“次”。请求可省略 `unit`。旧客户端指定的单位不传给模型，模型返回的计数单位也统一规范为“次”。现存历史记录仍返回原单位。
+
+新建习惯尚未保存时使用 `POST /api/v1/agent-drafts/preview`，携带 Bearer、非空 `requestId`、必填 `goal`，以及可选 preferences/preferredMethod/unit。成功为 `200 {recommendation}`，字段与已有草稿建议相同；输入无效 400，无效会话 401，模型失败或输出不合规 503，沿用 errorCode 和手动配置回退。此预览不写入习惯、方案、任务或草稿。Android 将建议回填至可编辑表单，用户保存时才创建习惯并提交最终方案，退出预览不保存。已有习惯的原样草稿可用确认接口。编辑后的方案通过 PUT 提交最终值，使用草稿对应的正式方案版本做乐观锁，保存成功后原待审草稿失效。校验失败不改变正式方案或草稿状态。
 
 本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。
 
@@ -208,6 +210,10 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 重置链接中的 token 有效期为 10 分钟，放在 HTTPS 重置页的 fragment 中（`#token=...`）。客户端只将 token 交给密码重置接口。相同邮箱一分钟内最多创建一个重置链接，以最新签发的链接为准。
 
 注销响应包括 `status`（`none`、`pending`、`cancelled`、`due`）、可空的 UTC 时间 `deadlineUtc` 和布尔值 `canCancel`。到期后的 `409` 返回相同结构。注销完成后原会话和账号均失效。
+
+## F06 次数打卡（#315）
+
+`POST /api/v1/habits/{habitId}/check-ins` 只需提交 `requestId`、`planVersion`、`count`。包括旧方案在内，省略 `unit` 或传 null 时均自动采用该版本的单位。重放以原记录为准，不读取新版本单位，也不重复发点。旧客户端显式提交的单位不匹配时首次返回 `400 check_in_unit_mismatch`，相同请求编号重放时返回 `409 check_in_request_conflict`。历史响应继续返回原值供兼容读取，Android 次数界面只显示数量。详见[打卡模块](../../server/HabitRaid.Api/Modules/CheckIns/README.md)。
 
 ## F06 每周达标进度（#123）
 
@@ -395,7 +401,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 | `GET /api/v1/habits/{habitId}/reminder` | 200：`{"enabled":false,"time":null}`，也可读取已归档习惯 |
 | `PUT /api/v1/habits/{habitId}/reminder` | 完整替换设置，如 `{"enabled":true,"time":"08:30"}`；200 返回保存后的相同结构 |
 
-`enabled` 必填且为布尔值。`time` 使用设备本地墙钟的严格 24 小时 `HH:mm`，不转换为 UTC；启用时必填，关闭时可保留合法时间或传 null 清空。非法设置返回 `400 invalid_habit_reminder`。新旧习惯默认关闭、时间 null。归档在同一事务关闭提醒并保留时间；从归档恢复不自动开启，归档期间尝试开启返回 `409 habit_inactive`。
+`enabled` 必填且为布尔值。`time` 使用北京时间的严格 24 小时 `HH:mm`，不转换为 UTC；启用时必填，关闭时可保留合法时间或传 null 清空。非法设置返回 `400 invalid_habit_reminder`。新旧习惯默认关闭、时间 null。归档在同一事务关闭提醒并保留时间；从归档恢复不自动开启，归档期间尝试开启返回 `409 habit_inactive`。
 
 Android 按读回配置调度本地通知，在关闭、归档或删除成功后取消通知，重新打开应用时重新读取。后端持久化设置，不生成每日任务或改变周达标统计。测试和实测结果见[后端验收记录](../testing/习惯上限与提醒验收/report.md)。
 

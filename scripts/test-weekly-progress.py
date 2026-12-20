@@ -64,7 +64,7 @@ def habit(token, name):
 def save_plan(token, hid, version, target):
     return request(f"habits/{hid}/check-in-plan", token, payload=dict(requestId=str(uuid4()),
                    expectedVersion=version, method="count", weeklyTargetDays=target,
-                   targetCount=10, unit="pages"), method="PUT")
+                   targetCount=10), method="PUT")
 
 
 def read(hid, token, anchor=None):
@@ -110,7 +110,7 @@ def checks():
     passed("unconfigured-plan-empty-progress")
     p = save_plan(owner, hid, 1, 3)
     check(verify(hid, aid, owner)["targetDays"] == 3, "Goal not readable")
-    body = dict(requestId=str(uuid4()), planVersion=p["version"], count=12, unit="pages")
+    body = dict(requestId=str(uuid4()), planVersion=p["version"], count=12)
     accepted = request(f"habits/{hid}/check-ins", owner, 201, body)
     today = date.fromisoformat(accepted["checkInDate"])
     start = today - timedelta(days=today.weekday())

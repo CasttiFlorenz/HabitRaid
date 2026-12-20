@@ -18,7 +18,7 @@ internal static class CheckInRules
     internal static decimal CompletionRatio(int actual, int target) => (decimal)actual / target;
 
     internal static bool IsCountInputValid(int? count, string? unit) =>
-        count is >= 1 and <= MaximumCount && unit is { Length: >= 1 and <= 40 };
+        count is >= 1 and <= MaximumCount && unit is null or { Length: >= 1 and <= 40 };
 
     internal static (DateOnly Start, DateOnly EndExclusive) WeekOf(DateOnly date)
     {

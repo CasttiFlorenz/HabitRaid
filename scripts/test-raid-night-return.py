@@ -18,10 +18,10 @@ def main(verify=None):
         aid,a=inv.account();bid,b=inv.account();q=inv.request
         def habit(token,name):
             h=q('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
-            p=q(f'habits/{h}/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1,unit='page'),method='PUT')
+            p=q(f'habits/{h}/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1),method='PUT')
             return h,p['version']
         h,plan=habit(a,'Earn and return');peer_h,peer_plan=habit(b,'Weekly exempt')
-        rec=q(f'habits/{peer_h}/check-ins',b,201,dict(requestId=str(uuid4()),planVersion=peer_plan,count=1,unit='page'))
+        rec=q(f'habits/{peer_h}/check-ins',b,201,dict(requestId=str(uuid4()),planVersion=peer_plan,count=1))
         today=datetime.now(timezone(timedelta(hours=8))).date();exempt=today.weekday()>0
         if exempt:db.sql(f'''UPDATE "DailyCheckIns" SET "CheckInDate"='{today-timedelta(days=1)}' WHERE "Id"='{rec['id']}';''')
         squad=inv.team(a);code=inv.create(squad,a)['code'];q('squad-invitations/join',b,201,dict(code=code,requestId=str(uuid4())))

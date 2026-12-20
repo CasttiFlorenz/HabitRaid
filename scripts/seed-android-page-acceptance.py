@@ -59,7 +59,7 @@ def main():
         today = datetime.now(timezone(timedelta(hours=8))).date()
         for days_ago in range(20, -1, -1):
             record = test.request(f"habits/{normal['habitId']}/check-ins", normal['token'], 201,
-                dict(requestId=str(uuid4()), planVersion=normal['planVersion'], count=10, unit='pages'))
+                dict(requestId=str(uuid4()), planVersion=normal['planVersion'], count=10))
             if days_ago:
                 test.sql(f'''UPDATE "DailyCheckIns" SET "CheckInDate"='{today - timedelta(days=days_ago)}'
                     WHERE "Id"='{record['id']}';''')

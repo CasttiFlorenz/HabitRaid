@@ -69,7 +69,7 @@ class Regression:
         token = self.request('auth/login', payload=data, record=False)['accessToken']
         hid = self.request('habits', token, 201,
             dict(name=f'169 {label}', requestId=str(uuid4())))['id']
-        fields = dict(targetDurationSeconds=60) if timed else dict(targetCount=10, unit='pages')
+        fields = dict(targetDurationSeconds=60) if timed else dict(targetCount=10)
         plan = self.request(f'habits/{hid}/check-in-plan', token, payload=dict(
             requestId=str(uuid4()), expectedVersion=1, method='timed' if timed else 'count',
             weeklyTargetDays=3, **fields), method='PUT')
@@ -104,7 +104,7 @@ class Regression:
             timer = self.request(f'habits/{a["habitId"]}/check-in-timers', a['token'], 201, body)
             body['timerId'] = timer['id']
         else:
-            body.update(count=10, unit='pages')
+            body.update(count=10)
         return body
 
     def elapse(self, a, body):
@@ -180,7 +180,7 @@ class Regression:
         self.flow(b)
         self.request(f'habits/{a["habitId"]}/weekly-progress', b['token'], 404)
         self.request(f'habits/{a["habitId"]}/check-ins', b['token'], 404,
-            dict(requestId=str(uuid4()), planVersion=a['planVersion'], count=10, unit='pages'))
+            dict(requestId=str(uuid4()), planVersion=a['planVersion'], count=10))
         self.request('action-points/balance', expected=401)
         for player in (a, b):
             assert self.snapshot(player, player['label'] + '-isolation')['balance'] == 1

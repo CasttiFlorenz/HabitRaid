@@ -28,7 +28,7 @@ internal class ReadContractsChecks(
         if (fixture.getString("phase") == "save") {
             val session = server.login(email, "ValidPass123")
             store.write(StoredSession(session))
-            server.updateProfile(session.accessToken, "Read129", null, "Asia/Shanghai")
+            server.updateProfile(session.accessToken, "Read129", null)
             server.updateHabitReminder(session.accessToken, habitId, HabitReminder(true, "08:30"))
             server.requestAccountDeletion(session.accessToken, "ValidPass123")
             passed("android-save-profile-reminder-deletion-and-persist-session")

@@ -1,8 +1,18 @@
 package com.habitraid.app.ui
 
-import com.habitraid.app.ui.AppButton as Button
-import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
-import com.habitraid.app.ui.AppTextField as OutlinedTextField
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,7 +24,7 @@ data class GrowthCardContent(val level: String, val progress: String?, val remai
     val fraction: Float?)
 
 fun growthCardContent(profile: ProfileShowcase): GrowthCardContent {
-    if (profile.isMaxLevel) return GrowthCardContent("等级 ${profile.level} · 已满级", null,
+    if (profile.isMaxLevel) return GrowthCardContent("等级 ${profile.level} 已满级", null,
         "已达到当前最高等级", null)
     val required = profile.experienceRequiredForLevelUp?.takeIf { it > 0 }
     val earned = profile.experienceInLevel.coerceAtLeast(0)
@@ -28,25 +38,83 @@ fun growthCardContent(profile: ProfileShowcase): GrowthCardContent {
 @Composable
 fun ProfileGrowthCard(profile: ProfileShowcase, busy: Boolean, onEdit: () -> Unit) {
     val content = growthCardContent(profile)
-    var decorationsOpen by remember(profile.email) { mutableStateOf(false) }
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ProfileDecorations(profile, showMedals = decorationsOpen, showLevel = false)
-            // Separate lines keep the level and editor available with long names and large fonts.
-            Text(content.level, style = MaterialTheme.typography.titleLarge)
-            Text("累计经验 ${profile.experience.coerceAtLeast(0)}")
-            content.progress?.let { Text(it) }
-            content.fraction?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
-            Text(content.remaining, color = MaterialTheme.colorScheme.primary)
-            OutlinedButton(enabled = !busy, onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
-                Text("编辑资料")
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface) {
+        Column {
+            Box(Modifier.fillMaxWidth().background(Brush.linearGradient(
+                listOf(colors.primary, colors.onPrimaryContainer, colors.onSecondaryContainer)))) {
+                ProfileConstellation(Modifier.matchParentSize())
+                CompositionLocalProvider(LocalContentColor provides colors.onPrimary) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ProfileDecorations(profile, content.level)
+                        key(profile.email, profile.level) {
+                            ExperienceBar(content, profile)
+                        }
+                    }
+                }
             }
-            TextButton(onClick = { decorationsOpen = !decorationsOpen }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (decorationsOpen) "收起勋章" else "查看勋章")
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
+                val stacked = maxWidth.value / LocalDensity.current.fontScale < 298f
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { ProfileDetail(AppSymbol.Mail, profile.email) }
+                        if (!stacked) EditProfileButton(!busy, onEdit)
+                    }
+                    if (stacked) EditProfileButton(!busy, onEdit, Modifier.fillMaxWidth())
+                }
             }
-            Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("时区：${profile.timeZone}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun ProfileConstellation(modifier: Modifier) {
+    Canvas(modifier) {
+        val center = Offset(size.width * .98f, size.height * .1f)
+        val radius = minOf(size.height, size.width) * .32f
+        drawCircle(Color.White.copy(alpha = .06f), radius, center)
+        drawCircle(Color.White.copy(alpha = .12f), radius * 1.26f, center, style = Stroke(1.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = .09f), radius * 1.72f, center, style = Stroke(1.dp.toPx()))
+        drawCircle(Color(0xFF8FF6D6), 3.dp.toPx(), center + Offset(-radius * 1.26f, 0f))
+        drawCircle(Color(0xFFFFD18A), 2.dp.toPx(), center + Offset(-radius * 1.38f, radius * 1.025f))
+        drawCircle(Color.White.copy(alpha = .8f), 1.5.dp.toPx(), center + Offset(-radius * .62f, radius * .43f))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExperienceBar(content: GrowthCardContent, profile: ProfileShowcase) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            content.progress?.let {
+                Text(it, Modifier.padding(end = 8.dp), style = MaterialTheme.typography.labelLarge)
+            }
+            Text("累计经验 ${profile.experience.coerceAtLeast(0)}", style = MaterialTheme.typography.bodyMedium)
+        }
+        content.fraction?.let { fraction ->
+            val progress by animateFloatAsState(fraction, tween(250), label = "本级经验")
+            Box(Modifier.fillMaxWidth().height(8.dp).progressSemantics(fraction)
+                .clip(CircleShape).background(Color.White.copy(alpha = .24f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF6FDFBA), Color(0xFFB6FFDF)))))
+            }
+        }
+        if (!profile.isMaxLevel) Text(content.remaining,
+            color = MaterialTheme.colorScheme.secondaryContainer, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun ProfileDetail(symbol: AppSymbol, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppIcon(symbol, size = 18.dp, tint = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun EditProfileButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    AppSecondaryButton(onClick = onClick, enabled = enabled, modifier = modifier) { Text("编辑资料") }
 }

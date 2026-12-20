@@ -23,11 +23,17 @@ def verify(base, sql):
     alice, token_a = register(base, sql)
     bob, token_b = register(base, sql)
     a, b = alice["id"], bob["id"]
+    def assert_zone(account_id, zone):
+        sql(f'''DO $test$ BEGIN
+            IF NOT EXISTS (SELECT FROM "Accounts" WHERE "Id"='{account_id}' AND "TimeZone"='{zone}')
+            THEN RAISE EXCEPTION 'Unexpected persisted account zone'; END IF;
+            END $test$;''')
+    assert_zone(a, "Asia/Shanghai")
     suffix = uuid4().hex[:8]
     request(base, "auth/me", 401)
     request(base, "auth/me", 401, "invalid")
     assert request(base, "auth/me", 200, token_a)[1] == {
-        **alice, "nickname": None, "avatar": None, "timeZone": "UTC", "level": 1,
+        **alice, "nickname": None, "avatar": None, "timeZone": "Asia/Shanghai", "level": 1,
         "avatarFrame": item("default", "基础头像框", "frame_default"), "medals": [], **progress(0, 0, 10)}
 
     # Two reusable fixtures. The API must not expose an unequipped item or another account's medals.
@@ -54,15 +60,17 @@ def verify(base, sql):
     expected_a = {**alice, "nickname": f"River{suffix}", "avatar": "avatar_river",
                   "timeZone": "Asia/Shanghai", "level": 7, "avatarFrame": item("tide", "潮汐", "frame_tide"),
                   "medals": [item("first", "第一次打卡", "medal_first"), medal], **progress(310, 210, None)}
-    expected_b = {**bob, "nickname": f"Forest{suffix}", "avatar": "avatar_tree", "timeZone": "Europe/Paris",
+    expected_b = {**bob, "nickname": f"Forest{suffix}", "avatar": "avatar_tree", "timeZone": "Asia/Shanghai",
                   "level": 3, "avatarFrame": item("leaf", "新叶", "frame_leaf"), "medals": [medal],
                   **progress(75, 30, 30)}
     assert request(base, "auth/me", 200, token_a)[1] == expected_a
     assert request(base, f"auth/me?id={a}", 200, token_b)[1] == expected_b
+    assert_zone(b, "Europe/Paris")  # Legacy GET never modifies a stored preference.
     update = {"nickname": f"  Peak{suffix}  ", "avatar": "avatar_peak", "timeZone": "America/New_York"}
     request(base, "auth/me", 401, data=update, method="PUT")
     request(base, f"auth/me?id={b}", 204, token_a, {**update, "id": b}, method="PUT")
-    expected_a.update(nickname=f"Peak{suffix}", avatar="avatar_peak", timeZone="America/New_York")
+    expected_a.update(nickname=f"Peak{suffix}", avatar="avatar_peak")
+    assert_zone(a, "Asia/Shanghai")
     assert request(base, "auth/me", 200, token_a)[1] == expected_a
     for changes, status, code in (
         ({"nickname": f" forest{suffix} "}, 409, "nickname_taken"),
@@ -74,13 +82,16 @@ def verify(base, sql):
         _, error = request(base, "auth/me", status, token_a, {**update, **changes}, method="PUT")
         assert error["errorCode"] == code
         assert request(base, "auth/me", 200, token_a)[1] == expected_a
-    _, legacy_token = register(base, sql)
+    legacy, legacy_token = register(base, sql)
     request(base, "auth/me", 204, legacy_token, {"nickname": None, "avatar": None, "timeZone": "Asia/Tokyo"}, method="PUT")
-    assert request(base, "auth/me", 200, legacy_token)[1]["timeZone"] == "Asia/Tokyo"
+    assert request(base, "auth/me", 200, legacy_token)[1]["timeZone"] == "Asia/Shanghai"
+    assert_zone(legacy["id"], "Asia/Shanghai")
+    request(base, "auth/me", 204, token_b, {"nickname": expected_b["nickname"], "avatar": expected_b["avatar"]}, method="PUT")
+    assert_zone(b, "Asia/Shanghai")
     request(base, "auth/logout", 204, token_a, method="POST")
     request(base, "auth/me", 401, token_a)
     assert request(base, "auth/me", 200, token_b)[1] == expected_b
-    print("Profile defaults, nickname collision, IANA zone, display items, ownership and logout passed.")
+    print("Fixed Beijing zone, legacy clients, nickname collision, display items, ownership and logout passed.")
 
 
 def verify_level_up(base, sql):
@@ -99,7 +110,7 @@ def verify_level_up(base, sql):
         _, midway = request(base, path, 200, token_a)
         assert midway["level"] == 2 and all(midway[key] == value for key, value in progress(140, 40, 150).items())
         _, new = request(base, f"{path}?id={account}", 200, token_b)
-        assert new == {**bob, "nickname": None, "avatar": None, "timeZone": "UTC", "level": 1,
+        assert new == {**bob, "nickname": None, "avatar": None, "timeZone": "Asia/Shanghai", "level": 1,
                        "avatarFrame": item("default", "基础头像框", "frame_default"), "medals": [],
                        **progress(0, 0, 100)}
         sql(f'''INSERT INTO "UserProgresses" ("AccountId", "Level", "Experience")

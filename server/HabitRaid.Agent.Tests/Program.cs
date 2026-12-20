@@ -28,7 +28,8 @@ Check(PlanCandidateValidator.Validate(valid with { Method = "evidence" }) ==
 var previewInput = new GenerateDraftRequest(Guid.NewGuid(), "Read books", null, "count", "pages");
 var previews = new AgentPreviewService(new StubProvider(valid));
 var preview = await previews.PreviewAsync(previewInput, CancellationToken.None);
-Check(preview.Status == 200 && preview.Recommendation == valid, "new-habit preview without persistence dependencies");
+var normalized = valid with { Unit = "次" };
+Check(preview.Status == 200 && preview.Recommendation == normalized, "preview fixes count unit");
 Check((await previews.PreviewAsync(previewInput with { Goal = " " }, CancellationToken.None)).Status == 400,
     "preview requires a goal");
 Check((await previews.PreviewAsync(previewInput with { RequestId = Guid.Empty }, CancellationToken.None)).Status == 400,
@@ -60,7 +61,10 @@ var handler = new StubHandler(async request =>
 var provider = new OpenAiPlanCandidateProvider(new HttpClient(handler), config);
 var generated = await provider.GenerateAsync("Read books", "Evening", "count", "pages",
     CancellationToken.None);
-Check(generated.Candidate == valid, "response parse");
+Check(generated.Candidate == normalized, "ignore requested and model-supplied count unit");
+Check(!requestBody!.Contains("pages"), "legacy count unit stays out of model input");
+var unitless = await provider.GenerateAsync("Read books", null, "count", null, CancellationToken.None);
+Check(unitless.Candidate.Unit == "次", "discard model-invented count unit");
 Check(requestBody is not null && requestBody.Contains("Read books") &&
       !requestBody.Contains("history", StringComparison.OrdinalIgnoreCase), "minimal model input");
 using (var sent = JsonDocument.Parse(requestBody!))
@@ -94,7 +98,7 @@ var chatHandler = new StubHandler(async request =>
 });
 var chatResult = await new OpenAiPlanCandidateProvider(new HttpClient(chatHandler), chatConfig)
     .GenerateAsync("Read books", null, "count", "pages", CancellationToken.None);
-Check(chatResult.Candidate == valid, "compatible chat response parse");
+Check(chatResult.Candidate == normalized, "compatible chat response parse");
 
 var badHandler = new StubHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
 {
@@ -154,7 +158,7 @@ var service = new AgentDraftService(factory, new StubProvider(valid));
 var requestId = Guid.NewGuid();
 var input = new GenerateDraftRequest(requestId, "Read books", "Evening", "count", "pages");
 var created = await service.GenerateAsync(owner, habit, input, CancellationToken.None);
-Check(created.Status == 201 && created.Draft?.Recommendation == valid &&
+Check(created.Status == 201 && created.Draft?.Recommendation == normalized &&
       created.Draft.HabitVersion == 1, "draft creation and formal version reference");
 var replay = await service.GenerateAsync(owner, habit, input, CancellationToken.None);
 Check(replay.Status == 200 && replay.Draft?.Id == created.Draft!.Id, "idempotent replay");

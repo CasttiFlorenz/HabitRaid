@@ -172,9 +172,9 @@ def run(override):
     habit = call("habits", 201, {"name": "Read", "requestId": str(uuid4())}, token)[1]["id"]
     plan = f"habits/{habit}/check-in-plan"
     count = call(plan, 200, {"requestId": str(uuid4()), "expectedVersion": 1,
-        "method": "count", "weeklyTargetDays": 3, "targetCount": 10, "unit": "pages"}, token, method="PUT")[1]
+        "method": "count", "weeklyTargetDays": 3, "targetCount": 10}, token, method="PUT")[1]
     call(f"habits/{habit}/check-ins", 201, {"requestId": str(uuid4()),
-        "planVersion": count["version"], "count": 10, "unit": "pages"}, token)
+        "planVersion": count["version"], "count": 10}, token)
     timer_habit = call("habits", 201, {"name": "Walk", "requestId": str(uuid4())}, token)[1]["id"]
     timed = call(f"habits/{timer_habit}/check-in-plan", 200, {"requestId": str(uuid4()), "expectedVersion": 1,
         "method": "timed", "weeklyTargetDays": 3, "targetDurationSeconds": 60}, token, method="PUT")[1]

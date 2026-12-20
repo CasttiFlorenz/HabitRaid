@@ -70,8 +70,8 @@ def fixture(scenario,base):
         accounts.append(dict(id=aid,email=email,password='ValidPass123',nickname=nickname))
         for h in range(3):
             habit=q('habits',t,201,dict(name=f'{scenario} income {h}',requestId=str(uuid4())))['id']
-            plan=q(f'habits/{habit}/check-in-plan',t,200,dict(expectedVersion=1,requestId=str(uuid4()),method='count',weeklyTargetDays=1 if scenario=='Victory' and i==1 else 7,targetCount=1,unit='page'),method='PUT')
-            q(f'habits/{habit}/check-ins',t,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1,unit='page'))
+            plan=q(f'habits/{habit}/check-in-plan',t,200,dict(expectedVersion=1,requestId=str(uuid4()),method='count',weeklyTargetDays=1 if scenario=='Victory' and i==1 else 7,targetCount=1),method='PUT')
+            q(f'habits/{habit}/check-ins',t,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1))
             if h==2:q(f'habits/{habit}/archive',t,200,method='POST')
     stamp(begin);tokens=[q('auth/login',payload={'email':a['email'],'password':a['password']})['accessToken'] for a in accounts]
     squad=env.inv.team(tokens[0]);q('squad-invitations/join',tokens[1],201,dict(code=env.inv.create(squad,tokens[0])['code'],requestId=str(uuid4())))

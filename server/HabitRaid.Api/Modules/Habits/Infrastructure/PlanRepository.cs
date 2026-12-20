@@ -42,12 +42,14 @@ internal sealed class PlanRepository(HabitRaidDbContext db, TimeProvider clock)
             throw new InvalidOperationException("Saving a plan requires an active transaction.");
         var plans = db.CheckInPlans.AsNoTracking().Where(plan => plan.HabitId == habitId);
         var method = input.Method == "count" ? "Count" : "Timer";
-        var unit = method == "Count" ? input.Unit?.Trim() : null;
+        var unit = method == "Count" ? CheckInPlan.CountUnit : null;
         var replay = await plans.SingleOrDefaultAsync(plan => plan.RequestId == input.RequestId, cancellationToken);
         if (replay is not null)
             return allowReplay && replay.Version == input.ExpectedVersion + 1 && replay.Method == method &&
                 replay.WeeklyTargetDays == input.WeeklyTargetDays && replay.TargetCount == input.TargetCount &&
-                replay.TargetDurationSeconds == input.TargetDurationSeconds && replay.TargetUnit == unit
+                replay.TargetDurationSeconds == input.TargetDurationSeconds &&
+                // A pre-upgrade request may replay its original, nonstandard count unit.
+                (replay.TargetUnit == unit || (method == "Count" && replay.TargetUnit == input.Unit?.Trim()))
                 ? (replay, null) : (null, "plan_request_conflict");
 
         var current = await plans.OrderByDescending(plan => plan.Version).FirstOrDefaultAsync(cancellationToken);

@@ -39,7 +39,7 @@
 | `GET /action-points/balance`（#103） | 无 | `{balance}`；无入账为 0 | 401 |
 | `GET /action-points/ledger`（#103） | `page=1&pageSize=20` | `{items,page,pageSize,totalCount,hasMore}` | 400 invalid_pagination |
 
-`start` 包含、`endExclusive` 不包含，周一开周，均按北京时间。`todayAchieved` 来自服务器，资料时区不改变日界。计时状态与累计秒数从服务端恢复，不能从页面打开时间重新计时。
+`start` 包含、`endExclusive` 不包含，周一开周，均按北京时间。`todayAchieved` 来自服务器，所有账号与每日提醒均按 UTC+08:00，设备时区不改变日界。资料字段 `timeZone` 固定为 `Asia/Shanghai`。时间戳以 UTC 传输，到展示层再换算，已确定的业务日期不二次换算。计时状态与累计秒数从服务端恢复，不能从页面打开时间重新计时。
 
 历史 `checkIn` 含 `id,habitId,planVersion,checkInDate,submittedAtUtc,status,method,actualValue,targetValue,unit,timerId,completionRatio,week,pointsAwarded,actionPointBalance,ruleVersion,visibility`。week 为 `start,endExclusive,targetDays,achievedDays,targetMet`。历史 `plan` 含计划的 id、habitId、version、method、周目标、计数/时长目标、unit 和 effectiveAtUtc；它是记录采用的版本，不能换成当前计划。历史 method 沿用 `Count/Timer`。记录内余额为提交时快照，当前余额单独读取。
 
