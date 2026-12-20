@@ -20,7 +20,7 @@ def exercise():
     request(route, "invalid-token", 401)
     assert request(route, owner) == {"items": [], "nextCursor": None}
     squad = request("squads", owner, 201, dict(name="Historical team", description="Fixture",
-                    visibility="private", memberLimit=5, requestId=str(uuid4())))["id"]
+                    memberLimit=5, requestId=str(uuid4())))["id"]
     invite = request(f"squads/{squad}/invitations", owner, 201, {"requestId": str(uuid4())})
     membership = request("squad-invitations/join", member, 201,
                          {"code": invite["code"], "requestId": str(uuid4())})["membershipId"]
@@ -28,6 +28,24 @@ def exercise():
     for run in runs:
         settlement.wait_phase(run, "Completed")
     reports = {run: request(f"raid-runs/{run}/report", owner) for run in runs}
+    # A single timeline includes the viewer's actions and the frozen settlement for each run.
+    action_id = str(uuid4())
+    db.sql(f"""
+        INSERT INTO "RaidActions" ("Id","RaidRunId","AccountId","RequestId","Kind","VersionBefore",
+            "VersionAfter","BossHpBefore","BossHpAfter","ContributionBefore","ContributionAfter",
+            "EffectAmount","PointCost","LedgerEntryId","CreatedAt")
+        VALUES ('{action_id}','{runs[0]}','{first}','{uuid4()}','attack',0,1,24,20,0,4,4,1,'{uuid4()}',
+                now() - interval '1 hour');
+    """)
+    records = request("raid-runs/records?pageSize=2", owner)
+    assert records["totalCount"] == 3 and records["hasMore"]
+    assert all(row["kind"] == "settlement" and row["contribution"] == 12 and row["phase"] == "Completed"
+               and row["outcome"] == "Victory" and row["squadName"] == "Historical team" for row in records["items"])
+    action, = request("raid-runs/records?page=2&pageSize=2", owner)["items"]
+    assert action["id"] == action_id and action["kind"] == "action" and action["actionKind"] == "attack"
+    assert (action["pointCost"], action["effectAmount"], action["contribution"]) == (1, 4, 4)
+    assert request("raid-runs/records", member)["totalCount"] == 2
+    assert request("raid-runs/records?accountId=" + first, newcomer)["totalCount"] == 0
     assert all(row["runId"] == run and row["reward"]["experience"]["amount"] == 10
                for run, row in reports.items())
     db.sql(f"""

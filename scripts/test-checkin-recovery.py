@@ -47,7 +47,7 @@ for timed in (False, True):
     assert request('action-points/balance', a, 200, method='GET')[1]['balance'] == current
     print(f'{label}: A POST 201 (response discarded), B POST 201, A replay POST 200; '
           f'original award=1, historical balance={before+1}, GET balance={current}; GET-only retry unchanged')
-    withdrawn = request(f'check-ins/{accepted["id"]}/withdraw', a, 200)[1]
-    assert request('action-points/balance', a, 200, method='GET')[1]['balance'] == current - 1
-    print(f'{label}: withdrawal and reopening balance={current-1}')
+    request(f'check-ins/{accepted["id"]}/withdraw', a, 404)
+    assert request('action-points/balance', a, 200, method='GET')[1]['balance'] == current
+    print(f'{label}: retired withdrawal leaves balance={current}')
 print('Issue #166 real API replay checks passed.')

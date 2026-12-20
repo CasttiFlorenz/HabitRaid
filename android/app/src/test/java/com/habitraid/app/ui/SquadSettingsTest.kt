@@ -9,11 +9,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SquadSettingsTest {
-    private val team = SquadInfo("s1", "Read", "Daily", "private", 5, 3, 1, true, true)
+    private val team = SquadInfo("s1", "Read", "Daily", 5, 3, 1, true, true)
     private val repo = FakeRepository(team)
     private val model = HomeViewModel(repo, CoroutineScope(Dispatchers.Unconfined)).apply {
         login("alice@example.test", "password123")
         loadSquads()
+    }
+
+    @Test fun disbandUsesSelectedPermissionsAndVersionInsteadOfStaleList() {
+        val panel = SquadPanelState(page = SquadPage(listOf(team)),
+            selected = team.copy(version = 9, myRole = "Leader"))
+        assertEquals(9, panel.disbandTarget(team.id)?.version)
+        assertNull(panel.copy(selected = team.copy(myRole = "Member", canDisband = false))
+            .disbandTarget(team.id))
+        assertNull(panel.disbandTarget(null))
     }
 
     @Test fun editUsesLatestServerResponseAndRejectsInvalidCapacity() {
@@ -52,6 +61,7 @@ class SquadSettingsTest {
         model.confirmDisband()
         repo.release.complete(Unit)
         assertEquals(SquadPage(repo.extraTeams, page = 1, hasMore = false), model.squadPanel.value.page)
+        assertEquals(repo.extraTeams.associate { it.id to "Captain ${it.id}" }, model.squadPanel.value.leaderNames)
     }
 
     @Test fun disbandLastItemOnSecondPageReturnsToFirstPage() {
@@ -117,6 +127,8 @@ class SquadSettingsTest {
         override suspend fun login(email: String, password: String) = AuthSession(email, email)
         override suspend fun currentAccount(accessToken: String) = accessToken
         override suspend fun logout(accessToken: String) = Unit
+        override suspend fun members(token: String, id: String, page: Int) =
+            SquadMembersPage(listOf(SquadMember("lead-$id", "Leader", "Captain $id", null, true)))
         override suspend fun squads(token: String, page: Int): SquadPage {
             pageReads++
             if (failPageRead) throw IOException()

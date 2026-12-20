@@ -5,7 +5,6 @@ public sealed class Squad
     public Guid Id { get; init; }
     public required string Name { get; set; }
     public required string Description { get; set; }
-    public required string Visibility { get; set; }
     public int MemberLimit { get; set; }
     public string Status { get; set; } = "Active";
     public int Version { get; set; } = 1;

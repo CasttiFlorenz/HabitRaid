@@ -381,22 +381,22 @@ class Issue107122125126Test {
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
         plans.submitFailure = IOException("offline")
-        model.submitCheckIn(5)
+        model.submitCheckIn()
         assertEquals("网络不可用，请检查后端服务", model.habitDetail.value.message)
         plans.submitFailure = null
-        model.submitCheckIn(5)
+        model.submitCheckIn()
         assertEquals(plans.submitIds[0], plans.submitIds[1])
         assertEquals(7L, model.habitDetail.value.actionPointBalance)
 
         plans.pendingSubmit = CompletableDeferred()
-        model.submitCheckIn(5)
+        model.submitCheckIn()
         model.signOut()
         plans.pendingSubmit!!.complete(Unit)
         assertNull(model.habitDetail.value.habit)
         assertNull(model.state.value.email)
     }
 
-    @Test fun historyKeepsHistoricalPlanAndWithdrawalUsesServerBalance() {
+    @Test fun historyKeepsHistoricalPlanAndServerBalance() {
         val plans = FakePlans(initial.copy(method = "count", weeklyTargetDays = 3, targetCount = 5, unit = "页"))
         val oldPlan = CheckInPlanSnapshot(2, "Count", 3, 5, null, "页")
         plans.history = listOf(CheckInRecord("record-1", habit.id, "Valid", 5, 1, 7,
@@ -407,16 +407,7 @@ class Issue107122125126Test {
         assertEquals(oldPlan, model.habitDetail.value.history.single().plan)
         assertEquals(7L, model.habitDetail.value.actionPointBalance)
 
-        plans.withdrawFailure = ApiFailure(409, "check_in_already_settled")
-        model.withdrawCheckIn(model.habitDetail.value.history.single())
         assertEquals("Valid", model.habitDetail.value.history.single().status)
-        assertTrue(model.habitDetail.value.message!!.contains("已结算"))
-        plans.withdrawFailure = null
-        model.withdrawCheckIn(model.habitDetail.value.history.single())
-        assertEquals("Withdrawn", model.habitDetail.value.history.single().status)
-        assertEquals(oldPlan, model.habitDetail.value.history.single().plan)
-        assertEquals(6L, model.habitDetail.value.actionPointBalance)
-        assertEquals(0, model.habitDetail.value.progress?.achievedDays)
     }
 
     @Test fun reopeningReadsPendingDraftAndLedgerPagesFromServer() {
@@ -526,30 +517,18 @@ class Issue107122125126Test {
         assertTrue(model.habitForm.value.saved)
     }
 
-    @Test fun withdrawalClearsOnlyTheMatchingSuccessAndInvalidatesStaleLedger() {
+    @Test fun readingHistoryKeepsTheMatchingSuccessfulCheckIn() {
         val plans = FakePlans(initial.copy(method = "count", weeklyTargetDays = 3, targetCount = 5, unit = "页"))
         val model = model(FakeAuth(), FakeHabits(), plans)
         model.openHabit(habit)
-        model.submitCheckIn(5)
+        model.submitCheckIn()
         val accepted = requireNotNull(model.habitDetail.value.successfulCheckIn)
         plans.history = listOf(accepted, accepted.copy(id = "older"))
         model.loadHistory()
         assertNotNull(model.habitDetail.value.ledger)
-        plans.withdrawFailure = ApiFailure(409, "check_in_already_spent")
-        model.withdrawCheckIn(accepted)
-        assertTrue(model.habitDetail.value.message!!.contains("已用于副本"))
         assertEquals(accepted, model.habitDetail.value.successfulCheckIn)
-        plans.withdrawFailure = null
-        plans.ledgerFailure = ApiFailure(503)
-        model.withdrawCheckIn(accepted)
-        assertNull(model.habitDetail.value.successfulCheckIn)
-        assertNull(model.habitDetail.value.ledger)
-        assertFalse(habit.id in model.habitList.value.recentAwards)
-        assertEquals("Withdrawn", model.habitDetail.value.history.first().status)
-        assertEquals("Valid", model.habitDetail.value.history.last().status)
-        model.submitCheckIn(5)
-        assertEquals(2, plans.submitIds.size)
-        assertNotEquals(plans.submitIds.first(), plans.submitIds.last())
+        assertEquals(plans.history, model.habitDetail.value.history)
+        assertEquals(1, plans.submitIds.size)
     }
 
     @Test fun invalidResetDoesNotReportAnEmailOrPasswordFormatProblem() {
@@ -630,7 +609,6 @@ class Issue107122125126Test {
         var saveFailure: ApiFailure? = null
         var loseSaveResponse = false
         var submitFailure: IOException? = null
-        var withdrawFailure: ApiFailure? = null
         var pendingSubmit: CompletableDeferred<Unit>? = null
         val submitIds = mutableListOf<UUID>()
         var history = emptyList<CheckInRecord>()
@@ -641,7 +619,7 @@ class Issue107122125126Test {
             return ActionPointLedgerPage(listOf(ActionPointEntry("ledger-$page", null, "Credit", 1,
                 "CheckIn", "2026-12-15T00:00:00Z", 1)), page, 1, 2, page == 1)
         }
-        var progress = WeeklyProgress(1, 3, false, true)
+        var progress = WeeklyProgress(0, 3, false, false)
         override suspend fun getPlan(token: String, habitId: String) = plan
         override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
             pendingSave?.await()
@@ -669,12 +647,6 @@ class Issue107122125126Test {
         override suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan,
             timer: CheckInTimer, requestId: UUID) = CheckInRecord("record-1", habitId, "Valid", 1800, 1, 7)
         override suspend fun listCheckIns(token: String, habitId: String, page: Int) = history
-        override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord {
-            withdrawFailure?.let { throw it }
-            progress = WeeklyProgress(0, 3, false, false)
-            balance = 6
-            return CheckInRecord(id, "", "Withdrawn", null, -1, 6)
-        }
         override suspend fun actionPointBalance(token: String) = balance
     }
 }

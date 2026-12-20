@@ -3,6 +3,7 @@ using HabitRaid.Api.Modules.Identity.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Npgsql;
 
@@ -13,11 +14,36 @@ internal sealed record ProfileResponse(Guid Id, string Email, string? Nickname, 
     long Experience, long ExperienceInLevel, long? ExperienceRequiredForLevelUp,
     long? ExperienceRemainingForLevelUp, bool IsMaxLevel);
 internal sealed record UpdateProfileRequest(string? Nickname, string? Avatar, string? TimeZone);
+internal sealed record UpdateAvatarFrameRequest(JsonElement FrameId);
 internal sealed record OwnedProfileItem(string Id, string Category, string Name, string Resource,
     bool Equipped, Guid[] SourceRaidRunIds);
 
 internal sealed class ProfileService(HabitRaidDbContext db)
 {
+    internal async Task<string?> SetAvatarFrameAsync(Guid accountId, UpdateAvatarFrameRequest request,
+        CancellationToken ct)
+    {
+        if (request.FrameId.ValueKind == JsonValueKind.Null)
+        {
+            await db.UserProgresses.Where(p => p.AccountId == accountId)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.EquippedFrameId, (string?)null), ct);
+            return null;
+        }
+        if (request.FrameId.ValueKind != JsonValueKind.String ||
+            request.FrameId.GetString() is not { } id || ProfileItems.Frame(id).Id != id || id == "default")
+            return "invalid_avatar_frame";
+
+        // A new player may own an item before their first experience posting.
+        // Select from this account's inventory and update only the frame, never XP or level.
+        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "UserProgresses" ("AccountId", "EquippedFrameId")
+            SELECT "AccountId", "ItemId" FROM "UserItems"
+            WHERE "AccountId" = {accountId} AND "ItemId" = {id}
+            ON CONFLICT ("AccountId") DO UPDATE SET "EquippedFrameId" = EXCLUDED."EquippedFrameId"
+            """, ct);
+        return changed == 1 ? null : "avatar_frame_not_owned";
+    }
+
     internal async Task<OwnedProfileItem[]> ReadItemsAsync(Guid accountId, CancellationToken ct)
     {
         var rows = await db.UserItems.AsNoTracking().Where(i => i.AccountId == accountId).OrderBy(i => i.ItemId)

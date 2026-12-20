@@ -10,16 +10,13 @@ internal static partial class CheckInEndpoints
         var records = app.MapGroup("/api/v1/check-ins").RequireAuthorization();
         records.MapGet("/{checkInId:guid}", DetailAsync);
         records.MapGet("", HistoryAsync);
-        records.MapPost("/{checkInId:guid}/withdraw", WithdrawAsync);
+        records.MapGet("/today", async (ClaimsPrincipal user, CheckInService service, CancellationToken ct) =>
+            TryAccountId(user, out var accountId)
+                ? Results.Ok(await service.TodayAsync(accountId, ct)) : Results.Unauthorized());
         var points = app.MapGroup("/api/v1/action-points").RequireAuthorization();
         points.MapGet("/balance", BalanceAsync);
         points.MapGet("/ledger", LedgerAsync);
     }
-
-    private static async Task<IResult> WithdrawAsync(Guid checkInId, ClaimsPrincipal user,
-        CheckInService service, CancellationToken ct) =>
-        TryAccountId(user, out var accountId)
-            ? Write(await service.WithdrawAsync(accountId, checkInId, ct)) : Results.Unauthorized();
 
     private static async Task<IResult> DetailAsync(Guid checkInId, ClaimsPrincipal user,
         CheckInService service, CancellationToken ct) =>

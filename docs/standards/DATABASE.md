@@ -113,13 +113,17 @@ dotnet ef migrations script --idempotent --project server/HabitRaid.Api --contex
 
 曾应用 #59 并保留其迁移产物的开发库可以应用此增量迁移。周目标保存在正式方案中，升级兼容保留的 `HabitSchedules` 和附加字段。回退本迁移会移除周目标列及对应约束，已配置的周目标随之清除。
 
-## 习惯管理与可见性快照（#115）
+## 习惯管理与成员范围
 
-迁移 `20261214061931_AddHabitManagementVisibility` 为 Habits 和 DailyCheckIns 添加非空 varchar(16) Visibility，默认 Private，并约束取值为 Private、Summary、Detail。旧记录及账号、习惯、方案标识不变。新打卡在持有习惯行锁的提交事务内复制可见性；修改习惯设置不更新历史快照。
+迁移 `20261220144545_RetireSharingSettings` 移除 Habits、DailyCheckIns、Squads 中废弃的共享设置列和相关约束，从 CountIncrements 的 JSON 响应快照删除旧设置键。原账号、名称、计数、计时、流水、队伍、成员关系及版本保持不变。旧建队幂等摘要只用于匹配同一账号的原请求，不作为成员权限凭证。头像框复用 UserProgresses 的 EquippedFrameId 和 UserItems 的归属外键，不新增物品。
 
-管理操作按 Accounts → Habits FOR UPDATE 加锁；#118 将管理和创建的账号锁设为 FOR NO KEY UPDATE，串行校验活跃数量，与打卡的账号 FOR KEY SHARE 兼容。删除首先检查所有状态的 DailyCheckIns；有历史拒绝删除。无历史时事务内清理计时、Agent 任务/草稿、方案和遗留日程，再删除习惯；出现异常一并回滚。保留显式清理，未引入级联删除。
+管理和打卡按 Accounts FOR NO KEY UPDATE → Habits FOR UPDATE 加锁，串行校验活跃数量及同账号跨进度、完成记录的请求编号。确认删除有历史习惯时将状态改为 Deleted，清除提醒、累计进度、未引用计时和 Agent 配置，保留方案与流水外键。没有历史时事务内清理配置并删除习惯，出现异常一并回滚。
 
-本迁移 Up 可用于旧库；Down 删除两列及约束，会丢失已保存的可见性选择和历史可见性快照，回退前需按环境要求备份。迁移设计器和模型快照随变更提交；CI 继续检查 EF 模型漂移及空库、旧库升级。
+### 当日计数与名称快照
+
+`20261220124116_AddCountIncrements` 新建 CountIncrements，以 AccountId 与 RequestId 为主键，关联本人习惯和正式方案，两者物理删除时级联清理进度。按 HabitId、PlanVersion、CheckInDate、ActualValue 建立仅覆盖 Open 的唯一索引。每次增量原响应以 JSON 文本保留供重试，达标后关闭本轮进度，原流水独立保留。`20261220124620_SnapshotCheckInHabitName` 仅为 DailyCheckIns 添加可空 HabitName，旧记录读取时回退到习惯名称。两项迁移均不修改 CheckInTimers。旧版应用可读升级后的结构，回退时应优先保留新表和列，避免丢失逐次点击与名称快照。旧版管理界面无法识别 Deleted，回退时暂停管理写入。
+
+回退前先备份，停止目标 API，再执行该迁移的 Down 脚本后切回上一版。降级时按仅本人及成员可见的默认值恢复三列，不还原以前的对外共享选择。升级前生成的响应快照已移除旧键。
 
 ## 邀请签发与密钥（#111）
 

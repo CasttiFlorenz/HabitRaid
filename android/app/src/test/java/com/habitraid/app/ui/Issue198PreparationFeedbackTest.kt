@@ -68,7 +68,7 @@ class Issue198PreparationFeedbackTest {
         val feedback = raidPreparationFeedback(state(preparation(null, null, 2), "Member")
             .copy(requiresReconfirmation = true), "Member")
         assertEquals(RaidFeedbackStage.ConfigurationChanged, feedback.stage)
-        assertTrue(feedback.summary.contains("版本 2"))
+        assertFalse(feedback.summary.contains("版本"))
         assertTrue(feedback.members.all { it.status.contains("待重新确认") })
         assertTrue(feedback.confirm!!.enabled)
         assertTrue(feedback.missing.any { it.contains("甲、乙") })
@@ -208,7 +208,7 @@ class Issue198PreparationFeedbackTest {
         var failStartReadback = false
         var malformedSavedRead = false
         override suspend fun squads(token: String, page: Int) = SquadPage()
-        override suspend fun squad(token: String, id: String) = SquadInfo(id, "双人队", "", "private", 5, 2, 1,
+        override suspend fun squad(token: String, id: String) = SquadInfo(id, "双人队", "", 5, 2, 1,
             token == "leader", token == "leader", if (token == "leader") "Leader" else "Member")
         override suspend fun members(token: String, id: String, page: Int) = SquadMembersPage(roster(if (token == "leader") "Leader" else "Member"))
         override suspend fun currentInvitation(token: String, id: String): SquadInvitation = throw ApiFailure(404)

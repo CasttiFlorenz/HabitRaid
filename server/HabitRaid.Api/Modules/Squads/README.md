@@ -9,20 +9,19 @@
 | GET 根路径 | 本人的活跃小队，按创建时间倒序、ID 升序。没有小队时 items 为空。 |
 | POST 根路径 | 原子创建小队和首位队长，返回 `201`、详情和 `Location`。 |
 | GET `/{id}` | 当前配置、状态、配置版本、成员数、本人角色与权限。 |
-| GET `/{id}/members` | 队长在前，其余按入队时间、成员关系 ID 升序。每项仅含 membershipId、role、nickname、avatar、isMe。 |
-| PUT `/{id}` | 队长提交下例中的 name、description、visibility、memberLimit，另将读到的 version 作为 expectedVersion。成功后返回新版详情。 |
+| GET `/{id}/members` | 队长在前，其余按入队时间、成员关系 ID 升序。每项仅含 membershipId、role、nickname、avatar、avatarFrame、isMe。 |
+| PUT `/{id}` | 队长提交下例中的 name、description、memberLimit，另将读到的 version 作为 expectedVersion。成功后返回新版详情。 |
 | POST `/{id}/disband` | 客户端二次确认后提交 `{"confirmed":true,"expectedVersion":2}`，成功返回状态为 Disbanded 的只读详情。 |
 
 两个列表支持 `?page=1&pageSize=20`，页从 1 开始，最多 1000000 页，每页 1–50 条。响应为 `{ "items": [], "page": 1, "pageSize": 20, "hasMore": false }`。小队列表项和详情共用以下结构。
 
-创建请求包含 `name`、`description`、`visibility`、`memberLimit` 和非空 UUID `requestId`。名称首尾去空白后为 2–30 个字符，描述最多 300 个字符，可提交空字符串。可见性为 `public` 或 `private`，人数上限为 2–50。非法输入返回 `400 invalid_squad_creation`。同一账号用原请求 ID 和相同规范化输入重试，返回原始创建结果，即使小队此后已编辑或解散。用同一 ID 提交不同输入返回 `409 squad_request_conflict`。最新状态通过 GET 详情获取。
+创建请求包含 `name`、`description`、`memberLimit` 和非空 UUID `requestId`。名称首尾去空白后为 2–30 个字符，描述最多 300 个字符，可提交空字符串。人数上限为 2–50。非法输入返回 `400 invalid_squad_creation`。同一账号用原请求 ID 和相同规范化输入重试，返回原始创建结果，即使小队此后已编辑或解散。用同一 ID 提交不同输入返回 `409 squad_request_conflict`。最新状态通过 GET 详情获取。
 
 ```json
 {
   "id": "94fc09b8-afe7-4b06-848f-df9cec539b22",
   "name": "晚间阅读",
   "description": "每天读十页",
-  "visibility": "private",
   "memberLimit": 5,
   "memberCount": 2,
   "status": "Active",
@@ -32,13 +31,13 @@
 }
 ```
 
-**待评审的原型边界**　SRS FR-SQD-01 要求配置名称、描述、可见性和容量，未给数值。暂按去两端空白后名称 2–30 个 Unicode 码点、描述必传且允许空串、最长 300 个码点、可见性 public 或 private、人数上限 2–50（含队长）。配置版本从 1 开始。编辑和解散在队伍行锁内重验角色和版本，成功递增。加入和退出改变成员数，缩容时以锁内实数为准。
+去两端空白后名称 2–30 个 Unicode 码点、描述必传且允许空串、最长 300 个码点、人数上限 2–50（含队长）。配置版本从 1 开始。编辑和解散在队伍行锁内重验角色和版本，成功递增。加入和退出改变成员数，缩容时以锁内实数为准。
 
 | 访问者 | 可见内容 |
 | --- | --- |
-| 活跃成员 | 完整配置和成员公开字段。Member 无编辑或解散权。成员关系 ID 可供成员管理使用。 |
-| 非成员 | public 仅返回配置和人数，myRole 为空且权限全为 false。private 和任何成员名单返回 404。 |
-| 解散时仍在队的成员 | 原 ID 可读最后配置和当时的成员数、角色及本人标记。昵称和头像为空，不能读取解散后的个人信息。解散前已退出或被移除者无权访问。 |
+| 活跃成员 | 完整配置和成员展示字段，头像框使用本人资料的 id、name、resource 格式。Member 无编辑或解散权。成员关系 ID 可供成员管理使用。 |
+| 非成员 | 读取详情或成员名单返回 404。持有效邀请码只可预览入队所需信息。 |
+| 解散时仍在队的成员 | 原 ID 可读最后配置和当时的成员数、角色及本人标记。昵称、头像和头像框为空，不能读取解散后的个人信息。解散前已退出或被移除者无权访问。 |
 
 资料接口中的邮箱、时区、物品清单、凭据、邀请码及摘要均不出现在小队响应中。无有效凭据为 401。无读权限或不存在为 404 squad_not_found。普通成员修改为 403 leader_required。非法分页、配置及未确认解散分别为 400 invalid_page、invalid_squad_settings、confirmation_required。版本冲突为 409 squad_version_conflict，缩容低于实际人数为 409 below_member_count。发生冲突须重读详情。
 

@@ -1,5 +1,9 @@
 # Raids
 
+## 本人副本记录
+
+`GET /api/v1/raid-runs/records` 将本人行动与冻结参战名单中的本人结算合并分页。行动贡献显示本次增量，结算贡献显示本人全场合计，不相加。原结算历史与详情保持独立，详见 [HTTP 契约](../../../../docs/standards/API.md#本人副本记录)。用 `scripts/test-raid-history.py` 复测混合页、归属及退出小队后的访问边界。
+
 ## 行动记录与战况版本（#204）
 
 使用独立请求作用域的 RaidActionStore。FindLatestAsync 按场次读取战况和全体贡献；FindByRequestAsync 按场次、账号、请求 ID 读原结果。按 RaidRunId 筛选 RaidActions 后按 VersionAfter 升序重建顺序。版本 0 表示迁移时的基线，不补造历史行动。

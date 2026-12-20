@@ -65,6 +65,21 @@ def verify(base, sql):
                   **progress(75, 30, 30)}
     assert request(base, "auth/me", 200, token_a)[1] == expected_a
     assert request(base, f"auth/me?id={a}", 200, token_b)[1] == expected_b
+    frame = "auth/me/avatar-frame"
+    request(base, frame, 401, data={"frameId": None}, method="PUT")
+    for bad in ({}, {"frameId": "first"}, {"frameId": ""}, {"frameId": 2}, {"frameId": "unknown"}):
+        assert request(base, frame, 400, token_a, bad, "PUT")[1]["errorCode"] == "invalid_avatar_frame"
+    assert request(base, frame, 403, token_a, {"frameId": "leaf", "accountId": b}, "PUT")[1]["errorCode"] == "avatar_frame_not_owned"
+    assert request(base, "auth/me", 200, token_a)[1] == expected_a
+    for _ in range(2):
+        request(base, frame, 204, token_a, {"frameId": None}, "PUT")
+        assert request(base, "auth/me", 200, token_a)[1] == dict(expected_a, avatarFrame=item("default", "基础头像框", "frame_default"))
+        assert not any(x["equipped"] for x in request(base, "auth/me/items", 200, token_a)[1]["items"])
+    for _ in range(2):
+        request(base, frame, 204, token_a, {"frameId": "tide"}, "PUT")
+        assert request(base, "auth/me", 200, token_a)[1] == expected_a
+        assert [x["id"] for x in request(base, "auth/me/items", 200, token_a)[1]["items"] if x["equipped"]] == ["tide"]
+    assert request(base, "auth/me", 200, token_b)[1] == expected_b
     assert_zone(b, "Europe/Paris")  # Legacy GET never modifies a stored preference.
     update = {"nickname": f"  Peak{suffix}  ", "avatar": "avatar_peak", "timeZone": "America/New_York"}
     request(base, "auth/me", 401, data=update, method="PUT")

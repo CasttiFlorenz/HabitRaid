@@ -38,7 +38,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
 
         await using var db = await factory.CreateDbContextAsync(ct);
         var habit = await db.Habits.AsNoTracking()
-            .SingleOrDefaultAsync(value => value.Id == habitId && value.AccountId == accountId, ct);
+            .SingleOrDefaultAsync(value => value.Id == habitId && value.AccountId == accountId && value.Status != "Deleted", ct);
         if (habit is null) return AgentServiceResult.Error(404, "habit_not_found");
         if (habit.Status != "Active") return AgentServiceResult.Error(409, "habit_inactive");
         var goal = string.IsNullOrWhiteSpace(input.Goal) ? habit.Name.Trim() : input.Goal.Trim();

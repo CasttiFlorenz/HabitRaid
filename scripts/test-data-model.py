@@ -399,7 +399,7 @@ def test_legacy_habit_upgrade(*, with_schedule_residue=False):
     stored_rows = (
         f'SELECT (to_jsonb(a) - ARRAY[\'Nickname\', \'NormalizedNickname\', \'Avatar\', \'TimeZone\'])::text '
         f'FROM "Accounts" a WHERE "Id" = \'{account_id}\';',
-        f'SELECT (to_jsonb(h) - ARRAY[$$Visibility$$, $$ReminderEnabled$$, $$ReminderTime$$])::text FROM "Habits" h WHERE "Id" = \'{habit_id}\';',
+        f'SELECT (to_jsonb(h) - ARRAY[$$ReminderEnabled$$, $$ReminderTime$$])::text FROM "Habits" h WHERE "Id" = \'{habit_id}\';',
         f'SELECT (to_jsonb(p) - ARRAY[\'WeeklyTargetDays\', \'RequestId\', \'TargetUnit\'])::text '
         f'FROM "CheckInPlans" p WHERE "Id" = \'{plan_id}\';',
     )
@@ -414,7 +414,6 @@ def test_legacy_habit_upgrade(*, with_schedule_residue=False):
     assert sql(f'SELECT "RequestId" IS NULL AND "TargetUnit" IS NULL FROM "CheckInPlans" '
                f'WHERE "Id" = \'{plan_id}\';') == "t"
     assert tuple(sql(query) for query in stored_rows) == before, "Legacy rows changed after migration"
-    assert sql(f'SELECT "Visibility" FROM "Habits" WHERE "Id" = \'{habit_id}\';') == "Private"
     assert sql(f'SELECT NOT "ReminderEnabled" AND "ReminderTime" IS NULL FROM "Habits" '
                f'WHERE "Id" = \'{habit_id}\';') == "t"
     assert_weekly_target_days(plan_id)

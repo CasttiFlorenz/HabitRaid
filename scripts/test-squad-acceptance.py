@@ -125,7 +125,7 @@ def configuration(owner, member, guest):
     _, leader = owner
     member_id, member_token = member
     _, outsider = guest
-    data = dict(name="Acceptance readers", description="Evening club", visibility="private", memberLimit=5)
+    data = dict(name="Acceptance readers", description="Evening club", memberLimit=5)
     created = request("squads", leader, 201, dict(**data, requestId=str(uuid4())))
     sid = created["id"]
     path = f"squads/{sid}"
@@ -141,7 +141,7 @@ def configuration(owner, member, guest):
         roster = request(path + "/members", actor)["items"]
         check(len(roster) == 2 and sorted(row["role"] for row in roster) == ["Leader", "Member"], "Roster roles/count")
         check(sum(row["isMe"] for row in roster) == 1, "Roster current user flag")
-        check(all(set(row) == {"membershipId", "role", "nickname", "avatar", "isMe"} for row in roster), "Private account fields leaked")
+        check(all(set(row) == {"membershipId", "role", "nickname", "avatar", "avatarFrame", "isMe"} for row in roster), "Private account fields leaked")
     request(path, outsider, 404)
     request(path + "/members", outsider, 404)
     check(request("squads", outsider)["items"] == [], "Outsider own list leaked a private squad")
@@ -149,20 +149,21 @@ def configuration(owner, member, guest):
     inv.create(sid, member_token, expected=403)
     inv.current(sid, outsider, 404)
     request(path, None, 401)
-    passed("complete-configuration-roster-invitation-and-private-visibility")
+    passed("complete-configuration-roster-invitation-and-restricted-access")
 
-    edit = dict(data, name="Updated readers", visibility="public", expectedVersion=1)
+    edit = dict(data, name="Updated readers", expectedVersion=1)
     request(path, member_token, 403, edit, "PUT")
     request(path, outsider, 404, edit, "PUT")
     updated = request(path, leader, 200, edit, "PUT")
     check(updated["version"] == 2 and updated["name"] == "Updated readers", "Edit response")
-    for actor, role in ((leader, "Leader"), (member_token, "Member"), (outsider, None)):
+    for actor, role in ((leader, "Leader"), (member_token, "Member")):
         view = request(path, actor)
         check(view == dict(updated, myRole=role, permissions=dict(canViewMembers=role is not None,
               canEdit=role == "Leader", canDisband=role == "Leader")), "Edited settings did not read back")
+    request(path, outsider, 404)
     request(path + "/members", outsider, 404)
     m.change(sid, "remove", member_token, next(r["Id"] for r in m.rows(sid) if r["AccountId"] == member_id), 403)
-    passed("settings-readback-public-summary-and-management-permissions")
+    passed("settings-readback-member-only-and-management-permissions")
 
     body = dict(confirmed=True, expectedVersion=2)
     request(path + "/disband", member_token, 403, body)

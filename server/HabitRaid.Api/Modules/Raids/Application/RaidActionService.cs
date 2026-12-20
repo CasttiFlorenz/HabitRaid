@@ -93,7 +93,6 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             if (!target.Alive && input.Kind != "rescue") return new(null, "raid_target_down");
             if (input.Kind == "defense")
             {
-                if (RaidOpening.NextMidnight(now) >= run.EndsAt) return new(null, "raid_no_night");
                 cost = run.Rules.DefenseCost;
                 effect = character.Defense;
             }

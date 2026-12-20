@@ -40,6 +40,28 @@ class Issue118128Test {
         assertEquals("h1", alarms.cancelled.last())
     }
 
+    @Test fun archivedCardRestoresOrDeletesWithoutOpeningDetails() {
+        val habits = FakeHabits().apply { habit = habit.copy(status = "Archived") }
+        val model = HomeViewModel(auth, scope, habits = habits, planRepository = FakePlans())
+        model.login("member@example.test", "password123")
+        model.refreshHabits()
+        model.manageArchived(model.habitList.value.archived.single(), delete = false)
+        assertTrue(model.habitList.value.message.orEmpty().contains("先归档"))
+        assertNull(model.habitDetail.value.habit)
+        habits.atLimit = false
+        model.manageArchived(model.habitList.value.archived.single(), delete = false)
+        assertEquals("h1", model.habitList.value.items.single().id)
+        assertTrue(model.habitList.value.archived.isEmpty())
+        assertNull(model.habitDetail.value.habit)
+        habits.habit = habits.habit.copy(status = "Archived")
+        model.refreshHabits()
+        model.manageArchived(model.habitList.value.archived.single(), delete = true)
+        assertTrue(model.habitList.value.archived.isEmpty())
+        assertTrue(model.habitList.value.items.isEmpty())
+        assertNull(model.habitDetail.value.habit)
+        assertEquals("Deleted", habits.habit.status)
+    }
+
     @Test fun restoreAtCapacityShowsArchiveInstruction() {
         val habits = FakeHabits()
         habits.habit = habits.habit.copy(status = "Archived")
@@ -92,6 +114,11 @@ class Issue118128Test {
     private class FakeHabits : HabitRepository {
         var habit = HabitSummary("h1", "读书")
         var reminder = HabitReminder(true, "08:30")
+        var atLimit = true
+        override suspend fun deleteHabit(accessToken: String, id: String) {
+            assertEquals(habit.id, id)
+            habit = habit.copy(status = "Deleted")
+        }
         override suspend fun createHabit(accessToken: String, name: String, requestId: UUID) = Unit
         override suspend fun listHabits(accessToken: String) = if (habit.status == "Active") listOf(habit) else emptyList()
         override suspend fun archivedHabits(accessToken: String) = if (habit.status == "Archived") listOf(habit) else emptyList()
@@ -103,8 +130,8 @@ class Issue118128Test {
         }
         override suspend fun habitDetail(accessToken: String, id: String) = habit
         override suspend fun setHabitArchived(accessToken: String, id: String, archived: Boolean): HabitSummary {
-            if (!archived) throw ApiFailure(409, "active_habit_limit_reached")
-            habit = habit.copy(status = "Archived")
+            if (!archived && atLimit) throw ApiFailure(409, "active_habit_limit_reached")
+            habit = habit.copy(status = if (archived) "Archived" else "Active")
             reminder = reminder.copy(enabled = false)
             return habit
         }
@@ -129,11 +156,10 @@ class Issue118128Test {
         override suspend fun changeTimer(token: String, habitId: String, timer: CheckInTimer, action: String): CheckInTimer = throw UnsupportedOperationException()
         override suspend fun submitTimedCheckIn(token: String, habitId: String, plan: CheckInPlan, timer: CheckInTimer, requestId: UUID): CheckInRecord = throw UnsupportedOperationException()
         override suspend fun listCheckIns(token: String, habitId: String, page: Int): List<CheckInRecord> = emptyList()
-        override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
     }
 
     private class FakeSquads : SquadRepository {
-        var team = SquadInfo("s1", "读书队", "", "private", 5, 2, 1, true, true, "Leader")
+        var team = SquadInfo("s1", "读书队", "", 5, 2, 1, true, true, "Leader")
         var failRemove = false
         private var members = listOf(SquadMember("me", "Leader", "我", null, true),
             SquadMember("other", "Member", "同伴", null, false))

@@ -10,7 +10,7 @@ internal static class SquadInvitationTests
         var start = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero);
         var clock = new ManualClock(start);
         var rules = new InvitationRules(clock);
-        var squad = new Squad { Name = "Readers", Description = "Evening reading", Visibility = "private", MemberLimit = 2 };
+        var squad = new Squad { Name = "Readers", Description = "Evening reading", MemberLimit = 2 };
         var code = InvitationRules.GenerateCode();
         var second = InvitationRules.GenerateCode();
         Check.That(code != second && InvitationRules.ValidCode(code), "Random code format and uniqueness");

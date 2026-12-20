@@ -6,10 +6,10 @@ from uuid import uuid4
 from profile_squad_checks import compose_sql, register, rejected, request, test_url
 
 
-def team_row(team, visibility="private", limit=4):
-    return f"""INSERT INTO "Squads" ("Id","Name","Description","Visibility","MemberLimit",
+def team_row(team, limit=4):
+    return f"""INSERT INTO "Squads" ("Id","Name","Description","MemberLimit",
         "Version","Status","CreatedAtUtc") VALUES
-        ('{team}','Readers','Evening club','{visibility}',{limit},1,'Active',now());"""
+        ('{team}','Readers','Evening club',{limit},1,'Active',now());"""
 
 
 def join(team, actor, role="Member"):
@@ -54,7 +54,7 @@ def verify(base, sql):
     request(base, path, 404, leader)
     violation(sql, team_row(str(uuid4())))
     sql(f"""BEGIN; {team_row(team)} {join(team, alice, 'Leader')} {join(team, bob)}
-        {team_row(other, "public")} {join(other, dan, 'Leader')}
+        {team_row(other)} {join(other, dan, 'Leader')}
         UPDATE "Accounts" SET "Nickname"='{name}', "Avatar"='avatar_river' WHERE "Id"='{alice}';
         INSERT INTO "SquadInvitations" ("Id","SquadId","CodeHash","ExpiresAtUtc")
             VALUES ('{uuid4()}','{team}','{uuid4().hex + uuid4().hex}',now()+interval '1 day');
@@ -64,7 +64,7 @@ def verify(base, sql):
     rejected(sql, join(team, uuid4()), "23503")
     violation(sql, f"""UPDATE "SquadMemberships" SET "Role"='Member' WHERE "SquadId"='{team}';""")
     violation(sql, f"""UPDATE "Squads" SET "MemberLimit"=51 WHERE "Id"='{team}';""")
-    expected = {"id": team, "name": "Readers", "description": "Evening club", "visibility": "private",
+    expected = {"id": team, "name": "Readers", "description": "Evening club",
                 "memberLimit": 4, "memberCount": 2, "status": "Active", "version": 1, "myRole": "Leader",
                 "permissions": {"canViewMembers": True, "canEdit": True, "canDisband": True}}
     assert request(base, path, 200, leader)[1] == expected
@@ -72,28 +72,34 @@ def verify(base, sql):
     assert request(base, path, 200, member)[1]["myRole"] == "Member"
     request(base, path, 404, outsider)
     request(base, path + "/members", 404, guest)
-    public = request(base, f"squads/{other}", 200, leader)[1]
-    assert public["myRole"] is None and not any(public["permissions"].values())
+    request(base, f"squads/{other}", 404, leader)
     request(base, f"squads/{other}/members", 404, leader)
     first = request(base, path + "/members?pageSize=1", 200, member)[1]
     second = request(base, path + "/members?pageSize=1&page=2", 200, member)[1]
     assert first["hasMore"] and not second["hasMore"] and second["items"][0]["isMe"]
     person = first["items"][0]
-    assert set(person) == {"membershipId", "role", "nickname", "avatar", "isMe"}
+    assert set(person) == {"membershipId", "role", "nickname", "avatar", "avatarFrame", "isMe"}
     assert person["role"] == "Leader" and person["nickname"] == name and person["avatar"] == "avatar_river"
-    print("Squad migration constraints, pagination and public/private projections passed.")
+    assert person["avatarFrame"]["id"] == "default"
+    sql(f"""INSERT INTO "UserItems" ("AccountId","ItemId") VALUES ('{alice}','tide');""")
+    request(base, "auth/me/avatar-frame", 204, leader, {"frameId":"tide"}, "PUT")
+    equipped = request(base, path + "/members", 200, member)[1]["items"]
+    assert equipped[0]["avatarFrame"]["resource"] == "frame_tide" and equipped[1]["avatarFrame"]["id"] == "default"
+    request(base, "auth/me/avatar-frame", 204, leader, {"frameId":None}, "PUT")
+    assert request(base, path + "/members", 200, member)[1]["items"][0]["avatarFrame"]["id"] == "default"
+    print("Squad migration constraints, pagination and member-only projections passed.")
 
-    edit = {"name": "  Night Owls  ", "description": "Daily", "visibility": "public",
+    edit = {"name": "  Night Owls  ", "description": "Daily",
             "memberLimit": 3, "expectedVersion": 1}
     def put(data, status, token=leader):
         return request(base, path, status, token, data, "PUT")[1]
 
     put(edit, 403, member)
     put(edit, 404, outsider)
-    for bad in ({"name": " "}, {"memberLimit": 1}, {"visibility": "all"}, {"description": "x" * 301}):
+    for bad in ({"name": " "}, {"memberLimit": 1}, {"description": "x" * 301}):
         put({**edit, **bad}, 400)
     saved = put(edit, 200)
-    assert saved == {**expected, "name": "Night Owls", "description": "Daily", "visibility": "public",
+    assert saved == {**expected, "name": "Night Owls", "description": "Daily",
                      "memberLimit": 3, "version": 2}
     assert request(base, path, 200, leader)[1] == saved
     assert put(edit, 409)["errorCode"] == "squad_version_conflict"
@@ -105,7 +111,7 @@ def verify(base, sql):
     sql(f"""UPDATE "SquadMemberships" SET "EndedAtUtc"=now(),"EndReason"='Left'
             WHERE "SquadId"='{team}' AND "AccountId"='{carol}';""")
     request(base, path + "/members", 404, guest)
-    assert request(base, path, 200, guest)[1]["memberCount"] == 2
+    request(base, path, 404, guest)
     print("Leader settings, optimistic conflict, concurrent capacity and membership exit passed.")
 
     def disband(token, status, confirm=True):
@@ -126,7 +132,7 @@ def verify(base, sql):
     assert sql(f"""SELECT count(*) FROM "SquadMemberships" WHERE "SquadId"='{team}'
                AND "EndedAtUtc" IS NOT NULL;""") == "4"
     roster = request(base, path + "/members", 200, member)[1]["items"]
-    assert len(roster) == 3 and all(m["nickname"] is None and m["avatar"] is None for m in roster)
+    assert len(roster) == 3 and all(m["nickname"] is None and m["avatar"] is None and m["avatarFrame"] is None for m in roster)
     violation(sql, join(team, carol))
     violation(sql, f"""UPDATE "SquadInvitations" SET "RevokedAtUtc"=NULL WHERE "SquadId"='{team}';""")
     assert request(base, f"squads/{other}", 200, outsider)[1]["status"] == "Active"
@@ -136,7 +142,7 @@ def verify(base, sql):
 
 def verify_settings_after_transfer(base, sql, original, successor, guest):
     """#119: use the same sessions and a real invitation across the leadership change."""
-    settings = dict(name="Day Readers", description="Before transfer", visibility="private", memberLimit=4)
+    settings = dict(name="Day Readers", description="Before transfer", memberLimit=4)
     team = request(base, "squads", 201, original, dict(**settings, requestId=str(uuid4())))[1]["id"]
     path = f"squads/{team}"
     invite = request(base, path + "/invitations", 201, original, {"requestId": str(uuid4())})[1]
@@ -156,7 +162,7 @@ def verify_settings_after_transfer(base, sql, original, successor, guest):
     check_views(original, "Member", 2, settings)
     check_views(successor, "Leader", 2, settings)
 
-    updated = dict(name="Night Readers", description="After transfer", visibility="public", memberLimit=3)
+    updated = dict(name="Night Readers", description="After transfer", memberLimit=3)
     for actor, version, status, error in ((original, 2, 403, "leader_required"),
                                           (successor, 1, 409, "squad_version_conflict")):
         edit = dict(**updated, expectedVersion=version)
@@ -197,13 +203,13 @@ def verify_creation(base, sql):
     actor, token = register(base, sql)
     other, other_token = register(base, sql)
     payload = {"name": "  Morning Readers  ", "description": "  Ten pages  ",
-               "visibility": "private", "memberLimit": 4, "requestId": str(uuid4())}
+               "memberLimit": 4, "requestId": str(uuid4())}
 
     def create(expected, changes=None, bearer=token):
         return request(base, "squads", expected, bearer, {**payload, **(changes or {})})[1]
 
     create(401, bearer=None)
-    for invalid in ({"name": ""}, {"description": None}, {"visibility": None}, {"memberLimit": 0},
+    for invalid in ({"name": ""}, {"description": None}, {"memberLimit": 0},
                     {"requestId": None}, {"requestId": str(uuid4()), "memberLimit": 51}):
         create(400, invalid)
     assert request(base, "squads", 200, token)[1]["items"] == []
@@ -213,7 +219,7 @@ def verify_creation(base, sql):
     assert first == replay
     team = first["id"]
     assert first == {"id": team, "name": "Morning Readers", "description": "Ten pages",
-                     "visibility": "private", "memberLimit": 4, "memberCount": 1, "status": "Active",
+                     "memberLimit": 4, "memberCount": 1, "status": "Active",
                      "version": 1, "myRole": "Leader", "permissions": {
                          "canViewMembers": True, "canEdit": True, "canDisband": True}}
     assert request(base, f"squads/{team}", 200, token)[1] == first
@@ -223,7 +229,7 @@ def verify_creation(base, sql):
     assert create(409, {"name": "Different Name"})["errorCode"] == "squad_request_conflict"
     assert create(201, bearer=other_token)["id"] != team
     request(base, f"squads/{team}", 200, token, {"name": "New Team Name", "description": "Updated",
-            "visibility": "private", "memberLimit": 2, "expectedVersion": 1}, "PUT")
+            "memberLimit": 2, "expectedVersion": 1}, "PUT")
     assert create(201) == first
     request(base, f"squads/{team}/disband", 200, token, {"confirmed": True, "expectedVersion": 2})
     assert create(201) == first

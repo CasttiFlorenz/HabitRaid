@@ -124,7 +124,8 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             Rules = new RaidRunRules(squad.Id, squad.Name, template.Id, template.Code, template.Name,
                 rule.Id, rule.Version, configuration.Objective, configuration.Difficulty, configuration.DurationMinutes,
                 rule.MinimumPlayers, rule.MinimumLevel, bossMaxHp, bossDefense, boss.DamagePerMiss, boss.NightDamageCap,
-                rule.AttackCost, rule.DefenseCost, rule.SupportCost, rule.RescueCost, rule.VictoryExperience, rule.VictoryItemId),
+                rule.AttackCost, rule.DefenseCost, rule.SupportCost, rule.RescueCost,
+                balance.VictoryExperience(configuration.Difficulty), rule.VictoryItemId),
             Participants = participants
         };
 

@@ -110,7 +110,7 @@ def main():
             archived = queries.habit(owner, "Archived read contracts")
             q(f"habits/{archived}/archive", owner, method="POST")
             squad = q("squads", owner, 201, dict(name="Read contracts", description="Cold reads",
-                visibility="private", memberLimit=5, requestId=str(uuid4())))
+                memberLimit=5, requestId=str(uuid4())))
             invite = q(f"squads/{squad['id']}/invitations", owner, 201, dict(requestId=str(uuid4())))
             q("squad-invitations/join", member, 201, dict(code=invite["code"], requestId=str(uuid4())))
             fixture.update(habitId=hid, timedId=timed, archivedId=archived, draftId=draft["id"],

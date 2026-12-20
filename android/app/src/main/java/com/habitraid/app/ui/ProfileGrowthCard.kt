@@ -76,8 +76,8 @@ private fun ProfileConstellation(modifier: Modifier) {
         drawCircle(Color.White.copy(alpha = .06f), radius, center)
         drawCircle(Color.White.copy(alpha = .12f), radius * 1.26f, center, style = Stroke(1.dp.toPx()))
         drawCircle(Color.White.copy(alpha = .09f), radius * 1.72f, center, style = Stroke(1.dp.toPx()))
-        drawCircle(Color(0xFF8FF6D6), 3.dp.toPx(), center + Offset(-radius * 1.26f, 0f))
-        drawCircle(Color(0xFFFFD18A), 2.dp.toPx(), center + Offset(-radius * 1.38f, radius * 1.025f))
+        drawCircle(Color(0xFFE3DBFF), 3.dp.toPx(), center + Offset(-radius * 1.26f, 0f))
+        drawCircle(Color(0xFFF9F7FF), 2.dp.toPx(), center + Offset(-radius * 1.38f, radius * 1.025f))
         drawCircle(Color.White.copy(alpha = .8f), 1.5.dp.toPx(), center + Offset(-radius * .62f, radius * .43f))
     }
 }
@@ -98,11 +98,9 @@ private fun ExperienceBar(content: GrowthCardContent, profile: ProfileShowcase) 
             Box(Modifier.fillMaxWidth().height(8.dp).progressSemantics(fraction)
                 .clip(CircleShape).background(Color.White.copy(alpha = .24f))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progress).clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF6FDFBA), Color(0xFFB6FFDF)))))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFFCCC1FF), Color(0xFFF7F5FF)))))
             }
         }
-        if (!profile.isMaxLevel) Text(content.remaining,
-            color = MaterialTheme.colorScheme.secondaryContainer, style = MaterialTheme.typography.bodySmall)
     }
 }
 

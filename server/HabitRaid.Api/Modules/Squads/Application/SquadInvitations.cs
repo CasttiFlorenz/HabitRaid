@@ -13,7 +13,7 @@ internal sealed record JoinedSquad(Guid SquadId, Guid MembershipId);
 internal sealed record InvitationView(Guid Id, Guid SquadId, string? Code, DateTime? CreatedAtUtc,
     DateTime ExpiresAtUtc, DateTime? RevokedAtUtc, string Status);
 internal sealed record InvitationPreview(Guid InvitationId, Guid SquadId, string Name, string Description,
-    string Visibility, int MemberLimit, int MemberCount, DateTime ExpiresAtUtc);
+    int MemberLimit, int MemberCount, DateTime ExpiresAtUtc);
 internal sealed record InvitationResult<T>(T? Value, int Status = 200, string? ErrorCode = null) where T : class;
 
 internal sealed class SquadInvitations(HabitRaidDbContext db, TimeProvider clock, IDataProtectionProvider protection)
@@ -151,7 +151,7 @@ internal sealed class SquadInvitations(HabitRaidDbContext db, TimeProvider clock
         if (rules.PreviewError(invite, squad, count, joined) is { } error)
             return Error<InvitationPreview>(error is "squad_full" or "already_squad_member" ? 409 : 410, error);
         var result = new InvitationPreview(invite.Id, squad.Id, squad.Name, squad.Description,
-            squad.Visibility, squad.MemberLimit, count, invite.ExpiresAtUtc);
+            squad.MemberLimit, count, invite.ExpiresAtUtc);
         await tx.CommitAsync(ct);
         return new(result);
     }

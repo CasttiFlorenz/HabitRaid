@@ -104,7 +104,8 @@ def test_count_and_constraints(owner, other, owner_id, other_id):
 
 def test_roll_back_points(owner, owner_id):
     path = new_habit(owner, "Rollback on ledger failure")
-    version = plan(path, owner, "count", targetCount=10)
+    version = plan(path, owner, "count", targetCount=2)
+    request(f"{path}/check-ins", owner, 201, count_input(version, count=1, increment=True))
     function_name = f"test_fail_points_{uuid4().hex}"
     trigger_name = f"test_fail_points_{uuid4().hex}"
     sql(f"""
@@ -117,11 +118,14 @@ def test_roll_back_points(owner, owner_id):
         CREATE TRIGGER {trigger_name} BEFORE INSERT ON "ActionPointLedgerEntries"
         FOR EACH ROW EXECUTE FUNCTION {function_name}();
     """)
-    payload = count_input(version)
+    payload = count_input(version, count=1, increment=True)
     try:
         request(f"{path}/check-ins", owner, 500, payload)
         assert sql(f"""SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId" = '{owner_id}';""") == "1"
         assert sql(f"""SELECT count(*) FROM "DailyCheckIns" WHERE "RequestId" = '{payload["requestId"]}';""") == "0"
+        assert sql(f"""SELECT count(*) FROM "CountIncrements" WHERE "RequestId" = '{payload["requestId"]}';""") == "0"
+        today = request("check-ins/today", owner, 200, method="GET")[1]
+        assert next(p for p in today if p["habitId"] == path.split("/")[1])["actualValue"] == 1
     finally:
         sql(f'DROP TRIGGER {trigger_name} ON "ActionPointLedgerEntries"; DROP FUNCTION {function_name}();')
     assert request(f"{path}/check-ins", owner, 201, payload)[1]["actionPointBalance"] == 2
@@ -191,7 +195,7 @@ def test_concurrent_credits_and_week(owner, accepted, submits, version):
     assert result["week"]["achievedDays"] == expected_days and result["actionPointBalance"] == 6
 
 
-def test_withdrawal(owner, other, owner_id, accepted, submits, original):
+def test_retired_withdrawal(owner, other, owner_id, accepted, submits, original):
     record_id = accepted["id"]
     detail = f"check-ins/{record_id}"
     withdraw = f"{detail}/withdraw"
@@ -200,37 +204,79 @@ def test_withdrawal(owner, other, owner_id, accepted, submits, original):
     progress = f'{submits.removesuffix("/check-ins")}/weekly-progress?date={check_in_date}'
     before_days = request(progress, owner, 200, method="GET")[1]["achievedDays"]
     request(withdraw, other, 404, method="POST")
-    sql(f'UPDATE "DailyCheckIns" SET "Status" = \'Withdrawn\' WHERE "Id" = \'{record_id}\';')
-    assert request(withdraw, owner, 409, method="POST")[1]["errorCode"] == "check_in_debit_missing"
-    sql(f'UPDATE "DailyCheckIns" SET "Status" = \'Valid\' WHERE "Id" = \'{record_id}\';')
-    sql(f'UPDATE "DailyCheckIns" SET "SettledAtUtc" = now() WHERE "Id" = \'{record_id}\';')
-    assert request(withdraw, owner, 409, method="POST")[1]["errorCode"] == "check_in_already_settled"
-    sql(f'UPDATE "DailyCheckIns" SET "SettledAtUtc" = NULL WHERE "Id" = \'{record_id}\';')
-    balance = f'SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId" = \'{owner_id}\';'
-    sql(f'UPDATE "ActionPointAccounts" SET "Balance" = 0 WHERE "AccountId" = \'{owner_id}\';')
-    assert request(withdraw, owner, 409, method="POST")[1]["errorCode"] == "insufficient_action_point_balance"
-    sql(f'UPDATE "ActionPointAccounts" SET "Balance" = 6 WHERE "AccountId" = \'{owner_id}\';')
-    sql("""
-        ALTER TABLE "ActionPointLedgerEntries" ADD CONSTRAINT "TestWithdrawalFailure"
-        CHECK ("Direction" <> 'Debit') NOT VALID;
-    """)
-    try:
-        request(withdraw, owner, 500, method="POST")
-        assert sql(balance) == "6"
-        assert request(detail, owner, 200, method="GET")[1]["checkIn"]["status"] == "Valid"
-    finally:
-        sql('ALTER TABLE "ActionPointLedgerEntries" DROP CONSTRAINT "TestWithdrawalFailure";')
     with ThreadPoolExecutor(max_workers=2) as workers:
-        results = list(workers.map(lambda _: request(withdraw, owner, 200, method="POST")[1], range(2)))
-    assert results[0] == results[1] and results[0]["pointsReversed"] == 1
-    assert sql(balance) == "5"
-    assert request(detail, owner, 200, method="GET")[1]["checkIn"]["status"] == "Withdrawn"
-    assert request(progress, owner, 200, method="GET")[1]["achievedDays"] == before_days - 1
+        list(workers.map(lambda _: request(withdraw, owner, 404, method="POST"), range(2)))
+    assert request("action-points/balance", owner, 200, method="GET")[1]["balance"] == 6
+    assert request(detail, owner, 200, method="GET")[1]["checkIn"]["status"] == "Valid"
+    assert request(progress, owner, 200, method="GET")[1]["achievedDays"] == before_days
     replay = request(submits, owner, 200, original)[1]
     assert replay["id"] == record_id and replay["status"] == "Valid"
     assert replay["actionPointBalance"] == accepted["actionPointBalance"]
     assert sql(f"""SELECT "Direction" || ':' || "Amount" FROM "ActionPointLedgerEntries"
-        WHERE "CheckInId" = '{record_id}' ORDER BY "Direction";""").splitlines() == ["Credit:1", "Debit:1"]
+        WHERE "CheckInId" = '{record_id}' ORDER BY "Direction";""").splitlines() == ["Credit:1"]
+
+
+def test_increment(owner, other):
+    path = new_habit(owner, "Instrument practice")
+    habit = path.split("/")[1]
+    version = plan(path, owner, "count", targetCount=3)
+    def submit(body, expected=201):
+        return request(f"{path}/check-ins", owner, expected, body)
+    def tap():
+        return count_input(version, count=1, increment=True)
+    def progress():
+        return next(p for p in request("check-ins/today", owner, 200, method="GET")[1] if p["habitId"] == habit)
+    request("check-ins/today", None, 401, method="GET")
+    assert not any(p["habitId"] == habit for p in request("check-ins/today", other, 200, method="GET")[1])
+    assert progress()["actualValue"] == 0
+    yesterday = tap()
+    submit(yesterday)
+    sql(f"""UPDATE "CountIncrements" SET "CheckInDate" = "CheckInDate" - 1
+        WHERE "RequestId" = '{yesterday["requestId"]}';""")
+    assert progress()["actualValue"] == 0
+    submit(tap())
+    _, revised = request(path + "/check-in-plan", owner, 200, dict(requestId=str(uuid4()),
+        expectedVersion=version, weeklyTargetDays=4, method="count", targetCount=3), method="PUT")
+    submit(tap(), 409)
+    version = revised["version"]
+    assert progress()["actualValue"] == 0
+    submit({**tap(), "count": 3}, 400)
+    first = tap()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(lambda _: submit(first, (200, 201)), range(3)))
+    assert sorted(status for status, _ in results) == [200, 200, 201]
+    first_response = results[0][1]
+    assert all(body == first_response for _, body in results)
+    assert first_response["status"] == "InProgress" and first_response["pointsAwarded"] == 0
+    assert first_response["week"]["achievedDays"] == 0 and progress()["actualValue"] == 1
+    submit({**first, "increment": False}, 409)
+    second = submit(tap())[1]
+    assert second["actualValue"] == 2 and not progress()["completed"]
+    assert request(f"check-ins?habitId={habit}", owner, 200, method="GET")[1]["totalCount"] == 0
+    last = tap()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: submit(last, (200, 201)), range(2)))
+    assert sorted(status for status, _ in results) == [200, 201]
+    valid = results[0][1]
+    assert valid == results[1][1] and valid["status"] == "Valid" and valid["pointsAwarded"] == 1
+    assert valid["actualValue"] == 3 and valid["week"]["achievedDays"] == 1 and progress()["completed"]
+    assert valid["actionPointBalance"] == second["actionPointBalance"] + 1
+    assert submit(first, 200)[1] == first_response
+    submit(tap(), 409)
+    request(f'check-ins/{valid["id"]}/withdraw', owner, 404)
+    assert progress()["actualValue"] == 3 and progress()["completed"]
+    submit(tap(), 409)
+    request(path, owner, 200, {"name":"Changed"}, method="PATCH")
+    request(path+"?confirm=true", owner, 204, method="DELETE")
+    request(path+"/restore", owner, 404)
+    request(path, owner, 404, method="GET")
+    submit(tap(), 404)
+    detail = request(f'check-ins/{valid["id"]}', owner, 200, method="GET")[1]
+    assert detail["habitName"] == "Instrument practice" and detail["checkIn"] == valid
+    assert request("action-points/balance", owner, 200, method="GET")[1]["balance"] == valid["actionPointBalance"]
+    request("raid-runs/records", None, 401, method="GET")
+    request("raid-runs/records?page=0", owner, 400, method="GET")
+    assert request("raid-runs/records", owner, 200, method="GET")[1]["items"] == []
 
 
 def main():
@@ -244,8 +290,9 @@ def main():
     assert request(submits, owner, 200, original)[1] == accepted
     test_concurrent_credits_and_week(owner, accepted, submits, original["planVersion"])
     assert sql(f'SELECT sum("Amount") FROM "ActionPointLedgerEntries" WHERE "AccountId" = \'{owner_id}\';') == "6"
-    test_withdrawal(owner, other, owner_id, accepted, submits, original)
-    print("Check-in HTTP, timer, withdrawal and PostgreSQL transaction tests passed.")
+    test_retired_withdrawal(owner, other, owner_id, accepted, submits, original)
+    test_increment(owner, other)
+    print("Check-in HTTP, timer, retired withdrawal route and PostgreSQL transaction tests passed.")
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Persistence;
@@ -14,6 +15,8 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
         if (input.RequestId == Guid.Empty || input.PlanVersion < 1)
             return Reject(400, "invalid_check_in_request");
         var unit = input.Unit?.Trim();
+        if (input.Increment && (input.Count != 1 || input.TimerId.HasValue || unit is not null))
+            return Reject(400, "invalid_count_input");
         if (input.TimerId.HasValue)
         {
             if (input.TimerId == Guid.Empty || input.Count.HasValue || unit is not null)
@@ -29,11 +32,17 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
         if (habit is null)
             return Reject(404, "habit_not_found");
 
+        var step = await db.CountIncrements.AsNoTracking().SingleOrDefaultAsync(
+            x => x.AccountId == accountId && x.RequestId == input.RequestId, ct);
+        if (step is not null)
+            return input.Increment && step.HabitId == habitId && step.PlanVersion == input.PlanVersion
+                ? CheckInResult<CheckInResponse>.Ok(JsonSerializer.Deserialize<CheckInResponse>(step.ResponseJson)!)
+                : Reject(409, "check_in_request_conflict");
         var previous = await db.DailyCheckIns.AsNoTracking().SingleOrDefaultAsync(
             record => record.AccountId == accountId && record.RequestId == input.RequestId, ct);
         if (previous is not null)
         {
-            if (previous.HabitId != habitId || previous.PlanVersion != input.PlanVersion ||
+            if (input.Increment || previous.HabitId != habitId || previous.PlanVersion != input.PlanVersion ||
                 previous.TimerId != input.TimerId ||
                 (input.TimerId is null && (previous.ActualValue != input.Count ||
                     (unit is not null && previous.Unit != unit))))
@@ -76,18 +85,32 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
             unit ??= plan.TargetUnit;
             if (!string.Equals(unit, plan.TargetUnit, StringComparison.Ordinal))
                 return Reject(400, "check_in_unit_mismatch");
-            actual = input.Count!.Value;
+            actual = input.Increment ? 1 + (await OpenCounts(habitId, plan.Version, date)
+                .Select(x => (int?)x.ActualValue).MaxAsync(ct) ?? 0) : input.Count!.Value;
             target = plan.TargetCount.Value;
         }
 
-        if (actual < target)
+        if (actual < target && !input.Increment)
             return new(null, 422, new("check_in_target_not_met", actual, target,
                 CheckInRules.CompletionRatio(actual, target)));
 
         var (start, endExclusive) = CheckInRules.WeekOf(date);
-        var achievedDays = 1 + await db.DailyCheckIns.CountAsync(record =>
+        var achievedDays = await db.DailyCheckIns.CountAsync(record =>
             record.HabitId == habitId && record.Status == "Valid" &&
             record.CheckInDate >= start && record.CheckInDate < endExclusive, ct);
+        if (actual < target)
+        {
+            var progress = new CheckInResponse(Guid.NewGuid(), habitId, plan.Version, date, now,
+                "InProgress", plan.Method, actual, target, unit, null, CheckInRules.CompletionRatio(actual, target),
+                new(start, endExclusive, plan.WeeklyTargetDays.Value, achievedDays,
+                    achievedDays >= plan.WeeklyTargetDays.Value), 0, (await BalanceAsync(accountId, ct)).Balance,
+                CheckInRules.RuleVersion);
+            RememberIncrement(accountId, input.RequestId, progress);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return CheckInResult<CheckInResponse>.Ok(progress, 201);
+        }
+        achievedDays++;
         var points = CheckInRules.PointsFor(plan.Method);
 
         // Increment the balance inside the same transaction and serialize postings for this account.
@@ -101,13 +124,18 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
 
         var checkIn = new DailyCheckIn
         {
-            Id = Guid.NewGuid(), AccountId = accountId, HabitId = habitId, PlanVersion = plan.Version,
-            RequestId = input.RequestId, CheckInDate = date, SubmittedAtUtc = now, Visibility = habit.Visibility,
+            Id = Guid.NewGuid(), AccountId = accountId, HabitId = habitId, HabitName = habit.Name, PlanVersion = plan.Version,
+            RequestId = input.RequestId, CheckInDate = date, SubmittedAtUtc = now,
             Method = plan.Method, ActualValue = actual, TargetValue = target, Unit = unit, TimerId = timer?.Id,
             WeeklyTargetDays = plan.WeeklyTargetDays.Value, AchievedDaysAfterSubmit = achievedDays,
             BalanceAfterSubmit = balance, PointsAwarded = points, RuleVersion = CheckInRules.RuleVersion
         };
         db.DailyCheckIns.Add(checkIn);
+        // Close the completed series without changing any replay snapshots.
+        if (plan.Method == "Count")
+            await OpenCounts(habitId, plan.Version, date).ExecuteUpdateAsync(
+                update => update.SetProperty(x => x.Open, false), ct);
+        if (input.Increment) RememberIncrement(accountId, input.RequestId, ToResponse(checkIn, checkIn.Status));
         db.ActionPointLedgerEntries.Add(new()
         {
             Id = Guid.NewGuid(), AccountId = accountId, CheckInId = checkIn.Id, Direction = "Credit",
@@ -146,7 +174,7 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
             CheckInRules.CompletionRatio(checkIn.ActualValue, checkIn.TargetValue),
             new(start, endExclusive, checkIn.WeeklyTargetDays, checkIn.AchievedDaysAfterSubmit,
                 checkIn.AchievedDaysAfterSubmit >= checkIn.WeeklyTargetDays),
-            checkIn.PointsAwarded, checkIn.BalanceAfterSubmit, checkIn.RuleVersion, checkIn.Visibility.ToLowerInvariant());
+            checkIn.PointsAwarded, checkIn.BalanceAfterSubmit, checkIn.RuleVersion);
     }
 
     private DateTime UtcNow()
@@ -157,18 +185,31 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
 
     private async Task<Habit?> LockHabitAsync(Guid accountId, Guid habitId, CancellationToken ct)
     {
-        // Lock account before habit, in the same order as account deletion.
+        // Serialize request IDs across the partial and completed tables before locking the habit.
         var account = await db.Database.SqlQuery<Guid>($"""
-            SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {accountId} FOR KEY SHARE
+            SELECT "Id" AS "Value" FROM "Accounts" WHERE "Id" = {accountId} FOR NO KEY UPDATE
             """).SingleOrDefaultAsync(ct);
         if (account == Guid.Empty)
             return null;
 
         // Plan edits acquire the habit lock too.
         return await db.Habits.FromSqlInterpolated($"""
-            SELECT * FROM "Habits" WHERE "Id" = {habitId} AND "AccountId" = {accountId} FOR UPDATE
+            SELECT * FROM "Habits" WHERE "Id" = {habitId} AND "AccountId" = {accountId} AND "Status" <> 'Deleted' FOR UPDATE
             """).AsNoTracking().SingleOrDefaultAsync(ct);
     }
+
+    private IQueryable<CountIncrement> OpenCounts(Guid habitId, int version, DateOnly date) =>
+        db.CountIncrements.Where(x => x.HabitId == habitId && x.PlanVersion == version &&
+            x.CheckInDate == date && x.Open);
+
+    private void RememberIncrement(Guid accountId, Guid requestId, CheckInResponse response) =>
+        db.CountIncrements.Add(new CountIncrement
+        {
+            AccountId = accountId, RequestId = requestId, HabitId = response.HabitId,
+            PlanVersion = response.PlanVersion, CheckInDate = response.CheckInDate,
+            ActualValue = response.ActualValue, Open = response.Status == "InProgress",
+            ResponseJson = JsonSerializer.Serialize(response)
+        });
 
     private Task<CheckInPlan?> CurrentPlanAsync(Guid habitId, DateTime now, CancellationToken ct) =>
         db.CheckInPlans.AsNoTracking().Where(plan => plan.HabitId == habitId && plan.CreatedAtUtc <= now)

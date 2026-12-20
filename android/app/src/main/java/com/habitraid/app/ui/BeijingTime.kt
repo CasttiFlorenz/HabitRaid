@@ -15,5 +15,5 @@ internal fun beijingDateTime(raw: String?): OffsetDateTime? = raw?.let {
 internal fun beijingTime(raw: String?): String {
     if (raw == null) return "时间待查询"
     val time = beijingDateTime(raw) ?: return "时间暂不可用，请刷新"
-    return time.format(beijingDisplay) + "（北京时间）"
+    return time.format(beijingDisplay)
 }

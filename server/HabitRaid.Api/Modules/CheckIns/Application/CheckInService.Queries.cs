@@ -8,7 +8,7 @@ namespace HabitRaid.Api.Modules.CheckIns.Application;
 
 internal sealed record CheckInPlanSnapshot(Guid Id, Guid HabitId, int Version, string Method,
     int? WeeklyTargetDays, int? TargetCount, int? TargetDurationSeconds, string? Unit, DateTime EffectiveAtUtc);
-internal sealed record CheckInDetailResponse(CheckInResponse CheckIn, CheckInPlanSnapshot Plan);
+internal sealed record CheckInDetailResponse(CheckInResponse CheckIn, CheckInPlanSnapshot Plan, string HabitName);
 internal sealed record PageResponse<T>(T[] Items, int Page, int PageSize, long TotalCount, bool HasMore);
 internal sealed record ActionPointBalanceResponse(long Balance);
 internal sealed record ActionPointLedgerResponse(Guid Id, Guid? CheckInId, string Direction, int Amount,
@@ -25,14 +25,16 @@ internal sealed partial class CheckInService
     {
         public required DailyCheckIn Record { get; init; }
         public required CheckInPlan Plan { get; init; }
+        public required string HabitName { get; init; }
     }
 
     private IQueryable<CheckInReadRow> RecordsFor(Guid accountId) =>
         from record in db.DailyCheckIns.AsNoTracking()
         join plan in db.CheckInPlans.AsNoTracking()
             on new { record.HabitId, Version = record.PlanVersion } equals new { plan.HabitId, plan.Version }
+        join habit in db.Habits on record.HabitId equals habit.Id
         where record.AccountId == accountId
-        select new CheckInReadRow { Record = record, Plan = plan };
+        select new CheckInReadRow { Record = record, Plan = plan, HabitName = record.HabitName ?? habit.Name };
 
     internal async Task<CheckInResult<CheckInDetailResponse>> DetailAsync(Guid accountId, Guid checkInId,
         CancellationToken ct)
@@ -94,5 +96,5 @@ internal sealed partial class CheckInService
     private static CheckInDetailResponse Detail(CheckInReadRow row) =>
         new(ToResponse(row.Record, row.Record.Status), new(row.Plan.Id, row.Plan.HabitId, row.Plan.Version,
             row.Plan.Method, row.Plan.WeeklyTargetDays, row.Plan.TargetCount, row.Plan.TargetDurationSeconds,
-            row.Plan.TargetUnit, row.Plan.CreatedAtUtc));
+            row.Plan.TargetUnit, row.Plan.CreatedAtUtc), row.HabitName);
 }

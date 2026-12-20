@@ -291,7 +291,7 @@ internal static partial class RaidActionPostgresTests
     {
         var definition = (await new RaidCatalog(db).ListAvailableAsync(default)).Single();
         var rule = definition.Rules;
-        var squad = new Squad { Id = Guid.NewGuid(), Name = "Action squad", Description = "", Visibility = "private",
+        var squad = new Squad { Id = Guid.NewGuid(), Name = "Action squad", Description = "",
             MemberLimit = 5, CreatedAtUtc = Start.UtcDateTime };
         var preparation = new RaidPreparation { Id = Guid.NewGuid(), SquadId = squad.Id, CurrentVersion = 1, IsClosed = true };
         db.AddRange(squad, preparation, new RaidPreparationVersion

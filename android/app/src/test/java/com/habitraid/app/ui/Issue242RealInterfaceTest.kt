@@ -20,7 +20,7 @@ class Issue242RealInterfaceTest {
             for((run,reason) in listOf(env("WIPE") to "Wipe",env("TIMEOUT") to "Timeout",env("ZERO") to "Victory",env("RUN") to "Victory")) {
                 model.openRaidReport(run);await{model.raidReport.value.stage==RaidReportStage.Completed}
                 assertEquals(reason,model.raidReport.value.report!!.reason)
-                if(run==env("ZERO"))assertTrue(raidReportSections(model.raidReport.value)[1].lines.any{it.contains("本人无贡献")})
+                if(run==env("ZERO"))assertEquals("本场未贡献，未获奖励", reportContent(model.raidReport.value).noReward)
             }
             val original=model.raidReport.value.report!!
             model.leaveRaidReportForProfile();await{model.profileInventory.value.snapshot!=null && !model.profileInventory.value.loading}

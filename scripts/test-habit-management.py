@@ -1,5 +1,6 @@
-"""Issue #115: habit management, migrations, visibility and concurrent deletion."""
+"""Issue #115: habit management, migrations and concurrent deletion."""
 import argparse
+import hashlib
 import time
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
@@ -147,19 +148,44 @@ def checks():
     save_plan(owner,legacy,1,3)
     old=submit(legacy,owner)
     before=snapshot(legacy)
+    team_input=dict(name="Legacy team",description="Original",memberLimit=3,requestId=str(uuid4()))
+    squad=request("squads",owner,201,team_input)
+    receipt=dict(Name=team_input["name"],Description=team_input["description"],Visibility="public",
+                 MemberLimit=3,RequestId=team_input["requestId"])
+    digest=hashlib.sha256(json.dumps(receipt,separators=(",",":")).encode()).hexdigest().upper()
+    partial=habit(owner,"Partial count")
+    save_plan(owner,partial,1,3)
+    tap=dict(requestId=str(uuid4()),planVersion=2,count=1,increment=True)
+    step=request(f"habits/{partial}/check-ins",owner,201,tap)
     db.compose("stop","api")
-    db.sql('''ALTER TABLE "Habits" DROP COLUMN "Visibility" CASCADE;
-        ALTER TABLE "DailyCheckIns" DROP COLUMN "Visibility" CASCADE;
-        DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" LIKE '%_AddHabitManagementVisibility';''')
+    # Recreate the previous storage shape, then apply the retirement migration.
+    db.sql("""ALTER TABLE "Habits" ADD COLUMN "Visibility" varchar(16) NOT NULL DEFAULT 'Private'
+                 CONSTRAINT "CK_Habits_Visibility" CHECK ("Visibility" IN ('Private','Summary','Detail'));
+        ALTER TABLE "DailyCheckIns" ADD COLUMN "Visibility" varchar(16) NOT NULL DEFAULT 'Private'
+                 CONSTRAINT "CK_DailyCheckIns_Visibility" CHECK ("Visibility" IN ('Private','Summary','Detail'));
+        ALTER TABLE "Squads" ADD COLUMN "Visibility" varchar(16) NOT NULL DEFAULT 'private';
+        DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId" LIKE '%_RetireSharingSettings';""")
+    db.sql(f"""UPDATE "Squads" SET "Visibility"='public' WHERE "Id"='{squad["id"]}';
+        UPDATE "SquadCreationRequests" SET "InputHash"='{digest}' WHERE "SquadId"='{squad["id"]}';
+        UPDATE "CountIncrements" SET "ResponseJson"=("ResponseJson"::jsonb ||
+            jsonb_build_object('Visibility','detail'))::text WHERE "RequestId"='{tap["requestId"]}';""")
     db.start_api("--no-build")
     db.wait_for_api()
     check(snapshot(legacy)==before,"Upgrade changed legacy data or IDs")
-    check(details(legacy,owner)["visibility"]=="private","Legacy default visibility")
-    check(request(f'check-ins/{old["id"]}',owner)["checkIn"]["visibility"]=="private","Legacy check-in default")
+    check("visibility" not in details(legacy,owner),"Retired field leaked in habit detail")
+    check("visibility" not in request(f'check-ins/{old["id"]}',owner)["checkIn"],"Retired field leaked in check-in detail")
+    check(request(f"habits/{partial}/check-ins",owner,200,tap)==step,"Legacy tap replay changed")
+    check(db.sql("""SELECT count(*) FROM "CountIncrements" WHERE "ResponseJson"::jsonb ? 'Visibility';""")=="0",
+          "Legacy response retained retired key")
+    check(request("squads",owner,201,team_input)==squad,"Legacy team creation replay changed")
+    check(request("squads",owner,201,dict(team_input,visibility="public"))==squad,"Legacy client changed access")
+    request(f'squads/{squad["id"]}',other,404)
+    request(f'squads/{squad["id"]}/members',other,404)
+    passed("retired-sharing-settings-do-not-leak-through-legacy-replays")
     passed("empty-and-existing-database-migration-preserves-ids-and-defaults")
     hid=habit(owner,"Manage this habit")
     d=details(hid,owner)
-    check(d["status"]=="Active" and d["visibility"]=="private" and d["currentPlan"]["version"]==1,"Initial detail")
+    check(d["status"]=="Active" and "visibility" not in d and d["currentPlan"]["version"]==1,"Initial detail")
     for token, status in ((None,401),("bad-token",401),(other,404)):
         request(f"habits/{hid}",token,status)
         patch(hid,token,{"name":"Other name"},status)
@@ -168,28 +194,18 @@ def checks():
         delete(hid,token,status)
     passed("detail-and-all-management-operations-enforce-owner")
     for fields in ({}, {"name":None}, {"name":7}, {"name":"a"}, {"name":"x"*101}, {"name":"ab\0cd"},
-                   {"visibility":"public"}, {"visibility":None}, {"name":"Valid rename","visibility":"bad"}):
+                   {"unknown":None}):
         before=snapshot(hid)
         patch(hid,owner,fields,400)
         check(snapshot(hid)==before,"Invalid PATCH partially saved")
     check(patch(hid,owner,{"name":"  阅读 daily  "})["name"]=="阅读 daily","Trimmed rename")
     check(patch(hid,owner,{"name":"📚🏃"})["name"]=="📚🏃","Unicode characters")
     check(patch(hid,owner,{"name":"阅"*100})["name"]=="阅"*100,"100 character Chinese boundary")
-    for value in ("private","summary","detail"):
-        check(patch(hid,owner,{"visibility":value})["visibility"]==value,"Visibility write")
-        check(details(hid,owner)["visibility"]==value,"Visibility read back")
-        request(f"habits/{hid}",other,404)
-    passed("rename-validation-unicode-and-three-visibility-levels")
-    patch(legacy,owner,{"visibility":"detail"})
-    check(request(f'check-ins/{old["id"]}',owner)["checkIn"]["visibility"]=="private","Old privacy overwritten")
-    vh=habit(owner,"Summary snapshot")
-    save_plan(owner,vh,1,3)
-    patch(vh,owner,{"visibility":"summary"})
-    record=submit(vh,owner)
-    check(record["visibility"]=="summary","New snapshot missing")
-    patch(vh,owner,{"visibility":"detail"})
-    check(request(f'check-ins/{record["id"]}',owner)["checkIn"]["visibility"]=="summary","Historical snapshot overwritten")
-    passed("old-and-new-checkins-retain-creation-visibility")
+    request(f"habits/{hid}",other,404)
+    passed("rename-validation-unicode-and-owner-only")
+    patch(legacy,owner,{"name":"Revised reading"})
+    check(request(f'check-ins/{old["id"]}',owner)["habitName"]=="Legacy reading","Old name overwritten")
+    passed("checkins-retain-original-name")
     save_plan(owner,hid,1,3)
     before=snapshot(hid)
     archived=action(hid,owner,"archive")
@@ -206,15 +222,17 @@ def checks():
     check(hid in [h["id"] for h in request("habits",owner)],"Restored habit missing")
     check(snapshot(hid)["CheckInPlans"]==before["CheckInPlans"],"Archive changed plans")
     passed("archive-lists-write-protection-and-idempotent-recovery")
-    for withdrawn in (False,True):
-        if withdrawn: db.sql(f'''UPDATE "DailyCheckIns" SET "Status" = 'Withdrawn' WHERE "Id" = '{old["id"]}';''')
-        frozen=snapshot(legacy)
-        check(delete(legacy,owner,409)["errorCode"]=="habit_has_history","History not protected")
-        check(snapshot(legacy)==frozen,"Rejected deletion changed history")
     action(legacy,owner,"archive")
     action(legacy,owner,"restore")
     check(request(f'check-ins/{old["id"]}',owner)["plan"]["version"]==2,"Historical plan missing")
-    passed("valid-and-withdrawn-history-preserved-after-archive-and-restore")
+    db.sql(f'''UPDATE "DailyCheckIns" SET "Status" = 'Withdrawn' WHERE "Id" = '{old["id"]}';''')
+    action(legacy,owner,"archive")
+    frozen=request(f'check-ins/{old["id"]}',owner)
+    delete(legacy,owner)
+    check(request(f'check-ins/{old["id"]}',owner)==frozen,"Deletion changed withdrawn history")
+    check(legacy not in [h["id"] for h in request("habits/archived",owner)],"Deleted habit still archived")
+    request(f"habits/{legacy}/restore",owner,404,method="POST")
+    passed("withdrawn-history-preserved-after-permanent-deletion")
     timer_habit=habit(owner,"Timer configuration")
     request(f"habits/{timer_habit}/check-in-plan",owner,payload=dict(requestId=str(uuid4()),expectedVersion=1,
         method="timed",weeklyTargetDays=3,targetDurationSeconds=60),method="PUT")
@@ -261,7 +279,10 @@ def checks():
         save_plan(owner,concurrent,1,3)
         first,second=gate(concurrent,owner,kind)
         codes=(first[0],second[0])
-        check(codes=={"submit-first":(201,409),"delete-first":(204,404),"archive-first":(200,409)}[kind],f"Unexpected race {kind}: {codes}")
+        check(codes=={"submit-first":(201,204),"delete-first":(204,404),"archive-first":(200,409)}[kind],f"Unexpected race {kind}: {codes}")
+        if kind=="submit-first":
+            after=snapshot(concurrent)
+            check(after["Habits"][0]["Status"]=="Deleted" and len(after["DailyCheckIns"])==1,"History lost after concurrent delete")
         if kind=="archive-first":
             check(details(concurrent,owner)["status"]=="Archived" and not snapshot(concurrent)["DailyCheckIns"],"Archived submission persisted")
     passed("forced-overlap-delete-submit-both-orders-and-archive-submit")

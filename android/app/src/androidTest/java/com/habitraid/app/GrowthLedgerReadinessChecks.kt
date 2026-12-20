@@ -36,11 +36,10 @@ internal class GrowthLedgerReadinessChecks(private val server: ServerRepository,
             output.append("STATE ledger loaded=${ledger.loaded} rows=${ledger.items.size} page=${ledger.page} error=${ledger.message}\n")
             check(ledger.loaded && ledger.message == null && ledger.items.size == fixture.getInt("ledgerCount"))
             check(ledger.items.map { it.id }.distinct().size == ledger.items.size)
-            check(ledger.items.map { it.kind }.toSet() == setOf(ActionPointKind.CheckInIncome,
-                ActionPointKind.CheckInReversal, ActionPointKind.RaidExpense))
+            check(ledger.items.count { it.kind == ActionPointKind.CheckInIncome } == ledger.items.size - 1)
             val expense = ledger.items.single { it.kind == ActionPointKind.RaidExpense }
             check(expense.direction == "Debit" && expense.source?.checkInId == null && expense.source?.raidRunId != null)
-            output.append("PASS three ledger kinds, nullable check-in source, ${ledger.items.size} distinct rows across pages\n")
+            output.append("PASS check-in income and one raid expense, nullable check-in source, ${ledger.items.size} distinct rows across pages\n")
             if (fixture.getString("phase") == "before") {
                 val b = signedIn(fixture.getString("peerEmail"))
                 val squadId = fixture.getString("squadId")

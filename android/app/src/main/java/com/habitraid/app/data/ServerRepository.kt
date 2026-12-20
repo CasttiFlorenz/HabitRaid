@@ -37,8 +37,15 @@ internal fun habitApiClient() = OkHttpClient.Builder().addInterceptor { chain ->
 }
 
 interface HabitRaidApi {
+    @PUT("api/v1/auth/me/avatar-frame")
+    suspend fun equipAvatarFrame(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
     @GET("api/v1/auth/me/items")
     suspend fun ownedProfileItems(@Header("Authorization") token: String): Response<ResponseBody>
+    @GET("api/v1/raid-runs/records")
+    suspend fun raidRecords(@Header("Authorization") token: String, @Query("page") page: Int,
+        @Query("pageSize") pageSize: Int): Response<ResponseBody>
+
     @GET("api/v1/raid-runs/history")
     suspend fun raidHistory(@Header("Authorization") token: String, @Query("cursor") cursor: String?,
         @Query("pageSize") pageSize: Int): Response<ResponseBody>
@@ -211,6 +218,9 @@ interface HabitRaidApi {
     @GET("api/v1/habits/{id}/weekly-progress")
     suspend fun weeklyProgress(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
+    @GET("api/v1/check-ins/today")
+    suspend fun todayProgress(@Header("Authorization") token: String): Response<ResponseBody>
+
     @POST("api/v1/habits/{id}/check-ins")
     suspend fun submitCheckIn(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
@@ -244,13 +254,11 @@ interface HabitRaidApi {
     suspend fun rejectAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
     @GET("api/v1/check-ins")
-    suspend fun checkIns(@Header("Authorization") token: String, @Query("page") page: Int, @Query("pageSize") pageSize: Int, @Query("habitId") habitId: String): Response<ResponseBody>
+    suspend fun checkIns(@Header("Authorization") token: String, @Query("page") page: Int, @Query("pageSize") pageSize: Int, @Query("habitId") habitId: String?): Response<ResponseBody>
 
     @GET("api/v1/check-ins/{id}")
     suspend fun checkInDetail(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
-    @POST("api/v1/check-ins/{id}/withdraw")
-    suspend fun withdrawCheckIn(@Header("Authorization") token: String, @Path("id") id: String): Response<ResponseBody>
 
     @GET("api/v1/action-points/balance")
     suspend fun actionPointBalance(@Header("Authorization") token: String): Response<ResponseBody>
@@ -322,7 +330,7 @@ interface HabitRepository {
         throw UnsupportedOperationException()
     suspend fun habitDetail(accessToken: String, id: String): HabitSummary =
         listHabits(accessToken).first { it.id == id }
-    suspend fun updateHabit(accessToken: String, id: String, name: String, visibility: String): HabitSummary =
+    suspend fun updateHabit(accessToken: String, id: String, name: String): HabitSummary =
         throw UnsupportedOperationException()
     suspend fun setHabitArchived(accessToken: String, id: String, archived: Boolean): HabitSummary =
         throw UnsupportedOperationException()
@@ -330,12 +338,14 @@ interface HabitRepository {
 }
 
 data class PlanReference(val id: String, val version: Int)
-data class HabitSummary(val id: String, val name: String, val status: String = "Active", val visibility: String = "private", val currentPlan: PlanReference? = null)
+data class HabitSummary(val id: String, val name: String, val status: String = "Active", val currentPlan: PlanReference? = null)
 data class HabitCapacity(val activeCount: Int, val activeLimit: Int)
 data class HabitReminder(val enabled: Boolean = false, val time: String? = null) {
     fun valid(): Boolean = (!enabled || time != null) && (time == null || Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]").matches(time))
 }
 data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
+data class TodayProgress(val habitId: String, val planVersion: Int, val actualValue: Int,
+    val targetValue: Int, val completed: Boolean, val checkInDate: String)
 data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean,
     val start: String? = null, val endExclusive: String? = null, val planVersion: Int? = null)
 
@@ -366,6 +376,7 @@ interface AgentRepository {
 interface HabitPlanRepository {
     suspend fun getPlan(token: String, habitId: String): CheckInPlan
     suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan
+    suspend fun todayProgress(token: String): List<TodayProgress> = emptyList()
     suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress
     suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord
     suspend fun startTimer(token: String, habitId: String, plan: CheckInPlan, requestId: UUID): CheckInTimer
@@ -375,13 +386,24 @@ interface HabitPlanRepository {
     suspend fun listCheckIns(token: String, habitId: String, page: Int = 1): List<CheckInRecord>
     suspend fun listCheckInsPage(token: String, habitId: String, page: Int = 1): CheckInHistoryPage =
         CheckInHistoryPage(listCheckIns(token, habitId, page), page, false)
-    suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord
     suspend fun actionPointBalance(token: String): Long = 0
     suspend fun actionPointLedger(token: String, page: Int = 1, pageSize: Int = 20): ActionPointLedgerPage = ActionPointLedgerPage()
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository internal constructor(private val api: HabitRaidApi) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository {
+class ServerRepository internal constructor(private val api: HabitRaidApi) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository, RecordsRepository {
+    override suspend fun records(token: String, category: RecordCategory, page: Int): RecordsPage {
+        val response = when (category) {
+            RecordCategory.CheckIns -> api.checkIns("Bearer $token", page, 20, null)
+            RecordCategory.Raids -> api.raidRecords("Bearer $token", page, 20)
+        }
+        return parseRecords(read(response), category)
+    }
+
+    override suspend fun equipAvatarFrame(token: String, frameId: String?) {
+        read(api.equipAvatarFrame("Bearer $token", body(JSONObject().put("frameId", frameId ?: JSONObject.NULL))))
+    }
+
     override suspend fun ownedProfileItems(token: String)=parseOwnedProfileItems(read(api.ownedProfileItems("Bearer $token")))
     override suspend fun raidHistory(token: String, cursor: String?, pageSize: Int) =
         parseRaidHistory(read(api.raidHistory("Bearer $token", cursor, pageSize)))
@@ -518,9 +540,10 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     override suspend fun habitDetail(accessToken: String, id: String): HabitSummary =
         JSONObject(read(api.habitDetail("Bearer $accessToken", id))).habitSummary()
 
-    override suspend fun updateHabit(accessToken: String, id: String, name: String, visibility: String): HabitSummary =
-        JSONObject(read(api.updateHabit("Bearer $accessToken", id, body(JSONObject()
-            .put("name", name.trim()).put("visibility", visibility))))).habitSummary()
+    override suspend fun updateHabit(accessToken: String, id: String, name: String): HabitSummary {
+        val payload = body(JSONObject().put("name", name.trim()))
+        return JSONObject(read(api.updateHabit("Bearer $accessToken", id, payload))).habitSummary()
+    }
 
     override suspend fun setHabitArchived(accessToken: String, id: String, archived: Boolean): HabitSummary =
         JSONObject(read(if (archived) api.archiveHabit("Bearer $accessToken", id)
@@ -539,6 +562,15 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
         return JSONObject(read(api.savePlan("Bearer $token", habitId, body(request)))).plan()
     }
 
+    override suspend fun todayProgress(token: String): List<TodayProgress> {
+        val array = JSONArray(read(api.todayProgress("Bearer $token")))
+        return List(array.length()) { index ->
+            val row = array.getJSONObject(index)
+            TodayProgress(row.getString("habitId"), row.getInt("planVersion"), row.getInt("actualValue"),
+                row.getInt("targetValue"), row.getBoolean("completed"), row.getString("checkInDate"))
+        }
+    }
+
     override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress {
         val json = JSONObject(read(api.weeklyProgress("Bearer $token", habitId)))
         return WeeklyProgress(json.optInt("achievedDays"), if (json.isNull("targetDays")) null else json.optInt("targetDays"), json.optBoolean("targetMet"), json.optBoolean("todayAchieved"),
@@ -546,7 +578,9 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     }
 
     override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord {
-        val request = JSONObject().put("requestId", requestId.toString()).put("planVersion", plan.version).put("count", count)
+        require(count == 1)
+        val request = JSONObject().put("requestId", requestId.toString()).put("planVersion", plan.version)
+            .put("count", 1).put("increment", true)
         return JSONObject(read(api.submitCheckIn("Bearer $token", habitId, body(request)))).checkIn()
     }
 
@@ -582,12 +616,6 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
             result.getInt("page"), result.getBoolean("hasMore"))
     }
 
-    override suspend fun withdrawCheckIn(token: String, id: String): CheckInRecord {
-        val json = JSONObject(read(api.withdrawCheckIn("Bearer $token", id)))
-        return CheckInRecord(json.getString("checkInId"), "", json.optString("status", "Withdrawn"), null,
-            -json.optInt("pointsReversed"), json.optLong("actionPointBalance"))
-    }
-
     override suspend fun actionPointBalance(token: String): Long =
         JSONObject(read(api.actionPointBalance("Bearer $token"))).getLong("balance")
 
@@ -620,7 +648,13 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
                 RaidDuration(duration.getInt("minimum"), duration.getInt("maximum"), duration.getInt("step")),
                 List(difficulties.length()) { difficulties.getJSONObject(it).getString("code") },
                 option.getInt("minimumLevel"), RaidCosts(costs.getInt("attack"), costs.getInt("defense"),
-                    costs.getInt("support"), costs.getInt("rescue"), costs.getString("unit")))
+                    costs.getInt("support"), costs.getInt("rescue"), costs.getString("unit")),
+                (0 until difficulties.length()).mapNotNull { i ->
+                    val d = difficulties.getJSONObject(i)
+                    if (!d.has("victoryExperience")) null else d.getString("code") to RaidDifficultyStats(
+                        d.getInt("bossMaxHp"), d.getInt("bossDefense"), d.getInt("hpPerExtraPlayer"),
+                        d.getInt("victoryExperience"))
+                }.toMap())
         }
     }
 
@@ -677,10 +711,10 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
         JSONObject(read(api.squad("Bearer $token", id))).squadInfo()
 
     override suspend fun createSquad(token: String, name: String, description: String,
-        visibility: String, memberLimit: Int, requestId: UUID): SquadInfo =
+        memberLimit: Int, requestId: UUID): SquadInfo =
         JSONObject(read(api.createSquad("Bearer $token", body(JSONObject()
             .put("name", name.trim()).put("description", description.trim())
-            .put("visibility", visibility).put("memberLimit", memberLimit)
+            .put("memberLimit", memberLimit)
             .put("requestId", requestId.toString()))))).squadInfo()
 
     override suspend fun members(token: String, id: String, page: Int): SquadMembersPage {
@@ -691,7 +725,7 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
             SquadMember(member.getString("membershipId"), member.getString("role"),
                 member.optString("nickname").takeUnless { member.isNull("nickname") },
                 member.optString("avatar").takeUnless { member.isNull("avatar") },
-                member.getBoolean("isMe"))
+                member.getBoolean("isMe"), member.optJSONObject("avatarFrame")?.optString("resource") ?: "frame_default")
         }, result.getInt("page"), result.getBoolean("hasMore"))
     }
 
@@ -708,7 +742,7 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     override suspend fun previewInvitation(token: String, code: String): SquadInvitationPreview {
         val json = JSONObject(read(api.previewInvitation("Bearer $token", body(JSONObject().put("code", code.trim())))))
         return SquadInvitationPreview(json.getString("squadId"), json.getString("name"),
-            json.getString("description"), json.getString("visibility"), json.getInt("memberCount"),
+            json.getString("description"), json.getInt("memberCount"),
             json.getInt("memberLimit"), json.getString("expiresAtUtc"))
     }
 
@@ -718,7 +752,7 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
 
     override suspend fun updateSquad(token: String, changes: SquadInfo) {
         val update = JSONObject().put("name", changes.name.trim()).put("description", changes.description.trim())
-            .put("memberLimit", changes.memberLimit).put("visibility", changes.visibility)
+            .put("memberLimit", changes.memberLimit)
             .put("expectedVersion", changes.version)
         read(api.updateSquad("Bearer $token", changes.id, body(update)))
     }
@@ -773,7 +807,7 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
 
 private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
 private fun JSONObject.habitSummary() = HabitSummary(getString("id"), getString("name"),
-    optString("status", "Active"), optString("visibility", "private").lowercase(),
+    optString("status", "Active"),
     optJSONObject("currentPlan")?.let { PlanReference(it.getString("id"), it.getInt("version")) })
 private fun JSONObject.nullableString(key: String): String? = if (isNull(key)) null else getString(key)
 private fun JSONObject.reminder() = HabitReminder(getBoolean("enabled"), if (isNull("time")) null else getString("time"))
@@ -791,7 +825,7 @@ private fun JSONObject.raidPreparation(): RaidPreparation {
 private fun JSONObject.invitation() = SquadInvitation(getString("id"),
     if (isNull("code")) null else optString("code"), getString("status"),
     if (isNull("expiresAtUtc")) null else optString("expiresAtUtc"))
-private fun JSONObject.checkIn(): CheckInRecord {
+internal fun JSONObject.checkIn(): CheckInRecord {
     val value = optJSONObject("checkIn") ?: this
     val historicalPlan = optJSONObject("plan")
     return CheckInRecord(value.getString("id"), value.getString("habitId"), value.optString("status", "Valid"),

@@ -31,7 +31,7 @@ internal static class NightAcceptanceTests
             var sunday = new DateTimeOffset(2026,12,13,4,0,0,TimeSpan.Zero);
             var clock = new Clock(sunday.AddDays(-2));
             var actors = Enumerable.Range(0,3).Select(i => new Account { Id=Guid.NewGuid(),Email=$"{scenario}-{i}@example.test",PasswordHash="fixture" }).ToArray();
-            var squad = new Squad { Id=Guid.NewGuid(),Name=scenario,Description="",Visibility="private",MemberLimit=3,CreatedAtUtc=clock.Now.UtcDateTime };
+            var squad = new Squad { Id=Guid.NewGuid(),Name=scenario,Description="",MemberLimit=3,CreatedAtUtc=clock.Now.UtcDateTime };
             var roster = actors.Select((a,i) => new SquadMembership { Id=Guid.NewGuid(),SquadId=squad.Id,AccountId=a.Id,Role=i==0?"Leader":"Member",JoinedAtUtc=clock.Now.UtcDateTime }).ToArray();
             db.AddRange(actors);db.Add(squad);db.AddRange(roster);
             var habits = new[] { 3,5,7 }.Select(n => Enumerable.Range(0,n).Select(_ => Guid.NewGuid()).ToArray()).ToArray();

@@ -47,7 +47,7 @@ internal static class OpeningAcceptanceTests
         }
         async Task<(Squad Squad,Guid Prep)> Prepare(string difficulty)
         {
-            var squad=new Squad {Id=Guid.NewGuid(),Name="Opening acceptance",Description="",Visibility="private",MemberLimit=3,CreatedAtUtc=clock.GetUtcNow().UtcDateTime};
+            var squad=new Squad {Id=Guid.NewGuid(),Name="Opening acceptance",Description="",MemberLimit=3,CreatedAtUtc=clock.GetUtcNow().UtcDateTime};
             var prep=Guid.NewGuid();db.Add(squad);
             var roster=owners.Select((a,i)=>new SquadMembership {Id=Guid.NewGuid(),SquadId=squad.Id,AccountId=a.Id,Role=i==0?"Leader":"Member",JoinedAtUtc=squad.CreatedAtUtc}).ToArray();db.AddRange(roster);
             db.Add(new RaidPreparation {Id=prep,SquadId=squad.Id,CurrentVersion=1});

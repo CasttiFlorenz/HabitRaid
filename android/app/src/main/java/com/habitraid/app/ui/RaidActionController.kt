@@ -67,6 +67,14 @@ class RaidActionController(private val scope: CoroutineScope, private val battle
         if (battle().snapshot?.let { raidActionTargets(it, draft.kind).any { m -> m.membershipId == id } } == true)
             mutableState.value = old.copy(draft = draft.copy(membershipId = id))
     }
+    // An old target tap must never cast the newly selected skill.
+    fun cast(draft: RaidActionDraft, membershipId: String?) {
+        val selection = mutableState.value
+        if (selection.stage != RaidActionStage.Selecting || selection.draft !== draft) return
+        if ((draft.kind == "attack") != (membershipId == null)) return
+        if (membershipId != null) chooseTarget(membershipId)
+        if (mutableState.value.draft?.membershipId == membershipId) confirm()
+    }
     fun confirm() {
         val old = mutableState.value; val draft = old.draft ?: return
         if (old.stage != RaidActionStage.Selecting) return
@@ -105,7 +113,7 @@ class RaidActionController(private val scope: CoroutineScope, private val battle
                     receipt.version > pending.input.expectedVersion && receipt.balance >= 0 && receipt.charged >= 0)
                 val cleared = runCatching { store.clear(owner, pending.runId) }.isSuccess
                 val effect = when (receipt.kind) { "attack" -> "造成 ${receipt.damage} 点伤害"
-                    "defense" -> "为下次夜袭增加 ${receipt.shield ?: 0} 点护盾"
+                    "defense" -> "增加 ${receipt.shield ?: 0} 点护盾"
                     "rescue" -> "救援成功，队友恢复 ${receipt.healed ?: 0} 点生命，可继续行动"
                     else -> "恢复 ${receipt.healed ?: 0} 点生命" }
                 mutableState.value = RaidActionState(RaidActionStage.Success, receipt = receipt,

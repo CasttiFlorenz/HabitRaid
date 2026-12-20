@@ -33,7 +33,7 @@ fun raidSaveDisabledReason(raid: RaidPreparationState, role: String?): String? {
         raid.busy -> "正在提交或读取，请稍候"
         raid.startUncertain -> "请先查询当前场次，确认启动结果"
         raid.readiness?.canConfigure == false || raid.battleTarget != null -> "当前状态不允许修改配置"
-        raid.conflict -> "请先核对服务器当前版本"
+        raid.conflict -> "请先核对最新配置"
         option == null -> "请先选择可用副本"
         !option.selectable -> "副本暂不可选：${option.disabledReasons.joinToString { raidDisabledReasonLabel(it) }}"
         raid.objective !in option.objectives -> "请选择有效的副本目标"
@@ -90,10 +90,10 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         if (config == null && !raid.busy) add(if (loadFailed) "尚未取得可信备战配置，请重新读取"
             else if (role == "Leader") "请先选择副本并保存配置" else "等待队长 $leader 保存配置")
         if (!started && config != null) {
-            if (dirty) add("存在未保存的配置修改，请队长先保存，再让参战成员确认新版本")
-            if (raid.conflict) add("配置版本冲突，请先核对服务器当前配置")
+            if (dirty) add("请队长保存配置，再由参战成员确认")
+            if (raid.conflict) add("配置已变更，请核对最新设置")
             if (!trusted) add("准备状态尚未核实，请先刷新；不能按上次人数启动")
-            if (pending.isNotEmpty()) add("等待 ${pending.joinToString("、")} 确认当前版本")
+            if (pending.isNotEmpty()) add("等待 ${pending.joinToString("、")} 确认备战配置")
             if (declined.isNotEmpty()) add("${declined.joinToString("、")} 已取消参战，可重新确认或由队长调整名单")
             blockers.forEach { blocker -> when (blocker) {
                 "pending_confirmation" -> if (pending.isEmpty()) add("仍有参战成员未确认，请刷新名单")
@@ -134,13 +134,13 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         RaidFeedbackStage.Started -> "副本已启动"
         RaidFeedbackStage.Unknown -> if (raid.startUncertain) "启动结果未知" else "准备状态待核实"
         RaidFeedbackStage.NoConfiguration -> "尚未保存备战配置"
-        RaidFeedbackStage.ConfigurationChanged -> "配置已变更，请核对新版本"
+        RaidFeedbackStage.ConfigurationChanged -> "配置已变更，请核对最新配置"
         RaidFeedbackStage.Ready -> "全员已准备"
         RaidFeedbackStage.Pending -> "等待成员准备"
     }
     val next = when {
         raid.busy -> when (raid.operation) {
-            RaidPreparationOperation.Saving -> "请等待保存完成，再确认新的配置版本。"
+            RaidPreparationOperation.Saving -> "请等待保存完成，再确认新配置。"
             RaidPreparationOperation.Starting -> "队长正在提交启动请求，请勿重复点击；等待返回场次。"
             RaidPreparationOperation.RecoveringStart -> "正在核对是否已开场，不会自动再次启动。"
             else -> "请等待服务器最新结果，提交中不会提前标为已准备。"
@@ -149,7 +149,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         started && ready?.runId != null -> "本人可进入战斗；队友刷新后可进入同一场次。"
         started -> "等待当前参战成员完成场次，本人暂无战斗入口。"
         raid.startUncertain -> "先查询当前场次，查清启动结果后再决定下一步。"
-        dirty || raid.conflict -> if (role == "Leader") "由你核对并保存配置；保存后双方都需确认新版本。"
+        dirty || raid.conflict -> if (role == "Leader") "由你核对并保存配置；保存后双方都需确认新配置。"
             else "等待队长 $leader 保存配置，再核对并确认。"
         loadFailed -> "请先重新读取备战配置，核实当前副本和名单。"
         config == null -> if (role == "Leader") "由你选择副本和参战成员并保存。" else "等待队长 $leader 保存配置。"
@@ -158,7 +158,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         mine != null && mine.participating == null -> "请你核对配置后选择是否参战。"
         allReady && role == "Leader" && ready?.canStart == true -> "由你启动副本。"
         allReady && role != "Leader" && blockers.isEmpty() -> "等待队长 $leader 启动。"
-        mine?.participating == false -> "你已取消参战；若要参加，可重新确认当前版本。"
+        mine?.participating == false -> "你已取消参战；若要参加，可重新确认备战配置。"
         pending.isNotEmpty() -> "${pending.joinToString("、")} 尚未确认；请等待对方操作并刷新名单。"
         else -> "${if (role == "Leader") "请你" else "等待队长 $leader"}处理当前缺项后继续。"
     }
@@ -179,7 +179,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         !ready.canStart -> missing.firstOrNull() ?: "当前不满足启动条件，请刷新核对"
         else -> null
     }
-    val summary = config?.let { "${option?.name ?: "当前副本"}，${raidObjectiveLabel(it.objective)}，${raidDurationLabel(it.durationMinutes)}，${raidDifficultyLabel(it.difficulty)}，版本 ${it.version}" }
+    val summary = config?.let { "${option?.name ?: "当前副本"}，${raidObjectiveLabel(it.objective)}，${raidDurationLabel(it.durationMinutes)}，${raidDifficultyLabel(it.difficulty)}" }
         ?: "${option?.name ?: "待选择副本"}，配置待保存"
     return RaidFeedback(stage, heading, summary,
         if (trusted && config != null) "${if (started) "开战确认" else "已准备"} ${config.readyCount} / ${config.members.size} 人"
@@ -195,61 +195,52 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
 @Composable
 fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, model: HomeViewModel) {
     val feedback = raidPreparationFeedback(state, role)
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val ready = feedback.stage == RaidFeedbackStage.Ready
-            RaidHeaderRow({ Text(feedback.heading, style = MaterialTheme.typography.titleLarge) }) {
-                if (state.battleTarget == null && (state.saved != null || state.message != null))
-                    AppRefreshButton(feedback.refresh.label, feedback.refresh.enabled, {
-                        if (state.saved == null) model.reloadRaidConfiguration() else model.refreshRaidReadiness()
-                    }, state.busy && state.operation == RaidPreparationOperation.Refreshing)
-            }
-            if (state.saved != null || state.readiness != null) {
-                val dirty = state.hasChanges(state.options.find { it.templateId == state.templateId })
-                Text(if (dirty) "上次保存：${feedback.summary}" else feedback.summary)
-            }
-            if (feedback.stage == RaidFeedbackStage.Pending && "insufficient_players" !in state.readiness?.blockers.orEmpty())
-                AppBadge(feedback.readyText, tone = AppTone.Muted)
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.message?.let { Text(it) }
-
-            // Show a single direction for the current role. Keep all distinct blocking reasons accessible.
-            if (!state.busy && feedback.start?.enabled != true && feedback.enter?.enabled != true) {
-                val reasons = when {
-                    state.startUncertain -> listOf(feedback.nextStep)
-                    ready && role != "Leader" -> listOf(feedback.nextStep)
-                    feedback.missing.isNotEmpty() -> feedback.missing
-                    else -> listOf(feedback.nextStep)
+    RaidBanner {
+        Text(feedback.heading, style = MaterialTheme.typography.titleLarge)
+        Text(feedback.summary, style = MaterialTheme.typography.bodyMedium)
+        if (state.readiness != null) AppBadge(feedback.readyText, symbol = AppSymbol.People)
+    }
+    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    if (!state.busy && state.message == null) {
+        val reasons = when {
+            state.startUncertain || state.readiness == null -> listOf(feedback.nextStep)
+            feedback.stage == RaidFeedbackStage.Ready && role != "Leader" -> listOf("等待队长启动")
+            else -> feedback.missing.filterNot { it.startsWith("等待 ") || it.startsWith("已准备 ") }
+        }
+        reasons.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    }
+    HabitGroup {
+        feedback.members.forEach { member ->
+            val player = state.roster.firstOrNull { it.membershipId == member.membershipId }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (player != null) ProfileAvatar(player.avatar, player.nickname, Modifier.size(48.dp), player.frame)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(member.name, style = MaterialTheme.typography.titleMedium)
+                    Text(member.identity, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                reasons.filterNot { it == state.message }.forEach {
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
-                }
+                val done = member.status == "已准备"
+                AppBadge(if (member.status.startsWith("配置已更新")) "待确认" else member.status,
+                    tone = if (done) AppTone.Primary else AppTone.Muted, symbol = if (done) AppSymbol.Check else null)
             }
-            if (feedback.members.isNotEmpty()) AppDisclosure("成员准备详情") {
-                if (ready) AppBadge(feedback.readyText, tone = AppTone.Success)
-                feedback.members.forEach { member ->
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(member.name, style = MaterialTheme.typography.titleMedium)
-                        AppBadge(member.identity + "，" + member.status,
-                            tone = if (member.status == "已准备") AppTone.Success else AppTone.Muted)
-                    }
-                }
-            }
-            feedback.confirm?.let { action ->
-                Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(),
+        }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        feedback.confirm?.let { action ->
+            Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(),
                     onClick = { model.chooseRaidParticipation(true) }) { Text(action.label) }
-            }
-            feedback.start?.let { action ->
-                Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(), onClick = model::startRaid) { Text(action.label) }
-            }
-            feedback.enter?.let { action ->
-                Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(), onClick = model::enterCurrentRaid) { Text(action.label) }
-            }
-            feedback.cancel?.let { action ->
-                TextButton(enabled = action.enabled,
+        }
+        feedback.start?.let { action ->
+            Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(), onClick = model::startRaid) { Text(action.label) }
+        }
+        feedback.enter?.let { action ->
+            Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(), onClick = model::enterCurrentRaid) { Text(action.label) }
+        }
+        feedback.cancel?.let { action ->
+            TextButton(enabled = action.enabled,
                     onClick = { model.chooseRaidParticipation(false) }) { Text(action.label) }
-            }
         }
     }
 }

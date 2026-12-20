@@ -131,9 +131,7 @@ internal fun RaidNightCard(time: String, countdown: String? = null, body: @Compo
                         style = MaterialTheme.typography.labelLarge, color = Color.White)
                     if (countdown != null) Text(countdown, color = Color.White,
                         fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge)
-                    val displayTime = if (LocalDensity.current.fontScale > 1.15f)
-                        time.replace("（北京时间）", "\n北京时间") else time
-                    Text(displayTime, color = palette.primaryContainer, style = MaterialTheme.typography.bodySmall)
+                    Text(time, color = palette.primaryContainer, style = MaterialTheme.typography.bodySmall)
                 }
                 Moonlight()
             }
@@ -157,24 +155,8 @@ internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
 }
 
 @Composable
-internal fun RaidNightReport(s: RaidBattleSnapshot, report: RaidBattleEvent) {
-    Text("${report.businessDate ?: beijingTime(report.at)} 已结算", style = MaterialTheme.typography.titleSmall)
-    report.myNight?.let { Text(raidNightExplanation(it), style = MaterialTheme.typography.bodyMedium) }
-        ?: Text("本人扣血原因未提供，请刷新查询", style = MaterialTheme.typography.bodySmall)
-    report.team.forEach { row ->
-        val member = s.members.find { it.membershipId == row.membershipId }
-        if (member?.isMe == true && report.myNight != null) return@forEach
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(member?.displayName ?: "参战成员", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            AppBadge("生命 ${row.hpBefore} → ${row.hpAfter}", tone = AppTone.Muted)
-        }
-    }
-}
-
-@Composable
 internal fun RaidNightRules() {
-    Text("北京时间 00:00 结算上一日，跨周先算周日。当天打卡或当周达标的习惯免伤，离线也会结算。",
+    Text("每天 00:00 结算上一日，跨周先算周日。当天打卡或当周达标的习惯免伤，离线也会结算。",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("行动不会触发反击，防御只抵挡下一次夜袭。",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,7 +164,7 @@ internal fun RaidNightRules() {
 
 @Composable
 fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit, canLeave: Boolean = true) {
-    AppDisclosure("夜袭原因与昨日战报") {
+    AppDisclosure("夜袭原因") {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val atRisk = s.phase == "active" && s.nextMidnight != null && !raidIsSpectating(s)
@@ -191,10 +173,10 @@ fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit, can
                     OutlinedButton(enabled = canLeave, onClick = onCheckIns) { Text("去打卡降低风险") }
                 }
                 RaidNightRules()
-                HorizontalDivider()
-                val yesterday = raidYesterdayReport(s)
-                if (yesterday == null) Text("暂无昨日战报", style = MaterialTheme.typography.bodyMedium)
-                else RaidNightReport(s, yesterday)
+                raidYesterdayReport(s)?.myNight?.let {
+                    HorizontalDivider()
+                    Text(raidNightExplanation(it), style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }

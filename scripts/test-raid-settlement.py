@@ -68,7 +68,7 @@ def exercise():
     request(inventory, "invalid-token", 401)
     assert request(inventory, owner) == request(inventory, member) == {"items": []}
     squad = request("squads", owner, 201, dict(name="Settlement group", description="Fixture",
-                    visibility="private", memberLimit=5, requestId=str(uuid4())))["id"]
+                    memberLimit=5, requestId=str(uuid4())))["id"]
     invite = request(f"squads/{squad}/invitations", owner, 201, {"requestId": str(uuid4())})
     request("squad-invitations/join", member, 201,
             {"code": invite["code"], "requestId": str(uuid4())})

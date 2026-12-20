@@ -16,7 +16,7 @@ internal static class RaidOpeningTests
     {
         var now = new DateTimeOffset(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);
         var clock = new Clock(now);
-        var squad = new Squad { Id = Guid.NewGuid(), Name = "Opening squad", Description = "", Visibility = "private",
+        var squad = new Squad { Id = Guid.NewGuid(), Name = "Opening squad", Description = "",
             MemberLimit = 5, CreatedAtUtc = now.UtcDateTime };
         var owners = Enumerable.Range(0, 2).Select(i => new Account
         {

@@ -36,7 +36,8 @@ internal fun profileMedals(profile: ProfileShowcase?, items: List<OwnedProfileIt
 fun ProfileInventoryPanel(
     state: ProfileInventoryState,
     onRefresh: () -> Unit,
-    profile: ProfileShowcase? = state.snapshot?.profile
+    profile: ProfileShowcase? = state.snapshot?.profile,
+    onEquip: (String?) -> Unit
 ) {
     val palette = MaterialTheme.colorScheme
     val items = state.snapshot?.takeIf { profile == null || it.profile.email == profile.email }?.items
@@ -45,7 +46,7 @@ fun ProfileInventoryPanel(
     Surface(Modifier.fillMaxWidth(), color = palette.surface, shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AppSectionTitle("我的物品", symbol = AppSymbol.Trophy)
-            if (state.loading && items == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.loading && (items == null || state.changingFrame)) LinearProgressIndicator(Modifier.fillMaxWidth())
             state.message?.let { message ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(message, Modifier.weight(1f), color = palette.error, style = MaterialTheme.typography.bodyMedium)
@@ -57,7 +58,15 @@ fun ProfileInventoryPanel(
             }
             gear.forEach { item ->
                 InventoryItem(item.name, item.resource,
-                    equipped = if (item.category == "avatarFrame") item.equipped else null)
+                    equipped = if (item.category == "avatarFrame") item.equipped else null,
+                    action = if (item.category != "avatarFrame") null else {
+                        {
+                            FilledTonalButton(
+                                enabled = !state.loading && state.message == null,
+                                onClick = { onEquip(if (item.equipped) null else item.id) }
+                            ) { Text(if (item.equipped) "卸下" else "佩戴") }
+                        }
+                    })
             }
             if (medals.isNotEmpty()) key(profile?.email) { MedalShelf(medals) }
         }
@@ -93,7 +102,8 @@ private fun MedalShelf(medals: List<DisplayItem>) {
 }
 
 @Composable
-private fun InventoryItem(name: String, resource: String, equipped: Boolean? = null) {
+private fun InventoryItem(name: String, resource: String, equipped: Boolean? = null,
+    action: (@Composable () -> Unit)? = null) {
     val palette = MaterialTheme.colorScheme
     val icon = ownedProfileItemResource(resource)
     // Only avatar frames can be equipped. A medal's false flag is not an unequipped state.
@@ -110,10 +120,9 @@ private fun InventoryItem(name: String, resource: String, equipped: Boolean? = n
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(name, style = MaterialTheme.typography.titleSmall)
-            if (equipped != null) Text("头像框", color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (equipped != null) Text(if (equipped) "佩戴中" else "头像框", color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (icon == null) Text("图标暂缺", color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
-        if (equipped != null) AppBadge(if (equipped) "佩戴中" else "未佩戴",
-            tone = if (equipped) AppTone.Success else AppTone.Muted)
+        action?.invoke()
     }
 }

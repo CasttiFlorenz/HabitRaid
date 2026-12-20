@@ -7,7 +7,6 @@ public sealed class Habit
     public Guid Id { get; init; }
     public Guid AccountId { get; init; }
     public required string Name { get; set; }
-    public string Visibility { get; set; } = "Private";
     public string Status { get; private set; } = "Active";
     public bool ReminderEnabled { get; set; }
     public string? ReminderTime { get; set; }
@@ -17,5 +16,12 @@ public sealed class Habit
     {
         Status = archived ? "Archived" : "Active";
         if (archived) ReminderEnabled = false;
+    }
+
+    internal void Delete()
+    {
+        Status = "Deleted";
+        ReminderEnabled = false;
+        ReminderTime = null;
     }
 }

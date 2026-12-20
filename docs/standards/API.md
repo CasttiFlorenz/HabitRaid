@@ -215,6 +215,16 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 ## F06 次数打卡（#315）
 
+### 逐次累计与今日进度
+
+新客户端每点击一次向 `POST /api/v1/habits/{habitId}/check-ins` 提交 `{ "requestId": "UUID", "planVersion": 2, "count": 1, "increment": true }`，不传单位或计时 ID。首次返回 201，重试需保持原编号和参数，返回 200 与第一次结果。新增点击须换编号，错误复用编号返回 409 `check_in_request_conflict`。增量模式提交其他数量或单位返回 400 `invalid_count_input`。
+
+按习惯、方案版本和北京日期分别累计。未达标时返回 `status=InProgress`、累计 `actualValue`、目标 `targetValue`、`pointsAwarded=0`，响应的 `id` 仅标识进度快照，不进入打卡历史，不可撤回，不计入周达标或结算。达标时返回 `status=Valid`，事务内创建有效打卡和收入。当天继续点击返回 409 `daily_check_in_exists`。
+
+`GET /api/v1/check-ins/today` 需要本人登录，返回 200 数组，元素字段为 `habitId, planVersion, checkInDate, actualValue, targetValue, completed`。只含有正式目标的活跃习惯，计时值为秒。以服务端读取时刻计算未过期计时的已用时长，暂停期间不累加。若当天已达标，优先返回原打卡版本和目标。进度条按实际值除以目标值并限制在 0 到 100%，完成与否看 `completed`。
+
+### 旧版整次提交
+
 `POST /api/v1/habits/{habitId}/check-ins` 只需提交 `requestId`、`planVersion`、`count`。包括旧方案在内，省略 `unit` 或传 null 时均自动采用该版本的单位。重放以原记录为准，不读取新版本单位，也不重复发点。旧客户端显式提交的单位不匹配时首次返回 `400 check_in_unit_mismatch`，相同请求编号重放时返回 `409 check_in_request_conflict`。历史响应继续返回原值供兼容读取，Android 次数界面只显示数量。详见[打卡模块](../../server/HabitRaid.Api/Modules/CheckIns/README.md)。
 
 ## F06 每周达标进度（#123）
@@ -232,7 +242,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 - `targetDays` 是所选方案的每周目标，1–7。无方案时 `planVersion`、`targetDays` 为 null；初始化方案未配置目标时目标为 null，`targetMet` 为 false。
 - `achievedDays` 是本习惯、本人、该周范围内有效（`Valid`）打卡的不同日期数；不统计撤回（`Withdrawn`）或未来日期。同日重复操作不增加天数。沿用现有完整单次提交规则，不在此查询中累加未达标的次数或时长。
 - `targetMet` 表示目标已配置且 `achievedDays >= targetDays`。`today` 是服务器按北京时间计算的日期；`todayAchieved` 表示今天在所查询周内且存在有效打卡，历史周始终为 false。
-- 当前周之后的周返回 `400 future_week_not_supported`，格式无效的日期返回 `400`。当前周内的将来日期仍选择当前周。历史周从有效记录实时汇总，撤回会使旧周进度相应减少。
+- 当前周之后的周返回 `400 future_week_not_supported`，格式无效的日期返回 `400`。当前周内的将来日期仍选择当前周。历史周从有效记录实时汇总，旧版已撤回的记录不计入进度。
 
 按 D08，打卡与副本共享北京时间日界，账号资料时区不改变日期归属。历史周以北京时间下周一 00:00 为排他截止时刻。查询在同一可重复读事务内取得方案和达标日期，不修改打卡、方案或行动点。
 
@@ -244,7 +254,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 | 路径 | 成功响应 |
 | --- | --- |
-| `/api/v1/check-ins/{checkInId}` | `200 { checkIn, plan }`；不存在或属于他人统一返回 `404 check_in_not_found`。 |
+| `/api/v1/check-ins/{checkInId}` | `200 { checkIn, plan, habitName }`。新记录返回提交时习惯名，旧记录回退到最后保存的名称。不存在或属于他人统一返回 `404 check_in_not_found`。 |
 | `/api/v1/check-ins?page=1&pageSize=20&habitId=<可选UUID>` | `200 { items, page, pageSize, totalCount, hasMore }`；每项与详情结构相同。指定不存在或他人的习惯返回 `404 habit_not_found`。 |
 | `/api/v1/action-points/balance` | `200 { "balance": 5 }`，返回当前余额；尚未入账的账号返回 0。 |
 | `/api/v1/action-points/ledger?page=1&pageSize=20` | `200 { items, page, pageSize, totalCount, hasMore }`。每笔含流水 `id`、来源 `sourceId`、`checkInId`、`direction`、`amount`、`ruleVersion`、`reason` 和 `postedAtUtc`。副本支出也包含 `raidRunId` 和 `raidActionId`。 |
@@ -260,6 +270,13 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 失败响应示例：`{"errorCode":"check_in_not_found","actualValue":null,"targetValue":null,"completionRatio":null}`（HTTP 404）。查询校验沿用 CheckIns 模块错误结构。
 
 成功响应及数据库逐字段样例见[打卡历史与行动点查询验收](../testing/打卡历史与行动点查询验收/report.md)。
+
+### 本人副本记录
+
+`GET /api/v1/raid-runs/records?page=1&pageSize=20` 合并本人行动和本人参与的副本结算，返回 200 和 `{ items, page, pageSize, totalCount, hasMore }`。沿用上述分页范围及错误码。每项含 `id, raidRunId, squadName, occurredAtUtc, kind, actionKind, pointCost, effectAmount, outcome, phase, contribution`。按时间倒序，同一时间结算优先，再按 ID 倒序。未认证返回 401。
+
+- `kind=action` 使用本人行动 ID，`actionKind` 为 attack、defense、support 或 rescue，`pointCost` 表示消耗，`effectAmount` 表示效果，`contribution` 为本次贡献变化。outcome、phase 为空。
+- `kind=settlement` 使用场次 ID 和结束时间，以冻结贡献表限制可见性。outcome、phase 沿用历史报告枚举，contribution 为本人整场总贡献，actionKind 为空，消耗和效果为零。只需结算时继续使用原游标接口。
 
 ### 行动点流水来源（#174）
 
@@ -292,18 +309,9 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 新账号的同一请求返回 `200 OK` 和 `{"items":[],"page":1,"pageSize":20,"totalCount":0,"hasMore":false}`。省略凭据或使用无效凭据时返回 `401 Unauthorized`，响应体为空。
 
-### 已消费打卡的撤回保护（#171、#173）
+### 历史冲销记录
 
-`POST /api/v1/check-ins/{checkInId}/withdraw` 携带 `Authorization: Bearer <已脱敏>`，请求体为空。服务端先核对本人打卡与结算状态，再在锁定余额后检查原收入分摊和可用余额。
-
-| 打卡和点数状态 | HTTP 结果 | 处理 |
-| --- | --- | --- |
-| 未结算、未消费、余额够冲销 | `200` | 同一事务撤回打卡、减余额并记一笔冲销。重复请求返回原冲销点数与当前余额。 |
-| 未结算，原收入已部分或全部消费 | `409 check_in_already_spent` | 拒绝整笔冲销，以免重复扣除已用点数。 |
-| 已结算 | `409 check_in_already_settled` | 保留参与结算的打卡及相关流水。 |
-| 未结算、未消费、余额不足 | `409 insufficient_action_point_balance` | 保留原打卡、流水和余额。 |
-
-已结算优先返回结算错误。未结算时，已消费优先返回消费错误。所有拒绝均保留原打卡、余额与流水。撤回与副本扣点争用最后一点时只有一个操作入账。
+不再提供撤回打卡的 HTTP 路由。旧版已产生的 Withdrawn 记录及 CheckInWithdrawn 流水按原样保留。删除习惯不撤销打卡或扣回已入账点数。
 
 ### 本人已获得的装饰物品（#232）
 
@@ -329,6 +337,8 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 }
 ```
 
+`PUT /api/v1/auth/me/avatar-frame` 仅操作本人头像框，需有效会话。提交 `{"frameId":"tide"}` 或 `{"frameId":"leaf"}` 佩戴已有物品，提交 `{"frameId":null}` 卸下。成功和原样重试均返回 204，无响应体。缺少字段、非字符串、空串、未知 ID、勋章或基础框 ID 返回 400 `invalid_avatar_frame`，未拥有指定头像框返回 403 `avatar_frame_not_owned`。操作不会改变经验、等级、所有权或物品来源。保存后重新读取本人资料、物品及当前小队成员。
+
 新账号或没有获得过物品的旧账号返回 `{"items":[]}`。免费基础框仍由 `GET /api/v1/auth/me` 返回。该接口仅查询，`GET /api/v1/auth/me` 的头像框字段继续表示正在佩戴的物品。
 
 ### 本人参战历史（#238）
@@ -351,14 +361,14 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 ## F03 习惯详情、编辑、归档和删除（#115）
 
-以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。设置可见性不开放跨账号读取接口，共享展示规则留待后续。
+以下操作要求有效 Bearer 与活跃会话，归属由服务端读取；他人或不存在的习惯统一为 `404 habit_not_found`，无效/退出凭据为 `401`。所有习惯和打卡记录仅允许本人读取。
 
 | 方法与路径 | 请求 | 成功响应 |
 | --- | --- | --- |
 | `GET /api/v1/habits` | 无 | 原 id/name 数组，默认仅包含 Active，按创建时间、ID 升序。 |
 | `GET /api/v1/habits/archived` | 无 | 同结构数组，仅包含本人的 Archived 习惯，空列表为 `[]`。 |
 | `GET /api/v1/habits/{habitId}` | 无 | 200，下方详情对象，归档习惯仍可读取。 |
-| `PATCH /api/v1/habits/{habitId}` | 至少含 name、visibility 之一，例如 `{"name":"每日阅读","visibility":"summary"}` | 200，修改后的详情；未提供的字段保持原值。 |
+| `PATCH /api/v1/habits/{habitId}` | 只提交 `{"name":"每日阅读"}` | 200，修改后的详情。 |
 | `POST /api/v1/habits/{habitId}/archive` | 无请求体 | 200，Archived 详情；重复调用保持同一状态。 |
 | `POST /api/v1/habits/{habitId}/restore` | 无请求体 | 200，Active 详情；重复调用保持同一状态。 |
 | `DELETE /api/v1/habits/{habitId}?confirm=true` | 显式确认参数 | 204，无响应体；完成后再查或再删均为 404。 |
@@ -366,28 +376,24 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 详情示例（HTTP 200）：
 
 ```json
-{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每日阅读","status":"Active","visibility":"summary","currentPlan":{"id":"a8f2a567-acab-45ca-b886-eac4de999102","version":2}}
+{"id":"a8f2a567-acab-45ca-b886-eac4de999101","name":"每日阅读","status":"Active","currentPlan":{"id":"a8f2a567-acab-45ca-b886-eac4de999102","version":2}}
 ```
 
-`currentPlan` 引用读取时最新生效的正式方案，无生效方案为 null；详情内方案引用与习惯由同一可重复读事务查询。`status` 为 Active / Archived；`visibility` 为 private / summary / detail。旧习惯默认 private。改名沿用创建时规则：去除首尾空白，2–100 个 Unicode 字符，不含 NUL。显式 null、非字符串或未知可见性值均拒绝。多个字段中任何一个非法，全部不保存。
+`currentPlan` 引用读取时最新生效的正式方案，无生效方案为 null；详情内方案引用与习惯由同一可重复读事务查询。`status` 为 Active / Archived。改名沿用创建时规则：去除首尾空白，2–100 个 Unicode 字符，不含 NUL。显式 null 或非字符串均拒绝。
 
 归档后从活跃列表移除，禁止新打卡、新计时和保存正式方案；原有记录、方案版本和行动点保留，历史查询仍可使用。归档同时使未完成计时会话过期，恢复后不继续累计归档期间的时间，可新开计时。既有成功打卡的幂等重放仍读取原结果，不产生新记录。
 
-删除仅允许没有任何打卡历史的习惯；Withdrawn 记录也属于历史。成功删除在一个事务内清理方案、计时会话、Agent 草稿及已结束任务，并兼容清理旧开发库遗留的 HabitSchedules。Agent 任务仍处于 Running 时暂时拒绝删除，待其完成后重试。改名、可见性修改、归档、恢复和删除均与打卡持有相同习惯行锁；删除与打卡竞态只允许“打卡成功、删除被拒”或“删除成功、打卡不可见”，不允许部分保存。
+活跃、归档习惯均可确认删除。没有打卡历史时物理清理配置。有有效或撤回记录时标记为 Deleted，清除提醒、零散计数、未引用计时、Agent 草稿及已结束任务，保留历史名称、打卡、版本、引用计时及流水。删除后不占额度，在管理和归档列表中不可见，不可恢复、修改或再次打卡。删除操作不撤回原打卡，也不改变已经产生的副本结算。生成任务处于 Running 时仍需等待。删除与打卡使用相同锁，打卡先提交时其记录保留，删除先提交时新打卡返回 404。
 
 | 失败情况 | 状态与 errorCode |
 | --- | --- |
 | PATCH 无有效字段 | 400 invalid_habit_update |
 | 名称不合规 | 400 invalid_habit_name |
-| 可见性不合规 | 400 invalid_habit_visibility |
 | 删除缺少 confirm=true | 400 habit_delete_confirmation_required |
-| 已有有效或撤回历史 | 409 habit_has_history |
 | Agent 正在生成 | 409 habit_generation_in_progress |
 | 归档后保存正式方案 | 409 habit_inactive |
 
-失败响应示例：`{"errorCode":"habit_has_history"}`（HTTP 409）。新打卡与计时的错误继续使用 CheckIns 模块既有错误码。
-
-打卡提交响应以及 #103 详情/历史的 `checkIn` 新增 `visibility` 字符串，取该记录生成时的设置。数据库旧记录回填 Private；之后修改习惯设置不改写旧记录，未另行实现其他账号可见的共享接口。
+新打卡与计时的错误继续使用 CheckIns 模块既有错误码。
 
 测试命令、迁移升级和并发前后证据见[习惯管理验收](../testing/习惯管理验收/report.md)。
 
@@ -406,6 +412,10 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 `enabled` 必填且为布尔值。`time` 使用北京时间的严格 24 小时 `HH:mm`，不转换为 UTC；启用时必填，关闭时可保留合法时间或传 null 清空。非法设置返回 `400 invalid_habit_reminder`。新旧习惯默认关闭、时间 null。归档在同一事务关闭提醒并保留时间；从归档恢复不自动开启，归档期间尝试开启返回 `409 habit_inactive`。
 
 Android 按读回配置调度本地通知，在关闭、归档或删除成功后取消通知，重新打开应用时重新读取。后端持久化设置，不生成每日任务或改变周达标统计。测试和实测结果见[后端验收记录](../testing/习惯上限与提醒验收/report.md)。
+
+## F07 小队配置与成员
+
+创建、编辑只提交名称、描述和人数上限，另按操作携带 requestId 或 expectedVersion。活跃小队的详情与成员列表只允许当前成员访问。非成员请求统一返回 404，包含以前允许外部查看的小队。邀请预览仍需有效邀请码。解散时仍在队的成员可以查询历史，但昵称、头像和头像框都为 null。活跃成员的 avatarFrame 与本人资料使用相同对象，未佩戴装饰时返回基础框。完整请求及响应见 [Squads 契约](../../server/HabitRaid.Api/Modules/Squads/README.md)。
 
 ## F07 小队邀请码（#111）
 
@@ -428,7 +438,7 @@ Android 按读回配置调度本地通知，在关闭、归档或删除成功后
 
 状态为 active、expired、revoked、unavailable。旧版只有摘要的邀请返回 code=null、createdAtUtc=null；未过期且未撤销时 status=unavailable，过期和撤销仍显示相应状态。队长应生成新邀请；重新签发同时撤销旧码。已过期或已撤销邀请可由队长读取状态，不能用于预览。密钥缺失或密文损坏时队长读取为 409 invitation_code_unavailable，仍可通过撤销接口使该邀请失效。
 
-预览响应只包含 invitationId、squadId、name、description、visibility、memberLimit、memberCount、expiresAtUtc。有效邀请码作为访问预览的凭据，允许看到 private 小队的上述字段；不因此获得小队成员列表或常规私密详情的读取权。预览不包含成员邮箱、昵称、头像、成员关系、邀请码、摘要或加密副本。
+预览响应只包含 invitationId、squadId、name、description、memberLimit、memberCount、expiresAtUtc。有效邀请码作为访问预览的凭据，只允许查看上述字段，不授予成员列表或小队详情读取权。预览不包含成员邮箱、昵称、头像、成员关系、邀请码、摘要或加密副本。
 
 | 失败情况 | 响应 |
 | --- | --- |
@@ -457,7 +467,7 @@ Android 按读回配置调度本地通知，在关闭、归档或删除成功后
 
 从 `GET /api/v1/squads/{squadId}/members` 分页读取 membershipId。本人行带 isMe，不能把账号 ID 当作关系 ID。队长须先转让才能退出；若无其他成员可接任，可按原解散流程二次确认解散。离开后重新入队须以新请求取得新关系，旧关系不能用于操作新成员身份。
 
-入队请求超时后复用原 requestId 与 code。重放只说明原入队操作已成功，不能作为当前权限证明。入队或成员变更后刷新本人小队、详情和成员列表；失去成员权时清空成员列表，公开队伍仍可展示公开摘要。转让后按新角色刷新邀请码管理入口。
+入队请求超时后复用原 requestId 与 code。重放只说明原入队操作已成功，不能作为当前权限证明。入队或成员变更后刷新本人小队、详情和成员列表；失去成员权时清空当前小队详情和成员列表。转让后按新角色刷新邀请码管理入口。
 
 | 失败情况 | 响应与恢复 |
 | --- | --- |

@@ -40,7 +40,11 @@ fun ProfileAvatar(
         else -> null
     }
     BoxWithConstraints(
-        modifier.size(80.dp).clearAndSetSemantics { contentDescription = appAvatarLabel(avatar) }
+        modifier.size(80.dp).clearAndSetSemantics { contentDescription = when (frame) {
+            "frame_leaf" -> "${appAvatarLabel(avatar)}，新叶头像框"
+            "frame_tide" -> "${appAvatarLabel(avatar)}，潮汐头像框"
+            else -> appAvatarLabel(avatar)
+        } }
             .background(colors.surface, CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -76,8 +80,6 @@ internal fun ProfileDecorations(profile: ProfileShowcase, level: String) {
             Text(profile.nickname?.takeIf { it.isNotBlank() } ?: "未设置昵称",
                 style = MaterialTheme.typography.titleLarge)
             AppBadge(level, tone = AppTone.Gold, symbol = AppSymbol.Trophy)
-            Text(profile.frame.name, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primaryContainer)
         }
     }
 }

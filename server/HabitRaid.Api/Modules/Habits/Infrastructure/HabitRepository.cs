@@ -9,7 +9,7 @@ namespace HabitRaid.Api.Modules.Habits.Infrastructure;
 internal sealed class HabitRepository(HabitRaidDbContext db) : IHabitRepository
 {
     public Task<Habit?> FindAsync(Guid accountId, Guid habitId, CancellationToken ct) =>
-        db.Habits.AsNoTracking().SingleOrDefaultAsync(habit => habit.AccountId == accountId && habit.Id == habitId, ct);
+        db.Habits.AsNoTracking().SingleOrDefaultAsync(habit => habit.AccountId == accountId && habit.Id == habitId && habit.Status != "Deleted", ct);
 
     public Task<HabitResponse[]> ListAsync(Guid accountId, CancellationToken ct) =>
         db.Habits.AsNoTracking().Where(habit => habit.AccountId == accountId && habit.Status == "Active")

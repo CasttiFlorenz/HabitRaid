@@ -27,8 +27,8 @@ Android #194 可直接加载[混合状态联调样例](raid-options-mixed.exampl
     "objectives": ["defeat-boss"],
     "duration": {"minimum":1440,"maximum":10080,"step":1440,"unit":"minutes"},
     "difficulties": [
-      {"code":"normal","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25"},
-      {"code":"hard","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25"}
+      {"code":"normal","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25","bossMaxHp":16,"bossDefense":1,"hpPerExtraPlayer":8,"victoryExperience":10},
+      {"code":"hard","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25","bossMaxHp":24,"bossDefense":2,"hpPerExtraPlayer":12,"victoryExperience":20}
     ]
   }
 ]
@@ -49,6 +49,10 @@ Android #194 可直接加载[混合状态联调样例](raid-options-mixed.exampl
 `insufficient_level`。界面用这些代码显示禁用原因，用 `templateId` 和
 `templateVersion` 提交选项。难度使用 `difficulties[].code`，两种首版难度共用同一
 Boss 基础规则版本。停用和缺少数值配置的模板不出现在选项列表中。
+
+`bossMaxHp` 为最低人数下的首领生命，每多选一名参战成员增加 `hpPerExtraPlayer`。
+`bossDefense` 为首领防御。客户端按所选难度展示 `victoryExperience`，
+仅胜利且有贡献的成员获得该经验。已开战的场次使用开场时冻结的奖励。
 
 非成员用自己的有效令牌请求 `GET /api/v1/squads/10000000-0000-4000-8000-000000000001/raid-options`
 会收到 HTTP 404 和 `{"errorCode":"squad_not_found"}`。无有效会话返回 HTTP 401。

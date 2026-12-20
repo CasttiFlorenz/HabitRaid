@@ -1,20 +1,20 @@
 # CheckIns
 
-## 撤回打卡（#104）
+## 历史记录
 
-`POST /api/v1/check-ins/{checkInId}/withdraw` 需要本人会话，无请求体。成功返回 `200`，包含 `checkInId`、`status`（`Withdrawn`）、`pointsReversed` 和 `actionPointBalance`。重复请求返回已经完成的撤回与当时读取到的余额。历史查询保留撤回记录，周进度只统计有效记录。重放原打卡请求仍返回原始提交快照。
-
-有效记录未参与结算（`SettledAtUtc` 为空），原收入尚未消费且余额足以冲销原发点时，可撤回。返回 `404 check_in_not_found` 表示无本人记录，`409 check_in_already_settled` 表示已参与结算，`409 check_in_already_spent` 表示所获点数已用于副本，`409 insufficient_action_point_balance` 表示余额不足。流水缺失时返回 `409 check_in_credit_missing` 或 `409 check_in_debit_missing`。撤回状态、余额扣减与 Debit 流水原子提交，原 Credit 流水保留。
-
-现有 CI 通过 `python scripts/test-checkins.py` 验证账号隔离、结算限制、余额边界、并发重放及失败回滚。
+不再提供撤回打卡的 HTTP 路由。保留旧版历史记录及已产生的冲销流水，周进度只统计有效记录。
 
 ## 副本结算打卡锁定（#233）
 
-结算编排（#234）在同一个数据库事务中领取 #228 已冻结的场次，调用 `CheckInService.LockForSettlementAsync(runId, settledAt, ct)`。服务根据副本支出的收入分摊记录找出实际用过的打卡，按 ID 顺序锁定这些行，刷新并核实 Valid 状态，再给首次锁定的记录写入 UTC 时间。返回本次新增标记数量。其他打卡仍按原规则撤回。已有结算时间保持原值，事务回滚自动撤销此次标记。
+结算编排（#234）在同一个数据库事务中领取 #228 已冻结的场次，调用 `CheckInService.LockForSettlementAsync(runId, settledAt, ct)`。服务根据副本支出的收入分摊记录找出实际用过的打卡，按 ID 顺序锁定这些行，刷新并核实 Valid 状态，再给首次锁定的记录写入 UTC 时间。返回本次新增标记数量。已有结算时间保持原值，事务回滚自动撤销此次标记。
 
-与撤回共用打卡行锁。结算提交后即使还有余额，已锁定记录也返回 `check_in_already_settled`。调用方必须持有结算事务，在同一事务内完成其余发奖及阶段更新。调用示例及双连接验收见[奖励计算与打卡结算锁定验收](../../../../docs/testing/奖励计算与打卡结算锁定验收/report.md)。
+调用方必须持有结算事务，在同一事务内完成其余发奖及阶段更新。调用示例及双连接验收见[奖励计算与打卡结算锁定验收](../../../../docs/testing/奖励计算与打卡结算锁定验收/report.md)。
 
 ## 每日打卡、周进度和行动点
+
+新客户端每次传 `increment: true` 和 `count: 1`，首次 201，重放 200。在本人和习惯锁内按请求编号保存快照，未满目标时仅写入 CountIncrements，返回 InProgress 和零收入。达标才写入 DailyCheckIns 和 Credit 流水，并关闭本轮累计。累计按北京时间日期和方案版本隔离。读取 `GET /api/v1/check-ins/today` 可批量获得活跃习惯的当日计数或计时进度。详情与历史返回提交时的 habitName，旧记录使用习惯名称回退。
+
+### 兼容整次提交和计时
 
 接口使用 `/api/v1/habits/{habitId}` 前缀，需要本人会话。先通过正式打卡方案接口保存计数或计时任务，再用生效的 `version` 提交。
 
@@ -37,7 +37,7 @@
 
 ## 每周达标进度（#123）
 
-`GET /api/v1/habits/{habitId}/weekly-progress?date=YYYY-MM-DD` 返回本周或历史周的起止、目标天数、达标天数、是否达到目标、当前北京日期和今日达标状态。只统计本人当前有效记录的不同日期。当前周用查询时生效方案，历史周用结束前最后方案，当前目标改动不覆盖历史周目标。未配置目标返回 null；新周重新计算，撤回后相应减少。
+`GET /api/v1/habits/{habitId}/weekly-progress?date=YYYY-MM-DD` 返回本周或历史周的起止、目标天数、达标天数、是否达到目标、当前北京日期和今日达标状态。只统计本人当前有效记录的不同日期。当前周用查询时生效方案，历史周用结束前最后方案，当前目标改动不覆盖历史周目标。未配置目标返回 null，新周重新计算。
 
 详细规则见[API 契约](../../../../docs/standards/API.md#f06-每周达标进度123)。执行 `dotnet run --project server/HabitRaid.CheckIns.Tests` 和 `python scripts/test-weekly-progress.py`，后者自动创建和清理 PostgreSQL 测试库并运行现有提交与计时回归。可用 `--api-image <本地编译镜像>` 跳过构建，CI 默认从仓库代码构建。
 

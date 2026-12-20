@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -79,7 +80,8 @@ def rows(table, account_id=None):
 
 def normalize(value):
     if isinstance(value, dict):
-        return {k: (datetime.fromisoformat(v.replace("Z", "+00:00")) if k.endswith("AtUtc") and isinstance(v, str)
+        return {k: (datetime.fromisoformat(re.sub(r"\.([0-9]+)", lambda m: m[0].ljust(7, "0"), v.replace("Z", "+00:00")))
+                    if k.endswith("AtUtc") and isinstance(v, str)
                     else normalize(v)) for k, v in value.items()}
     if isinstance(value, list):
         return [normalize(v) for v in value]
@@ -93,13 +95,12 @@ def expected_detail(row, plans):
     fields = ("Id", "HabitId", "PlanVersion", "CheckInDate", "SubmittedAtUtc", "Status", "Method",
               "ActualValue", "TargetValue", "Unit", "TimerId", "PointsAwarded", "RuleVersion")
     record = {key[0].lower() + key[1:]: row[key] for key in fields}
-    record["visibility"] = row["Visibility"].lower()
     record.update(completionRatio=row["ActualValue"] / row["TargetValue"],
                   actionPointBalance=row["BalanceAfterSubmit"],
                   week=dict(start=str(monday), endExclusive=str(monday + timedelta(days=7)),
                             targetDays=row["WeeklyTargetDays"], achievedDays=row["AchievedDaysAfterSubmit"],
                             targetMet=row["AchievedDaysAfterSubmit"] >= row["WeeklyTargetDays"]))
-    return dict(checkIn=record, plan=dict(id=p["Id"], habitId=p["HabitId"], version=p["Version"],
+    return dict(checkIn=record, habitName=row["HabitName"], plan=dict(id=p["Id"], habitId=p["HabitId"], version=p["Version"],
                 method=p["Method"], weeklyTargetDays=p["WeeklyTargetDays"], targetCount=p["TargetCount"],
                 targetDurationSeconds=p["TargetDurationSeconds"], unit=p["TargetUnit"], effectiveAtUtc=p["CreatedAtUtc"]))
 
@@ -114,7 +115,7 @@ def expected_posting(row):
 
 
 def raid_spend(account_id, token):
-    squad_id = request("squads", token, 201, dict(name="Ledger fixture", description="", visibility="private",
+    squad_id = request("squads", token, 201, dict(name="Ledger fixture", description="",
                        memberLimit=5, requestId=str(uuid4())))["id"]
     preparation_id, run_id, action_id, debit_id, request_id = (uuid4() for _ in range(5))
     # No public action writer on this baseline. Use a run and debit fixture with the real allocation trigger.
@@ -217,8 +218,16 @@ def checks():
         JOIN "ActionPointLedgerEntries" c ON c."Id" = a."CreditId" WHERE a."DebitId" = '{debit_id}';''')
     if reversed_id == consumed_id:
         reversed_id = accepted["id"]
-    withdrawal = request(f"check-ins/{reversed_id}/withdraw", owner, method="POST")
-    check(withdrawal["status"] == "Withdrawn", "Unspent check-in must be reversible")
+    request(f"check-ins/{reversed_id}/withdraw", owner, 404, method="POST")
+    # Preserve legacy reversal read coverage without reintroducing a write API.
+    db.sql(f'''BEGIN;
+        UPDATE "DailyCheckIns" SET "Status"='Withdrawn' WHERE "Id"='{reversed_id}';
+        INSERT INTO "ActionPointLedgerEntries" ("Id","AccountId","CheckInId","Direction",
+            "Reason","Amount","RuleVersion","PostedAtUtc")
+        SELECT gen_random_uuid(),"AccountId","CheckInId",'Debit','CheckInWithdrawn',"Amount","RuleVersion",now()
+        FROM "ActionPointLedgerEntries" WHERE "CheckInId"='{reversed_id}' AND "Direction"='Credit';
+        UPDATE "ActionPointAccounts" SET "Balance"="Balance"-1 WHERE "AccountId"='{owner_id}';
+        COMMIT;''')
     mixed = request("action-points/ledger", owner)["items"]
     reasons = {"CheckInCompleted": "Credit", "CheckInWithdrawn": "Debit", "RaidAction": "Debit"}
     check({p["reason"]: p["direction"] for p in mixed} == reasons and all(

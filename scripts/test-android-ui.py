@@ -119,9 +119,113 @@ class UI:
         nodes=[n for n in tree.iter('node') if n.get('package')==APP and n.get('text')]
         assert all(0<=self.bounds(n)[0]<=self.bounds(n)[2]<=width for n in nodes),'Horizontal text overflow'
         return self.texts(tree)
+def verify_archive(ui, token, name, width):
+    def archive():
+        ui.tap('查看结果');ui.tap('配置方案');ui.tap('归档习惯')
+        ui.tap('已归档习惯');ui.find(name);ui.find('恢复习惯');ui.find('彻底删除')
+        archived,=inv.request('habits/archived',token)
+        assert archived['name']==name and inv.request('habits',token)==[]
+    archive()
+    ui.record('archived-'+str(width),width)
+    ui.tap('恢复习惯');ui.find('今日进度 100%')
+    assert inv.request('habits/archived',token)==[]
+    archive()
+    ui.tap('彻底删除');ui.tap('取消');ui.find('恢复习惯')
+    assert len(inv.request('habits/archived',token))==1
+    ui.tap('彻底删除');ui.tap('确认删除')
+    for _ in range(12):
+        if not inv.request('habits/archived',token):break
+        time.sleep(.3)
+    else:raise AssertionError('Confirmed deletion left the habit in archives')
+    assert inv.request('habits',token)==[]
+    ui.tap('记录');ui.find(name);ui.find('收入 +1 行动点')
+    ui.record('retained-history-'+str(width),width)
+    print('PASS archive/restore/cancel/delete/retained income '+str(width),flush=True)
+
+def verify_battle_targets(ui,token,path,width):
+    def snapshot():
+        return inv.request(path,token)
+    def target(label):
+        for _ in range(6):
+            for node in ui.tree().iter('node'):
+                if node.get('package')==APP and label in node.get('content-desc',''):
+                    return node
+            time.sleep(.25)
+        raise AssertionError('Highlighted battle target missing')
+    def committed(before,kind):
+        for _ in range(20):
+            after=snapshot()
+            if after['version']!=before['version']:
+                assert after['version']==before['version']+1
+                assert after['myBalance']==before['myBalance']-before['costs'][kind]
+                return after
+            time.sleep(.25)
+        raise AssertionError('No battle action committed: '+kind)
+    def me(state):
+        return next(m for m in state['members'] if m['isMe'])
+    initial=snapshot()
+    assert initial['myBalance']==2 and initial['actions']['defense']
+    ui.find('团队战斗')
+    ui.tap('攻击');target('点击首领释放攻击')
+    ui.back();ui.find('团队战斗')
+    ui.tap('攻击');ui.tap('防御')
+    shield=target('对'+me(initial)['displayName']+'释放防御')
+    assert snapshot()['version']==initial['version'],'Selection charged before target tap'
+    ui.tap_node(shield)
+    defended=committed(initial,'defense')
+    assert me(defended)['shield']>me(initial)['shield']
+    ui.find('行动点 1')
+    ui.tap('攻击');ui.tap_node(target('点击首领释放攻击'))
+    attacked=committed(defended,'attack')
+    assert attacked['boss']['currentHp']<defended['boss']['currentHp']
+    ui.find('行动点 0')
+    texts=ui.record('battle-targets',width)
+    assert not {'行动点不足','本场无夜袭','暂无受伤队友','确认提交'}.intersection(texts)
+    assert snapshot()['version']==attacked['version'],'Duplicate battle action'
+    print('PASS battle cancel/switch, defense on self, attack on boss and exact charges',flush=True)
+
+def verify_frame_and_squad(ui, token, width):
+    avatar='守护者，潮汐头像框'
+    ui.tap('佩戴');ui.find('卸下');ui.find(avatar)
+    assert inv.request('auth/me',token)['avatarFrame']['id']=='tide'
+    ui.record('frame-'+str(width),width)
+    ui.tap('今日');ui.find('今日习惯')
+    assert any(avatar in n.get('content-desc','') for n in ui.tree().iter('node')), 'Home frame did not refresh'
+    ui.tap('小队');ui.find('创建小队');ui.record('squad-empty-'+str(width),width)
+    name='晚间共读'
+    squad=inv.request('squads',token,201,dict(name=name,description='下班后读书半小时',
+        memberLimit=5,requestId=str(uuid4())))['id']
+    ui.tap('刷新');ui.find(name);ui.find('成员 1/5')
+    card=ui.record('squad-card-'+str(width),width)
+    assert not set(card).intersection({'管理成员与邀请','小队设置','解散小队','小队资料','小队成员'})
+    ui.tap(name);ui.find('小队资料');ui.find('小队成员');ui.find(avatar)
+    detail=ui.record('squad-detail-'+str(width),width)
+    assert not set(detail).intersection({'创建备战','返回战斗','小队设置','公开小队资料','编辑小队资料'})
+    ui.find('生成邀请码');ui.tap('解散小队');ui.find('确认解散');ui.tap('取消')
+    ui.back();ui.find('创建小队')
+    ui.tap('我的');ui.tap('卸下');ui.find('佩戴')
+    assert inv.request('auth/me',token)['avatarFrame']['id']=='default'
+    ui.tap('副本');ui.find('我的副本');ui.tap('小队');ui.tap(name);ui.find('小队成员')
+    ui.find('守护者');ui.back();ui.find('创建小队')
+    print('PASS frame equip/unequip, squad card, inline management and raid-to-squad '+str(width),flush=True)
+    return squad,name
+
+def verify_member_permissions(ui, token, mate, width):
+    squad=inv.team(mate)
+    inv.request('squad-invitations/join',token,201,
+        dict(code=inv.create(squad,mate)['code'],requestId=str(uuid4())))
+    ui.tap('小队');ui.tap('Private readers');ui.find('小队成员')
+    forbidden={'解散小队','小队资料','生成邀请码','移除成员','转让队长','返回战斗','创建备战'}
+    assert not forbidden.intersection(ui.texts(ui.tree()))
+    ui.find('退出小队')
+    assert not forbidden.intersection(ui.record('member-permissions-'+str(width),width))
+    ui.back()
+
 def main():
     global OUT
-    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');args.add_argument('--login-only',action='store_true');args.add_argument('--account-switch-only',action='store_true');options=args.parse_args()
+    args=argparse.ArgumentParser();args.add_argument('--offline',action='store_true');args.add_argument('--records-only',action='store_true');args.add_argument('--rotation-only',action='store_true');args.add_argument('--timer-raid-only',action='store_true');args.add_argument('--login-only',action='store_true');args.add_argument('--account-switch-only',action='store_true')
+    args.add_argument('--archive-only',action='store_true');options=args.parse_args()
+    if options.archive_only:OUT=ROOT/'artifacts/android-archive'
     if options.records_only:OUT=ROOT/'artifacts/android-records-267'
     if options.rotation_only:OUT=ROOT/'artifacts/android-rotation-267'
     if options.timer_raid_only:OUT=ROOT/'artifacts/android-timer-raid-267'
@@ -151,7 +255,7 @@ def main():
                 saved=inv.request(base+'/raid-preparation',token,payload=config,method='PUT');identity=dict(preparationId=saved['preparationId'],version=saved['version'])
                 for actor in (token,mate):inv.request(base+'/raid-preparation/participation',actor,payload=identity|dict(participating=True),method='PUT')
                 run=inv.request(base+'/raid-preparation/start',token,payload=identity,method='POST')['runId']
-            if options.records_only:
+            if options.records_only or options.archive_only:
                 name='History267'+str(width)
                 h=inv.request('habits',token,201,dict(name=name,requestId=str(uuid4())))['id']
                 plan=inv.request('habits/'+h+'/check-in-plan',token,payload=dict(expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=1,method='count',targetCount=1),method='PUT')
@@ -161,7 +265,8 @@ def main():
             ui.find('邮箱',False);ui.record('login-'+str(width),width)
             if options.timer_raid_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('Live timer267')
-                ui.tap('开始计时');ui.find('开始计时');ui.tap('开始计时');ui.find('暂停计时');print('PASS timer started',flush=True)
+                ui.find('今日进度 0%');ui.tap('开始计时');ui.tap('配置方案');ui.find('每日提醒');ui.find('打卡方案')
+                ui.back();ui.find('开始计时');ui.tap('开始计时');ui.find('暂停计时');print('PASS timer started',flush=True)
                 def seconds():
                     for attempt in range(8):
                         values=[t for t in ui.texts(ui.tree()) if re.fullmatch(r'\d+:\d{2}',t)]
@@ -178,13 +283,21 @@ def main():
                 receipt=inv.request('habits/'+h+'/check-in-timers/'+receipt['id'],token,payload=dict(action='pause',stateVersion=receipt['stateVersion']),method='PATCH')
                 launch_app();ui.find('继续计时')
                 assert seconds()==receipt['elapsedSeconds'],'Foreground did not calibrate from server'
-                ui.record('timer-recalibrated',width);ui.back();ui.find('新建');ui.tap('副本');ui.find('返回战斗');ui.tap('返回战斗')
-                ui.find('返回');ui.back();ui.find('我的副本');ui.find('返回战斗');texts=ui.record('raid-back-initial',width)
+                ui.record('timer-recalibrated',width);ui.back();ui.find('新建');ui.tap('副本');ui.find('Private readers');ui.tap('Private readers')
+                ui.find('返回');ui.back();ui.find('我的副本');ui.find('Private readers');texts=ui.record('raid-back-initial',width)
                 assert '团队副本' not in texts and '还没有冒险队伍' not in texts,'Returned to obsolete intermediate page'
-                ui.tap('返回战斗');ui.find('返回');ui.tap('返回');ui.find('我的副本');ui.find('返回战斗')
+                # Earn both skills through real check-ins, independently of the paused timer.
+                for label in ('午间散步','晚间阅读'):
+                    source=inv.request('habits',token,201,dict(name=label,requestId=str(uuid4())))['id']
+                    plan=inv.request('habits/'+source+'/check-in-plan',token,payload=dict(
+                        expectedVersion=1,requestId=str(uuid4()),weeklyTargetDays=3,method='count',targetCount=1),method='PUT')
+                    inv.request('habits/'+source+'/check-ins',token,201,dict(requestId=str(uuid4()),planVersion=plan['version'],count=1))
+                ui.tap('Private readers')
+                verify_battle_targets(ui,token,base+'/raid-runs/'+run,width)
+                ui.tap('返回');ui.find('我的副本');ui.find('Private readers')
                 assert inv.request(base+'/raid-lobby',token)['runId']==run,'Navigation changed the active run'
                 assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{h}';''')=='0','Display created an unintended check-in'
-                report['cases'].append(dict(width=width,liveTick=True,pause=True,resume=True,foregroundCalibration=True,systemBackToInitialRaid=True,buttonBackToInitialRaid=True,sameRun=True,noUnexpectedCheckIn=True))
+                report['cases'].append(dict(width=width,liveTick=True,pause=True,resume=True,foregroundCalibration=True,systemBackToInitialRaid=True,buttonBackToInitialRaid=True,sameRun=True,noUnexpectedCheckIn=True,targetSwitch=True,defense=True,attack=True,exactCharges=True))
                 print('PASS timer/tick/pause/resume/foreground and raid/back/same-run',flush=True);continue
             if options.rotation_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
@@ -202,12 +315,22 @@ def main():
                 assert inv.request('squads',token)['items']==[],'Rotation created a team unexpectedly'
                 report['cases'].append(dict(width=width,editorDraftRestored=True,squadDraftRestored=True,noUnexpectedSave=True,backToProfile=True))
                 print('PASS rotation/editor/back '+str(width),flush=True);continue
+            if options.archive_only:
+                ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
+                verify_archive(ui,token,name,width)
+                report['cases'].append(dict(width=width,fontScale=scale,archive=True,restore=True,retainedHistory=True))
+                continue
             if options.records_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
-                ui.tap('记录');ui.find(name);ui.tap(name);ui.find('打卡历史');ui.record('history-'+str(width),width)
-                ui.back();ui.find('打卡记录');ui.record('records-'+str(width),width)
-                report['cases'].append(dict(width=width,fontScale=scale,directHistory=True,backToRecordList=True))
-                print('PASS records/history/back '+str(width),flush=True);continue
+                ui.tap('记录');ui.find('打卡记录');ui.find(name);ui.find('收入 +1 行动点');ui.record('history-'+str(width),width)
+                ui.tap('副本记录');ui.tap('打卡记录');ui.find(name);ui.find('收入 +1 行动点')
+                assert '撤回' not in ui.record('records-'+str(width),width)
+                report['cases'].append(dict(width=width,fontScale=scale,directHistory=True,readOnly=True))
+                print('PASS records/raid tab/read-only '+str(width),flush=True);continue
+            if not (options.account_switch_only or options.login_only):
+                nickname='林枫' if width==393 else '杨雨晴'
+                db.sql(f'''UPDATE "Accounts" SET "Nickname"='{nickname}',"Avatar"='guardian' WHERE "Id"='{aid}';
+                    INSERT INTO "UserItems" ("AccountId","ItemId") VALUES ('{aid}','tide');''')
             ui.input('邮箱',email);ui.input('密码','WrongPass123');ui.tap('登录',False);ui.find('邮箱或密码错误，请修改后重试',False)
             ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建');ui.record('home-empty-'+str(width),width)
             print('PASS login/error/empty '+str(width),flush=True)
@@ -222,41 +345,52 @@ def main():
             if options.login_only:
                 report['cases'].append(dict(width=width,fontScale=scale,wrongPasswordThenReplacement=True,authenticated=True))
                 continue
-            ui.tap('结算通知',False);ui.find('暂无结算通知',False);ui.tap('刷新结算通知',False)
-            ui.find('暂无结算通知',False);ui.tap('关闭',False)
             ui.tap('新建');ui.find('每日次数');ui.tap('返回首页');ui.find('新建')
             assert inv.request('habits',token)==[], 'Back from creation unexpectedly created a habit'
             ui.tap('新建');ui.find('返回首页',False);ui.input('习惯名称','Daily267'+str(width));ui.find('每周达标天数')
-            ui.find('每日次数');ui.tap('保存方案');ui.find('新建');ui.find('Daily267'+str(width));ui.tap('去打卡')
-            ui.tap('提交打卡');ui.find('今日已完成');ui.record('check-in-'+str(width),width)
-            ui.back();ui.tap('查看收支明细');ui.find('行动点收支明细',False);ui.record('ledger-'+str(width),width);ui.back()
+            ui.input('每日次数','2');ui.tap('保存方案');ui.find('新建');ui.find('Daily267'+str(width))
+            ui.find('今日进度 0%');ui.tap('去打卡');ui.tap('打卡 +1');ui.find('今日进度 50%')
+            ui.record('partial-'+str(width),width)
+            today,=inv.request('check-ins/today',token)
+            assert (today['actualValue'],today['targetValue'],today['completed'])==(1,2,False)
+            assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{today["habitId"]}';''')=='0'
+            ui.back();ui.find('今日进度 50%');ui.tap('去打卡');ui.find('今日进度 50%')
+            ui.tap('配置方案');ui.find('每日提醒');ui.find('打卡方案');ui.find('归档习惯');ui.find('删除习惯')
+            ui.back();ui.tap('打卡 +1');ui.find('今日进度 100%');ui.find('今日已完成')
+            ui.record('check-in-'+str(width),width)
+            today,=inv.request('check-ins/today',token)
+            assert (today['actualValue'],today['targetValue'],today['completed'])==(2,2,True)
+            ui.back();ui.find('今日进度 100%');ui.tap('记录');ui.find('收入 +1 行动点');ui.find('实际完成 2 次')
+            ui.record('income-'+str(width),width)
             ui.tap('我的');ui.find('编辑资料');ui.tap('编辑资料');ui.find('返回资料',False);ui.back();ui.find('我的',False)
-            ui.record('profile-'+str(width),width);print('PASS create/check-in/ledger/profile/back '+str(width),flush=True)
-            ui.tap('小队');ui.find('创建小队');ui.record('squad-empty-'+str(width),width)
-            # A real team makes the summary and raid entry available without sending invitations externally.
-            squad=inv.team(token);ui.tap('刷新');ui.find('Private readers');ui.tap('管理成员与邀请')
-            ui.find('小队成员');ui.record('squad-detail-'+str(width),width);ui.back()
-            ui.tap('副本');ui.find('我的副本');ui.find('创建备战');ui.tap('创建备战');ui.find('副本备战');ui.back();ui.find('我的副本');ui.find('创建备战');ui.record('raid-hall-'+str(width),width)
+            ui.record('profile-'+str(width),width);print('PASS create/count progress/income/profile/back '+str(width),flush=True)
+            squad,squad_name=verify_frame_and_squad(ui,token,width)
             _,mate=inv.account()
             inv.request('squad-invitations/join',mate,201,dict(code=inv.create(squad,token)['code'],requestId=str(uuid4())))
             base='squads/'+squad
-            roster=inv.request(base+'/members',token)['items']
             option,=inv.request(base+'/raid-options',token)
-            config=dict(preparationId=None,expectedVersion=None,templateId=option['templateId'],
-                        templateVersion=option['templateVersion'],participantMembershipIds=[m['membershipId'] for m in roster],
-                        objective='defeat-boss',durationMinutes=1440,difficulty='normal')
-            inv.request(base+'/raid-preparation',token,payload=config,method='PUT')
+            ui.tap('副本');ui.find('我的副本');ui.tap(squad_name);ui.find('选择副本')
+            assert '副本规则' not in ui.record('selection-'+str(width),width)
+            ui.find('敬请期待后续副本');ui.tap(option['name']);ui.find('副本配置')
+            ui.back();ui.find('选择副本');ui.back();ui.find('我的副本')
+            ui.record('raid-hall-'+str(width),width)
+            ui.tap(squad_name);ui.tap(option['name']);ui.tap('困难');ui.find('胜利经验')
+            ui.tap('保存副本配置并确认');ui.find('成员准备');ui.find('已准备')
+            saved=inv.request(base+'/raid-preparation',token)
+            assert saved['difficulty']=='hard' and saved['readyCount']==1
+            ui.back();ui.find('我的副本')
             for tab in ('副本','今日'):
-                ui.tap(tab);ui.tap('刷新副本入口');ui.find('正在备战')
+                ui.tap(tab);ui.tap('刷新副本入口');ui.find(squad_name)
                 texts=ui.record('preparing-'+('hall' if tab=='副本' else 'today')+'-'+str(width),width)
-                assert '继续准备' not in texts and '核对当前配置与双方确认状态' not in texts
-                assert '当前队伍' in texts and 'Private readers' in texts
-                ui.tap('正在备战');ui.find('副本备战');ui.back();ui.find('我的副本')
-            print('PASS inbox/create back and preparation from both tabs '+str(width),flush=True)
+                assert not {'正在备战','创建备战','可创建备战'}.intersection(texts) and squad_name in texts
+                ui.tap(squad_name);ui.find('成员准备');ui.back();ui.find('我的副本')
+            print('PASS create back and preparation from both tabs '+str(width),flush=True)
             habits=inv.request('habits',token);assert len(habits)==1,'UI created duplicate habits'
             assert db.sql(f'''SELECT count(*) FROM "DailyCheckIns" WHERE "HabitId"='{habits[0]['id']}';''')=='1'
             assert db.sql(f'''SELECT "Balance" FROM "ActionPointAccounts" WHERE "AccountId"='{aid}';''')=='1'
-            report['cases'].append(dict(width=width,fontScale=scale,loginError=True,createdHabits=1,checkIn=True,ledger=True,profileBack=True,squad=True,raidHall=True))
+            ui.tap('今日');verify_archive(ui,token,habits[0]['name'],width)
+            verify_member_permissions(ui,token,mate,width)
+            report['cases'].append(dict(width=width,fontScale=scale,loginError=True,createdHabits=1,checkIn=True,partialCount=True,income=True,profileBack=True,squad=True,raidHall=True,archive=True,restore=True,retainedHistory=True,frameEquip=True,frameRemoval=True,memberPermissions=True))
             print('PASS squad/raid/navigation '+str(width),flush=True)
         report['status']='passed'
     except Exception as e:
