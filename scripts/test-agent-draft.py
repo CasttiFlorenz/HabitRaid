@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = f"habitraid-agent-test-{uuid4().hex[:8]}"
 ENV = {**os.environ, "POSTGRES_PASSWORD": "agent-test-only", "RESEND_API_KEY": "agent-test-only"}
 seed_code = run_path(str(Path(__file__).with_name("test-account.py")))["seed_code"]
+RATIONALE = "晚间时间较集中，每次读一小段，每周安排三晚，给临时加班留出调整空间。"
 
 
 class FakeModel(BaseHTTPRequestHandler):
@@ -31,6 +32,10 @@ class FakeModel(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert "tools" not in payload and payload["text"]["format"]["strict"] is True
+        instructions = payload["instructions"]
+        for section in ("角色", "依据与安全", "方案设计", "推荐理由", "输出格式"):
+            assert f"【{section}】" in instructions
         model_input = json.loads(payload["input"])
         assert set(model_input) == {"goal", "preferences", "preferredMethod", "unit"}
         assert model_input["unit"] is None
@@ -42,9 +47,9 @@ class FakeModel(BaseHTTPRequestHandler):
         candidate = {
             "method": "count", "weeklyTargetDays": 8 if model_input["preferences"] == "invalid" else 3,
             "targetCount": 20, "targetDurationSeconds": None, "unit": "页",
-            "completionCriteria": "每天读 20 页", "evidenceRequirements": "无需证据",
+            "completionCriteria": "完成 20 次阅读练习", "evidenceRequirements": "无需证据",
             "reminderRecommendation": "晚上提醒", "riskNotice": "可按情况调整",
-            "rationale": "符合阅读目标",
+            "rationale": RATIONALE,
         }
         body = json.dumps({"status": "completed", "output": [{"type": "message",
             "content": [{"type": "output_text", "text": json.dumps(candidate)}]}],
@@ -129,6 +134,8 @@ def verify_preview(base, query):
     preview = call(base, "agent-drafts/preview", 200, {**payload, "preferences": "slow"}, token)
     assert preview["recommendation"]["method"] == "count"
     assert preview["recommendation"]["targetCount"] == 20
+    assert preview["recommendation"]["unit"] == "次"
+    assert preview["recommendation"]["rationale"] == RATIONALE
     assert snapshot() == before, "Preview persisted an unconfirmed habit/plan/task/draft"
     invalid = call(base, "agent-drafts/preview", 503, {**payload, "preferences": "invalid"}, token)
     assert invalid["errorCode"] == "invalid_weekly_target"
@@ -168,9 +175,11 @@ def verify(base, query):
         {"requestId": request_id, "preferences": "晚上", "unit": "页"}, owner)
     assert draft["status"] == "PendingConfirmation" and draft["habitVersion"] == 1
     assert draft["recommendation"]["unit"] == "次"
+    assert draft["recommendation"]["rationale"] == RATIONALE
     assert call(base, f"habits/{habit}/agent-drafts", 200,
         {"requestId": request_id, "preferences": "晚上", "unit": "页"}, owner)["id"] == draft["id"]
-    assert call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)["id"] == draft["id"]
+    pending = call(base, f"habits/{habit}/agent-drafts/pending", 200, token=owner)
+    assert pending["id"] == draft["id"] and pending["recommendation"] == draft["recommendation"]
     call(base, f"agent-drafts/{draft['id']}", 404, token=other)
     assert query(versions) == "1"
 
