@@ -72,7 +72,7 @@ def main():
         assert q('raid-runs/notifications',token) == []
         expected = [q('raid-runs/'+run+'/report',token) for run in runs[:2]]
         assert [x['myContribution'] for x in expected] == [12,1]
-        assert [x['reward']['experience']['amount'] for x in expected] == [15,20]
+        assert [x['reward']['experience']['amount'] for x in expected] == [13,1]
         print('PASS 22 frozen ended runs settled and missed notices prepared', flush=True)
         launcher = ['cmd.exe','/c',str(ROOT/'android/gradlew.bat')] if os.name == 'nt' else ['bash',str(ROOT/'android/gradlew')]
         command = [*launcher,':app:assembleDebug','-PacceptanceApplicationId='+APP,'-PapiBaseUrl=http://10.0.2.2:'+db.BASE_URL.rsplit(':',1)[1]+'/','--console=plain']
@@ -102,12 +102,12 @@ def main():
                 ui.tap('副本记录',False)
             ui.find('刷新副本记录',False)
         login(aid); records(); ui.find('午休散步',False)
-        ui.find('收入 +'+str(check['pointsAwarded'])+' 行动点',False)
+        ui.find('+'+str(check['pointsAwarded'])+'行动点',False)
         assert not any('提交时方案' in text or '撤回' in text for text in ui.record('check-in-records',393))
         open_raids(); ui.find('夜跑互助组',False)
         for index, name in [(1,'夜跑互助组'),(0,'周末徒步队')]:
             ui.tap(name); ui.find('副本结算',False)
-            ui.find('我的贡献 '+str(expected[index]['myContribution']))
+            ui.find('团队贡献榜')
             ui.find('+'+str(expected[index]['reward']['experience']['amount'])+' 经验')
             ui.find(name)
             assert expected[index]['runId'] == runs[index]
@@ -151,7 +151,7 @@ def main():
         ui.tap('我的',False); ui.tap('退出登录'); ui.find('邮箱',False); login(bid); records()
         ui.find('还没有打卡记录',False); open_raids()
         ui.tap('夜跑互助组',False); ui.find('副本结算',False)
-        ui.find('我的贡献 12'); ui.find('夜跑互助组'); ui.find('+20 经验')
+        ui.find('团队贡献榜'); ui.find('夜跑互助组'); ui.find('+18 经验')
         ui.tap('返回副本记录'); ui.find('刷新副本记录',False)
         ui.tap('今日',False)
         if '新建' not in ui.texts(ui.tree()):

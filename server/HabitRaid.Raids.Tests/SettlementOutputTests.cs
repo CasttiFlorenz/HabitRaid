@@ -93,7 +93,7 @@ internal static class SettlementOutputTests
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             // Model a later configured medal and a failure after both types of posting are staged.
-            if (await grantService.GrantExperienceAsync(run.Id, plan[second], 1, default) is not { Amount: 20 } ||
+            if (await grantService.GrantExperienceAsync(run.Id, plan[second], 1, default) is not { Amount: 10 } ||
                 await grantService.GrantItemAsync(run.Id, plan[second] with { ItemId = "first" }, default) is
                     not { Id: "first", Category: "medal", Resource: "medal_first" } ||
                 !await db.UserItems.AnyAsync(i => i.AccountId == second && i.ItemId == "first"))
@@ -132,12 +132,12 @@ internal static class SettlementOutputTests
             foreach (var player in new[] { first, second })
             {
                 var report = await grantService.GrantExperienceAsync(run.Id, plan[player], 1, default);
-                // The returning player starts at 10 XP and reaches level 3, the new member starts at zero.
-                if (report is not { Amount: 20 } || report.LevelAfter != (player == first ? 3 : 2) ||
+                // The returning player starts at 10 XP and reaches 20 XP, the new member starts at zero.
+                if (report is not { Amount: 10 } || report.LevelAfter != 2 ||
                     report.ExperienceBefore != originalProgress[player].Experience ||
-                    report.ExperienceAfter != originalProgress[player].Experience + 20 ||
+                    report.ExperienceAfter != originalProgress[player].Experience + 10 ||
                     report.LevelBefore != originalProgress[player].Level)
-                    throw new Exception("Settlement did not apply the 20 XP hard-mode grant");
+                    throw new Exception("Settlement did not apply the 10 XP hard-mode grant");
                 experienceReports[player] = report;
                 if (await grantService.GrantItemAsync(run.Id, plan[player], default) is
                     not { Id: "leaf", Category: "avatarFrame", Resource: "frame_leaf" } ||
@@ -155,8 +155,8 @@ internal static class SettlementOutputTests
         var grants = await rewards.ForSettlementAsync(run.Id, default);
         var profile = await new ProfileService(db).ReadAsync(second, default);
         if (grants.Length != 4 || grants.Count(r => r.ItemId == "leaf" && r.Amount == 1) != 2 ||
-            grants.Count(r => r.ExperienceSourceId == run.Id && r.Amount == 20) != 2 ||
-            profile is not { Level: 2 } || profile.Experience != originalProgress[second].Experience + 20 ||
+            grants.Count(r => r.ExperienceSourceId == run.Id && r.Amount == 10) != 2 ||
+            profile is not { Level: 2 } || profile.Experience != originalProgress[second].Experience + 10 ||
             !await db.UserProgresses.AnyAsync(p => p.AccountId == first && p.EquippedFrameId == "tide") ||
             await db.UserItems.CountAsync(i => (i.AccountId == first || i.AccountId == second) && i.ItemId == "leaf") != 2 ||
             await db.UserItems.CountAsync(i => i.AccountId == outsider) != outsiderItems)
@@ -173,7 +173,7 @@ internal static class SettlementOutputTests
                     throw new Exception("Replay rewrote the historical reward report");
             }
             if (await db.UserProgresses.Where(p => p.AccountId == first).Select(p => p.Experience).SingleAsync() !=
-                originalProgress[first].Experience + 40 ||
+                originalProgress[first].Experience + 30 ||
                 await db.UserItems.CountAsync(i => i.AccountId == first && i.ItemId == "leaf") != 1)
                 throw new Exception("Reward replay duplicated experience or inventory");
             await tx.CommitAsync();
@@ -212,7 +212,7 @@ internal static class SettlementOutputTests
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             foreach (var player in new[] { first, second })
-                if (await rewards.TryReserveExperienceAsync(run.Id, player, 20, default) ||
+                if (await rewards.TryReserveExperienceAsync(run.Id, player, 10, default) ||
                     await rewards.TryReserveItemAsync(run.Id, player, "leaf", default) ||
                     await notices.EnqueueAsync(run.Id, player, now, default))
                     throw new Exception("Settlement replay claimed an existing grant or notice");

@@ -56,24 +56,33 @@ fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () 
 @Composable
 fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
     var quickAction by rememberSaveable(state.selected?.id) { mutableStateOf<String?>(null) }
-    BackHandler { when {
-        state.busy -> Unit
-        state.selected != null -> model.closeSquadDetail()
-        quickAction != null -> quickAction=null
-        else -> model.closeSquads()
-    } }
-    val title = state.selected?.name
-    AppPageHeader(title ?: "我的小队", onBack = {
+    val preview = state.preview.takeIf { quickAction == "join" && state.selected == null }
+    val back: () -> Unit = {
         when {
+            state.busy -> Unit
             state.selected != null -> model.closeSquadDetail()
+            preview != null -> model.updateJoinCode(state.joinCode)
             quickAction != null -> quickAction = null
             else -> model.closeSquads()
         }
-    }, backLabel = when {
+    }
+    BackHandler(onBack = back)
+    val title = state.selected?.name
+    if (title == null && quickAction == null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("我的小队", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            AppRefreshButton("刷新", !state.busy, { model.loadSquads(state.page.page) }, state.busy)
+        }
+    } else AppPageHeader(title ?: when {
+        preview != null -> "小队预览"
+        quickAction == "create" -> "创建小队"
+        else -> "邀请码加入"
+    }, onBack = back, backLabel = when {
+        preview != null -> "返回填写邀请码"
         state.selected != null || quickAction != null -> "返回小队"
         else -> "返回首页"
     }, enabled = !state.busy) {
-        AppRefreshButton("刷新", !state.busy, {
+        if (quickAction != "join") AppRefreshButton("刷新", !state.busy, {
             if (state.selected != null) model.openSquad(state.selected.id) else model.loadSquads(state.page.page)
         }, state.busy)
     }
@@ -99,7 +108,7 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
         SquadDisbandDialog(state, model)
         return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (quickAction == null) BoxWithConstraints(Modifier.fillMaxWidth()) {
         val actions: @Composable (Modifier) -> Unit = { size ->
             Button(enabled = !state.busy, modifier = size,
                 onClick = { quickAction = if (quickAction == "create") null else "create" }) {
@@ -120,52 +129,40 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("创建小队", style = MaterialTheme.typography.titleMedium)
                 CreateSquadForm(state.busy, model::createSquad)
             }
         }
+    }
+    if (preview != null) {
+        SquadBanner(preview.name, preview.leaderNickname ?: "未设置昵称", preview.memberCount, preview.memberLimit)
+        val full = preview.memberCount >= preview.memberLimit
+        Button(modifier = Modifier.fillMaxWidth(), enabled = !state.busy && !full,
+            onClick = model::joinSquad) { Text(if (full) "小队已满" else "加入小队") }
+        return
     }
     if (quickAction == "join") {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("加入小队", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(value = state.joinCode, onValueChange = model::updateJoinCode,
                     enabled = !state.busy, singleLine = true, label = { Text("邀请码") },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                Button(enabled = !state.busy && state.joinCode.isNotBlank(),
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !state.busy && state.joinCode.isNotBlank(),
                     onClick = model::previewSquadInvitation) { Text("预览小队") }
-                state.preview?.let { preview ->
-                    Text(preview.name, style = MaterialTheme.typography.titleMedium)
-                    Text(preview.description.ifEmpty { "暂无简介" })
-                    AppBadge("成员 ${preview.memberCount}/${preview.memberLimit}", symbol = AppSymbol.People)
-                    if (preview.memberCount >= preview.memberLimit)
-                        Text("小队已满", color = MaterialTheme.colorScheme.error)
-                    Text("邀请码有效期至 ${beijingTime(preview.expiresAtUtc)}")
-                    Button(enabled = !state.busy && preview.memberCount < preview.memberLimit,
-                        onClick = model::joinSquad) { Text("确认加入") }
-                    TextButton(onClick = { model.updateJoinCode("") }) { Text("取消预览") }
-                }
             }
         }
     }
-    if (quickAction == null && state.page.items.isEmpty() && !state.busy && state.message == null)
+    if (quickAction != null) return
+    if (state.page.items.isEmpty() && !state.busy && state.message == null)
         AppEmptyState(AppSymbol.People,"组建你的冒险小队","创建小队，或通过邀请码与伙伴会合")
     state.page.items.forEach { team ->
         key(team.id) {
-            RaidBanner(Modifier.clip(MaterialTheme.shapes.large).clickable(
-                enabled = !state.busy, role = Role.Button, onClickLabel = "查看小队",
-                onClick = { model.openSquad(team.id) }
-            )) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AppIcon(AppSymbol.People, size = 28.dp)
-                    Text(team.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                }
-                Text("队长 ${state.leaderNames[team.id] ?: "待刷新"}")
-                Text("成员 ${team.memberCount}/${team.memberLimit}", style = MaterialTheme.typography.bodyMedium)
-            }
+            SquadBanner(team.name, state.leaderNames[team.id] ?: "待刷新", team.memberCount, team.memberLimit,
+                Modifier.clip(MaterialTheme.shapes.large).clickable(
+                    enabled = !state.busy, role = Role.Button, onClickLabel = "查看小队",
+                    onClick = { model.openSquad(team.id) }
+                ))
         }
     }
     if (state.page.page > 1 || state.page.hasMore) {
@@ -201,7 +198,7 @@ private fun CreateSquadForm(busy: Boolean, create: (SquadCreationInput) -> Unit)
         enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth())
     val input = SquadCreationInput(name.trim(), description.trim(), limit.toIntOrNull() ?: 0)
-    Button(enabled = !busy && input.valid(), onClick = { create(input) }) { Text("确认创建") }
+    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && input.valid(), onClick = { create(input) }) { Text("确认创建") }
 }
 
 @Composable
@@ -308,6 +305,25 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
         else -> "选择副本"
     }, onBack = { if (configuring) model.closeRaidConfiguration() else onBack() },
         backLabel = if (configuring) "返回" else "返回我的副本", enabled = !raid.busy) {
+        if (ready && raid.readiness?.runId == null && "already_started" !in raid.readiness?.blockers.orEmpty()) {
+            val id = raid.templateId ?: raid.options.firstOrNull()?.templateId
+            val edit = raid.canEdit(team.myRole) && id != null
+            if (edit || state.lobby?.canCancel == true) {
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(enabled = !raid.busy && !state.busy, onClick = { expanded = true }) {
+                        AppIcon(AppSymbol.Settings, "备战管理")
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        if (edit && id != null) DropdownMenuItem(text = { Text("修改副本配置") },
+                            onClick = { expanded = false; model.openRaidConfiguration(id) })
+                        if (state.lobby?.canCancel == true) DropdownMenuItem(
+                            text = { Text("取消本轮备战", color = MaterialTheme.colorScheme.error) },
+                            onClick = { expanded = false; model.askCancelRaidPreparation(true) })
+                    }
+                }
+            }
+        }
         if (!configuring) AppRefreshButton(if (ready) "刷新准备状态" else "刷新副本",
             !raid.busy, { if (ready) model.refreshRaidReadiness() else model.reloadRaidConfiguration() }, raid.busy)
     }
@@ -319,16 +335,6 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
         if (raid.readiness?.runId != null || "already_started" in raid.readiness?.blockers.orEmpty()) return
         if (raid.conflict) OutlinedButton(enabled = !raid.busy, modifier = Modifier.fillMaxWidth(),
             onClick = model::acknowledgeRaidConflict) { Text("已核对，继续编辑") }
-        else if (raid.canEdit(team.myRole)) {
-            val id = raid.templateId ?: raid.options.firstOrNull()?.templateId
-            if (id != null) OutlinedButton(modifier = Modifier.fillMaxWidth(),
-                onClick = { model.openRaidConfiguration(id) }) { Text("修改副本配置") }
-        }
-        if (raid.readiness?.preview != null) RaidRiskPreviewPanel(raid, model, onCheckIns)
-        if (state.lobby?.canCancel == true) TextButton(enabled = !raid.busy && !state.busy,
-            onClick = { model.askCancelRaidPreparation(true) }) {
-            Text("取消本轮备战", color = MaterialTheme.colorScheme.error)
-        }
         return
     }
     if (raid.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -367,25 +373,11 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
         option.stats[raid.difficulty.orEmpty()]?.let { stats ->
             val hp = stats.bossMaxHp + stats.hpPerExtraPlayer *
                 (raid.participantIds.size - option.minimumPlayers).coerceAtLeast(0)
-            RaidStatGrid("首领生命" to hp, "防御" to stats.bossDefense, "胜利经验" to stats.victoryExperience)
-            Text("获胜且贡献大于 0 的成员获得经验", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RaidStatGrid("首领生命" to hp, "防御" to stats.bossDefense, "总经验" to stats.victoryExperience)
         }
     }
     AppSectionTitle("副本规则", symbol = AppSymbol.Shield)
     HabitGroup {
-        Text("至少 ${option.minimumPlayers} 人，角色等级 ${option.minimumLevel} 级以上")
-        if (option.objectives.size == 1) Text("目标  ${raidObjectiveLabel(option.objectives.first())}")
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            option.objectives.forEach { objective ->
-                FilterChip(selected = raid.objective == objective, onClick = { model.setRaidObjective(objective) },
-                    enabled = editable, label = { Text(raidObjectiveLabel(objective)) })
-            }
-        }
-        Text("行动点消耗", style = MaterialTheme.typography.titleSmall)
-        with(option.costs) {
-            RaidStatGrid("攻击" to attack, "防御" to defense, "支援" to support, "救援" to rescue)
-        }
         RaidNightRules()
     }
     if (!option.selectable) {
@@ -470,4 +462,16 @@ private fun SquadForm(team: SquadInfo, busy: Boolean, save: (SquadInfo) -> Unit)
         label = { Text("人数上限（${maxOf(2, team.memberCount)}–50）") }, modifier = Modifier.fillMaxWidth())
     Button(enabled = !busy && changes != team && changes.validSettings(), modifier = Modifier.fillMaxWidth(),
         onClick = { save(changes) }) { Text("保存资料") }
+}
+
+@Composable
+private fun SquadBanner(name: String, leader: String, count: Int, limit: Int, modifier: Modifier = Modifier) {
+    RaidBanner(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppIcon(AppSymbol.People, size = 28.dp)
+            Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        }
+        Text("队长 $leader")
+        Text("成员 $count/$limit", style = MaterialTheme.typography.bodyMedium)
+    }
 }

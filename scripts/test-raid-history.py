@@ -46,7 +46,9 @@ def exercise():
     assert (action["pointCost"], action["effectAmount"], action["contribution"]) == (1, 4, 4)
     assert request("raid-runs/records", member)["totalCount"] == 2
     assert request("raid-runs/records?accountId=" + first, newcomer)["totalCount"] == 0
-    assert all(row["runId"] == run and row["reward"]["experience"]["amount"] == 10
+    assert all(row["runId"] == run and row["reward"]["experience"]["amount"] == 9
+               and [p["contribution"] for p in row["ranking"]] == [12, 1]
+               and [p["isMe"] for p in row["ranking"]] == [True, False]
                for run, row in reports.items())
     db.sql(f"""
         UPDATE "RaidSettlements" SET "EndedAtUtc"='2026-12-01T08:00:00Z'
@@ -75,7 +77,7 @@ def exercise():
     assert request(route + "?accountId=" + first, newcomer) == {"items": [], "nextCursor": None}
     assert request(f"raid-runs/{runs[0]}/report", newcomer, 404)["errorCode"] == "raid_run_not_found"
     retired_report = request(f"raid-runs/{runs[0]}/report", member)
-    assert retired_report["myContribution"] == 1 and retired_report["reward"]["experience"]["amount"] == 10
+    assert retired_report["myContribution"] == 1 and retired_report["reward"]["experience"]["amount"] == 0
 
     # A newer completed raid must not cause an older cursor to repeat an entry.
     fresh_id = request("auth/me", newcomer)["id"]

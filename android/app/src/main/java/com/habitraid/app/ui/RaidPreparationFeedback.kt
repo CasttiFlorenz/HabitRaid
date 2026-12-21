@@ -196,17 +196,32 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
 fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, model: HomeViewModel) {
     val feedback = raidPreparationFeedback(state, role)
     RaidBanner {
-        Text(feedback.heading, style = MaterialTheme.typography.titleLarge)
-        Text(feedback.summary, style = MaterialTheme.typography.bodyMedium)
-        if (state.readiness != null) AppBadge(feedback.readyText, symbol = AppSymbol.People)
+        val config = state.readiness?.preparation ?: state.saved
+        if (config != null) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RaidPixelPortrait("boss", "副本首领")
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(state.options.find { it.templateId == config.templateId }?.name ?: "Habits守护者",
+                        style = MaterialTheme.typography.titleLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppBadge(raidDifficultyLabel(config.difficulty), symbol = AppSymbol.Shield)
+                        AppBadge(raidDurationLabel(config.durationMinutes), symbol = AppSymbol.Clock)
+                    }
+                }
+            }
+        } else Text(feedback.heading, style = MaterialTheme.typography.titleLarge)
+    }
+    AppSectionTitle("参战成员", symbol = AppSymbol.People) {
+        if (state.readiness != null) AppBadge(feedback.readyText)
     }
     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     if (!state.busy && state.message == null) {
         val reasons = when {
             state.startUncertain || state.readiness == null -> listOf(feedback.nextStep)
-            feedback.stage == RaidFeedbackStage.Ready && role != "Leader" -> listOf("等待队长启动")
-            else -> feedback.missing.filterNot { it.startsWith("等待 ") || it.startsWith("已准备 ") }
+            feedback.stage == RaidFeedbackStage.Ready && role != "Leader" -> emptyList()
+            else -> feedback.missing.filterNot { it.startsWith("等待 ") || it.startsWith("已准备 ") || it.endsWith("已取消参战，可重新确认或由队长调整名单") }
         }
         reasons.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
@@ -227,20 +242,26 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
             }
         }
     }
+    if (feedback.stage == RaidFeedbackStage.Ready && role != "Leader") {
+        RaidWaitingCard("等待队长启动副本")
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         feedback.confirm?.let { action ->
             Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(),
                     onClick = { model.chooseRaidParticipation(true) }) { Text(action.label) }
         }
-        feedback.start?.let { action ->
-            Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(), onClick = model::startRaid) { Text(action.label) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            feedback.cancel?.let { action ->
+                OutlinedButton(modifier = Modifier.weight(1f), enabled = action.enabled,
+                    onClick = { model.chooseRaidParticipation(false) }) { Text(action.label) }
+            }
+            feedback.start?.let { action ->
+                Button(enabled = action.enabled, modifier = Modifier.weight(1.4f),
+                    onClick = model::startRaid) { Text(action.label) }
+            }
         }
         feedback.enter?.let { action ->
             Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(), onClick = model::enterCurrentRaid) { Text(action.label) }
-        }
-        feedback.cancel?.let { action ->
-            TextButton(enabled = action.enabled,
-                    onClick = { model.chooseRaidParticipation(false) }) { Text(action.label) }
         }
     }
 }

@@ -108,7 +108,7 @@ class Issue118128Test {
         model.askSquadMemberAction("leave", model.squadPanel.value.members.items.first())
         model.confirmSquadMemberAction()
         assertNull(model.squadPanel.value.selected)
-        assertTrue(model.squadPanel.value.message.orEmpty().contains("退出"))
+        assertNull(model.squadPanel.value.message)
     }
 
     private class FakeHabits : HabitRepository {

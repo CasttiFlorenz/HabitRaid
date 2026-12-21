@@ -71,7 +71,7 @@ fun RaidRiskPreviewPanel(state: RaidPreparationState, model: HomeViewModel, onCh
                     Text(content.notice, style = MaterialTheme.typography.bodySmall)
                 }
                 RaidNightRules()
-                state.readiness?.canAfford?.let { RaidAffordabilitySummary(it) }
+
             }
         }
         RaidHeaderRow({

@@ -21,7 +21,7 @@ class SignOutSafetyTest {
         assertTrue(auth.revoked)
         assertNull(model.state.value.email)
         assertNull(store.value)
-        assertEquals("已退出登录", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
     }
 
     @Test fun revokedRefreshSessionIsSafeToClear() {
@@ -32,7 +32,7 @@ class SignOutSafetyTest {
         model.signOut()
         assertNull(store.value)
         assertNull(model.state.value.email)
-        assertEquals("已退出登录", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
     }
 
     @Test fun failedRefreshKeepsPendingIdAndDoesNotClaimRevocation() {

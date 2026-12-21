@@ -171,7 +171,7 @@ def verify_archive(ui, token, name, width):
         time.sleep(.3)
     else:raise AssertionError('Confirmed deletion left the habit in archives')
     assert inv.request('habits',token)==[]
-    ui.tap('记录');ui.find(name);ui.find('收入 +1 行动点')
+    ui.tap('记录');ui.find(name);ui.find('+1行动点')
     ui.record('retained-history-'+str(width),width)
     print('PASS archive/restore/cancel/delete/retained income '+str(width),flush=True)
 
@@ -355,9 +355,9 @@ def main():
                 continue
             if options.records_only:
                 ui.input('邮箱',email);ui.input('密码','ValidPass123');ui.tap('登录',False);ui.find('新建')
-                ui.tap('记录');ui.find('打卡记录');ui.find(name);ui.find('收入 +1 行动点');ui.record('history-'+str(width),width)
+                ui.tap('记录');ui.find('打卡记录');ui.find(name);ui.find('+1行动点');ui.record('history-'+str(width),width)
                 ui.record_tab('副本记录');ui.find('还没有副本记录',False)
-                ui.record_tab('打卡记录');ui.find(name,False);ui.find('收入 +1 行动点',False)
+                ui.record_tab('打卡记录');ui.find(name,False);ui.find('+1行动点',False)
                 assert '撤回' not in ui.record('records-'+str(width),width)
                 report['cases'].append(dict(width=width,fontScale=scale,directHistory=True,readOnly=True))
                 print('PASS records/raid tab/read-only '+str(width),flush=True);continue
@@ -394,7 +394,7 @@ def main():
             ui.record('check-in-'+str(width),width)
             today,=inv.request('check-ins/today',token)
             assert (today['actualValue'],today['targetValue'],today['completed'])==(2,2,True)
-            ui.back();ui.find('今日进度 100%');ui.tap('记录');ui.find('收入 +1 行动点');ui.find('实际完成 2 次')
+            ui.back();ui.find('今日进度 100%');ui.tap('记录');ui.find('+1行动点');assert '实际完成 2 次' not in ui.texts(ui.tree())
             ui.record('income-'+str(width),width)
             ui.tap('我的');ui.find('编辑资料');ui.tap('编辑资料');ui.find('返回资料',False);ui.back();ui.find('我的',False)
             ui.record('profile-'+str(width),width);print('PASS create/count progress/income/profile/back '+str(width),flush=True)

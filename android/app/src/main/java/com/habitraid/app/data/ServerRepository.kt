@@ -743,7 +743,8 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
         val json = JSONObject(read(api.previewInvitation("Bearer $token", body(JSONObject().put("code", code.trim())))))
         return SquadInvitationPreview(json.getString("squadId"), json.getString("name"),
             json.getString("description"), json.getInt("memberCount"),
-            json.getInt("memberLimit"), json.getString("expiresAtUtc"))
+            json.getInt("memberLimit"), json.getString("expiresAtUtc"),
+            if (json.isNull("leaderNickname")) null else json.getString("leaderNickname"))
     }
 
     override suspend fun joinSquad(token: String, code: String, requestId: UUID): String =

@@ -13,7 +13,7 @@ internal sealed record JoinedSquad(Guid SquadId, Guid MembershipId);
 internal sealed record InvitationView(Guid Id, Guid SquadId, string? Code, DateTime? CreatedAtUtc,
     DateTime ExpiresAtUtc, DateTime? RevokedAtUtc, string Status);
 internal sealed record InvitationPreview(Guid InvitationId, Guid SquadId, string Name, string Description,
-    int MemberLimit, int MemberCount, DateTime ExpiresAtUtc);
+    int MemberLimit, int MemberCount, DateTime ExpiresAtUtc, string? LeaderNickname);
 internal sealed record InvitationResult<T>(T? Value, int Status = 200, string? ErrorCode = null) where T : class;
 
 internal sealed class SquadInvitations(HabitRaidDbContext db, TimeProvider clock, IDataProtectionProvider protection)
@@ -150,8 +150,12 @@ internal sealed class SquadInvitations(HabitRaidDbContext db, TimeProvider clock
         var joined = await members.AnyAsync(m => m.AccountId == actor, ct);
         if (rules.PreviewError(invite, squad, count, joined) is { } error)
             return Error<InvitationPreview>(error is "squad_full" or "already_squad_member" ? 409 : 410, error);
+        var leaderNickname = await (from member in members
+            join account in db.Accounts on member.AccountId equals account.Id
+            where member.Role == "Leader"
+            select account.Nickname).SingleOrDefaultAsync(ct);
         var result = new InvitationPreview(invite.Id, squad.Id, squad.Name, squad.Description,
-            squad.MemberLimit, count, invite.ExpiresAtUtc);
+            squad.MemberLimit, count, invite.ExpiresAtUtc, leaderNickname);
         await tx.CommitAsync(ct);
         return new(result);
     }

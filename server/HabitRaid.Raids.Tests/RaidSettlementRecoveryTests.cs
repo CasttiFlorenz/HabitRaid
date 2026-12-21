@@ -84,13 +84,13 @@ internal static partial class RaidActionPostgresTests
         var completed = await store.FindAsync(runId, default);
         Require(completed is { Phase: SettlementPhase.Completed, CompletedAtUtc: not null } &&
             !await NewSettlementService(db, clock).ProcessAsync(runId, default), "Completed raid was claimed twice");
-        Require(await db.ExperienceEntries.CountAsync(e => e.SourceId == runId && e.Amount == 10) == 2 &&
+        Require(await db.ExperienceEntries.CountAsync(e => e.SourceId == runId && e.Amount == (e.AccountId == first ? 8 : 1)) == 2 &&
             await db.SettlementRewards.CountAsync(r => r.RaidRunId == runId) == 4 &&
             await db.SettlementNotifications.CountAsync(n => n.RaidRunId == runId) == 2 &&
             await db.DailyCheckIns.CountAsync(c => used.Contains(c.Id) && c.SettledAtUtc != null) == 2 &&
             await db.DailyCheckIns.CountAsync(c => (c.AccountId == first || c.AccountId == second) && c.SettledAtUtc == null) == 2 &&
             await db.UserProgresses.CountAsync(p => (p.AccountId == first || p.AccountId == second) &&
-                p.Experience == 10 && p.Level == 2) == 2, "Retry duplicated or omitted settlement outputs");
+                p.Experience == (p.AccountId == first ? 8 : 1) && p.Level == 1) == 2, "Retry duplicated or omitted settlement outputs");
         var profile = new ProfileService(db);
         Require((await profile.ReadItemsAsync(first, default)) is
             [{ Id: "leaf", Equipped: false, SourceRaidRunIds.Length: 1 }, { Id: "tide", Equipped: true }] &&

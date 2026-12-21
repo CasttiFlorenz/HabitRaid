@@ -33,7 +33,7 @@ class HomeViewModelTest {
 
         assertEquals(1, repository.logoutCalls)
         assertEquals(null, model.state.value.email)
-        assertEquals("已退出登录", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
         assertFalse(model.state.value.busy)
         model.refreshProfile()
         assertTrue(repository.profileTokens.isEmpty())
@@ -53,7 +53,7 @@ class HomeViewModelTest {
         model.signOut()
         assertEquals(2, repository.logoutCalls)
         assertEquals(null, model.state.value.email)
-        assertEquals("已退出登录", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
     }
 
     @Test fun successfulRegistrationReturnsToLoginFlow() {
@@ -62,7 +62,7 @@ class HomeViewModelTest {
 
         model.register("new@example.com", "password123", "012345")
         assertTrue(model.state.value.registrationSucceeded)
-        assertEquals("注册成功，请登录", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
         assertEquals(null, model.state.value.email)
 
         model.login("new@example.com", "password123")

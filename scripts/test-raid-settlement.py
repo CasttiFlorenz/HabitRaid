@@ -90,7 +90,7 @@ def exercise():
     assert db.sql(f'''SELECT count(*) FROM "SettlementNotifications" WHERE "RaidRunId"='{first_run}';''') == "0"
     db.sql('ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "TestSettlementHold";')
     wait_phase(first_run, "Completed")
-    assert request("auth/me", owner)["level"] == request("auth/me", member)["level"] == 2
+    assert request("auth/me", owner)["level"] == request("auth/me", member)["level"] == 1
     assert request(f"squads/{squad}/raid-lobby", owner)["canCreate"]
     first_items = request(inventory, owner)["items"]
     assert [(i["id"], i["equipped"], i["sourceRaidRunIds"]) for i in first_items] == [
@@ -101,12 +101,13 @@ def exercise():
     items = request(inventory, owner)["items"]
     assert len(items) == 3 and set(items[1]["sourceRaidRunIds"]) == {first_run, second_run}
     assert items[2]["equipped"] and request("auth/me", owner)["avatarFrame"]["id"] == "tide"
-    assert request("auth/me", owner)["experience"] == request("auth/me", member)["experience"] == 20
+    assert request("auth/me", owner)["experience"] == 18
+    assert request("auth/me", member)["experience"] == 0
     assert request(inventory, member)["items"][0]["id"] == "leaf"
     assert request(inventory + "?accountId=" + first, outsider) == {"items": []}
     assert request(inventory, owner)["items"] == items
     for run in (first_run, second_run):
-        assert db.sql(f'''SELECT count(*) FROM "SettlementRewards" WHERE "RaidRunId"='{run}';''') == "4"
+        assert db.sql(f'''SELECT count(*) FROM "SettlementRewards" WHERE "RaidRunId"='{run}';''') == "3"
         assert db.sql(f'''SELECT count(*) FROM "SettlementNotifications" WHERE "RaidRunId"='{run}';''') == "2"
     print("Settlement HTTP: failure rollback, automatic recovery, historical/new inventory, repeated reward and private access passed")
 

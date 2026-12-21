@@ -21,7 +21,7 @@ data class SquadMember(val membershipId: String, val role: String, val nickname:
 data class SquadMembersPage(val items: List<SquadMember> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
 data class SquadInvitation(val id: String, val code: String?, val status: String, val expiresAtUtc: String?)
 data class SquadInvitationPreview(val squadId: String, val name: String, val description: String,
-    val memberCount: Int, val memberLimit: Int, val expiresAtUtc: String)
+    val memberCount: Int, val memberLimit: Int, val expiresAtUtc: String, val leaderNickname: String? = null)
 
 interface SquadRepository {
     suspend fun squads(token: String, page: Int): SquadPage

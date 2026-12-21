@@ -7,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace HabitRaid.Api.Modules.Raids.Application;
 
 internal sealed record PersonalResult(RaidExperienceReport Experience, RaidItemReport[] Items, string? NoRewardReason);
+internal sealed record ContributionRow(string Name, int Contribution, bool IsMe);
 internal sealed record RaidReport(Guid RunId, string Phase, string Reason, DateTimeOffset EndedAtUtc,
-    int FinalBossHp, long TeamContribution, int MyContribution, int? MyFinalHp, PersonalResult? Reward);
+    int FinalBossHp, long TeamContribution, int MyContribution, int? MyFinalHp, PersonalResult? Reward, ContributionRow[]? Ranking = null);
 
 internal sealed class RaidReportService(HabitRaidDbContext db, RaidSettlementStore settlements)
 {
@@ -30,8 +31,7 @@ internal sealed class RaidReportService(HabitRaidDbContext db, RaidSettlementSto
         if (end == null) return new(null, "raid_not_ended");
         if (end.CompletedAtUtc == null) return new(Project(end, actor, null));
 
-        var mine = end.Contributions.Single(c => c.AccountId == actor);
-        var reason = RaidRewardRules.Calculate(end.Reason, mine, run.Rules).NoRewardReason;
+        var reason = RaidRewardRules.Calculate(end, run.Rules).Single(r => r.AccountId == actor).NoRewardReason;
         var entry = await db.ExperienceEntries.AsNoTracking()
             .SingleOrDefaultAsync(e => e.AccountId == actor && e.SourceId == id, ct);
         var xp = entry == null ? new RaidExperienceReport(0, null, null, null, null)
@@ -46,6 +46,12 @@ internal sealed class RaidReportService(HabitRaidDbContext db, RaidSettlementSto
         }).ToArray();
         if (entry == null && items.Length == 0) reason ??= "no_recorded_grant";
         else reason = null;
-        return new(Project(end, actor, new(xp, items, reason)));
+        var participants = end.Contributions.Select(c => c.AccountId).ToArray();
+        var names = await db.Accounts.Where(a => participants.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.Nickname, ct);
+        var ranking = end.Contributions.OrderByDescending(c => c.Contribution).ThenBy(c => c.AccountId)
+            .Select((c, i) => new ContributionRow(names.GetValueOrDefault(c.AccountId) ?? $"队员 {i + 1}",
+                c.Contribution, c.AccountId == actor)).ToArray();
+        return new(Project(end, actor, new(xp, items, reason)) with { Ranking = ranking });
     }
 }

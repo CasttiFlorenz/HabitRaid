@@ -77,8 +77,11 @@ internal static class RaidRewardRulesTests
                 new() { RaidRunId = run, AccountId = idle, Contribution = 3 }
             ]
         };
-        Require(RaidRewardRules.Calculate(larger, frozen).All(g => g.Experience == 10 && g.ItemId == "leaf"),
-            "Both positive contributors should receive the frozen v1 prize");
+        Require(RaidRewardRules.Calculate(larger, frozen).All(g => g.Experience == (g.AccountId == contributor ? 8 : 2) && g.ItemId == "leaf"),
+            "Split the frozen pool by contribution");
+        var split = RaidRewardRules.Calculate(larger, frozen with { VictoryExperience = 7 });
+        Require(split.Sum(g => g.Experience) == 6 && split.Single(g => g.AccountId == contributor).Experience == 5,
+            "Floor each share independently");
         Console.WriteLine("Raid rewards: zero/positive contribution, knockout, deterministic replay, loss and frozen rules passed");
     }
 
