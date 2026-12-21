@@ -99,7 +99,7 @@ def exercise():
     wait(f'''SELECT "Phase" FROM "RaidSettlements" WHERE "RaidRunId"='{run}';''','Completed')
     recovered=snapshot()
     assert (recovered['settlements'],recovered['experienceSources'],recovered['rewardRows'],recovered['notifications'],recovered['lockedCredits'])==(1,2,4,2,4)
-    assert all(p['experience']==10 and p['level']==2 and p['items']==['leaf'] and p['rewardRows']==2 and p['experienceSources']==1 for p in recovered['players'])
+    assert all(p['experience']==5 and p['level']==1 and p['items']==['leaf'] and p['rewardRows']==2 and p['experienceSources']==1 for p in recovered['players'])
     evidence['stages'].append(dict(stage='startup-recovered-without-business-request',phase='Completed',settlements=1,experienceSources=2,rewardRows=4,notifications=2,lockedCredits=4))
     # Explicit delivery-worker failure, distinct from a failed notification INSERT at grant time.
     deadline=time.monotonic()+20

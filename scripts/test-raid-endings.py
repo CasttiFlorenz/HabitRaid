@@ -129,7 +129,7 @@ def verify(scene):
     expected_hp={'Victory':[0,16],'Wipe':[0,0],'Timeout':[12,12],'Deadline':[12,12]}[kind]
     assert sorted(p['hp'] for p in state['players'])==expected_hp
     for p in state['players']:
-        assert p['experience']==(10 if kind=='Victory' else 0)
+        assert p['experience']==(10*p['contribution']//sum(x['contribution'] for x in state['players']) if kind=='Victory' else 0)
         assert p['items']==(['leaf'] if kind=='Victory' else [])
         assert p['rewardRows']==(2 if kind=='Victory' else 0)
     tokens=login(scene);run=scene['runId'];report=f'raid-runs/{run}/report'

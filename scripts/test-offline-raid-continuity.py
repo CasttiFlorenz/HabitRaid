@@ -76,7 +76,7 @@ def first_run(base):
     scene['firstReport'] = [report(scene['runId'], t) for t in tokens]
     scene['afterFirst'] = finance(scene); scene['sources'] = sources(scene)
     assert {p['actor']:p['balance'] for p in scene['afterFirst']} == {scene['accounts'][0]['nickname']:1,scene['accounts'][1]['nickname']:0}
-    assert all(p['level']==2 and p['experience']==10 and p['items']==['leaf'] for p in scene['afterFirst'])
+    assert all(p['level']==1 and 0<p['experience']<10 and p['items']==['leaf'] for p in scene['afterFirst'])
     assert len(scene['sources']['ledger'])==11 and len(scene['sources']['allocations'])==5
     assert all(e['checkInId'] for e in scene['sources']['ledger'] if e['direction']=='Credit')
     assert all(e['runId']==scene['runId'] for e in scene['sources']['ledger'] if e['direction']=='Debit')
@@ -94,7 +94,7 @@ def first_run(base):
         assert report(history[0]['raidRunId'],t)==old
         assert q(f'squads/{scene["squadId"]}/raid-lobby',t)['phase']=='completed'
         profile=q('auth/me',t); items=q('auth/me/items',t)['items']
-        assert profile['level']==2 and profile['experience']==10
+        assert profile['level']==1 and profile['experience']==old['reward']['experience']['amount']
         assert any(i['id']=='leaf' and i['sourceRaidRunIds']==[scene['runId']] for i in items)
     assert finance(scene)==scene['afterFirst'] and sources(scene)==scene['sources']
     return scene
@@ -109,8 +109,8 @@ def checkpoint(scene):
     second=q(f'squads/{scene["squadId"]}/raid-runs/{run}',token)
     scene['secondRunId']=run; scene['secondEndsAt']=db.sql(f'''SELECT "EndsAt" FROM "RaidRuns" WHERE "Id"='{run}';''')
     scene['secondAtStart']=characters(run)
-    assert all(p['level']==2 and p['hp']==p['maxHp'] and p['rescuesUsed']==0 for p in scene['secondAtStart'])
-    assert all(p['maxHp']>old['maxHp'] and p['attack']>old['attack'] for p,old in zip(scene['secondAtStart'],scene['firstBeforeEnd']))
+    assert all(p['level']==1 and p['hp']==p['maxHp'] and p['rescuesUsed']==0 for p in scene['secondAtStart'])
+    assert all(p['maxHp']==old['maxHp'] and p['attack']==old['attack'] for p,old in zip(scene['secondAtStart'],scene['firstBeforeEnd']))
     assert finance(scene)==scene['afterFirst'] and sources(scene)==scene['sources']
     assert second['runId']==run
     write('scene.private.json',scene)

@@ -334,7 +334,7 @@ class HomeViewModel(
         { profile ->
             val previous = mutableState.value
             mutableState.value = previous.copy(showcase = profile,
-                message = if (previous.message == PROFILE_SAVED_PENDING_READ) "资料已保存" else previous.message)
+                message = if (previous.message == PROFILE_SAVED_PENDING_READ) null else previous.message)
         },
         {clearSession("登录已失效，请重新登录")})
     val profileInventory=profileInventoryController.state
@@ -348,6 +348,7 @@ class HomeViewModel(
     fun refreshProfileInventory(){if(inventoryRepository!=null && !logoutInProgress)profileInventoryController.refresh()}
     fun refreshRaidReport()=reportController.refresh()
     fun refreshRaidReportNotices(){if(reportRepository!=null && !logoutInProgress)reportInboxController.refresh()}
+    private var finishingTeam: String? = null
     fun openRaidReport(runId:String) {
         if(reportRepository==null || activeSession==null || logoutInProgress)return
         if(raidReport.value.runId==runId)return
@@ -357,7 +358,7 @@ class HomeViewModel(
         mutableSquadPanel.value=SquadPanelState()
         reportController.open(runId)
     }
-    fun closeRaidReport(){reportController.close();refreshRaidHome();refreshRaidReportNotices()}
+    fun closeRaidReport(){finishingTeam = null;reportController.close();refreshRaidHome();refreshRaidReportNotices()}
     fun leaveRaidReportForProfile() {
         closeRaidReport();raidNavigationRequest++;readinessRequestVersion++
         battleMonitor.close();actionController.clear();checkInReturnController.clear()
@@ -386,11 +387,26 @@ class HomeViewModel(
         if(reportRepository!=null) {
             raidTransport.onReportReady { (testScope ?: viewModelScope).launch{refreshRaidReportNotices()} }
             (testScope ?: viewModelScope).launch {
-                raidReport.map{it.stage}.distinctUntilChanged().collect{if(it==RaidReportStage.Completed){refreshRaidReportNotices();refreshProfileInventory()}}
+                raidReport.collect { report ->
+                    if (report.stage == RaidReportStage.Completed) {
+                        refreshRaidReportNotices()
+                        refreshProfileInventory()
+                        finishingTeam?.let { id ->
+                            closeRaidReport()
+                            openRaidFromLobby(id)
+                        }
+                    } else if (report.stage == RaidReportStage.Closed) finishingTeam = null
+                }
             }
             (testScope ?: viewModelScope).launch {
                 battle.collect {state->
-                    state.snapshot?.takeIf{it.phase in setOf("settling","completed")}?.let{openRaidReport(it.runId)}
+                    state.snapshot?.takeIf{it.phase in setOf("settling","completed")}?.let { ended ->
+                        val target = mutableSquadPanel.value.raid.battleTarget
+                        if (target?.runId == ended.runId) {
+                            finishingTeam = target.squadId
+                            openRaidReport(ended.runId)
+                        }
+                    }
                 }
             }
             (testScope ?: viewModelScope).launch {
@@ -943,7 +959,7 @@ class HomeViewModel(
                     val applied = detail.copy(plan = saved, progress = progress, timer = null, todayCount = 0,
                         successfulCheckIn = detail.successfulCheckIn.takeIf { progress.todayAchieved },
                         timerLookup = TimerLookup.Unknown, agentDraft = null, agentDecisionRequestId = null,
-                        pendingDecision = null, busy = false, message = "Agent 方案已确认")
+                        pendingDecision = null, busy = false, message = null)
                     publishDetail(epoch, habit.id, if (saved.method == "timed") lookupTimer(applied) else applied)
                 } else publishDetail(epoch, habit.id, detail.copy(agentDraft = null,
                     agentDecisionRequestId = null, pendingDecision = null, busy = false, message = null))
@@ -975,12 +991,12 @@ class HomeViewModel(
         refreshHabits()
     }
 
-    fun updateHabit(name: String) = changeHabit("名称已保存") { token, habit ->
+    fun updateHabit(name: String) = changeHabit { token, habit ->
         require(HabitNameRules.isValid(name))
         habits.updateHabit(token, habit.id, name)
     }
 
-    fun setHabitArchived(archived: Boolean) = changeHabit(if (archived) "习惯已归档" else "习惯已恢复") { token, habit ->
+    fun setHabitArchived(archived: Boolean) = changeHabit { token, habit ->
         habits.setHabitArchived(token, habit.id, archived)
     }
 
@@ -1002,7 +1018,7 @@ class HomeViewModel(
                         runCatching { reminderScheduler.upsert(ScheduledHabitReminder(habit.id, habit.name, saved.time)) }.getOrDefault(false)
                     else { reminderScheduler.cancel(habit.id); true }
                     mutableHabitDetail.value = detail.copy(reminder = saved, busy = false,
-                        message = if (allowed) "提醒设置已保存" else "提醒设置已保存，请授予通知权限")
+                        message = if (allowed) null else "提醒设置已保存，请授予通知权限")
                 }
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
@@ -1066,7 +1082,7 @@ class HomeViewModel(
         }
     }
 
-    private fun changeHabit(success: String, action: suspend (String, HabitSummary) -> HabitSummary) {
+    private fun changeHabit(action: suspend (String, HabitSummary) -> HabitSummary) {
         val current = mutableHabitDetail.value
         val habit = current.habit ?: return
         if (current.busy || sessionToken == null) return
@@ -1080,7 +1096,7 @@ class HomeViewModel(
                         reminderScheduler.cancel(habit.id)
                         timerFinishes.remove(habit.id)?.cancel()
                         mutableHabitDetail.value = HabitDetailState()
-                    } else mutableHabitDetail.value = current.copy(habit = updated, busy = false, message = success)
+                    } else mutableHabitDetail.value = current.copy(habit = updated, busy = false, message = null)
                     refreshHabits()
                     if (habit.status == "Archived" && updated.status != "Archived") openHabit(updated)
                 }
@@ -1118,7 +1134,7 @@ class HomeViewModel(
                     draftInput = null, agentRequestId = null, agentDecisionRequestId = null, pendingDecision = null,
                     progress = progress, timer = null, timerLookup = TimerLookup.Unknown,
                     pendingTimerRequestId = null, pendingCheckInCount = null, pendingCheckInRequestId = null,
-                    busy = false, message = if (progress == null) "方案已保存，周进度待刷新" else "方案已保存")
+                    busy = false, message = if (progress == null) "方案已保存，周进度待刷新" else null)
                 val updated = if (saved.method == "timed") try {
                     lookupTimer(applied)
                 } catch (_: JSONException) {
@@ -1241,7 +1257,7 @@ class HomeViewModel(
         (testScope ?: viewModelScope).launch {
             try {
                 val timer = authenticated { planRepository.startTimer(it, plan.habitId, plan, requestId) }
-                publishDetail(epoch, plan.habitId, detail.copy(timer = timer, timerLookup = TimerLookup.Ready, pendingTimerRequestId = null, busy = false, message = "计时已开始"))
+                publishDetail(epoch, plan.habitId, detail.copy(timer = timer, timerLookup = TimerLookup.Ready, pendingTimerRequestId = null, busy = false, message = null))
             } catch (error: ApiFailure) {
                 publishDetail(epoch, plan.habitId, detail.copy(pendingTimerRequestId = requestId,
                     busy = false, message = "计时开始失败"))
@@ -1308,7 +1324,7 @@ class HomeViewModel(
         (testScope ?: viewModelScope).launch {
             try {
                 val updated = authenticated { planRepository.changeTimer(it, timer.habitId, timer, action) }
-                publishDetail(epoch, timer.habitId, detail.copy(timer = updated, busy = false, message = if (action == "pause") "计时已暂停" else "计时已继续"))
+                publishDetail(epoch, timer.habitId, detail.copy(timer = updated, busy = false, message = null))
             } catch (error: ApiFailure) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "计时操作失败")) }
             catch (_: IOException) { publishDetail(epoch, timer.habitId, detail.copy(busy = false, message = "网络不可用，请重试")) }
         }
@@ -1450,7 +1466,7 @@ class HomeViewModel(
                 authenticated { refreshedToken -> habits.createHabit(refreshedToken, name, requestId) }
                 if (habitRequestId == requestId && sessionEpoch == epoch && sessionToken != null) {
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false, saved = true)
-                    mutableState.value = mutableState.value.copy(message = "习惯已保存")
+                    mutableState.value = mutableState.value.copy(message = null)
                 }
             } catch (error: ApiFailure) {
                 if (habitRequestId == requestId && sessionEpoch == epoch && sessionToken != null) {
@@ -1472,7 +1488,7 @@ class HomeViewModel(
     fun sendRegistrationCode(email: String) = runRequest {
         repository.sendRegistrationCode(email)
         AccountState(
-            message = "验证码已发送",
+            message = null,
             codeSentTo = email.trim(),
             codeSentAtMillis = System.nanoTime() / 1_000_000
         )
@@ -1480,7 +1496,7 @@ class HomeViewModel(
 
     fun register(email: String, password: String, code: String) = runRequest {
         repository.register(email, password, code)
-        AccountState(message = "注册成功，请登录", registrationSucceeded = true)
+        AccountState(message = null, registrationSucceeded = true)
     }
 
     fun requestPasswordReset(email: String) = runRequest {
@@ -1490,7 +1506,7 @@ class HomeViewModel(
 
     fun resetPassword(token: String, newPassword: String) = runRequest {
         repository.resetPassword(token.trim(), newPassword)
-        AccountState(message = "密码已重置，请使用新密码登录", registrationSucceeded = true)
+        AccountState(message = null, registrationSucceeded = true)
     }
 
     fun loadDeletionStatus() {
@@ -1624,7 +1640,7 @@ class HomeViewModel(
                             }
                         }
                     }
-                    clearSession("已退出登录")
+                    clearSession()
                 }
             } catch (error: ApiFailure) {
                 logoutFailed("退出未完成，请重试")
@@ -1670,7 +1686,7 @@ class HomeViewModel(
 
     fun retrySessionCleanup() {
         if (!mutableState.value.cleanupRequired || mutableState.value.busy) return
-        clearSession("本机登录状态已清理")
+        clearSession()
     }
 
     private fun clearSession(message: String? = null) {
@@ -1808,7 +1824,7 @@ class HomeViewModel(
                 var message: String? = null
                 if(!lobbyOnly)when {
                     createNew && (!lobby.canCreate || lobby.phase !in setOf("none", "completed")) -> message = "当前阶段不能另开一场，请先处理本队原场次"
-                    createNew || (lobby.phase == "none" && lobby.canCreate) -> {
+                    createNew || (lobby.phase in setOf("none", "completed") && lobby.canCreate) -> {
                         val options = authenticated { raidRepository.raidOptions(it, id) }
                         raid = raidState(id, options, raidRoster(id), null)
                     }
@@ -1818,7 +1834,7 @@ class HomeViewModel(
                         raid = raidState(id, options, raidRoster(id), ready.preparation).copy(readiness = ready,
                             battleTarget = ready.runId?.let { BattleTarget(id, it) })
                     }
-                    lobby.runId != null && lobby.phase in setOf("active", "settling", "completed") -> {
+                    lobby.runId != null && lobby.phase in setOf("active", "settling") -> {
                         raid = RaidPreparationState(squadId = id, open = true,
                             battleTarget = BattleTarget(id, lobby.runId, lobby.phase))
                         try {
@@ -1867,7 +1883,7 @@ class HomeViewModel(
                 val lobby = authenticated { source.raidLobby(it, id) }
                 if (epoch != sessionEpoch || request != raidNavigationRequest) return@launch
                 val keep = lobby.phase == "preparing" && lobby.preparationId == previous.raid.saved?.preparationId
-                val target = previous.raid.battleTarget?.takeIf { lobby.runId == it.runId }?.copy(phase = lobby.phase)
+                val target = previous.raid.battleTarget?.takeIf { lobby.runId == it.runId && lobby.phase != "completed" }?.copy(phase = lobby.phase)
                 var overview: RaidRunOverview? = null
                 if (target != null) {
                     try {
@@ -2032,7 +2048,7 @@ class HomeViewModel(
             SquadPanelState(open = true, page = page, selected = current, members = members,
                 leaderNames = readLeaders(page, previous.leaderNames + (current.id to
                     (members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称"))),
-                message = "小队已创建，请核对设置")
+                message = null)
         }
     }
 
@@ -2344,7 +2360,7 @@ class HomeViewModel(
                 val page = authenticated { squadRepository.squads(it, panel.page.page) }
                 if (action.type == "leave") {
                     mutableSquadPanel.value = SquadPanelState(open = true, page = page,
-                        leaderNames = readLeaders(page, panel.leaderNames), message = "已退出「${team.name}」")
+                        leaderNames = readLeaders(page, panel.leaderNames), message = null)
                 } else {
                     val updated = authenticated { squadRepository.squad(it, team.id) }
                     val members = authenticated { squadRepository.members(it, team.id, panel.members.page) }
@@ -2357,7 +2373,7 @@ class HomeViewModel(
                         selected = updated, members = members, invitation = invitation,
                         leaderNames = panel.leaderNames + (team.id to
                             (members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称")),
-                        message = if (action.type == "remove") "已移除成员" else "队长已转让")
+                        message = null)
                 }
             } catch (error: ApiFailure) {
                 if (epoch != sessionEpoch) return@launch
@@ -2397,7 +2413,7 @@ class HomeViewModel(
         squadAction {
             val invite = authenticated { squadRepository.createInvitation(it, team.id, requestId) }
             mutableSquadPanel.value.copy(busy = false, invitation = invite, pendingInvitationRequestId = null,
-                message = "邀请码已生成，24 小时内有效")
+                message = null)
         }
     }
 
@@ -2409,7 +2425,7 @@ class HomeViewModel(
         squadAction {
             val revoked = authenticated { squadRepository.revokeInvitation(it, team.id, invite.id) }
             mutableSquadPanel.value.copy(busy = false, invitation = revoked, pendingInvitationRequestId = null,
-                message = "邀请码已撤销")
+                message = null)
         }
     }
 
@@ -2425,7 +2441,7 @@ class HomeViewModel(
         squadAction {
             val preview = authenticated { squadRepository.previewInvitation(it, code) }
             mutableSquadPanel.value.copy(busy = false, preview = preview, pendingJoinRequestId = null,
-                message = "请核对队伍信息后确认加入")
+                message = null)
         }
     }
 
@@ -2444,7 +2460,7 @@ class HomeViewModel(
             SquadPanelState(open = true, page = page, selected = team, members = members,
                 leaderNames = readLeaders(page, panel.leaderNames + (team.id to
                     (members.items.firstOrNull { it.role == "Leader" }?.nickname?.ifBlank { null } ?: "未设置昵称"))),
-                message = "已加入「${team.name}」")
+                message = null)
         }
     }
 
@@ -2461,7 +2477,7 @@ class HomeViewModel(
             val items = current.items.map { if (it.id == saved.id) saved else it }
             mutableSquadPanel.value.copy(open = true, busy = false, page = current.copy(items = items),
                 selected = if (mutableSquadPanel.value.selected?.id == saved.id) saved else mutableSquadPanel.value.selected,
-                message = "已保存并刷新小队资料")
+                message = null)
         }
     }
 
@@ -2498,7 +2514,7 @@ class HomeViewModel(
             val message = "已解散「${team.name}」"
             if (updated == null)
                 SquadPanelState(open = true, message = "$message，列表加载失败，请刷新")
-            else SquadPanelState(open = true, page = updated, message = message,
+            else SquadPanelState(open = true, page = updated, message = null,
                 leaderNames = readLeaders(updated, panel.leaderNames))
         }
     }
@@ -2655,7 +2671,7 @@ class HomeViewModel(
                     mutableSquadPanel.value.raid.copy(startUncertain = uncertain, operation = RaidPreparationOperation.RecoveringStart, message = "正在查询当前场次"))
                 try {
                     val latest = authenticated { raidRepository.raidReadiness(it, team.id) }
-                    publish(latest, if (latest.runId != null) "已查回当前场次" else "$reason；当前未查到场次，请核对后操作")
+                    publish(latest, if (latest.runId != null) null else "$reason；当前未查到场次，请核对后操作")
                 } catch (error: Exception) {
                     if (error is kotlinx.coroutines.CancellationException) throw error
                     if (!current()) return
@@ -2670,7 +2686,7 @@ class HomeViewModel(
                 // Every start, including a re-entry after timeout, first checks for an existing run.
                 val latest = authenticated { raidRepository.raidReadiness(it, team.id) }
                 if (!current()) return@launch
-                if (latest.runId != null) { publish(latest, "已进入当前场次"); return@launch }
+                if (latest.runId != null) { publish(latest, null); return@launch }
                 if (latest.preparation.preparationId != saved.preparationId || latest.preparation.version != saved.version) {
                     publish(latest, "配置已更新，请核对并重新确认后启动"); return@launch
                 }
@@ -2832,7 +2848,7 @@ class HomeViewModel(
                     mutableState.value = current.copy(busy = false,
                         showcase = profile ?: current.showcase,
                         profileSaveVersion = current.profileSaveVersion + 1,
-                        message = if (profile == null) PROFILE_SAVED_PENDING_READ else "资料已保存")
+                        message = if (profile == null) PROFILE_SAVED_PENDING_READ else null)
                     refreshProfileInventory()
                 }
             } catch (error: ApiFailure) {

@@ -8,8 +8,10 @@ data class RaidReportNotice(val notificationId: String = "", val runId: String =
 data class RaidReportExperience(val amount: Long, val experienceBefore: Long?, val experienceAfter: Long?, val levelBefore: Int?, val levelAfter: Int?)
 data class RaidReportItem(val id: String, val category: String, val name: String, val resource: String)
 data class RaidReportReward(val experience: RaidReportExperience, val items: List<RaidReportItem>, val noRewardReason: String?)
+data class ContributionRow(val name: String, val contribution: Long, val isMe: Boolean)
 data class RaidReport(val runId: String, val phase: String, val reason: String, val endedAtUtc: String,
-    val finalBossHp: Int, val teamContribution: Long, val myContribution: Long, val myFinalHp: Int?, val reward: RaidReportReward?)
+    val finalBossHp: Int, val teamContribution: Long, val myContribution: Long, val myFinalHp: Int?, val reward: RaidReportReward?,
+    val ranking: List<ContributionRow> = emptyList())
 interface RaidReportRepository {
     suspend fun raidReport(token: String, runId: String): RaidReport
     suspend fun raidReportNotices(token: String): List<RaidReportNotice>
@@ -49,5 +51,9 @@ internal fun parseRaidReport(raw: String): RaidReport {
             List(items.length()){i->items.getJSONObject(i).let{RaidReportItem(it.getString("id"),it.getString("category"),it.getString("name"),it.getString("resource"))}},r.textOrNull("noRewardReason"))
     }else null
     return RaidReport(j.getString("runId"),phase,j.getString("reason"),j.getString("endedAtUtc"),j.getInt("finalBossHp"),
-        j.getLong("teamContribution"),j.getLong("myContribution"),j.intOrNull("myFinalHp"),reward)
+        j.getLong("teamContribution"),j.getLong("myContribution"),j.intOrNull("myFinalHp"),reward,
+        j.optJSONArray("ranking")?.let { rows -> List(rows.length()) { i ->
+            val row = rows.getJSONObject(i)
+            ContributionRow(row.getString("name"), row.getLong("contribution"), row.getBoolean("isMe"))
+        } }.orEmpty())
 }

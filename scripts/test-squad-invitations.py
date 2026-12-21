@@ -172,7 +172,7 @@ def checks():
                          hashMatches=True,protectedCopyPresent=True))
     passed("cryptographic-code-hash-encrypted-copy-metadata-and-idempotency")
     shown=preview("  "+code+"  ",guest)
-    check(set(shown)=={"invitationId","squadId","name","description","memberLimit","memberCount","expiresAtUtc"},"Unexpected preview fields")
+    check(set(shown)=={"invitationId","squadId","name","description","memberLimit","memberCount","expiresAtUtc","leaderNickname"},"Unexpected preview fields")
     check(shown["squadId"]==squad and shown["memberCount"]==2,"Preview config")
     request(f"squads/{squad}",guest,404)
     request(f"squads/{squad}/members",guest,404)

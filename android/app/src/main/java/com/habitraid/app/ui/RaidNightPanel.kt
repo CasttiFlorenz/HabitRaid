@@ -156,10 +156,8 @@ internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
 
 @Composable
 internal fun RaidNightRules() {
-    Text("每天 00:00 结算上一日，跨周先算周日。当天打卡或当周达标的习惯免伤，离线也会结算。",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text("行动不会触发反击，防御只抵挡下一次夜袭。",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("每日 00:00，守护者对全体参战成员发动一次「夜袭」。每名成员每有 1 项习惯在前一日未完成打卡，便受到 2 点伤害，单次伤害上限为 20 点。已达成当周目标的习惯不计入漏打次数。",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

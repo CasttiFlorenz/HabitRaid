@@ -77,7 +77,6 @@ import com.habitraid.app.ui.HabitRaidTheme
 import com.habitraid.app.ui.RaidHomePanel
 import com.habitraid.app.ui.RaidCheckInReturnPanel
 import com.habitraid.app.ui.RaidReportPanel
-import com.habitraid.app.ui.LogoutNotice
 import com.habitraid.app.ui.ProfileInventoryPanel
 import com.habitraid.app.ui.RaidReportStage
 import com.habitraid.app.data.AndroidRaidReportNoticeStore
@@ -227,16 +226,6 @@ class MainActivity : ComponentActivity() {
                     profileViewing = true
                 }
             }
-            val logoutNotice = state.message == "已退出登录" && state.email == null
-            LaunchedEffect(state.message, logoutNotice) {
-                if (logoutNotice) {
-                    delay(2_000)
-                    model.clearMessage()
-                } else if (state.message == "习惯已保存" || state.message == "资料已保存") {
-                    delay(3_000)
-                    model.clearMessage()
-                }
-            }
             LaunchedEffect(state.email, creatingHabit) {
                 if (state.email != null && !creatingHabit) {
                     model.refreshHabits()
@@ -333,22 +322,7 @@ class MainActivity : ComponentActivity() {
                                 RaidReportPanel(raidReport,model::refreshRaidReport,closeReport,
                                     closeLabel=if(recordsViewing)"返回副本记录" else "返回首页",
                                     squadName = records.items.filterIsInstance<AccountRecord.Raid>()
-                                        .firstOrNull { it.runId == raidReport.runId }?.squadName,
-                                    onProfile={
-                                        recordsViewing=false;raidEntry=false;creatingHabit=false;profileEditing=false;profileViewing=true
-                                        model.leaveRaidReportForProfile()
-                                        navigationScope.launch{mainScroll.scrollTo(0)}
-                                    },onHall={
-                                        recordsViewing=false;creatingHabit=false;profileEditing=false;profileViewing=false;raidEntry=true
-                                        model.leaveRaidReportForHall()
-                                        navigationScope.launch{mainScroll.scrollTo(0)}
-                                    })
-                                if(raidReport.stage==RaidReportStage.Completed) {
-                                    profileInventory.message?.let {
-                                        Text(it)
-                                        OutlinedButton(enabled=!profileInventory.loading,onClick=model::refreshProfileInventory){Text("重试")}
-                                    }
-                                }
+                                        .firstOrNull { it.runId == raidReport.runId }?.squadName)
                             } else if (detailHabit != null && focusTimer) {
                                 FocusTimerPage(habitDetail, model,
                                     onDetails = { showHabitSettings = true },
@@ -447,8 +421,7 @@ class MainActivity : ComponentActivity() {
                                     AppRefreshButton("刷新资料与物品", !loading, model::refreshProfile, loading)
                                 }
                                 state.message?.let {
-                                    if (it == "资料已保存") AppBadge(it, tone = AppTone.Success, symbol = AppSymbol.Check)
-                                    else Text(it, color = MaterialTheme.colorScheme.error)
+                                    Text(it, color = MaterialTheme.colorScheme.error)
                                 }
                                 state.showcase?.let { profile ->
                                     ProfileGrowthCard(profile, loading) {
@@ -609,20 +582,26 @@ class MainActivity : ComponentActivity() {
                             AppSectionTitle("找回密码", symbol = AppSymbol.Lock)
 
                             OutlinedTextField(
-                                value = email, enabled = !state.busy, onValueChange = { email = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                value = email, enabled = !state.busy, onValueChange = { email = it; model.clearMessage() },
                                 label = { Text("邮箱") }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
                             )
-                            Button(enabled = !state.busy && email.isNotBlank(), onClick = { model.requestPasswordReset(email) }) {
-                                Text("发送重置链接")
+                            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !state.busy && RegistrationRules.validEmail(email), onClick = { model.requestPasswordReset(email) }) {
+                                if (state.message == "如果邮箱已注册，重置链接已发送，请查收邮件") {
+                                    AppIcon(AppSymbol.Check)
+                                    Text("重新发送重置链接")
+                                } else Text("发送重置链接")
                             }
                             OutlinedTextField(
+                                modifier = Modifier.fillMaxWidth(),
                                 value = resetToken, enabled = !state.busy, onValueChange = { resetToken = it },
                                 label = { Text("邮件中的重置凭证") }, singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                             )
                             OutlinedTextField(
+                                modifier = Modifier.fillMaxWidth(),
                                 value = password, enabled = !state.busy, onValueChange = { password = it },
                                 label = { Text("新密码") }, singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
@@ -637,7 +616,7 @@ class MainActivity : ComponentActivity() {
                                 model.clearMessage()
                             }) { Text("返回登录") }
                             if (state.busy) CircularProgressIndicator()
-                            state.message?.let { Text(it) }
+                            state.message?.takeUnless { it == "如果邮箱已注册，重置链接已发送，请查收邮件" }?.let { Text(it) }
                         } else {
                             if (state.message == "网络不可用，请重试恢复登录" ||
                                 state.message == "恢复登录失败，请重试") {
@@ -687,7 +666,8 @@ class MainActivity : ComponentActivity() {
                                             label = { Text("验证码") }, singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
-                                        TextButton(
+                                        OutlinedButton(
+                                            modifier = Modifier.fillMaxWidth(),
                                             enabled = !state.busy && RegistrationRules.validEmail(email) && secondsLeft == 0,
                                             onClick = { model.sendRegistrationCode(email) }
                                         ) { Text(if (secondsLeft > 0) "${secondsLeft} 秒后重发" else "发送验证码") }
@@ -721,7 +701,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                     }
                                     if (state.busy) CircularProgressIndicator()
-                                    if (!logoutNotice) state.message?.let { Text(it) }
+                                    state.message?.let { Text(it) }
                                 }
                             }
                         }
@@ -756,7 +736,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                   }
-                  LogoutNotice(logoutNotice)
                 }
             }
         }

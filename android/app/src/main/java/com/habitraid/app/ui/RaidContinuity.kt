@@ -11,7 +11,7 @@ data class RaidLobbyContent(val title: String, val action: String?, val explanat
     val openPreparation: Boolean = false)
 
 fun raidLobbyContent(lobby: RaidLobby?): RaidLobbyContent = when (lobby?.phase) {
-    "none" -> RaidLobbyContent("暂无备战或场次", if (lobby.canCreate) "创建备战" else null,
+    "none", "completed" -> RaidLobbyContent("选择副本", if (lobby.canCreate) "创建备战" else null,
         if (lobby.canCreate) "由队长选择本轮配置和参战成员" else "等待队长创建备战", lobby.canCreate)
     "preparing" -> RaidLobbyContent("正在备战", null,
         if (lobby.preparationId.isNullOrBlank()) "本人未被选入本轮，等待队长调整名单" else "",
@@ -20,7 +20,5 @@ fun raidLobbyContent(lobby: RaidLobby?): RaidLobbyContent = when (lobby?.phase) 
         if (lobby.runId != null) "" else "本队正在战斗，本人不在当前参战名单中", false)
     "settling" -> RaidLobbyContent("正在结算", null,
         "", false)
-    "completed" -> RaidLobbyContent("上场已结算", null,
-        if (lobby.canCreate) "" else "等待队长安排下一场", lobby.canCreate)
     else -> RaidLobbyContent("副本状态暂不可用", null, "", false)
 }

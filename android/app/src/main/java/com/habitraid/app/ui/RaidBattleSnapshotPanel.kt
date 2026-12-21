@@ -3,6 +3,8 @@ package com.habitraid.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -110,7 +112,7 @@ fun RaidBattleSnapshotPanel(state: RaidBattleState, model: HomeViewModel, onBack
                     else if (s.phase == "active") Text(raidSpectatorMessage(s), color = Quiet,
                         style = MaterialTheme.typography.bodyMedium)
                     else Text("正在结算", color = Lavender)
-                    action.message?.let {
+                    action.message?.takeUnless { action.stage == RaidActionStage.Success && action.pending == null }?.let {
                         Text(it, color = when (action.stage) {
                             RaidActionStage.Success -> Life
                             RaidActionStage.Waiting -> Lavender
@@ -149,10 +151,10 @@ private fun Meter(value: Number, max: Number, color: Color, label: String, modif
 
 private fun attackIntent(s: RaidBattleSnapshot): String {
     if (s.phase != "active") return "战斗结束"
-    val whenAt = beijingDateTime(s.nextMidnight) ?: return "每日 00:00  夜袭"
+    val whenAt = beijingDateTime(s.nextMidnight) ?: return "本场无夜袭"
     val time = whenAt.format(java.time.format.DateTimeFormatter.ofPattern("MM/dd HH:mm"))
     val damage = s.myRisk?.expectedDamage ?: return "$time  夜袭"
-    return "$time  夜袭   " + if (damage == 0) "预计免伤" else "预计损失 $damage 生命"
+    return "$time  夜袭  预计造成 ${damage} 点伤害"
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -190,7 +192,24 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
             Text("${boss.currentHp} / ${boss.maxHp}", style = MaterialTheme.typography.labelMedium)
         }
         val intent = Flame
-        Text(attackIntent(s), Modifier.background(intent.copy(alpha = .13f), CircleShape)
+        var showRules by remember(s.runId) { mutableStateOf(false) }
+        if (showRules) AlertDialog(
+            onDismissRequest = { showRules = false },
+            title = { Text("守护者的技能") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    s.myRisk?.let { risk ->
+
+                        Text("预计造成 ${risk.expectedDamage} 点伤害", color = Flame, style = MaterialTheme.typography.titleLarge)
+                        HorizontalDivider()
+                    }
+                    RaidNightRules()
+                }
+            },
+            confirmButton = { TextButton(onClick = { showRules = false }) { Text("知道了") } }
+        )
+        Text(attackIntent(s) + "  ›", Modifier.clip(CircleShape).background(intent.copy(alpha = .13f))
+            .clickable(onClickLabel = "查看夜袭规则") { showRules = true }
             .padding(horizontal = 12.dp, vertical = 5.dp), color = intent, style = MaterialTheme.typography.labelMedium)
         Box(contentAlignment = Alignment.BottomCenter) {
             GuardianArt(boss.name, s.phase == "active" && boss.currentHp > 0)

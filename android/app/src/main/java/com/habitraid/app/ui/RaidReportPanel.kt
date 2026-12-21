@@ -45,7 +45,7 @@ fun raidReportCanViewProfile(state: RaidReportState) = reportContent(state).rewa
 
 @Composable
 fun RaidReportPanel(state: RaidReportState, onRefresh: () -> Unit, onClose: () -> Unit,
-    onProfile: () -> Unit, onHall: () -> Unit, closeLabel: String = "返回首页", squadName: String? = null) {
+    closeLabel: String = "返回首页", squadName: String? = null) {
     val content = reportContent(state)
     AppPageHeader("副本结算", onClose, closeLabel) {
         if (state.stage in setOf(RaidReportStage.Settling, RaidReportStage.Failed))
@@ -71,75 +71,38 @@ fun RaidReportPanel(state: RaidReportState, onRefresh: () -> Unit, onClose: () -
                 }
             }
         }
-        if (content.reward != null) RewardCard(content)
-        else AppBadge("奖励结算中", tone = AppTone.Muted, symbol = AppSymbol.Clock)
-        ContributionCard(content)
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AppSecondaryButton(onClick = onHall, modifier = Modifier.weight(1f)) { Text("副本大厅") }
-        if (content.reward != null)
-            AppButton(onClick = onProfile, modifier = Modifier.weight(1f)) { Text("我的资料") }
-    }
-}
-
-@Composable
-private fun RewardCard(content: ReportContent) {
-    val reward = content.reward ?: return
-    val colors = MaterialTheme.colorScheme
-    val empty = reward.experience.amount == 0L && reward.items.isEmpty()
-    Surface(shape = MaterialTheme.shapes.large, color = if (empty) colors.surfaceVariant else colors.tertiaryContainer,
-        contentColor = if (empty) colors.onSurfaceVariant else colors.onTertiaryContainer) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppIcon(AppSymbol.Spark)
-                Text(if (empty) content.noReward ?: "本场无奖励" else "+${reward.experience.amount} 经验",
-                    Modifier.weight(1f), style = if (empty) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge)
-                content.levelChange?.let { AppBadge(it, tone = AppTone.Success) }
-            }
-            reward.items.forEach { item ->
-                Surface(shape = MaterialTheme.shapes.medium, color = colors.surface.copy(alpha = .72f)) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val resource = ownedProfileItemResource(item.resource)
-                        if (resource == null) AppIcon(AppSymbol.Trophy, tint = colors.tertiary)
-                        else Image(painterResource(resource), null, Modifier.size(32.dp))
-                        Text(item.name, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
-                    }
+        AppSectionTitle("团队贡献榜", symbol = AppSymbol.Trophy)
+        HabitGroup {
+            if (report.ranking.isEmpty()) Text("暂无排名")
+            report.ranking.forEach { member ->
+                val rank = report.ranking.indexOfFirst { it.contribution == member.contribution } + 1
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppBadge(rank.toString(), tone = if (rank == 1) AppTone.Primary else AppTone.Muted)
+                    Text(member.name + if (member.isMe) "（我）" else "", Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(member.contribution.toString(), style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ContributionCard(content: ReportContent) {
-    val report = content.result ?: return
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.large) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f).clearAndSetSemantics {
-                    contentDescription = "我的贡献 ${report.myContribution}"
-                }) {
-                    Text("我的贡献", style = MaterialTheme.typography.labelLarge)
-                    Text(report.myContribution.toString(), color = colors.primary, style = MaterialTheme.typography.headlineSmall)
-                }
-                Column(Modifier.weight(1f).clearAndSetSemantics {
-                    contentDescription = "全队贡献 ${report.teamContribution}"
-                }, horizontalAlignment = Alignment.End) {
-                    Text("全队贡献", style = MaterialTheme.typography.labelLarge)
-                    Text(report.teamContribution.toString(), style = MaterialTheme.typography.headlineSmall)
-                }
-            }
-            content.share?.let {
-                LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(8.dp),
-                    color = colors.primary, trackColor = colors.primaryContainer)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("首领生命 ${report.finalBossHp}", Modifier.weight(1f), color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium)
-                report.myFinalHp?.let {
-                    Text("我的生命 $it", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        val reward = content.reward
+        AppSectionTitle("经验收入", symbol = AppSymbol.Spark)
+        HabitGroup {
+            Text(if (reward == null) "结算中" else "+${reward.experience.amount} 经验",
+                style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        AppSectionTitle("物品收入", symbol = AppSymbol.Leaf)
+        HabitGroup {
+            if (reward == null) Text("结算中")
+            else if (reward.items.isEmpty()) Text("未获得物品")
+            else reward.items.forEach { item ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val image = ownedProfileItemResource(item.resource)
+                    if (image != null) Image(painterResource(image), null, Modifier.size(40.dp))
+                    else AppIcon(AppSymbol.Trophy)
+                    Text(item.name, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

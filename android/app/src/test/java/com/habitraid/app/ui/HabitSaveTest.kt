@@ -32,7 +32,7 @@ class HabitSaveTest {
         assertTrue(model.habitForm.value.saving)
         habits.pending!!.complete(Unit)
         assertTrue(model.habitForm.value.saved)
-        assertEquals("习惯已保存", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
     }
 
     @Test fun failureKeepsInputAndRetryUsesSameRequestId() {

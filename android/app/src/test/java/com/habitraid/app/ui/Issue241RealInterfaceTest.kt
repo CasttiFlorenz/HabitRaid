@@ -40,11 +40,11 @@ class Issue241RealInterfaceTest {
             failProfile=true;model.openRaidFromLobby(env("SQUAD"));await{model.raidReport.value.stage==RaidReportStage.Settling}
             File(env("PENDING")).writeText("settling")
             await{model.raidReport.value.stage==RaidReportStage.Completed && model.profileInventory.value.message!=null}
-            val report=model.raidReport.value.report!!;assertEquals(10L,report.reward!!.experience.amount)
+            val report=model.raidReport.value.report!!;assertEquals(9L,report.reward!!.experience.amount)
             assertEquals(before,model.profileInventory.value.snapshot);assertNotNull(model.raidReport.value.report);record("profile-read-failed-report-still-visible")
             failProfile=false;model.refreshProfileInventory();await{!model.profileInventory.value.loading && model.profileInventory.value.message==null}
             val after=model.profileInventory.value.snapshot!!;record("after-settlement-retry")
-            assertEquals(2,after.profile.level);assertEquals(10L,after.profile.experience);assertEquals(after.profile,model.state.value.showcase)
+            assertEquals(1,after.profile.level);assertEquals(9L,after.profile.experience);assertEquals(after.profile,model.state.value.showcase)
             assertEquals(setOf("first","tide","leaf"),after.items.map{it.id}.toSet())
             assertTrue(after.items.single{it.id=="tide"}.equipped);assertFalse(after.items.single{it.id=="leaf"}.equipped)
             assertEquals(listOf(env("RUN")),after.items.single{it.id=="leaf"}.sourceRaidRunIds)

@@ -46,7 +46,7 @@ class SessionLifecycleTest {
         auth.logoutError = null
         model.signOut()
         assertNull(model.state.value.email)
-        assertEquals("已退出登录", model.state.value.message)
+        org.junit.Assert.assertNull(model.state.value.message)
     }
 
     private class FakeStore(var value: StoredSession? = null) : SessionStore {

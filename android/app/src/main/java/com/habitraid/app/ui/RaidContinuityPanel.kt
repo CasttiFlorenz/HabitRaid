@@ -27,13 +27,10 @@ fun RaidHomePanel(state: RaidHomeState, model: HomeViewModel, onOpen: (String, B
         }
         state.squads.forEach { team ->
             key(team.id) {
-                val lobby = state.lobbies[team.id]
                 val title = team.name
-                val canRestart = lobby?.phase == "completed" && lobby.canCreate
-                val create = canRestart && lobby?.runId == null
                 RaidBanner(modifier = Modifier.clip(MaterialTheme.shapes.large).clickable(
                     enabled = !state.loading, role = Role.Button, onClickLabel = title
-                ) { onOpen(team.id, create) }, victory = lobby?.phase == "completed") {
+                ) { onOpen(team.id, false) }) {
                     Row(verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         RaidPixelPortrait("boss", "副本首领")
@@ -43,8 +40,6 @@ fun RaidHomePanel(state: RaidHomeState, model: HomeViewModel, onOpen: (String, B
                         }
                         AppIcon(AppSymbol.Arrow, tint = LocalContentColor.current)
                     }
-                    if (canRestart && !create) Button(onClick = { onOpen(team.id, true) },
-                        enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text("再开一场") }
                 }
             }
         }
@@ -60,8 +55,12 @@ fun SelectedRaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, showHea
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.message?.let { Text(it) }
     }
+    if (state.lobby?.phase in setOf("none", "completed") && !content.canCreate) {
+        RaidWaitingCard("等待队长选择副本", refreshing = state.busy, refresh = model::refreshSelectedRaidLobby)
+        return
+    }
     RaidHeaderRow({
-        val canOpen = content.openPreparation || state.lobby?.runId != null
+        val canOpen = content.openPreparation || (state.lobby?.runId != null && state.lobby.phase != "completed")
         Row(preparationLink(canOpen, !state.busy) { model.openRaidFromLobby(team.id) }
             .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             AppBadge(content.title, symbol = AppSymbol.Shield)
@@ -74,9 +73,7 @@ fun SelectedRaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, showHea
         Text(content.explanation)
     content.action?.let { label -> Button(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
         onClick = { model.openRaidFromLobby(team.id) }) { Text(label) } }
-    if (state.lobby?.phase == "completed" && content.canCreate) OutlinedButton(enabled = !state.busy,
-        modifier = Modifier.fillMaxWidth(), onClick = { model.openRaidFromLobby(team.id, createNew = true) }) { Text("再开一场") }
-    if (state.lobby?.canCancel == true) TextButton(enabled = !state.busy,
+    if (state.lobby?.canCancel == true) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !state.busy,
         onClick = { model.askCancelRaidPreparation(true) }) {
         Text("取消本轮备战", color = MaterialTheme.colorScheme.error)
     }
@@ -94,4 +91,28 @@ fun CancelRaidPreparationDialog(state: SquadPanelState, model: HomeViewModel) {
     RaidDialog(AppSymbol.Shield, "取消本轮备战？", "取消后，双方都需要重新确认备战。",
         "确认取消备战", model::confirmCancelRaidPreparation, { model.askCancelRaidPreparation(false) },
         dismissLabel = "保留备战", destructive = true)
+}
+
+@Composable
+internal fun RaidWaitingCard(label: String, refreshing: Boolean = false, refresh: (() -> Unit)? = null) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer) {
+                AppIcon(AppSymbol.Clock, modifier = Modifier.padding(13.dp), tint = colors.primary)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(3) { step ->
+                        val reached = step == 0 || (step == 1 && refresh == null)
+                        Surface(Modifier.weight(1f).height(5.dp), shape = MaterialTheme.shapes.small,
+                            color = if (reached) colors.primary else colors.primaryContainer) {}
+                    }
+                }
+            }
+            if (refresh != null) AppRefreshButton("刷新队伍阶段", !refreshing, refresh, refreshing)
+        }
+    }
 }

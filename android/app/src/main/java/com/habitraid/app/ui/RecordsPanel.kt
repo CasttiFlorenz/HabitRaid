@@ -111,7 +111,7 @@ private fun RecordHeading(symbol: AppSymbol, title: String, detail: String?, tra
             AppIcon(symbol, modifier = Modifier.padding(9.dp), tint = colors.primary, size = 20.dp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (detail == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
         }
         trailing()
@@ -124,11 +124,12 @@ private fun CheckInHistoryCard(name: String, record: CheckInRecord) {
     Surface(shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RecordHeading(if (timed) AppSymbol.Clock else AppSymbol.Leaf, name, actualCompletion(record)) {}
-            when (record.status) {
-                "Valid" -> AppBadge("收入 +${record.pointsAwarded} 行动点", tone = AppTone.Success, symbol = AppSymbol.Bolt)
+            RecordHeading(if (timed) AppSymbol.Clock else AppSymbol.Leaf, name, null) {
+                when (record.status) {
+                "Valid" -> AppBadge("+${record.pointsAwarded}行动点", tone = AppTone.Success, symbol = AppSymbol.Bolt)
                 "Withdrawn" -> AppBadge("已撤回", tone = AppTone.Muted)
                 else -> AppBadge("状态待确认", tone = AppTone.Muted)
+                }
             }
         }
     }
