@@ -219,7 +219,7 @@ def verify_battle_targets(ui,token,path,width):
 
 def verify_frame_and_squad(ui, token, width):
     avatar='守护者，潮汐头像框'
-    ui.tap('佩戴');ui.find('卸下');ui.find(avatar)
+    ui.tap('头像框');ui.tap('佩戴');ui.find('卸下');ui.back();ui.find(avatar)
     assert inv.request('auth/me',token)['avatarFrame']['id']=='tide'
     ui.record('frame-'+str(width),width)
     ui.tap('今日');ui.find('今日习惯')
@@ -236,7 +236,7 @@ def verify_frame_and_squad(ui, token, width):
     assert not set(detail).intersection({'创建备战','返回战斗','小队设置','公开小队资料','编辑小队资料'})
     ui.find('生成邀请码');ui.tap('解散小队');ui.find('确认解散');ui.tap('取消')
     ui.back();ui.find('创建小队')
-    ui.tap('我的');ui.tap('卸下');ui.find('佩戴')
+    ui.tap('我的');ui.tap('头像框');ui.tap('卸下');ui.find('佩戴');ui.back()
     assert inv.request('auth/me',token)['avatarFrame']['id']=='default'
     ui.tap('副本');ui.find('我的副本');ui.tap('小队');ui.tap(name);ui.find('小队成员')
     ui.find('守护者');ui.back();ui.find('创建小队')
@@ -408,7 +408,7 @@ def main():
             ui.find('敬请期待后续副本');ui.tap(option['name']);ui.find('副本配置')
             ui.back();ui.find('选择副本');ui.back();ui.find('我的副本')
             ui.record('raid-hall-'+str(width),width)
-            ui.tap(squad_name);ui.tap(option['name']);ui.tap('困难');ui.find('胜利经验')
+            ui.tap(squad_name);ui.tap(option['name']);ui.tap('困难');ui.find('总经验')
             ui.tap('保存副本配置并确认');ui.find('成员准备');ui.find('已准备')
             saved=inv.request(base+'/raid-preparation',token)
             assert saved['difficulty']=='hard' and saved['readyCount']==1

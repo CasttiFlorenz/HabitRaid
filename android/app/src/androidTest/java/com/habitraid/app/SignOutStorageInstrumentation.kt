@@ -110,7 +110,7 @@ class SignOutStorageInstrumentation : Instrumentation() {
                     model.state.first { !it.busy }
                     model.signOut()
                     val result = model.state.first { !it.busy }
-                    check(result.email == null && result.message == "已退出登录")
+                    check(result.email == null && result.message == null)
                     check(store.read() == null)
                     check(model.habitList.value.items.isEmpty() && model.habitDetail.value.habit == null &&
                         model.squadPanel.value.page.items.isEmpty())

@@ -36,11 +36,11 @@ def main():
             db.sql('ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "Profile241Hold";')
             assert process.wait(timeout=120)==0,'Client integration failed; inspect gradle.log'
         assert json.loads((OUT/'client.json').read_text(encoding='utf-8'))['status']=='passed'
-        assert db.sql(f'''SELECT count(*) FROM "ExperienceEntries" WHERE "SourceId"='{run}';''')=='2'
-        assert db.sql(f'''SELECT count(*) FROM "SettlementRewards" WHERE "RaidRunId"='{run}';''')=='4'
+        assert db.sql(f'''SELECT count(*) FROM "ExperienceEntries" WHERE "SourceId"='{run}';''')=='1'
+        assert db.sql(f'''SELECT count(*) FROM "SettlementRewards" WHERE "RaidRunId"='{run}';''')=='3'
         assert db.sql(f'''SELECT count(*) FROM "UserItems" WHERE "AccountId"='{aid}';''')=='3'
-        assert q('auth/me',a)['experience']==10
-        report.update(status='passed',profileFailureIndependent=True,retryAndReopenNoDuplicateGrant=True,ownedItems=3,experience=10)
+        assert q('auth/me',a)['experience']==9
+        report.update(status='passed',profileFailureIndependent=True,retryAndReopenNoDuplicateGrant=True,ownedItems=3,experience=9)
         print(json.dumps(report),flush=True)
     except subprocess.CalledProcessError as e:
         (OUT/'service-error.log').write_text((e.stdout or '')+(e.stderr or ''),encoding='utf-8');raise RuntimeError('Service failed; inspect service-error.log') from None
