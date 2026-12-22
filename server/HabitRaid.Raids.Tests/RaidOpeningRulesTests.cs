@@ -6,6 +6,14 @@ internal static class RaidOpeningRulesTests
 {
     internal static void Run()
     {
+        var habit = Guid.NewGuid();
+        if (RaidBalance.Inspiration(6, 1, []) != new RaidInspiration(0, 0, 5) ||
+            RaidBalance.Inspiration(6, 1, [habit, habit]) != new RaidInspiration(1, 10, 6) ||
+            RaidBalance.Inspiration(6, 1, [habit, Guid.NewGuid()]) != new RaidInspiration(2, 20, 6) ||
+            RaidBalance.Inspiration(5, 1, [habit]).ExpectedDamage != 4 ||
+            RaidBalance.Inspiration(1, 2, [habit]).ExpectedDamage != 1 ||
+            RaidBalance.Inspiration(8, 1, Enumerable.Range(0, 7).Select(_ => Guid.NewGuid())) != new RaidInspiration(5, 50, 11))
+            throw new Exception("Inspiration must deduplicate, cap and round once after defense");
         var subscriptions = new HabitRaid.Api.Realtime.RaidSubscriptions();
         var subscriptionId = Guid.NewGuid();
         subscriptions.Entries[("first", subscriptionId)] = (subscriptionId, subscriptionId);

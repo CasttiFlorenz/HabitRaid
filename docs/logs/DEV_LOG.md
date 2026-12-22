@@ -1,5 +1,11 @@
 # 开发日志
 
+## 2026-12-22 当日鼓舞规则（#333）
+
+- 依据 CHANGELOG 的 F12 和副本行动时序图，CheckInService.AchievedHabitIdsAsync 按服务端受理时刻读取上海当日本人有效达标习惯。查询和攻击均可传给 RaidBalance.Inspiration，返回层数、加成百分比和预计伤害。冲销不追溯重算旧贡献。
+- 暂按待评审建议封顶 5 层，每层加 10%，扣防后仅在最终结果四舍五入。保留旧场次计算。新攻击、快照和互审分别由 #334、#338、#352 接入。
+- 验证入口为 server/HabitRaid.Raids.Tests 的 RaidOpeningRulesTests 与 RaidRiskTests，覆盖重复、跨日、冲销、账号隔离、上限和舍入。沿用 CI 的规则和 PostgreSQL 测试。
+
 ## 2026-12-21 小队与副本收尾（[#321](https://github.com/CasttiFlorenz/HabitRaid/issues/321)）
 
 郭芷烟负责整合。基线 a644a49。邀请码预览和小队列表共用卡片，物品分页面选择，注册及找回密码按钮等宽。取消重复成功提示，保留错误、加载和待确认状态。备战阶段隐藏夜袭预估，战斗中点击意图查看规则。已结算队伍恢复选关，旧战报从记录进入。
