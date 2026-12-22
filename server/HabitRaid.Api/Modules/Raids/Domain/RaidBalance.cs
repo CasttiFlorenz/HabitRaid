@@ -5,6 +5,8 @@ namespace HabitRaid.Api.Modules.Raids.Domain;
 
 internal sealed record RaidNightDamage(int MissedHabits, int BaseDamage, int Shield, int ExpectedDamage);
 
+internal sealed record RaidInspiration(int Stacks, int BonusPercent, int ExpectedDamage);
+
 internal sealed class RaidBalance
 {
     private static readonly BalanceInput Version1 = LoadVersion1();
@@ -77,6 +79,17 @@ internal sealed class RaidBalance
 
     internal static int Healing(int healHp, int currentHp, int maxHp) =>
         currentHp <= 0 ? 0 : Math.Min(healHp, Math.Max(0, maxHp - currentHp));
+
+    // F12 only. Existing runs still use the original remaining-HP limit.
+    internal static RaidInspiration Inspiration(int attack, int bossDefense, IEnumerable<Guid> achievedHabitIds)
+    {
+        const int maxStacks = 5;
+        var stacks = achievedHabitIds.Distinct().Take(maxStacks).Count();
+        var percent = stacks * 10;
+        var baseDamage = CalculateAttackDamage(attack, bossDefense, int.MaxValue);
+        var damage = decimal.Round(baseDamage * (100m + percent) / 100m, MidpointRounding.AwayFromZero);
+        return new(stacks, percent, checked((int)damage));
+    }
 
     internal static int CalculateAttackDamage(int attack, int bossDefense, int remainingHp) =>
         Math.Min(remainingHp, Math.Max(1, attack - bossDefense));

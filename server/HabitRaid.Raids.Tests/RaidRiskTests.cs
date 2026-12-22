@@ -103,6 +103,8 @@ internal static class RaidRiskTests
         clock.Now = launch.AddDays(-1);
         for (var i = 0; i < counts.Length; i++) await Submit(i, 0);
         clock.Now = launch;
+        Require((await checkIns.AchievedHabitIdsAsync(accounts[0].Id, launch, default)).Length == 0,
+            "Yesterday's check-in leaked into today");
         var preview = await new RaidSnapshotStore(db, clock).PreviewAsync(squad.Id, preparation.Id, 1, accounts[0].Id, default);
         Require(preview != null && preview.EndsAt == launch.AddMinutes(2880) && preview.NextMidnight == midnight,
             "Opening preview must expose the server-calculated deadline and its Beijing midnight");
@@ -160,10 +162,17 @@ internal static class RaidRiskTests
         }
         Require(await service.MineAsync(run.Id, accounts[3].Id, 0, default) == null, "Outsider received risk");
         Require(Enumerable.SequenceEqual(before, await Observe()), "Personal risk preview wrote to persistent raid data");
+        var ids = await checkIns.AchievedHabitIdsAsync(accounts[0].Id, midnight.AddTicks(-1), default);
+        var priorAttack = RaidBalance.Inspiration(6, 1, ids);
+        Require(ids.SequenceEqual([habits[0][1]]) && priorAttack.Stacks == 1 &&
+            (await checkIns.AchievedHabitIdsAsync(accounts[0].Id, midnight, default)).Length == 0,
+            "Account isolation or Shanghai midnight reset failed");
         clock.Now = midnight.AddTicks(-1);
         Require((await service.MineAsync(run.Id, accounts[0].Id, 0, default))?.BusinessDate == date, "Wrong day before midnight");
         clock.Now = midnight;
         Require((await checkIns.WithdrawAsync(accounts[0].Id, checkedToday[0], default)).Status == 200, "Midnight withdrawal failed");
+        Require((await checkIns.AchievedHabitIdsAsync(accounts[0].Id, launch, default)).Length == 0 &&
+            priorAttack.ExpectedDamage == 6, "Withdrawal changed prior damage or retained inspiration");
         var historical = await service.EvaluateDateAsync(run.Id, accounts[0].Id, date, 0, default);
         Require(historical?.Damage.ExpectedDamage == 6, "Cutoff allowed a later withdrawal into previous night");
         var mondayBefore = await Observe();

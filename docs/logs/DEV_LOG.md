@@ -1,5 +1,17 @@
 # 开发日志
 
+## 2026-12-22 多人互审判定（#348）
+
+- 按 CHANGELOG 的 F13 补充 SRS6-4 多人分支。任一通过即终止，所有指定人明确拒绝才记 Rejected。若尚有人未投票但已无人有资格继续，按待评审建议记 Invalidated，允许另提。上海周一零点未决转 Expired，已终结状态保留。
+- #349 在事务锁内重读后传入 ReviewSnapshot、原小队当前有效审核人、投票及服务端时间。按 Status 保存状态变化，即使 RecordVote 为假也可能过期或失效。仅 RecordVote 为真时保存新票，仅 FirstApproval 为真时入账。本单无数据库迁移或写接口。
+- 运行 dotnet run --project server/HabitRaid.CheckIns.Tests，ReviewDecisionTests 覆盖多票顺序、重复决定、退队、自审、截止前后与终态重放，沿用现有 CI。
+
+## 2026-12-22 当日鼓舞规则（#333）
+
+- 依据 CHANGELOG 的 F12 和副本行动时序图，CheckInService.AchievedHabitIdsAsync 按服务端受理时刻读取上海当日本人有效达标习惯。查询和攻击均可传给 RaidBalance.Inspiration，返回层数、加成百分比和预计伤害。冲销不追溯重算旧贡献。
+- 暂按待评审建议封顶 5 层，每层加 10%，扣防后仅在最终结果四舍五入。保留旧场次计算。新攻击、快照和互审分别由 #334、#338、#352 接入。
+- 验证入口为 server/HabitRaid.Raids.Tests 的 RaidOpeningRulesTests 与 RaidRiskTests，覆盖重复、跨日、冲销、账号隔离、上限和舍入。沿用 CI 的规则和 PostgreSQL 测试。
+
 ## 2026-12-21 小队与副本收尾（[#321](https://github.com/CasttiFlorenz/HabitRaid/issues/321)）
 
 郭芷烟负责整合。基线 a644a49。邀请码预览和小队列表共用卡片，物品分页面选择，注册及找回密码按钮等宽。取消重复成功提示，保留错误、加载和待确认状态。备战阶段隐藏夜袭预估，战斗中点击意图查看规则。已结算队伍恢复选关，旧战报从记录进入。
