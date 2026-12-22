@@ -43,6 +43,7 @@ Check(CheckInRules.TimerTicks(timer, start.AddHours(25)) == TimeSpan.FromDays(1)
 Console.WriteLine("Check-in rules, calendar and timer transition unit tests passed.");
 
 WeeklyProgressTests.Run();
+ReviewDecisionTests.Run();
 
 var checkInId = Guid.NewGuid();
 var raidRunId = Guid.NewGuid();
