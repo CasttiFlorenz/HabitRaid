@@ -39,3 +39,9 @@ $env:ANDROID_HOME='D:\Android\SDK'
 ## 缺陷与复测
 
 原生验收发现：首页加载仍仅检查 `weeklyTargetDays`，导致互审方案保存成功后没有读取周进度。改为使用兼容天数和次数的 `configured` 判断，并增加 `homeLoadsWeeklyCountsWhenNoDailyTargetExists` 回归用例，覆盖周目标 10、实际完成 2、单位为次。
+
+## 原生 UI CI 旧断言修复
+
+[失败任务](https://github.com/CasttiFlorenz/HabitRaid/actions/runs/51331707468/job/158580317053) 在查找旧版“总经验”文案时中断，日志已显示新难度收益。已将断言更新为服务端两档夜袭与经验倍率，并核对保存后的限时贡献目标、挑战快照与准备页收益。
+
+`python scripts/test-android-ui-input.py`：15 项全部通过（含新增 2 项挑战文案回归）。`python -m py_compile scripts/test-android-ui.py scripts/test-android-ui-input.py` 与 `git diff --check` 通过。完整模拟器/API 任务尚待推送后由 CI 复跑；本次修复不改变 Android 业务代码。
