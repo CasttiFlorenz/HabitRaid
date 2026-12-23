@@ -26,6 +26,17 @@ internal static class WeeklyProgressTests
         var newWeek = WeeklyProgressRules.Summarize(habit, monday.AddDays(7), monday.AddDays(7),
             2, 3, [monday, today]);
         Check(newWeek.AchievedDays == 0 && !newWeek.TodayAchieved, "New week resets progress");
+        var sunday = monday.AddDays(6);
+        var next = monday.AddDays(7);
+        var lastWeek = new WeekHabitTarget(habit, "Timer", 2, "Timer", 3, null);
+        var dates = new[] { sunday, sunday, next };
+        Check(WeeklyProgressRules.ReportHabit(lastWeek, monday, next, dates) is
+            { Target: 3, Completed: 1, Unit: "天" }, "Report counts Sunday twice as one day and excludes Monday");
+        Check(WeeklyProgressRules.ReportHabit(lastWeek, monday, next, []) is { Target: 3, Completed: 0 },
+            "Report includes configured zero progress");
+        var review = new WeekHabitTarget(habit, "Review", 3, "Review", null, 10);
+        Check(WeeklyProgressRules.ReportHabit(review, monday, next, dates) is
+            { Target: 10, Completed: 0, Unit: "次" }, "Review counts use a separate source");
         Console.WriteLine("Weekly progress: deduplication, empty, Beijing, cross-week and cross-year tests passed.");
     }
 

@@ -1,5 +1,4 @@
 using HabitRaid.Api.Modules.CheckIns.Domain;
-using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Rewards.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,11 +21,11 @@ internal static class CheckInUpgradeTests
             INSERT INTO "Habits" ("Id","AccountId","Name","CreatedAtUtc","Status","ReminderEnabled","Visibility")
             VALUES ({habit},{account},'Legacy',{saturday.AddDays(-7)},'Active',false,'Detail')
             """);
-        db.Add(new CheckInPlan
-        {
-            Id = Guid.NewGuid(), HabitId = habit, Version = 1, Method = "Count", WeeklyTargetDays = 2,
-            TargetCount = 1, TargetUnit = "page", CreatedAtUtc = saturday.AddDays(-7)
-        });
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "CheckInPlans" ("Id","HabitId","Version","Method","WeeklyTargetDays","TargetCount",
+                "TargetUnit","CreatedAtUtc")
+            VALUES ({Guid.NewGuid()},{habit},1,'Count',2,1,'page',{saturday.AddDays(-7)})
+            """);
         db.Add(new ActionPointAccount { AccountId = account, Balance = 2 });
         DailyCheckIn Legacy(DateTime at, int days, string status = "Valid") => new()
         {

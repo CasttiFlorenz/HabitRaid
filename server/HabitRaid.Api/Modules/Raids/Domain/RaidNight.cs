@@ -15,6 +15,7 @@ internal sealed class RaidNightResult
     public Guid RaidRunId { get; init; }
     public DateOnly BusinessDate { get; init; }
     public Guid AccountId { get; init; }
+    public int? ChallengeVersion { get; init; }
     public int RuleVersion { get; init; }
     public int Missed { get; init; }
     public int WeeklyExempt { get; init; }

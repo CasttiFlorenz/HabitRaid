@@ -41,8 +41,11 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         if (opening is null) return null;
         var run = opening.Run;
         var attendance = new RaidAttendance(db, clock);
-        foreach (var character in opening.Characters)
-            await attendance.FreezeFirstDayAsync(character.AccountId, run.StartedAt, ct);
+        if (run.Rules.ChallengeVersion == null)
+        {
+            foreach (var character in opening.Characters)
+                await attendance.FreezeFirstDayAsync(character.AccountId, run.StartedAt, ct);
+        }
         db.RaidCharacters.AddRange(opening.Characters);
 
         preparation.IsClosed = true;
@@ -72,13 +75,14 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         if (opening is null) return null;
         var run = opening.Run;
         var midnight = RaidOpening.NextMidnight(run.StartedAt);
-        var missed = midnight < run.EndsAt && opening.Characters.Any(c => c.AccountId == viewerId)
+        var missed = run.Rules.ChallengeVersion == null && midnight < run.EndsAt && opening.Characters.Any(c => c.AccountId == viewerId)
             ? await new RaidAttendance(db, clock).PreviewMissedAsync(viewerId, run.StartedAt, ct) : 0;
         return new RaidOpeningPreview(run.Rules.BossMaxHp, run.Rules.BossDefense,
-            midnight < run.EndsAt ? midnight : null, missed, opening.Balance.NightDamage(missed), opening.Characters, run.EndsAt);
+            midnight < run.EndsAt ? midnight : null, missed, run.Rules.DamageAtMidnight(missed, 0).ExpectedDamage,
+            opening.Characters, run.EndsAt);
     }
 
-    private sealed record Opening(RaidRun Run, RaidBalance Balance, RaidCharacter[] Characters);
+    private sealed record Opening(RaidRun Run, RaidCharacter[] Characters);
 
     private async Task<Opening?> BuildAsync(Squad squad, Guid preparationId, int version,
         bool preview, CancellationToken ct)
@@ -116,6 +120,14 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         var balance = RaidBalance.Find(new RaidDefinition { Template = template, Rules = rule, Boss = boss });
         if (balance is null || !balance.Difficulties.Contains(configuration.Difficulty)) return null;
         var (bossMaxHp, bossDefense) = balance.BossStats(configuration.Difficulty, participants.Count);
+        RaidChallenge? challenge = null;
+        if (configuration.Objective == RaidChallenge.Objective)
+        {
+            challenge = await db.RaidChallenges.AsNoTracking().Where(c => c.Difficulty == configuration.Difficulty)
+                .OrderByDescending(c => c.Version).FirstOrDefaultAsync(ct);
+            if (challenge == null) return null;
+            bossMaxHp = 0;
+        }
         var startedAt = clock.GetUtcNow();
         var run = new RaidRun
         {
@@ -125,7 +137,12 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
                 rule.Id, rule.Version, configuration.Objective, configuration.Difficulty, configuration.DurationMinutes,
                 rule.MinimumPlayers, rule.MinimumLevel, bossMaxHp, bossDefense, boss.DamagePerMiss, boss.NightDamageCap,
                 rule.AttackCost, rule.DefenseCost, rule.SupportCost, rule.RescueCost,
-                balance.VictoryExperience(configuration.Difficulty), rule.VictoryItemId),
+                challenge == null ? balance.VictoryExperience(configuration.Difficulty) : 0, rule.VictoryItemId)
+            {
+                ChallengeVersion = challenge?.Version, NightDamage = challenge?.NightDamage,
+                ExperiencePercent = challenge?.ExperiencePercent, InspirationPercent = challenge?.InspirationPercent,
+                MaxStacks = challenge?.MaxStacks
+            },
             Participants = participants
         };
 
@@ -135,7 +152,7 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
             .ToDictionaryAsync(a => a.Id, a => a.Nickname, ct);
         var characters = accounts.Select(id => RaidOpening.Character(run.Id, id, names[id],
             levels.GetValueOrDefault(id, 1), growth, rule.MinimumLevel)).ToArray();
-        return new Opening(run, balance, characters);
+        return new Opening(run, characters);
     }
 
     private IQueryable<RaidRun> Runs => db.RaidRuns.AsNoTracking().Include(run => run.Participants);

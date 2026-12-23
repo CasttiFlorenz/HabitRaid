@@ -69,7 +69,7 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
             return original is long amount ? Receipt(prior, amount, input.TargetMembershipId, actorMembership.Value) : new(null, "raid_request_conflict");
         }
 
-        if (run.Status != "Active" || run.BossHp <= 0 || now >= run.EndsAt) return new(null, "raid_ended");
+        if (run.Status != "Active" || run.BossDefeated || now >= run.EndsAt) return new(null, "raid_ended");
         if (now < run.StartedAt) return new(null, "raid_not_started");
         if (applied > 0 || input.ExpectedVersion != run.StateVersion) return new(null, "raid_version_stale");
         var character = await db.RaidCharacters.AsNoTracking().SingleAsync(
@@ -83,8 +83,8 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         int effect;
         if (input.Kind == "attack")
         {
-            effect = RaidBalance.CalculateAttackDamage(character.Attack, run.Rules.BossDefense, bossHp);
-            bossHp -= effect;
+            effect = await run.AttackDamageAsync(character.Attack, actorId, now, checkIns, ct);
+            if (run.Rules.ChallengeVersion == null) bossHp -= effect;
         }
         else
         {
@@ -120,7 +120,7 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         var credit = input.Kind == "defense" ? 0 : effect;
         var write = new RaidActionWrite(runId, actorId, input.RequestId, run.StateVersion, input.Kind!,
             bossHp, checked(contribution + credit), cost, targetId, effect);
-        var finalPlayers = bossHp == 0
+        var finalPlayers = run.Rules.ChallengeVersion == null && bossHp == 0
             ? await db.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == runId).ToArrayAsync(ct) : null;
         RaidDebit? debit = null;
         var action = await store.AppendLockedAsync(run, write, async (_, id, posting, token) =>

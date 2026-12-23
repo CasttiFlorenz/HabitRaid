@@ -59,6 +59,13 @@ static DbContextOptions<HabitRaidDbContext> TestDatabase(int port, Guid id) =>
         .UseNpgsql($"Host=127.0.0.1;Port={port};Username=postgres;Password=disposable;Database=raid_test_{id:N}")
         .Options;
 
+if (args is ["--ready", var readyPort])
+{
+    foreach (var upgrade in new[] { false, true })
+        await ReadyIssuePostgresTests.RunAsync(TestDatabase(int.Parse(readyPort), Guid.NewGuid()), upgrade);
+    return;
+}
+
 if (args is ["--recover", var testPort, var databaseId, var runId])
 {
     await RaidPostingTests.CheckRecoveryAsync(

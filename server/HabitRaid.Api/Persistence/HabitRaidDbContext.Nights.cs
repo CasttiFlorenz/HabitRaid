@@ -26,7 +26,7 @@ public sealed partial class HabitRaidDbContext
             {
                 t.HasCheckConstraint("CK_RaidNightResults_Attendance", """
                     "RuleVersion" > 0 AND "Missed" >= 0 AND "WeeklyExempt" >= 0
-                    AND ("Missed" > 0 OR "RawDamage" = 0)
+                    AND ("ChallengeVersion" IS NOT NULL OR "Missed" > 0 OR "RawDamage" = 0)
                     """);
                 t.HasCheckConstraint("CK_RaidNightResults_Damage", """
                     "Mitigated" BETWEEN 0 AND "RawDamage" AND "HpBefore" >= 0
