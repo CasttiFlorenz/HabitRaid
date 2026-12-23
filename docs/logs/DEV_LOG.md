@@ -9,6 +9,8 @@
 - 本地验证使用隔离 PostgreSQL 16。运行 `dotnet run --project server/HabitRaid.Raids.Tests -- --ready <端口>` 复跑五项空库和旧库升级验收。CI 在原 Raid 集成任务中执行同一命令。原 Raid PostgreSQL 全量回归、CheckIns 单测、Release 发布和 EF 模型差异检查均通过。
 - Release API 在 WSL 的 OCI 容器中通过认证上传、格式不符返回 400、超限返回 413 和元数据去除验证。重启 PostgreSQL 并重建 API 容器后，启动清理删除了过期草稿，已绑定图片的 SHA-256 保持一致。集成测试也覆盖了 JPEG 定位字段去除和方向保留。
 
+- PR #361 复测时补充 SQLite 的周界与状态约束，Agent 草稿测试通过。旧库升级测试单独校验新增的 WeeklyTargetCount 为空，并继续逐列核对原始方案数据。
+
 ## 2026-12-22 多人互审判定（#348）
 
 - 按 CHANGELOG 的 F13 补充 SRS6-4 多人分支。任一通过即终止，所有指定人明确拒绝才记 Rejected。若尚有人未投票但已无人有资格继续，按待评审建议记 Invalidated，允许另提。上海周一零点未决转 Expired，已终结状态保留。

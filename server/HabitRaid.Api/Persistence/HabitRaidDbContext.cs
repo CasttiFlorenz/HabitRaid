@@ -38,8 +38,11 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
             report.HasOne<Account>().WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.Cascade);
             report.Property(r => r.StatisticsJson).HasColumnType("jsonb");
             report.Property(r => r.Status).HasMaxLength(16);
-            report.ToTable("WeeklyReports", table => table.HasCheckConstraint("CK_WeeklyReports_State", """
+            report.ToTable("WeeklyReports", table => table.HasCheckConstraint("CK_WeeklyReports_State", Database.IsNpgsql() ? """
                 EXTRACT(ISODOW FROM "WeekStart") = 1 AND "Status" IN ('Generating','Failed','Completed')
+                AND ("Status" = 'Completed') = ("Advice" IS NOT NULL)
+                """ : """
+                strftime('%w', "WeekStart") = '1' AND "Status" IN ('Generating','Failed','Completed')
                 AND ("Status" = 'Completed') = ("Advice" IS NOT NULL)
                 """));
         });

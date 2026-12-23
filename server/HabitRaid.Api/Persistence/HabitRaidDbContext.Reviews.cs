@@ -11,12 +11,27 @@ public sealed partial class HabitRaidDbContext
     internal DbSet<ReviewInvitation> ReviewInvitations => Set<ReviewInvitation>();
     internal DbSet<EvidenceImage> EvidenceImages => Set<EvidenceImage>();
 
-    private static void ConfigureReviews(ModelBuilder model)
+    private void ConfigureReviews(ModelBuilder model)
     {
         model.Entity<ReviewSubmission>(submission =>
         {
             submission.ToTable("ReviewSubmissions", table =>
             {
+                if (!Database.IsNpgsql())
+                {
+                    table.HasCheckConstraint("CK_ReviewSubmissions_Week", """
+                        strftime('%w', "WeekStart") = '1' AND "EndExclusive" = date("WeekStart", '+7 days')
+                        AND date("SubmittedAt", '+8 hours') >= "WeekStart"
+                        AND date("SubmittedAt", '+8 hours') < "EndExclusive"
+                        """);
+                    table.HasCheckConstraint("CK_ReviewSubmissions_Status", """
+                        "Status" IN ('Pending','Approved','Rejected','Expired','Invalidated')
+                        AND ("Status" = 'Approved') = ("ApprovedAt" IS NOT NULL)
+                        AND ("ApprovedAt" IS NULL OR (julianday("ApprovedAt") >= julianday("SubmittedAt")
+                            AND date("ApprovedAt", '+8 hours') < "EndExclusive"))
+                        """);
+                    return;
+                }
                 table.HasCheckConstraint("CK_ReviewSubmissions_Week", """
                     EXTRACT(ISODOW FROM "WeekStart") = 1 AND "EndExclusive" = "WeekStart" + 7
                     AND ("SubmittedAt" AT TIME ZONE 'Asia/Shanghai')::date >= "WeekStart"
