@@ -1,0 +1,105 @@
+package com.habitraid.app.ui
+
+import com.habitraid.app.data.*
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.*
+import org.junit.Test
+
+class Issue339RaidSelectionTest {
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val auth = object : AuthRepository {
+        override suspend fun sendRegistrationCode(email: String) = Unit
+        override suspend fun register(email: String, password: String, code: String) = Unit
+        override suspend fun login(email: String, password: String) = AuthSession(email, "token")
+        override suspend fun currentAccount(accessToken: String) = "leader@example.test"
+        override suspend fun logout(accessToken: String) = Unit
+    }
+
+    @Test fun newSelectionUsesTimedContributionAndFreezesAfterStart() {
+        val raids = Raids().apply { saved = null }
+        val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
+        model.login("leader@example.test", "password123")
+        model.openSquadRaid("s1")
+        assertEquals("timed-contribution", model.squadPanel.value.raid.objective)
+        model.setRaidDifficulty("hard")
+        model.setRaidDuration(60)
+        model.saveRaidPreparation()
+        val state = model.squadPanel.value.raid
+        assertEquals("hard", state.saved?.difficulty)
+        assertEquals(60, state.saved?.durationMinutes)
+        assertEquals(200, state.saved?.challenge?.experiencePercent)
+        assertEquals("困难 · 每日夜袭 8 点 · 经验 200%", raidChallengeSummary(state.saved!!.challenge!!))
+        val started = state.copy(readiness = RaidReadiness(state.saved!!, false, listOf("already_started"),
+            true, false, "run", null, null))
+        assertFalse(started.canEdit("Leader"))
+        assertFalse(started.canSave("Leader"))
+        assertFalse(state.canEdit("Member"))
+        raids.started = true
+        model.refreshRaidReadiness()
+        model.setRaidDifficulty("normal")
+        model.setRaidDuration(120)
+        model.saveRaidPreparation()
+        assertEquals("hard", model.squadPanel.value.raid.difficulty)
+        assertEquals(60, model.squadPanel.value.raid.durationMinutes)
+        assertEquals(60, raids.saved!!.durationMinutes)
+    }
+
+    @Test fun memberRefreshAndConfirmationFollowLatestLeaderSelection() {
+        val raids = Raids()
+        val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
+        model.login("leader@example.test", "password123")
+        model.openSquadRaid("s2")
+        raids.saved = RaidPreparation("prep", 2, "template", 1, "timed-contribution", 90, "hard", 1,
+            listOf(RaidPreparationMember("m1", true), RaidPreparationMember("m2", null)),
+            RaidChallenge(1, "hard", 8, 200))
+        model.refreshRaidReadiness()
+        assertEquals("hard", model.squadPanel.value.raid.difficulty)
+        assertEquals(90, model.squadPanel.value.raid.durationMinutes)
+        model.chooseRaidParticipation(true)
+        assertEquals(true, model.squadPanel.value.raid.saved!!.members.last().participating)
+        assertEquals(200, model.squadPanel.value.raid.saved!!.challenge!!.experiencePercent)
+    }
+
+    private class Squads : SquadRepository {
+        override suspend fun squads(token: String, page: Int) = SquadPage(listOf(squad("s1"), squad("s2")))
+        override suspend fun squad(token: String, id: String) = squad(id)
+        private fun squad(id: String) = SquadInfo(id, id, "", 5, 2, 1,
+            id == "s1", id == "s1", if (id == "s1") "Leader" else "Member")
+        override suspend fun members(token: String, id: String, page: Int) = SquadMembersPage(
+            listOf(SquadMember("m1", "Leader", "小队长", null, id == "s1"),
+                SquadMember("m2", "Member", "队友", null, id == "s2")))
+        override suspend fun currentInvitation(token: String, id: String): SquadInvitation = throw ApiFailure(404)
+        override suspend fun updateSquad(token: String, changes: SquadInfo) = Unit
+        override suspend fun disbandSquad(token: String, id: String, expectedVersion: Int) = Unit
+    }
+
+    private class Raids : RaidPreparationRepository {
+        var saved: RaidPreparation? = RaidPreparation("prep", 1, "template", 1, "timed-contribution", 30, "normal", 1,
+            listOf(RaidPreparationMember("m1", true), RaidPreparationMember("m2", null)),
+            RaidChallenge(1, "normal", 3, 100))
+        var started = false
+        override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
+            saved?.let { RaidReadiness(it, false, if (started) listOf("already_started") else emptyList(),
+                !started, !started, if (started) "run" else null, null, null) }
+                ?: throw ApiFailure(404, "raid_preparation_not_found")
+        override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption(
+            "template", 1, "守护者", true, emptyList(), 2,
+            listOf("defeat-boss", "timed-contribution"), RaidDuration(30, 120, 30), listOf("normal", "hard"),
+            challenges = listOf(RaidChallenge(1, "normal", 3, 100), RaidChallenge(1, "hard", 8, 200))))
+        override suspend fun raidPreparation(token: String, squadId: String) = saved
+        override suspend fun chooseRaidParticipation(token: String, squadId: String, preparationId: String,
+            version: Int, participating: Boolean) {
+            saved = saved!!.copy(members = saved!!.members.map {
+                if (it.membershipId == (if (squadId == "s1") "m1" else "m2")) it.copy(participating = participating) else it
+            })
+        }
+        override suspend fun saveRaidPreparation(token: String, squadId: String, input: RaidPreparationInput): RaidPreparation {
+            return RaidPreparation("prep", 1, input.templateId, input.templateVersion, input.objective,
+                input.durationMinutes, input.difficulty, 0, input.participantMembershipIds.map { RaidPreparationMember(it, null) },
+                RaidChallenge(1, input.difficulty, if (input.difficulty == "hard") 8 else 3,
+                    if (input.difficulty == "hard") 200 else 100)).also { saved = it }
+        }
+    }
+}

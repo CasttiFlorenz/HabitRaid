@@ -1,0 +1,27 @@
+{
+  "base": "50eae8f7ab95b7159e1c66932bb15c58ebbcfedd",
+  "workingTree": "uncommitted issue339/353 changes",
+  "version": "0.1.0-dev",
+  "tests": 339,
+  "failures": 0,
+  "errors": 0,
+  "apkBuild": "passed",
+  "apkSha256": "148b869d159020746debf8657dc7a1a7f10c02054521bee0d3ca67d0291a1269",
+  "newSuites": [
+    {
+      "name": "com.habitraid.app.data.ChallengeReviewContractsTest",
+      "tests": 3,
+      "failures": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue339RaidSelectionTest",
+      "tests": 2,
+      "failures": 0
+    },
+    {
+      "name": "com.habitraid.app.ui.Issue353PlanFieldsTest",
+      "tests": 4,
+      "failures": 0
+    }
+  ]
+}
