@@ -5,6 +5,7 @@ namespace HabitRaid.Api.Persistence;
 
 public sealed partial class HabitRaidDbContext
 {
+    internal DbSet<RaidChallenge> RaidChallenges => Set<RaidChallenge>();
     internal DbSet<RaidTemplate> RaidTemplates => Set<RaidTemplate>();
     internal DbSet<RaidBossRule> RaidBossRules => Set<RaidBossRule>();
     internal DbSet<RaidBossDifficulty> RaidBossDifficulties => Set<RaidBossDifficulty>();
@@ -12,6 +13,16 @@ public sealed partial class HabitRaidDbContext
 
     private static void ConfigureRaids(ModelBuilder model)
     {
+        model.Entity<RaidChallenge>(challenge =>
+        {
+            challenge.HasKey(c => new { c.Version, c.Difficulty });
+            challenge.ToTable("RaidChallenges", t => t.HasCheckConstraint("CK_RaidChallenges_Settings", """
+                "Version" >= 2 AND "Difficulty" IN ('normal','hard') AND "NightDamage" > 0
+                AND "ExperiencePercent" > 0 AND "InspirationPercent" >= 0 AND "MaxStacks" >= 0
+                """));
+            challenge.HasData(new RaidChallenge(2, "normal", 3, 100, 10, 5),
+                new RaidChallenge(2, "hard", 8, 200, 10, 5));
+        });
         ConfigureRaidPreparation(model);
         ConfigureSettlements(model);
         var templateId = Guid.Parse("98da0fa9-22bf-47fe-8b73-735b3165dd31");

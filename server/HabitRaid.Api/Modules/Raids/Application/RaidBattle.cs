@@ -54,7 +54,7 @@ internal sealed partial class RaidPreparationService
         var characters = await db.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == run.Id)
             .ToDictionaryAsync(c => c.AccountId, ct);
         var now = clock.GetUtcNow();
-        var live = phase == "active" && now >= run.StartedAt && now < run.EndsAt && run.BossHp > 0 &&
+        var live = phase == "active" && now >= run.StartedAt && now < run.EndsAt && !run.BossDefeated &&
             characters.Values.Any(c => c.Alive);
         var night = live && RaidOpening.NextMidnight(now) < run.EndsAt;
         var shields = new Dictionary<Guid, int>();
@@ -88,7 +88,7 @@ internal sealed partial class RaidPreparationService
         var actor = characters[actorId];
         var definition = await new RaidCatalog(db).FindAsync(rules.RaidTemplateId, rules.RuleVersion, ct);
         var effects = definition != null && RaidBalance.Find(definition) is { } profile
-            ? new BattleEffects(RaidBalance.CalculateAttackDamage(actor.Attack, rules.BossDefense, run.BossHp),
+            ? new BattleEffects(await run.AttackDamageAsync(actor.Attack, actorId, now, new CheckInService(db, clock), ct),
                 actor.Defense, profile.HealHp, profile.RescueHp)
             : null;
         var events = await RecentEventsAsync(run, settlement, actorId, ct);

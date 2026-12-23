@@ -1,0 +1,356 @@
+using System.Buffers.Binary;
+using HabitRaid.Api.Modules.Agent.Infrastructure;
+using HabitRaid.Api.Modules.CheckIns.Application;
+using HabitRaid.Api.Modules.CheckIns.Domain;
+using HabitRaid.Api.Modules.Habits.Application;
+using HabitRaid.Api.Modules.Habits.Domain;
+using HabitRaid.Api.Modules.Identity.Domain;
+using HabitRaid.Api.Modules.Raids.Application;
+using HabitRaid.Api.Modules.Raids.Domain;
+using HabitRaid.Api.Modules.Raids.Infrastructure;
+using HabitRaid.Api.Modules.Squads.Domain;
+using HabitRaid.Api.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql;
+using SkiaSharp;
+
+internal static class ReadyIssuePostgresTests
+{
+    private static readonly DateOnly Monday = new(2026, 12, 14);
+    private static readonly DateTimeOffset NextWeek = new(2026, 12, 20, 16, 0, 0, TimeSpan.Zero);
+
+    internal static async Task RunAsync(DbContextOptions<HabitRaidDbContext> options, bool upgrade)
+    {
+        await using var db = new HabitRaidDbContext(options);
+        var account = NewAccount("ready-owner");
+        var peer = NewAccount("ready-peer");
+        var third = NewAccount("ready-peer-two");
+        var noHabits = NewAccount("ready-no-habits");
+        var squad = new Squad { Id = Guid.NewGuid(), Name = "Ready fixture", Description = "", MemberLimit = 5 };
+        var members = new[] { account, peer, third }.Select((a, index) => new SquadMembership
+        {
+            Id = Guid.NewGuid(), AccountId = a.Id, SquadId = squad.Id,
+            Role = index == 0 ? "Leader" : "Member", JoinedAtUtc = NextWeek.AddDays(-12).UtcDateTime
+        }).ToArray();
+        if (upgrade)
+            await db.GetService<IMigrator>().MigrateAsync("20261220144545_RetireSharingSettings");
+        else
+            await db.Database.MigrateAsync();
+
+        var started = NextWeek.AddDays(-2);
+        var habit = Guid.NewGuid();
+        var zero = Guid.NewGuid();
+        var unlogged = Guid.NewGuid();
+        var draft = Guid.NewGuid();
+        db.AddRange(account, peer, third, noHabits, squad);
+        db.AddRange(members);
+        db.AddRange(
+            new Habit { Id = habit, AccountId = account.Id, Name = "Timer", CreatedAtUtc = started.UtcDateTime },
+            new Habit { Id = zero, AccountId = account.Id, Name = "Count", CreatedAtUtc = started.UtcDateTime },
+            new Habit { Id = unlogged, AccountId = account.Id, Name = "Deleted after week", CreatedAtUtc = started.UtcDateTime });
+        db.AgentDrafts.Add(new()
+        {
+            Id = draft, AccountId = account.Id, HabitId = habit, RequestId = Guid.NewGuid(),
+            HabitVersion = 1, RecommendationJson = "{}", CreatedAtUtc = started.UtcDateTime
+        });
+        await db.SaveChangesAsync();
+
+        // Seed the original column set so this fixture works before and after the migration.
+        foreach (var item in new[] { (habit, "Timer", 3), (zero, "Count", 4), (unlogged, "Count", 2) })
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "CheckInPlans"
+                ("Id", "HabitId", "Version", "Method", "TargetDurationSeconds", "TargetCount", "TargetUnit",
+                 "WeeklyTargetDays", "CreatedAtUtc")
+                VALUES ({Guid.NewGuid()}, {item.Item1}, 1, {item.Item2},
+                    {(item.Item2 == "Timer" ? 60 : (int?)null)}, {(item.Item2 == "Count" ? 5 : (int?)null)},
+                    {(item.Item2 == "Count" ? "页" : null)}, {item.Item3}, {started})
+                """);
+        }
+
+        var sunday = Monday.AddDays(6);
+        var saturday = sunday.AddDays(-1);
+        foreach (var (day, valid) in new[] { (sunday, true), (sunday, false), (saturday, false), (sunday.AddDays(1), true) })
+        {
+            var submitted = CheckInCalendar.StartUtc(day).AddHours(8);
+            var timer = new CheckInTimer { Id = Guid.NewGuid(), AccountId = account.Id, HabitId = habit,
+                PlanVersion = 1, StartRequestId = Guid.NewGuid(), StartedAtUtc = submitted.AddMinutes(-1),
+                AccumulatedTicks = TimeSpan.TicksPerMinute, Status = TimerStatus.Completed };
+            db.CheckInTimers.Add(timer);
+            db.DailyCheckIns.Add(new DailyCheckIn
+            {
+                Id = Guid.NewGuid(), AccountId = account.Id, HabitId = habit, PlanVersion = 1,
+                RequestId = Guid.NewGuid(), CheckInDate = day, SubmittedAtUtc = submitted, TimerId = timer.Id,
+                Method = "Timer", Status = valid ? "Valid" : "Withdrawn", ActualValue = 60, TargetValue = 60,
+                WeeklyTargetDays = 3, AchievedDaysAfterSubmit = 1, PointsAwarded = 1, RuleVersion = 1
+            });
+        }
+        db.DailyCheckIns.Add(new DailyCheckIn
+        {
+            Id = Guid.NewGuid(), AccountId = account.Id, HabitId = zero, PlanVersion = 1,
+            RequestId = Guid.NewGuid(), CheckInDate = saturday, SubmittedAtUtc = CheckInCalendar.StartUtc(saturday),
+            Method = "Count", Unit = "页", Status = "Withdrawn", ActualValue = 5, TargetValue = 5,
+            WeeklyTargetDays = 4, AchievedDaysAfterSubmit = 1, PointsAwarded = 1, RuleVersion = 1
+        });
+        await db.SaveChangesAsync();
+
+        var legacy = await StartAsync(db, squad, members, "defeat-boss", "hard", started);
+        var before = (legacy.BossHp, legacy.Rules.BossMaxHp, legacy.Rules.VictoryExperience);
+        if (upgrade)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "RaidRuns" SET "Rules" = "Rules" -
+                    ARRAY['ChallengeVersion','NightDamage','ExperiencePercent','InspirationPercent','MaxStacks']
+                WHERE "Id" = {legacy.Id}
+                """);
+            await db.Database.MigrateAsync();
+        }
+        await db.Database.MigrateAsync();
+        db.ChangeTracker.Clear();
+        var restored = await db.RaidRuns.AsNoTracking().SingleAsync(r => r.Id == legacy.Id);
+        Check(restored.Rules.ChallengeVersion == null &&
+            (restored.BossHp, restored.Rules.BossMaxHp, restored.Rules.VictoryExperience) == before && before == (36, 36, 20),
+            "legacy raid health and rewards must survive migration");
+        Check(await db.AgentDrafts.AnyAsync(d => d.Id == draft && d.Status == "PendingConfirmation") &&
+            await db.DailyCheckIns.CountAsync(c => c.HabitId == habit && c.Method == "Timer") == 4 &&
+            await db.DailyCheckIns.AnyAsync(c => c.HabitId == zero && c.Method == "Count" && c.Unit == "页") &&
+            await db.CheckInPlans.AnyAsync(p => p.HabitId == zero && p.TargetUnit == "页" && p.WeeklyTargetCount == null),
+            "legacy drafts, timer records and count units must survive migration");
+
+        db.CheckInPlans.Add(new CheckInPlan { Id = Guid.NewGuid(), HabitId = habit, Version = 2, Method = "Timer",
+            TargetDurationSeconds = 60, WeeklyTargetDays = 6, CreatedAtUtc = NextWeek.UtcDateTime });
+        await db.SaveChangesAsync();
+        var clock = new Clock(NextWeek.AddHours(9));
+        var management = new HabitManagementService(db, clock);
+        Check((await management.DeleteAsync(account.Id, unlogged, true, default)).Status == 204 &&
+            await db.Habits.AnyAsync(h => h.Id == unlogged && h.Status == "Deleted"), "completed zero-progress week is retained");
+        var service = new CheckInService(db, clock);
+        var stats = await service.WeekStatisticsAsync(account.Id, null, default);
+        Check(stats.Start == Monday && stats.EndExclusive == Monday.AddDays(7) &&
+            stats.Habits.Single(s => s.HabitId == habit) is { Target: 3, Unit: "天", Completed: 1 } &&
+            stats.Habits.Single(s => s.HabitId == zero) is { Target: 4, Unit: "天", Completed: 0 } &&
+            stats.Habits.Single(s => s.HabitId == unlogged) is { Target: 2, Unit: "天", Completed: 0 },
+            "completed week uses historical goals, distinct valid days and retains zero progress");
+        Check((await service.WeekStatisticsAsync(noHabits.Id, null, default)).Habits.Length == 0, "empty account");
+
+        var startRace = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connectionsReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        const int contenderCount = 4;
+        var opened = 0;
+        async Task<Guid?> ClaimAsync()
+        {
+            await using var contender = new HabitRaidDbContext(options);
+            await contender.Database.OpenConnectionAsync();
+            if (Interlocked.Increment(ref opened) == contenderCount) connectionsReady.SetResult();
+            await startRace.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            return await new WeeklyReportStore(contender, clock).TryClaimAsync(account.Id, stats, default);
+        }
+        var attempts = Enumerable.Range(0, contenderCount).Select(_ => ClaimAsync()).ToArray();
+        await connectionsReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        startRace.SetResult();
+        var first = (await Task.WhenAll(attempts)).Single(attempt => attempt.HasValue)!.Value;
+        var store = new WeeklyReportStore(db, clock);
+        Check(await store.ReadAsync(peer.Id, Monday, default) == null &&
+            await store.TryClaimAsync(peer.Id, stats with { Habits = [new(Guid.NewGuid(), "Peer", 1, "天", 0)] }, default) != null,
+            "accounts claim independently");
+        Check(await store.FinishAsync(account.Id, Monday, first, null, default), "mark failed");
+        var retry = await store.TryClaimAsync(account.Id, stats, default);
+        Check(retry.HasValue && retry != first &&
+            !await store.FinishAsync(account.Id, Monday, first, "stale", default) &&
+            await store.FinishAsync(account.Id, Monday, retry.Value, "Keep going.", default) &&
+            await store.TryClaimAsync(account.Id, stats, default) == null &&
+            (await store.ReadAsync(account.Id, Monday, default)) is { Status: "Completed", Advice: "Keep going." },
+            "only the active attempt may finish; completed reports are reused");
+
+        var mondayCheckIn = await db.DailyCheckIns.AsNoTracking().SingleAsync(c =>
+            c.AccountId == account.Id && c.CheckInDate == Monday.AddDays(7));
+        db.ActionPointAccounts.Add(new ActionPointAccount { AccountId = account.Id, Balance = 1 });
+        db.ActionPointLedgerEntries.Add(new ActionPointLedgerEntry
+        {
+            Id = Guid.NewGuid(), AccountId = account.Id, CheckInId = mondayCheckIn.Id,
+            Direction = "Credit", Amount = 1, RuleVersion = 1, Reason = "CheckInCompleted",
+            PostedAtUtc = mondayCheckIn.SubmittedAtUtc
+        });
+        await db.SaveChangesAsync();
+        var normal = await StartAsync(db, squad, members, RaidChallenge.Objective, "normal", clock.Now);
+        var hard = await StartAsync(db, squad, members, RaidChallenge.Objective, "hard", clock.Now);
+        Check(normal.Rules is { ChallengeVersion: 2, NightDamage: 3, ExperiencePercent: 100, InspirationPercent: 10, MaxStacks: 5 } &&
+            hard.Rules is { ChallengeVersion: 2, NightDamage: 8, ExperiencePercent: 200 } &&
+            normal.EndsAt == clock.Now.AddDays(2) && hard.EndsAt == normal.EndsAt &&
+            normal.BossHp == 0 && !normal.BossDefeated && !hard.BossDefeated, "challenge start snapshots");
+        await db.RaidChallenges.Where(c => c.Difficulty == "normal")
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.NightDamage, 5).SetProperty(c => c.ExperiencePercent, 120));
+        var nextNormal = await StartAsync(db, squad, members, RaidChallenge.Objective, "normal", clock.Now);
+        await using var reopened = new HabitRaidDbContext(options);
+        var frozen = await reopened.RaidRuns.AsNoTracking().SingleAsync(r => r.Id == normal.Id);
+        var frozenHard = await reopened.RaidRuns.AsNoTracking().SingleAsync(r => r.Id == hard.Id);
+        Check(frozen.Rules == normal.Rules && frozen.EndsAt == normal.EndsAt &&
+            frozenHard.Rules == hard.Rules && frozenHard.EndsAt == hard.EndsAt &&
+            frozen.Rules.DamageAtMidnight(10, 2).ExpectedDamage == 1 &&
+            nextNormal.Rules is { NightDamage: 5, ExperiencePercent: 120 },
+            "only future runs use updated configuration");
+
+        var actionService = new RaidActionService(reopened, clock, new CheckInService(reopened, clock));
+        var action = await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id,
+            new SubmitRaidAction(Guid.NewGuid(), "attack", frozen.StateVersion), default);
+        Check(action.Value is { Damage: 6, BossHp: 0, Contribution: 6, Charged: 1, Balance: 0 } &&
+            !await reopened.RaidSettlements.AnyAsync(s => s.RaidRunId == frozen.Id),
+            "challenge writes real attack and debit at zero boss HP without ending the run");
+        var afterMidnight = new Clock(clock.Now.AddDays(1));
+        Check(await new RaidNightService(reopened, afterMidnight).ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default) == 1 &&
+            await reopened.RaidNightResults.CountAsync(r => r.RaidRunId == frozen.Id && r.RawDamage == 3 && r.Missed == 0) == 3,
+            "challenge night uses the frozen damage, even with no missed check-ins");
+        await new RaidNightService(reopened, new Clock(frozen.EndsAt))
+            .ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default);
+        Check(await reopened.RaidSettlements.AnyAsync(s => s.RaidRunId == frozen.Id && s.Reason == RaidEndReason.Timeout),
+            "challenge ends at its frozen deadline, independent of boss HP");
+
+        await CheckReviewsAndImagesAsync(db, options, clock, account.Id, squad, members);
+        Console.WriteLine($"Ready issues PostgreSQL tests passed ({(upgrade ? "legacy upgrade" : "empty database")}).");
+    }
+
+    private static async Task CheckReviewsAndImagesAsync(HabitRaidDbContext db,
+        DbContextOptions<HabitRaidDbContext> options, Clock clock, Guid author, Squad squad, SquadMembership[] members)
+    {
+        var habit = Guid.NewGuid();
+        db.Habits.Add(new Habit { Id = habit, AccountId = author, Name = "Review", CreatedAtUtc = clock.Now.UtcDateTime });
+        db.CheckInPlans.Add(new CheckInPlan { Id = Guid.NewGuid(), HabitId = habit, Version = 1,
+            Method = CheckInPlan.ReviewMethod, TargetUnit = CheckInPlan.CountUnit, WeeklyTargetCount = 10,
+            CreatedAtUtc = clock.Now.UtcDateTime });
+        var request = Guid.NewGuid();
+        ReviewSubmission Build(Guid requestId) => new()
+        {
+            Id = Guid.NewGuid(), AccountId = author, HabitId = habit, PlanVersion = 1, RequestId = requestId,
+            SquadId = squad.Id, MembershipId = members[0].Id, SubmittedAt = clock.Now,
+            WeekStart = Monday.AddDays(7), EndExclusive = Monday.AddDays(14)
+        };
+        var first = Build(request);
+        var second = Build(Guid.NewGuid());
+        first.Status = ReviewStatus.Approved;
+        first.ApprovedAt = clock.Now;
+        first.Reviewers.AddRange(members.Skip(1).Select((m, index) => new ReviewInvitation
+        {
+            ReviewerId = m.AccountId!.Value, MembershipId = m.Id,
+            Vote = index == 0 ? ReviewVote.Reject : ReviewVote.Approve, DecidedAt = clock.Now
+        }));
+        db.ReviewSubmissions.AddRange(first, second);
+        await db.SaveChangesAsync();
+        Check(await db.CheckInPlans.Where(p => p.HabitId == habit).Select(p => p.WeeklyTargetCount).SingleAsync() == 10 &&
+            await db.ReviewSubmissions.CountAsync(s => s.HabitId == habit) == 2 &&
+            await db.ReviewInvitations.Where(i => i.SubmissionId == first.Id).Select(i => i.Vote).Distinct().CountAsync() == 2,
+            "weekly targets >7, same-day submissions, independently persisted votes");
+        await RejectDuplicateAsync(options, Build(request));
+        await RejectDuplicateAsync(options, new ReviewInvitation
+            { SubmissionId = first.Id, ReviewerId = members[1].AccountId!.Value, MembershipId = members[1].Id });
+        await db.SquadMemberships.Where(m => m.Id == members[1].Id).ExecuteUpdateAsync(set => set
+            .SetProperty(m => m.EndedAtUtc, clock.Now.UtcDateTime).SetProperty(m => m.EndReason, "Left"));
+        var historical = await db.ReviewSubmissions.AsNoTracking().Include(s => s.Reviewers)
+            .SingleAsync(s => s.Id == first.Id);
+        Check(historical.SquadId == squad.Id && historical.ApprovedAt == clock.Now &&
+            historical.WeekStart == Monday.AddDays(7) && historical.EndExclusive == Monday.AddDays(14) &&
+            historical.Reviewers.Any(i => i.MembershipId == members[1].Id && i.Vote == ReviewVote.Reject) &&
+            historical.Reviewers.Any(i => i.MembershipId == members[2].Id && i.Vote == ReviewVote.Approve),
+            "frozen week, approval, and each reviewer's decision survive leaving the squad");
+
+        using var bitmap = new SKBitmap(4, 2);
+        bitmap.Erase(SKColors.Green);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        var original = png.ToArray();
+        var images = new EvidenceImageStore(db, clock);
+        Check(await UploadAsync(images, author, "image/jpeg", original) == null &&
+            await UploadAsync(images, author, "image/png", new byte[EvidenceImageStore.MaxBytes + 1]) == null &&
+            await UploadAsync(images, author, "image/png", original[..24]) == null,
+            "format mismatch, oversized input, and incomplete image must be rejected");
+        using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
+        var withExif = AddLocationExif(jpeg.ToArray());
+        var keep = await UploadAsync(images, author, "image/jpeg", withExif) ?? throw new Exception("Upload failed");
+        var expire = await UploadAsync(images, author, "image/png", original) ?? throw new Exception("Upload failed");
+        var other = await UploadAsync(images, members[1].AccountId!.Value, "image/png", original)
+            ?? throw new Exception("Upload failed");
+        Check(!await images.BindAsync(author, second.Id, [keep.ImageId, other.ImageId], default) &&
+            !await images.BindAsync(members[1].AccountId!.Value, second.Id, [keep.ImageId], default) &&
+            await images.BindAsync(author, second.Id, [keep.ImageId], default) &&
+            await images.BindAsync(author, second.Id, [keep.ImageId], default), "binding is atomic, owner-only and idempotent");
+        await using var newProcessContext = new HabitRaidDbContext(options);
+        var cleaner = new EvidenceImageStore(newProcessContext, new Clock(clock.Now.AddDays(2)));
+        var pending = Build(Guid.NewGuid());
+        newProcessContext.ReviewSubmissions.Add(pending);
+        await newProcessContext.SaveChangesAsync();
+        Check(!await cleaner.BindAsync(author, pending.Id, [expire.ImageId], default), "expired drafts cannot bind");
+        var fresh = await UploadAsync(cleaner, author, "image/png", original) ?? throw new Exception("Upload failed");
+        Check(await cleaner.CleanExpiredAsync(default) == 2 &&
+            !await newProcessContext.EvidenceImages.AnyAsync(i => i.Id == expire.ImageId || i.Id == other.ImageId) &&
+            await newProcessContext.EvidenceImages.AnyAsync(i => i.Id == fresh.ImageId && i.SubmissionId == null),
+            "cleanup removes expired drafts while keeping an unexpired draft");
+        var retained = await newProcessContext.EvidenceImages.SingleAsync(i => i.Id == keep.ImageId);
+        using var decoded = SKBitmap.Decode(retained.Content);
+        Check(decoded is { Width: 2, Height: 4 } && retained.SubmissionId == second.Id
+            && retained.Content.AsSpan().IndexOf("Exif\0\0"u8) < 0,
+            "bound image survives cleanup with correct orientation and no GPS EXIF");
+    }
+
+    private static byte[] AddLocationExif(byte[] jpeg)
+    {
+        // Little-endian EXIF: rotate 90° clockwise and include a GPS IFD with a synthetic latitude.
+        var exif = Convert.FromHexString(
+            "45786966000049492A0008000000020012010300010000000600000025880400010000002600000000000000" +
+            "020001000200020000004E000000020005000300000044000000000000001E0000000100000000000000010000000000000001000000");
+        using var buffer = new MemoryStream();
+        buffer.Write(jpeg.AsSpan(0, 2));
+        buffer.Write([0xff, 0xe1]);
+        Span<byte> length = stackalloc byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(length, checked((ushort)(exif.Length + 2)));
+        buffer.Write(length);
+        buffer.Write(exif);
+        buffer.Write(jpeg.AsSpan(2));
+        return buffer.ToArray();
+    }
+
+    private static async Task<UploadedEvidence?> UploadAsync(EvidenceImageStore store, Guid author, string type, byte[] bytes)
+    {
+        using var data = new MemoryStream(bytes);
+        return await store.UploadAsync(author, new FormFile(data, 0, bytes.Length, "file", "test")
+            { Headers = new HeaderDictionary(), ContentType = type }, default);
+    }
+
+    private static async Task RejectDuplicateAsync(DbContextOptions<HabitRaidDbContext> options, object value)
+    {
+        await using var db = new HabitRaidDbContext(options);
+        db.Add(value);
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: "23505" }) { return; }
+        throw new InvalidOperationException("Expected unique constraint violation");
+    }
+
+    private static async Task<RaidRun> StartAsync(HabitRaidDbContext db, Squad squad, SquadMembership[] members,
+        string objective, string difficulty, DateTimeOffset now)
+    {
+        var rule = (await new RaidCatalog(db).ListAvailableAsync(default)).Single().Rules;
+        var id = Guid.NewGuid();
+        db.Add(new RaidPreparation { Id = id, SquadId = squad.Id, CurrentVersion = 1 });
+        db.Add(new RaidPreparationVersion { RaidPreparationId = id, Version = 1, CreatedAt = now,
+            RaidRuleVersionId = rule.Id, Objective = objective, Difficulty = difficulty, DurationMinutes = 2880 });
+        db.AddRange(members.Select(m => new RaidPreparationMember { RaidPreparationId = id, Version = 1,
+            MembershipId = m.Id, AccountId = m.AccountId!.Value, Participating = true, ConfirmedAt = now }));
+        await db.SaveChangesAsync();
+        return await new RaidSnapshotStore(db, new Clock(now)).StartAsync(squad.Id, id, 1, default)
+            ?? throw new InvalidOperationException("Expected an opening run");
+    }
+
+    private static Account NewAccount(string name) =>
+        new() { Id = Guid.NewGuid(), Email = $"{name}@example.test", PasswordHash = "fixture" };
+
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new InvalidOperationException(message);
+    }
+
+    private sealed class Clock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now => now;
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

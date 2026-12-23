@@ -126,6 +126,40 @@ namespace HabitRaid.Api.Persistence
                     b.ToTable("AgentTasks", (string)null);
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.WeeklyReport", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Advice")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StatisticsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("AccountId", "WeekStart");
+
+                    b.ToTable("WeeklyReports", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WeeklyReports_State", "EXTRACT(ISODOW FROM \"WeekStart\") = 1 AND \"Status\" IN ('Generating','Failed','Completed')\r\nAND (\"Status\" = 'Completed') = (\"Advice\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ActionPointAccount", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -202,7 +236,7 @@ namespace HabitRaid.Api.Persistence
 
                             t.HasCheckConstraint("CK_ActionPointLedgerEntries_RaidBalance", " \"RaidBalanceAfter\" IS NULL OR (\"Reason\" = 'RaidAction' AND \"RaidBalanceAfter\" >= 0) ");
 
-                            t.HasCheckConstraint("CK_ActionPointLedgerEntries_Source", "(\"CheckInId\" IS NOT NULL AND \"RaidRunId\" IS NULL AND \"RaidActionId\" IS NULL AND\n    ((\"Direction\" = 'Credit' AND \"Reason\" = 'CheckInCompleted') OR\n     (\"Direction\" = 'Debit' AND \"Reason\" = 'CheckInWithdrawn')))\nOR (\"CheckInId\" IS NULL AND \"RaidRunId\" IS NOT NULL AND \"RaidActionId\" IS NOT NULL\n    AND \"RaidActionId\" <> '00000000-0000-0000-0000-000000000000'\n    AND \"Direction\" = 'Debit' AND \"Reason\" = 'RaidAction')");
+                            t.HasCheckConstraint("CK_ActionPointLedgerEntries_Source", "(\"CheckInId\" IS NOT NULL AND \"RaidRunId\" IS NULL AND \"RaidActionId\" IS NULL AND\r\n    ((\"Direction\" = 'Credit' AND \"Reason\" = 'CheckInCompleted') OR\r\n     (\"Direction\" = 'Debit' AND \"Reason\" = 'CheckInWithdrawn')))\r\nOR (\"CheckInId\" IS NULL AND \"RaidRunId\" IS NOT NULL AND \"RaidActionId\" IS NOT NULL\r\n    AND \"RaidActionId\" <> '00000000-0000-0000-0000-000000000000'\r\n    AND \"Direction\" = 'Debit' AND \"Reason\" = 'RaidAction')");
                         });
                 });
 
@@ -255,7 +289,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("CheckInTimers", null, t =>
                         {
-                            t.HasCheckConstraint("CK_CheckInTimers_State", "\"StateVersion\" > 0 AND \"AccumulatedTicks\" BETWEEN 0 AND 864000000000\nAND ((\"Status\" = 'Running' AND \"RunningSinceUtc\" >= \"StartedAtUtc\" AND \"RunningSinceUtc\" IS NOT NULL)\n  OR (\"Status\" IN ('Paused', 'Completed', 'Expired') AND \"RunningSinceUtc\" IS NULL))");
+                            t.HasCheckConstraint("CK_CheckInTimers_State", "\"StateVersion\" > 0 AND \"AccumulatedTicks\" BETWEEN 0 AND 864000000000\r\nAND ((\"Status\" = 'Running' AND \"RunningSinceUtc\" >= \"StartedAtUtc\" AND \"RunningSinceUtc\" IS NOT NULL)\r\n  OR (\"Status\" IN ('Paused', 'Completed', 'Expired') AND \"RunningSinceUtc\" IS NULL))");
                         });
                 });
 
@@ -387,11 +421,56 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("DailyCheckIns", null, t =>
                         {
-                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
+                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\r\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\r\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
 
                             t.HasCheckConstraint("CK_DailyCheckIns_Status", " \"Status\" IN ('Valid', 'Withdrawn') ");
 
-                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
+                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\r\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.EvidenceImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasFilter(" \"SubmissionId\" IS NULL ");
+
+                    b.HasIndex("SubmissionId", "AccountId");
+
+                    b.HasIndex("SubmissionId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("EvidenceImages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EvidenceImages_Position", " (\"SubmissionId\" IS NULL) = (\"Position\" IS NULL) AND \"Position\" BETWEEN 0 AND 4 ");
                         });
                 });
 
@@ -480,6 +559,98 @@ namespace HabitRaid.Api.Persistence
                         });
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ReviewInvitation", b =>
+                {
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Vote")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.HasKey("SubmissionId", "ReviewerId");
+
+                    b.HasIndex("ReviewerId", "SubmissionId");
+
+                    b.ToTable("ReviewInvitations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewInvitations_Vote", " (\"Vote\" IS NULL) = (\"DecidedAt\" IS NULL) AND \"Vote\" IN ('Approve','Reject') ");
+                        });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ReviewSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EndExclusive")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("HabitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MembershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("PlanVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("HabitId", "AccountId");
+
+                    b.HasIndex("HabitId", "PlanVersion");
+
+                    b.HasIndex("AccountId", "WeekStart", "SubmittedAt");
+
+                    b.ToTable("ReviewSubmissions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewSubmissions_Status", "\"Status\" IN ('Pending','Approved','Rejected','Expired','Invalidated')\r\nAND (\"Status\" = 'Approved') = (\"ApprovedAt\" IS NOT NULL)\r\nAND (\"ApprovedAt\" IS NULL OR (\"ApprovedAt\" >= \"SubmittedAt\"\r\n    AND (\"ApprovedAt\" AT TIME ZONE 'Asia/Shanghai')::date < \"EndExclusive\"))");
+
+                            t.HasCheckConstraint("CK_ReviewSubmissions_Week", "EXTRACT(ISODOW FROM \"WeekStart\") = 1 AND \"EndExclusive\" = \"WeekStart\" + 7\r\nAND (\"SubmittedAt\" AT TIME ZONE 'Asia/Shanghai')::date >= \"WeekStart\"\r\nAND (\"SubmittedAt\" AT TIME ZONE 'Asia/Shanghai')::date < \"EndExclusive\"");
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Habits.Domain.CheckInPlan", b =>
                 {
                     b.Property<Guid>("Id")
@@ -512,6 +683,9 @@ namespace HabitRaid.Api.Persistence
                     b.Property<int>("Version")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("WeeklyTargetCount")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("WeeklyTargetDays")
                         .HasColumnType("integer");
 
@@ -525,6 +699,8 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("CheckInPlans", null, t =>
                         {
+                            t.HasCheckConstraint("CK_CheckInPlans_Review", "(\"Method\" <> 'Review' AND \"WeeklyTargetCount\" IS NULL)\r\nOR (\"Method\" = 'Review' AND \"WeeklyTargetCount\" IS NOT NULL AND \"WeeklyTargetCount\" > 0\r\n    AND \"WeeklyTargetDays\" IS NULL AND \"TargetCount\" IS NULL AND \"TargetDurationSeconds\" IS NULL\r\n    AND \"TargetUnit\" IS NOT DISTINCT FROM '次')");
+
                             t.HasCheckConstraint("CK_CheckInPlans_WeeklyTargetDays", "\"WeeklyTargetDays\" BETWEEN 1 AND 7");
                         });
                 });
@@ -999,6 +1175,54 @@ namespace HabitRaid.Api.Persistence
                         });
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidChallenge", b =>
+                {
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Difficulty")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ExperiencePercent")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InspirationPercent")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaxStacks")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NightDamage")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Version", "Difficulty");
+
+                    b.ToTable("RaidChallenges", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RaidChallenges_Settings", "\"Version\" >= 2 AND \"Difficulty\" IN ('normal','hard') AND \"NightDamage\" > 0\r\nAND \"ExperiencePercent\" > 0 AND \"InspirationPercent\" >= 0 AND \"MaxStacks\" >= 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Version = 2,
+                            Difficulty = "normal",
+                            ExperiencePercent = 100,
+                            InspirationPercent = 10,
+                            MaxStacks = 5,
+                            NightDamage = 3
+                        },
+                        new
+                        {
+                            Version = 2,
+                            Difficulty = "hard",
+                            ExperiencePercent = 200,
+                            InspirationPercent = 10,
+                            MaxStacks = 5,
+                            NightDamage = 8
+                        });
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidCharacter", b =>
                 {
                     b.Property<Guid>("RaidRunId")
@@ -1080,6 +1304,9 @@ namespace HabitRaid.Api.Persistence
                     b.Property<Guid>("AccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("ChallengeVersion")
+                        .HasColumnType("integer");
+
                     b.Property<int>("HpAfter")
                         .HasColumnType("integer");
 
@@ -1107,7 +1334,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("RaidNightResults", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RaidNightResults_Attendance", "\"RuleVersion\" > 0 AND \"Missed\" >= 0 AND \"WeeklyExempt\" >= 0\r\nAND (\"Missed\" > 0 OR \"RawDamage\" = 0)");
+                            t.HasCheckConstraint("CK_RaidNightResults_Attendance", "\"RuleVersion\" > 0 AND \"Missed\" >= 0 AND \"WeeklyExempt\" >= 0\r\nAND (\"ChallengeVersion\" IS NOT NULL OR \"Missed\" > 0 OR \"RawDamage\" = 0)");
 
                             t.HasCheckConstraint("CK_RaidNightResults_Damage", "\"Mitigated\" BETWEEN 0 AND \"RawDamage\" AND \"HpBefore\" >= 0\r\nAND \"HpAfter\" = CASE WHEN \"RawDamage\" - \"Mitigated\" >= \"HpBefore\" THEN 0 ELSE \"HpBefore\" - (\"RawDamage\" - \"Mitigated\") END");
                         });
@@ -1334,6 +1561,8 @@ namespace HabitRaid.Api.Persistence
 
                             b1.Property<int>("BossMaxHp");
 
+                            b1.Property<int?>("ChallengeVersion");
+
                             b1.Property<int>("DamagePerMiss");
 
                             b1.Property<int>("DefenseCost");
@@ -1343,9 +1572,17 @@ namespace HabitRaid.Api.Persistence
 
                             b1.Property<int>("DurationMinutes");
 
+                            b1.Property<int?>("ExperiencePercent");
+
+                            b1.Property<int?>("InspirationPercent");
+
+                            b1.Property<int?>("MaxStacks");
+
                             b1.Property<int>("MinimumLevel");
 
                             b1.Property<int>("MinimumPlayers");
+
+                            b1.Property<int?>("NightDamage");
 
                             b1.Property<int>("NightDamageCap");
 
@@ -1754,9 +1991,9 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("Squads", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Squads_Settings", "\"Name\" = trim(\"Name\") AND length(\"Name\") BETWEEN 2 AND 30\nAND length(\"Description\") <= 300\nAND \"MemberLimit\" BETWEEN 2 AND 50 AND \"Version\" > 0");
+                            t.HasCheckConstraint("CK_Squads_Settings", "\"Name\" = trim(\"Name\") AND length(\"Name\") BETWEEN 2 AND 30\r\nAND length(\"Description\") <= 300\r\nAND \"MemberLimit\" BETWEEN 2 AND 50 AND \"Version\" > 0");
 
-                            t.HasCheckConstraint("CK_Squads_Status", "(\"Status\" = 'Active' AND \"DisbandedAtUtc\" IS NULL) OR\n(\"Status\" = 'Disbanded' AND \"DisbandedAtUtc\" IS NOT NULL AND \"DisbandedAtUtc\" >= \"CreatedAtUtc\")");
+                            t.HasCheckConstraint("CK_Squads_Status", "(\"Status\" = 'Active' AND \"DisbandedAtUtc\" IS NULL) OR\r\n(\"Status\" = 'Disbanded' AND \"DisbandedAtUtc\" IS NOT NULL AND \"DisbandedAtUtc\" >= \"CreatedAtUtc\")");
                         });
                 });
 
@@ -1894,7 +2131,7 @@ namespace HabitRaid.Api.Persistence
 
                     b.ToTable("SquadMemberships", null, t =>
                         {
-                            t.HasCheckConstraint("CK_SquadMemberships_Lifetime", "(\"EndedAtUtc\" IS NULL AND \"EndReason\" IS NULL AND \"AccountId\" IS NOT NULL) OR\n(\"EndedAtUtc\" IS NOT NULL AND \"EndedAtUtc\" >= \"JoinedAtUtc\" AND \"EndReason\" IS NOT NULL\n AND \"EndReason\" IN ('Left','Removed','Disbanded','AccountDeleted'))");
+                            t.HasCheckConstraint("CK_SquadMemberships_Lifetime", "(\"EndedAtUtc\" IS NULL AND \"EndReason\" IS NULL AND \"AccountId\" IS NOT NULL) OR\r\n(\"EndedAtUtc\" IS NOT NULL AND \"EndedAtUtc\" >= \"JoinedAtUtc\" AND \"EndReason\" IS NOT NULL\r\n AND \"EndReason\" IN ('Left','Removed','Disbanded','AccountDeleted'))");
 
                             t.HasCheckConstraint("CK_SquadMemberships_Role", " \"Role\" IN ('Leader','Member') ");
                         });
@@ -1927,6 +2164,15 @@ namespace HabitRaid.Api.Persistence
                         .WithMany()
                         .HasForeignKey("HabitId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.WeeklyReport", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -2016,6 +2262,21 @@ namespace HabitRaid.Api.Persistence
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.EvidenceImage", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.CheckIns.Domain.ReviewSubmission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.HabitTargetRevision", b =>
                 {
                     b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
@@ -2047,6 +2308,32 @@ namespace HabitRaid.Api.Persistence
                         .WithMany()
                         .HasForeignKey("DebitId", "AccountId")
                         .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ReviewInvitation", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.CheckIns.Domain.ReviewSubmission", null)
+                        .WithMany("Reviewers")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ReviewSubmission", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Habits.Domain.Habit", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId", "AccountId")
+                        .HasPrincipalKey("Id", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HabitRaid.Api.Modules.Habits.Domain.CheckInPlan", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId", "PlanVersion")
+                        .HasPrincipalKey("HabitId", "Version")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -2406,6 +2693,11 @@ namespace HabitRaid.Api.Persistence
                         .HasForeignKey("SquadId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.CheckIns.Domain.ReviewSubmission", b =>
+                {
+                    b.Navigation("Reviewers");
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Raids.Domain.RaidBossRule", b =>

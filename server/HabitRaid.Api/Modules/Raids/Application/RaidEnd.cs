@@ -13,14 +13,14 @@ internal interface IRaidEvents
 
 internal static class RaidEnd
 {
-    internal static RaidEndReason? Decide(DateTimeOffset at, DateTimeOffset deadline, int bossHp, bool survivors) =>
+    internal static RaidEndReason? Decide(DateTimeOffset at, DateTimeOffset deadline, int? bossHp, bool survivors) =>
         at >= deadline ? RaidEndReason.Timeout : bossHp == 0 ? RaidEndReason.Victory :
             !survivors ? RaidEndReason.Wipe : null;
 
     // Called while the writer holds the run lock. A hit or night has already advanced its version.
     internal static void Finish(HabitRaidDbContext db, RaidRun run, DateTimeOffset at, IReadOnlyCollection<RaidCharacter> players)
     {
-        var reason = Decide(at, run.EndsAt, run.BossHp, players.Any(p => p.Alive));
+        var reason = Decide(at, run.EndsAt, run.Rules.ChallengeVersion == null ? run.BossHp : null, players.Any(p => p.Alive));
         if (run.Status != "Active" || reason == null) return;
         run.Status = "Ended";
         if (reason == RaidEndReason.Timeout) run.StateVersion = checked(run.StateVersion + 1);

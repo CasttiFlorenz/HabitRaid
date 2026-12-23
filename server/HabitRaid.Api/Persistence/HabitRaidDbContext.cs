@@ -13,6 +13,7 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
     public DbSet<LoginSession> LoginSessions => Set<LoginSession>();
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<CheckInPlan> CheckInPlans => Set<CheckInPlan>();
+    internal DbSet<WeeklyReport> WeeklyReports => Set<WeeklyReport>();
     public DbSet<AgentDraft> AgentDrafts => Set<AgentDraft>();
     public DbSet<AgentTask> AgentTasks => Set<AgentTask>();
 
@@ -30,6 +31,21 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         ConfigureCharacters(model);
         ConfigureRaidNights(model);
         ConfigureCheckIns(model);
+        ConfigureReviews(model);
+        model.Entity<WeeklyReport>(report =>
+        {
+            report.HasKey(r => new { r.AccountId, r.WeekStart });
+            report.HasOne<Account>().WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.Cascade);
+            report.Property(r => r.StatisticsJson).HasColumnType("jsonb");
+            report.Property(r => r.Status).HasMaxLength(16);
+            report.ToTable("WeeklyReports", table => table.HasCheckConstraint("CK_WeeklyReports_State", Database.IsNpgsql() ? """
+                EXTRACT(ISODOW FROM "WeekStart") = 1 AND "Status" IN ('Generating','Failed','Completed')
+                AND ("Status" = 'Completed') = ("Advice" IS NOT NULL)
+                """ : """
+                strftime('%w', "WeekStart") = '1' AND "Status" IN ('Generating','Failed','Completed')
+                AND ("Status" = 'Completed') = ("Advice" IS NOT NULL)
+                """));
+        });
         ConfigureRaidTargets(model);
         model.Entity<RegistrationCode>().HasKey(code => code.Email);
         model.Entity<RegistrationCode>().Property(code => code.Email).HasMaxLength(254);
@@ -73,6 +89,12 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         {
             plan.ToTable("CheckInPlans", table => table.HasCheckConstraint(
                 "CK_CheckInPlans_WeeklyTargetDays", "\"WeeklyTargetDays\" BETWEEN 1 AND 7"));
+            plan.ToTable("CheckInPlans", table => table.HasCheckConstraint("CK_CheckInPlans_Review", """
+                ("Method" <> 'Review' AND "WeeklyTargetCount" IS NULL)
+                OR ("Method" = 'Review' AND "WeeklyTargetCount" IS NOT NULL AND "WeeklyTargetCount" > 0
+                    AND "WeeklyTargetDays" IS NULL AND "TargetCount" IS NULL AND "TargetDurationSeconds" IS NULL
+                    AND "TargetUnit" IS NOT DISTINCT FROM '次')
+                """));
             plan.HasKey(value => value.Id);
             plan.Property(value => value.Id).ValueGeneratedNever();
             plan.Property(value => value.Method).HasMaxLength(40).IsRequired();

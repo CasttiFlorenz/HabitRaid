@@ -81,11 +81,11 @@ internal sealed class RaidBalance
         currentHp <= 0 ? 0 : Math.Min(healHp, Math.Max(0, maxHp - currentHp));
 
     // F12 only. Existing runs still use the original remaining-HP limit.
-    internal static RaidInspiration Inspiration(int attack, int bossDefense, IEnumerable<Guid> achievedHabitIds)
+    internal static RaidInspiration Inspiration(int attack, int bossDefense, IEnumerable<Guid> achievedHabitIds,
+        int maxStacks = 5, int percentPerStack = 10)
     {
-        const int maxStacks = 5;
         var stacks = achievedHabitIds.Distinct().Take(maxStacks).Count();
-        var percent = stacks * 10;
+        var percent = checked(stacks * percentPerStack);
         var baseDamage = CalculateAttackDamage(attack, bossDefense, int.MaxValue);
         var damage = decimal.Round(baseDamage * (100m + percent) / 100m, MidpointRounding.AwayFromZero);
         return new(stacks, percent, checked((int)damage));

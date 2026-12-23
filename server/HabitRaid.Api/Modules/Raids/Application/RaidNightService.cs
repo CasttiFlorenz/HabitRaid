@@ -44,7 +44,7 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
     internal async Task<int> ResolveLockedAsync(RaidRun run, DateOnly through, DateTimeOffset now, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction == null) throw new InvalidOperationException("Missing run transaction");
-        if (run.Status != "Active" || run.BossHp <= 0) return 0;
+        if (run.Status != "Active" || run.BossDefeated) return 0;
         var dates = DueDates(run.StartedAt, run.EndsAt, now, through).ToArray();
         var expire = now >= run.EndsAt && through >= CheckInCalendar.DateAt(run.EndsAt.UtcDateTime).AddDays(-1);
         if (dates.Length == 0 && !expire) return 0;
@@ -67,16 +67,17 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
             foreach (var player in characters)
             {
                 var id = player.AccountId;
-                var habits = player.Alive
+                var habits = player.Alive && run.Rules.ChallengeVersion == null
                     ? await attendance.DetailsAsync(id, id, run.StartedAt, date, ct) : [];
-                var damage = RaidBalance.CalculateNightDamage(habits.Count(h => h.Missed),
-                    run.Rules.DamagePerMiss, run.Rules.NightDamageCap, amounts[id].Sum());
+                var damage = player.Alive ? run.Rules.DamageAtMidnight(habits.Count(h => h.Missed), amounts[id].Sum())
+                    : new RaidNightDamage(0, 0, 0, 0);
                 var before = player.CurrentHp;
                 player.CurrentHp = Math.Max(0, before - damage.ExpectedDamage);
                 player.Alive = player.CurrentHp > 0;
                 results.Add(new RaidNightResult
                 {
                     RaidRunId = run.Id, BusinessDate = date, AccountId = id, RuleVersion = run.Rules.RuleVersion,
+                    ChallengeVersion = run.Rules.ChallengeVersion,
                     Missed = damage.MissedHabits, WeeklyExempt = habits.Count(h => h.Exempt),
                     RawDamage = damage.BaseDamage, Mitigated = damage.BaseDamage - damage.ExpectedDamage,
                     HpBefore = before, HpAfter = player.CurrentHp

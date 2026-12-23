@@ -3,6 +3,8 @@ namespace HabitRaid.Api.Modules.Habits.Domain;
 // Only confirmed plans belong here; Agent candidates use AgentDraft.
 public sealed class CheckInPlan
 {
+    public const string ReviewMethod = "Review";
+    public int? WeeklyTargetCount { get; init; }
     public const string CountUnit = "次";
     public Guid Id { get; init; }
     public Guid HabitId { get; init; }

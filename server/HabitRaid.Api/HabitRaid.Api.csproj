@@ -12,5 +12,7 @@
     <InternalsVisibleTo Include="HabitRaid.CheckIns.Tests" />
     <InternalsVisibleTo Include="HabitRaid.Raids.Tests" />
     <EmbeddedResource Include="Modules/Raids/Domain/habits-guardian-v1.json" LogicalName="Raids.habits-guardian-v1.json" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 </Project>

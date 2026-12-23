@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HabitRaid.Api.Modules.Habits.Domain;
+using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -110,7 +111,12 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var habit = await LockAsync(accountId, habitId, ct);
         if (habit is null) return Error(404, "habit_not_found");
-        var hasHistory = await db.DailyCheckIns.AnyAsync(r => r.HabitId == habitId, ct);
+        var today = CheckInCalendar.DateAt(clock.GetUtcNow().UtcDateTime);
+        var currentWeekStart = CheckInCalendar.StartUtc(CheckInRules.WeekOf(today).Start);
+        var hasHistory = await db.DailyCheckIns.AnyAsync(r => r.HabitId == habitId, ct) ||
+            await db.ReviewSubmissions.AnyAsync(r => r.HabitId == habitId, ct) ||
+            await db.CheckInPlans.AnyAsync(p => p.HabitId == habitId && p.CreatedAtUtc < currentWeekStart &&
+                (p.WeeklyTargetDays != null || p.WeeklyTargetCount != null), ct);
         // A model request happens outside the DB transaction. Keep its task until it completes.
         if (await db.AgentTasks.AnyAsync(t => t.HabitId == habitId && t.Status == "Running", ct))
             return Error(409, "habit_generation_in_progress");
@@ -122,7 +128,7 @@ internal sealed class HabitManagementService(HabitRaidDbContext db, TimeProvider
         await db.AgentDrafts.Where(d => d.HabitId == habitId).ExecuteDeleteAsync(ct);
         if (hasHistory)
         {
-            // Preserve original plan, timer and ledger references for history and settlement.
+            // Keep the plans needed by past reports, including completed weeks with zero progress.
             habit.Delete();
             await db.CountIncrements.Where(x => x.HabitId == habitId).ExecuteDeleteAsync(ct);
             await db.SaveChangesAsync(ct);

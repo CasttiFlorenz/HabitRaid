@@ -54,7 +54,7 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
             return Matches(existing, write) ? existing : null;
 
         var now = acceptedAt ?? clock.GetUtcNow();
-        if (run.Status != "Active" || run.BossHp <= 0 || now < run.StartedAt || now >= run.EndsAt ||
+        if (run.Status != "Active" || run.BossDefeated || now < run.StartedAt || now >= run.EndsAt ||
             run.StateVersion != write.ExpectedVersion || run.StateVersion == int.MaxValue ||
             write.RequestId == Guid.Empty || write.PointCost <= 0 ||
             string.IsNullOrWhiteSpace(write.Kind) || write.Kind.Length > 16 ||

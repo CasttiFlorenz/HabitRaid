@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using HabitRaid.Api.Modules;
 using HabitRaid.Api.Modules.Agent.Application;
+using HabitRaid.Api.Modules.Agent.Infrastructure;
 using HabitRaid.Api.Modules.Agent.Presentation;
 using HabitRaid.Api.Modules.Squads.Application;
 using HabitRaid.Api.Modules.Squads.Presentation;
@@ -138,6 +139,9 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<HabitService>();
     builder.Services.AddScoped<HabitManagementService>();
     builder.Services.AddScoped<CheckInService>();
+    builder.Services.AddScoped<WeeklyReportStore>();
+    builder.Services.AddScoped<EvidenceImageStore>();
+    builder.Services.AddHostedService<EvidenceCleanupWorker>();
     builder.Services.AddScoped<RaidAttendance>();
     builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddScoped<DraftDecisionService>();
@@ -170,6 +174,7 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     app.MapHabitEndpoints();
     app.MapHabitManagementEndpoints();
     app.MapCheckInEndpoints();
+    app.MapEvidenceImageEndpoints();
     app.MapWeeklyProgressEndpoints();
     app.MapAgentEndpoints();
     app.MapSquadEndpoints();
