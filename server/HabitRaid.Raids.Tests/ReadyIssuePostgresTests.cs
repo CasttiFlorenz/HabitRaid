@@ -242,6 +242,22 @@ internal static class ReadyIssuePostgresTests
             await db.ReviewSubmissions.CountAsync(s => s.HabitId == habit) == 2 &&
             await db.ReviewInvitations.Where(i => i.SubmissionId == first.Id).Select(i => i.Vote).Distinct().CountAsync() == 2,
             "weekly targets >7, same-day submissions, independently persisted votes");
+        var another = Build(Guid.NewGuid());
+        another.Status = ReviewStatus.Approved;
+        another.ApprovedAt = clock.Now;
+        var rejected = Build(Guid.NewGuid());
+        rejected.Status = ReviewStatus.Rejected;
+        var expired = Build(Guid.NewGuid());
+        expired.Status = ReviewStatus.Expired;
+        db.AddRange(another, rejected, expired);
+        await db.SaveChangesAsync();
+        var reader = new CheckInService(db, new Clock(clock.Now.AddDays(7)));
+        var stats = await reader.WeekStatisticsAsync(author, null, default);
+        var ids = await reader.AchievedHabitIdsAsync(author, clock.Now, default);
+        Check(stats.Habits.Single(s => s.HabitId == habit) is { Target: 10, Completed: 2, Unit: "次" } &&
+            RaidBalance.Inspiration(6, 1, ids.Where(x => x == habit)).BonusPercent == 10 &&
+            !(await reader.AchievedHabitIdsAsync(author, clock.Now.AddDays(1), default)).Contains(habit),
+            "approved records counted twice in report but once for daily inspiration");
         await RejectDuplicateAsync(options, Build(request));
         await RejectDuplicateAsync(options, new ReviewInvitation
             { SubmissionId = first.Id, ReviewerId = members[1].AccountId!.Value, MembershipId = members[1].Id });

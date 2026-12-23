@@ -7,7 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace HabitRaid.Api.Modules.CheckIns.Application;
 
 internal sealed record CheckInPlanSnapshot(Guid Id, Guid HabitId, int Version, string Method,
-    int? WeeklyTargetDays, int? TargetCount, int? TargetDurationSeconds, string? Unit, DateTime EffectiveAtUtc);
+    int? WeeklyTargetDays, int? TargetCount, int? TargetDurationSeconds, string? Unit, DateTime EffectiveAtUtc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? WeeklyTargetCount = null);
 internal sealed record CheckInDetailResponse(CheckInResponse CheckIn, CheckInPlanSnapshot Plan, string HabitName);
 internal sealed record PageResponse<T>(T[] Items, int Page, int PageSize, long TotalCount, bool HasMore);
 internal sealed record ActionPointBalanceResponse(long Balance);
@@ -96,5 +97,5 @@ internal sealed partial class CheckInService
     private static CheckInDetailResponse Detail(CheckInReadRow row) =>
         new(ToResponse(row.Record, row.Record.Status), new(row.Plan.Id, row.Plan.HabitId, row.Plan.Version,
             row.Plan.Method, row.Plan.WeeklyTargetDays, row.Plan.TargetCount, row.Plan.TargetDurationSeconds,
-            row.Plan.TargetUnit, row.Plan.CreatedAtUtc), row.HabitName);
+            row.Plan.TargetUnit, row.Plan.CreatedAtUtc, row.Plan.WeeklyTargetCount), row.HabitName);
 }

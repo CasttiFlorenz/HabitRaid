@@ -1,6 +1,20 @@
 using HabitRaid.Api.Modules.Habits.Application;
 using HabitRaid.Api.Modules.Habits.Domain;
 
+var reviewPlan = new SavePlanRequest(Guid.NewGuid(), 1, "review", null, null, null, "次", 10);
+Check(reviewPlan.Validate() == null, "review target above seven");
+foreach (var invalidTarget in new int?[] { null, 0, -1 })
+    Check((reviewPlan with { WeeklyTargetCount = invalidTarget }).Validate() != null, "invalid review count");
+Check((reviewPlan with { WeeklyTargetDays = 1 }).Validate() != null, "mixed daily and weekly target");
+var reviewRepo = new MemoryHabits();
+var creator = new HabitService(reviewRepo);
+var ownerId = Guid.NewGuid();
+var createKey = Guid.NewGuid();
+Check((await creator.CreateAsync(ownerId, "practice", createKey, default, 10)).Status == HabitCreationStatus.Created &&
+    reviewRepo.Rows.Single().Value.Plan is { Method: "Review", WeeklyTargetCount: 10, TargetUnit: "次" },
+    "review creation");
+Check((await creator.CreateAsync(ownerId, "practice", createKey, default, 11)).Status == HabitCreationStatus.Conflict,
+    "review creation request conflict");
 var repository = new MemoryHabits();
 var service = new HabitService(repository);
 var account = Guid.NewGuid();
@@ -56,6 +70,9 @@ static void Check(bool condition, string scenario)
 internal sealed class MemoryHabits : IHabitRepository
 {
     public Dictionary<Guid, (Habit Habit, CheckInPlan Plan)> Rows { get; } = new();
+
+    public Task<int?> InitialReviewTargetAsync(Guid habitId, CancellationToken ct) =>
+        Task.FromResult(Rows[habitId].Plan.WeeklyTargetCount);
 
     public Task<Habit?> FindAsync(Guid accountId, Guid habitId, CancellationToken ct) =>
         Task.FromResult(Rows.TryGetValue(habitId, out var pair) && pair.Habit.AccountId == accountId ? pair.Habit : null);

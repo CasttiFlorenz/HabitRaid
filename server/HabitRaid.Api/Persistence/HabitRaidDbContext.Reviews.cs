@@ -44,7 +44,7 @@ public sealed partial class HabitRaidDbContext
                         AND ("ApprovedAt" AT TIME ZONE 'Asia/Shanghai')::date < "EndExclusive"))
                     """);
             });
-            submission.Property(s => s.Note).HasMaxLength(200);
+            // API limits grapheme clusters. One visible character can contain several code points.
             submission.Property(s => s.Status).HasConversion<string>().HasMaxLength(16);
             submission.HasAlternateKey(s => new { s.Id, s.AccountId });
             submission.HasIndex(s => new { s.AccountId, s.RequestId }).IsUnique();

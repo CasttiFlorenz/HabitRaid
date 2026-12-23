@@ -26,7 +26,17 @@ internal sealed partial class CheckInService
             ? plans.Where(plan => plan.CreatedAtUtc <= now)
             : plans.Where(plan => plan.CreatedAtUtc < CheckInCalendar.StartUtc(end));
         var selected = await plans.OrderByDescending(plan => plan.Version)
-            .Select(plan => new { plan.Version, plan.WeeklyTargetDays }).FirstOrDefaultAsync(ct);
+            .Select(plan => new { plan.Version, plan.WeeklyTargetDays, plan.WeeklyTargetCount }).FirstOrDefaultAsync(ct);
+        if (selected?.WeeklyTargetCount is int target)
+        {
+            var approvals = ApprovedBetween(accountId, start, end).Where(s => s.HabitId == habitId);
+            var total = await approvals.CountAsync(ct);
+            var achieved = today >= start && today < end &&
+                await ApprovedBetween(accountId, today, today.AddDays(1)).AnyAsync(s => s.HabitId == habitId, ct);
+            await transaction.CommitAsync(ct);
+            return CheckInResult<HabitWeeklyProgress>.Ok(new(habitId, start, end, CheckInCalendar.Zone,
+                selected.Version, null, 0, total >= target, today, achieved, target, total));
+        }
         var days = await db.DailyCheckIns.AsNoTracking().Where(record => record.AccountId == accountId &&
                 record.HabitId == habitId && record.Status == "Valid" &&
                 record.CheckInDate >= start && record.CheckInDate < end && record.CheckInDate <= today)

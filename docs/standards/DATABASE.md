@@ -1,5 +1,7 @@
 # PostgreSQL 与 EF Core 规约
 
+互审迁移与按次口径见[挑战与图文互审](CHALLENGE_REVIEWS.md)。
+
 ## 关系模型与命名
 
 迁移 `20261214015402_AddSquadsAndMemberships` 新增 Squads、SquadMemberships、SquadInvitations。部分唯一索引与延迟约束共同保证活动成员唯一、容量合规和活动队伍恰有一位队长。触发器由增量迁移创建，建库须应用迁移。回退删除三表和触发器函数，仅用于临时库。见[事务顺序与历史保留说明](../../server/HabitRaid.Api/Modules/Squads/README.md#数据和并发交接)。

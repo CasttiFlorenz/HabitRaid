@@ -39,11 +39,15 @@ public sealed partial class HabitRaidDbContext
                 table.HasCheckConstraint("CK_DailyCheckIns_Measurement", """
                     "ActualValue" >= "TargetValue" AND "TargetValue" > 0
                     AND (("Method" = 'Count' AND "Unit" IS NOT NULL AND "TimerId" IS NULL)
+                      OR ("Method" = 'Review' AND "Unit" = '次' AND "TimerId" IS NULL AND "Status" = 'Valid')
                       OR ("Method" = 'Timer' AND "Unit" IS NULL AND "TimerId" IS NOT NULL))
                     """);
                 table.HasCheckConstraint("CK_DailyCheckIns_Submission", """
-                    "WeeklyTargetDays" BETWEEN 1 AND 7 AND "AchievedDaysAfterSubmit" BETWEEN 1 AND 7
-                    AND "BalanceAfterSubmit" >= 0 AND "PointsAwarded" > 0 AND "RuleVersion" > 0
+                    "BalanceAfterSubmit" >= 0 AND "RuleVersion" > 0 AND (
+                        ("Method" <> 'Review' AND "WeeklyTargetDays" BETWEEN 1 AND 7
+                            AND "AchievedDaysAfterSubmit" BETWEEN 1 AND 7 AND "PointsAwarded" > 0)
+                        OR ("Method" = 'Review' AND "WeeklyTargetDays" > 0
+                            AND "AchievedDaysAfterSubmit" > 0 AND "PointsAwarded" IN (0, 1)))
                     """);
             });
             record.HasKey(value => value.Id);
@@ -61,7 +65,9 @@ public sealed partial class HabitRaidDbContext
                 .HasPrincipalKey(timer => new { timer.Id, timer.HabitId, timer.PlanVersion }).OnDelete(DeleteBehavior.Restrict);
             record.HasIndex(value => new { value.AccountId, value.RequestId }).IsUnique();
             record.HasIndex(value => new { value.HabitId, value.CheckInDate }).IsUnique()
-                .HasFilter(""" "Status" = 'Valid' """);
+                .HasFilter(""" "Status" = 'Valid' AND "Method" <> 'Review' """);
+            record.HasIndex(value => new { value.HabitId, value.CheckInDate, value.PointsAwarded })
+                .IsUnique().HasFilter(""" "Status" = 'Valid' AND "PointsAwarded" > 0 """);
             record.HasIndex(value => value.TimerId).IsUnique();
         });
 

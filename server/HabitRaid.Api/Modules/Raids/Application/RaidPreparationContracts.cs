@@ -14,7 +14,8 @@ internal sealed record ChooseRaidParticipation(Guid PreparationId, int Version, 
 
 internal sealed record RaidPreparationResult<T>(T? Value, string? Error = null) where T : class;
 internal sealed record RaidPreparationView(Guid PreparationId, int Version, Guid TemplateId, int TemplateVersion,
-    string Objective, int DurationMinutes, string Difficulty, int ReadyCount, RaidPreparationMemberView[] Members);
+    string Objective, int DurationMinutes, string Difficulty, int ReadyCount, RaidPreparationMemberView[] Members,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RaidChallenge? Challenge = null);
 internal sealed record RaidPreparationMemberView(Guid MembershipId, bool? Participating);
 internal sealed record RaidParticipationView(Guid PreparationId, int Version, Guid MembershipId, bool Participating,
     int ReadyCount);
@@ -24,11 +25,11 @@ internal sealed record RaidDifficulty(string Code, Guid BossVersionId, int BossM
 internal sealed record RaidCosts(int Attack, int Defense, int Support, int Rescue, string Unit);
 internal sealed record RaidOption(Guid TemplateId, int TemplateVersion, string Code, string Name, int MinimumPlayers,
     int MinimumLevel, RaidCosts Costs, bool Selectable, string[] DisabledReasons, string[] Objectives,
-    RaidDuration Duration, RaidDifficulty[] Difficulties);
+    RaidDuration Duration, RaidDifficulty[] Difficulties, RaidChallenge[]? Challenges = null);
 
 internal sealed partial class RaidPreparationService
 {
-    internal static RaidOption ToOption(RaidDefinition definition, int[] levels)
+    internal static RaidOption ToOption(RaidDefinition definition, int[] levels, RaidChallenge[]? challenges = null)
     {
         var rules = definition.Rules;
         var balance = RaidBalance.Get(definition);
@@ -39,7 +40,7 @@ internal sealed partial class RaidPreparationService
         return new(definition.Template.Id, rules.Version, definition.Template.Code, definition.Template.Name,
             rules.MinimumPlayers, rules.MinimumLevel,
             new(rules.AttackCost, rules.DefenseCost, rules.SupportCost, rules.RescueCost, "action_points"),
-            reasons.Count == 0, reasons.ToArray(), [balance.Goal],
+            reasons.Count == 0, reasons.ToArray(), challenges is { Length: > 0 } ? [balance.Goal, RaidChallenge.Objective] : [balance.Goal],
             new(balance.MinimumDurationMinutes, balance.MaximumDurationMinutes, balance.DurationStepMinutes, "minutes"),
             balance.Difficulties.Select(code =>
             {
@@ -47,11 +48,12 @@ internal sealed partial class RaidPreparationService
                 return new RaidDifficulty(code, rules.RaidBossRuleId, stats.MaxHp, stats.Defense,
                     definition.Boss.Difficulties.Single(d => d.Code == code).HpPerExtraPlayer,
                     balance.VictoryExperience(code));
-            }).ToArray());
+            }).ToArray(), challenges);
     }
 
     internal static bool ValidConfiguration(RaidOption option, SaveRaidPreparation input) =>
-        option.Objectives.Contains(input.Objective) && option.Difficulties.Any(d => d.Code == input.Difficulty) &&
+        option.Objectives.Contains(input.Objective) &&
+        (input.Objective != RaidChallenge.Objective || option.Challenges!.Any(d => d.Difficulty == input.Difficulty)) && option.Difficulties.Any(d => d.Code == input.Difficulty) &&
         input.DurationMinutes >= option.Duration.Minimum && input.DurationMinutes <= option.Duration.Maximum &&
         (input.DurationMinutes - option.Duration.Minimum) % option.Duration.Step == 0;
 

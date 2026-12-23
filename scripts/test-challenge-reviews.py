@@ -1,0 +1,113 @@
+"""Run real authenticated challenge and review requests in the disposable raid test project."""
+import base64
+import importlib.util
+import sys
+from pathlib import Path
+from urllib.request import ProxyHandler, Request, build_opener
+from uuid import uuid4
+import json
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("raid", Path(__file__).with_name("test-raid-preparation.py"))
+raid = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(raid)
+inv, db, request = raid.inv, raid.db, raid.request
+
+
+def upload(token):
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+    body = (b'--test\r\nContent-Disposition: form-data; name="file"; filename="one.png"\r\n'
+            b'Content-Type: image/png\r\n\r\n' + png + b'\r\n--test--\r\n')
+    req = Request(db.BASE_URL + "/api/v1/evidence-images", body,
+                  {"Authorization": "Bearer " + token, "Content-Type": "multipart/form-data; boundary=test"})
+    with build_opener(ProxyHandler({})).open(req, timeout=15) as res:
+        return json.load(res)["imageId"]
+
+
+def exercise():
+    author, owner = inv.account()
+    bid, b = inv.account()
+    cid, c = inv.account()
+    outsider, other = inv.account()
+    team = inv.team(owner)
+    for token in (b, c):
+        request("squad-invitations/join", token, 201, dict(code=inv.create(team, owner)["code"], requestId=str(uuid4())))
+    squad = f"squads/{team}"
+    option, = request(squad + "/raid-options", owner)
+    normal, hard = option["challenges"]
+    assert normal["nightDamage"] == 3 and hard["nightDamage"] == 8 and hard["experiencePercent"] == 200
+    config = squad + "/raid-preparation"
+    body = dict(templateId=option["templateId"], templateVersion=option["templateVersion"],
+                participantMembershipIds=[x["membershipId"] for x in request(squad + "/members", owner)["items"]],
+                objective="timed-contribution", durationMinutes=1440, difficulty="hard")
+    request(config, owner, 400, body | dict(experiencePercent=900), "PUT")
+    request(config, owner, 400, body | dict(difficulty="fake"), "PUT")
+    row = request(config, owner, 200, body, "PUT")
+    assert row["challenge"] == request(config, b)["challenge"] == hard
+    key = dict(preparationId=row["preparationId"], version=row["version"])
+    for token in (owner, b, c):
+        request(config + "/participation", token, 200, key | dict(participating=True), "PUT")
+    request(config + "/start", b, 403, key)
+    run = request(config + "/start", owner, 200, key)["runId"]
+    request(config, owner, 409, body | dict(difficulty="normal"), "PUT")
+    assert db.sql(f"""SELECT "Rules"->>'NightDamage',"Rules"->>'ExperiencePercent' FROM "RaidRuns"
+                      WHERE "Id"='{run}'""").strip() == "8|200"
+    print("PASS frozen hard challenge", flush=True)
+
+    hid = request("habits", owner, 201, dict(name="Practice", requestId=str(uuid4())))["id"]
+    habit = "habits/" + hid
+    plan = habit + "/check-in-plan"
+    cfg = dict(requestId=str(uuid4()), expectedVersion=1, method="review", weeklyTargetCount=10)
+    request(plan, owner, 200, cfg, "PUT")
+    assert request(plan, owner)["weeklyTargetCount"] == 10 and request(plan, owner)["unit"] == "次"
+    attempt = dict(requestId=str(uuid4()), planVersion=2)
+    request(habit + "/check-ins", owner, 409, attempt | dict(count=1))
+    request(habit + "/check-in-timers", owner, 409, attempt)
+    future = request(plan, owner, 200, cfg | dict(expectedVersion=2, requestId=str(uuid4()), weeklyTargetCount=11), "PUT")
+    assert request(plan, owner)["version"] == 2 and future["version"] == 3
+    assert request(plan + "?atUtc=" + future["effectiveAtUtc"].replace("+", "%2B"), owner)["weeklyTargetCount"] == 11
+    print("PASS weekly counts, scheduling and bypass guards", flush=True)
+
+    path = habit + "/review-submissions"
+    payload = dict(requestId=str(uuid4()), squadId=team, reviewerIds=[bid, cid], imageIds=[upload(owner)],
+                   note="e\u0301" * 200)
+    for extra, status in [(dict(imageIds=[]), 400), (dict(imageIds=[str(uuid4()) for _ in range(6)]), 400),
+                          (dict(note="字"*201), 400), (dict(reviewerIds=[]), 400), (dict(reviewerIds=[author]), 400),
+                          (dict(reviewerIds=[outsider]), 403), (dict(status="Approved"), 400),
+                          (dict(imageIds=[upload(other)]), 400)]:
+        request(path, owner, status, payload | extra)
+    assert db.sql('SELECT count(*) FROM "ReviewSubmissions"').strip() == "0"
+    first = request(path, owner, 201, payload)
+    assert request(path, owner, 200, payload) == first and first["status"] == "Pending"
+    assert request("action-points/balance", owner)["balance"] == 0
+
+    def decide(row, token, decision="approve", status=200):
+        return request("review-submissions/" + row["id"] + "/decisions", token, status, dict(decision=decision))
+
+    decide(first, other, status=404)
+    db.sql("""ALTER TABLE "ActionPointLedgerEntries" ADD CONSTRAINT "TestCredit" CHECK(false) NOT VALID""")
+    decide(first, b, status=500)
+    db.sql('ALTER TABLE "ActionPointLedgerEntries" DROP CONSTRAINT "TestCredit"')
+    assert db.sql('SELECT "Status" FROM "ReviewSubmissions"').strip() == "Pending"
+    assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == "0"
+    results = raid.race(lambda: decide(first, b), lambda: decide(first, c))
+    assert sorted(x["pointsAwarded"] for x in results) == [0, 1]
+    assert decide(first, b)["pointsAwarded"] == 0
+    request("check-ins/" + first["id"] + "/withdraw", owner, 404, method="POST")
+    second = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[upload(owner) for _ in range(5)]))
+    assert decide(second, b, "reject")["status"] == "Pending"
+    assert decide(second, c)["pointsAwarded"] == 0
+    third = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[upload(owner)]))
+    decide(third, b, "reject")
+    assert decide(third, c, "reject")["status"] == "Rejected"
+    assert request("check-ins/today", owner)[0]["actualValue"] == 2
+    progress = request(habit + "/weekly-progress", owner)
+    assert progress["achievedCount"] == 2 and progress["targetCount"] == 10
+    assert request("action-points/balance", owner)["balance"] == 1
+    assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == "2"
+    print("PASS evidence boundaries, authorization, rollback, concurrent votes, two approvals and one credit")
+
+
+if __name__ == "__main__":
+    raid.exercise = exercise
+    raid.main()

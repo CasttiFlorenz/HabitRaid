@@ -36,6 +36,8 @@ internal sealed partial class CheckInService
         var valid = await db.DailyCheckIns.AsNoTracking().Where(c => c.AccountId == accountId &&
                 c.Status == "Valid" && c.CheckInDate >= start && c.CheckInDate < end)
             .Select(c => new { c.HabitId, c.CheckInDate }).ToArrayAsync(ct);
+        var counts = await ApprovedBetween(accountId, start, end).GroupBy(s => s.HabitId)
+            .Select(g => new { Id = g.Key, Total = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Total, ct);
         await tx.CommitAsync(ct);
 
         var dates = valid.ToLookup(c => c.HabitId, c => c.CheckInDate);
@@ -45,8 +47,8 @@ internal sealed partial class CheckInService
             var revision = availability.GetValueOrDefault(plan.Id);
             var inactive = revision == null ? plan.Status != "Active"
                 : revision.PlanVersion == null && revision.EffectiveAtUtc <= from;
-            if (inactive && !dates.Contains(plan.Id)) continue;
-            if (WeeklyProgressRules.ReportHabit(plan.Target, start, today, dates[plan.Id]) is { } entry)
+            if (inactive && !dates.Contains(plan.Id) && !counts.ContainsKey(plan.Id)) continue;
+            if (WeeklyProgressRules.ReportHabit(plan.Target, start, today, dates[plan.Id], counts.GetValueOrDefault(plan.Id)) is { } entry)
                 habits.Add(entry);
         }
         return new(start, end, habits.ToArray());
