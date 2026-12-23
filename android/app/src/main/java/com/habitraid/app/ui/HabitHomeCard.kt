@@ -52,7 +52,7 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
                 }
             }
             if (progress != null) TodayBar(progress)
-            else AppBadge(if (action == HabitHomeAction.Configure) "待配置打卡方案" else "今日进度待同步",
+            else AppBadge(if (card?.plan?.method == "review") "图文互审 · 按周累计次数" else if (action == HabitHomeAction.Configure) "待配置打卡方案" else "今日进度待同步",
                 tone = AppTone.Muted)
             card?.progress?.let { WeekSegments(it) }
             if (complete && recentAward != null && recentAward > 0) {
@@ -77,12 +77,15 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
 
 @Composable
 private fun WeekSegments(progress: WeeklyProgress) {
-    val target = progress.targetDays?.takeIf { it in 1..7 }
+    val target = progress.target?.takeIf { it > 0 }
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("本周已完成 ${progress.achievedDays}/${target ?: "—"} 天",
+        Text("本周已完成 ${progress.achieved}/${target ?: "—"} ${progress.displayUnit}",
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        if (target != null) {
+        if (target != null && progress.targetCount != null) {
+            LinearProgressIndicator(progress = { (progress.achieved.toFloat() / target).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth())
+        } else if (target != null && target <= 7) {
             // Segments count days towards the goal, not dates on the calendar.
             val reached by animateFloatAsState(progress.achievedDays.coerceIn(0, target).toFloat(),
                 tween(220), label = "本周进度")

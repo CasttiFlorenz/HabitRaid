@@ -338,7 +338,7 @@ class MainActivity : ComponentActivity() {
                                 habitDetail.plan?.method == "count" && habitDetail.plan?.weeklyTargetDays != null) {
                                 CountCheckInPage(habitDetail, model) { showHabitSettings = true }
                             } else if (detailHabit != null) {
-                                val configured = habitDetail.plan?.weeklyTargetDays != null
+                                val configured = habitDetail.plan?.configured == true
                                 AppPageHeader(if (habitDetail.plan == null) detailHabit.name else "配置方案", {
                                     if (configured) showHabitSettings = false else model.closeHabit()
                                 }, if (configured) "返回" else "返回首页", enabled = !habitDetail.busy)
@@ -385,7 +385,8 @@ class MainActivity : ComponentActivity() {
                                             plan = plan,
                                             retryDecision = habitDetail.pendingDecision == true,
                                             request = { model.requestHabitAgentSuggestion(habitAgentPreferences) },
-                                            save = model::saveEditedFields
+                                            save = model::saveEditedFields,
+                                            onTeam = { model.closeHabit(); raidEntry = false; model.loadSquads() }
                                         )
                                     }
                                     HabitGroup {
@@ -512,7 +513,8 @@ class MainActivity : ComponentActivity() {
                                             model.previewHabit()
                                             model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null })
                                         },
-                                        save = model::saveNewFields
+                                        save = model::saveNewFields,
+                                        onTeam = { creatingHabit = false; raidEntry = false; model.loadSquads() }
                                     )
                                     habitForm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 }

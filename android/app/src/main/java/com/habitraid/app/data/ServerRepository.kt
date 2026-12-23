@@ -343,11 +343,18 @@ data class HabitCapacity(val activeCount: Int, val activeLimit: Int)
 data class HabitReminder(val enabled: Boolean = false, val time: String? = null) {
     fun valid(): Boolean = (!enabled || time != null) && (time == null || Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]").matches(time))
 }
-data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?)
+data class CheckInPlan(val habitId: String, val version: Int, val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?, val weeklyTargetCount: Int? = null) {
+    val configured get() = weeklyTargetDays != null || weeklyTargetCount != null
+}
 data class TodayProgress(val habitId: String, val planVersion: Int, val actualValue: Int,
     val targetValue: Int, val completed: Boolean, val checkInDate: String)
 data class WeeklyProgress(val achievedDays: Int, val targetDays: Int?, val targetMet: Boolean, val todayAchieved: Boolean,
-    val start: String? = null, val endExclusive: String? = null, val planVersion: Int? = null)
+    val start: String? = null, val endExclusive: String? = null, val planVersion: Int? = null,
+    val targetCount: Int? = null, val achievedCount: Int? = null, val unit: String? = null) {
+    val target get() = targetCount ?: targetDays
+    val achieved get() = achievedCount ?: achievedDays
+    val displayUnit get() = unit ?: if (targetCount != null) "次" else "天"
+}
 
 data class ActionPointEntry(val id: String, val checkInId: String?, val direction: String, val amount: Long,
     val reason: String, val postedAtUtc: String, val ruleVersion: Int,
@@ -556,8 +563,9 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     override suspend fun getPlan(token: String, habitId: String): CheckInPlan = JSONObject(read(api.getPlan("Bearer $token", habitId))).plan()
 
     override suspend fun savePlan(token: String, habitId: String, plan: CheckInPlan): CheckInPlan {
-        val request = JSONObject().put("method", plan.method).put("weeklyTargetDays", plan.weeklyTargetDays ?: JSONObject.NULL)
-            .put("targetCount", plan.targetCount ?: JSONObject.NULL).put("targetDurationSeconds", plan.targetDurationSeconds ?: JSONObject.NULL)
+        val request = JSONObject().put("method", plan.method).put("weeklyTargetDays", if (plan.method == "review") JSONObject.NULL else plan.weeklyTargetDays ?: JSONObject.NULL)
+            .put("targetCount", if (plan.method == "count") plan.targetCount ?: JSONObject.NULL else JSONObject.NULL).put("targetDurationSeconds", if (plan.method == "timed") plan.targetDurationSeconds ?: JSONObject.NULL else JSONObject.NULL)
+            .put("weeklyTargetCount", if (plan.method == "review") plan.weeklyTargetCount ?: JSONObject.NULL else JSONObject.NULL)
             .put("requestId", UUID.randomUUID().toString()).put("expectedVersion", plan.version)
         return JSONObject(read(api.savePlan("Bearer $token", habitId, body(request)))).plan()
     }
@@ -574,7 +582,8 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     override suspend fun weeklyProgress(token: String, habitId: String): WeeklyProgress {
         val json = JSONObject(read(api.weeklyProgress("Bearer $token", habitId)))
         return WeeklyProgress(json.optInt("achievedDays"), if (json.isNull("targetDays")) null else json.optInt("targetDays"), json.optBoolean("targetMet"), json.optBoolean("todayAchieved"),
-            json.getString("start"), json.getString("endExclusive"), if (json.isNull("planVersion")) null else json.getInt("planVersion"))
+            json.getString("start"), json.getString("endExclusive"), if (json.isNull("planVersion")) null else json.getInt("planVersion"),
+            json.nullableInt("targetCount"), json.nullableInt("achievedCount"), json.nullableString("unit"))
     }
 
     override suspend fun submitCheckIn(token: String, habitId: String, plan: CheckInPlan, count: Int, requestId: UUID): CheckInRecord {
@@ -654,7 +663,9 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
                     if (!d.has("victoryExperience")) null else d.getString("code") to RaidDifficultyStats(
                         d.getInt("bossMaxHp"), d.getInt("bossDefense"), d.getInt("hpPerExtraPlayer"),
                         d.getInt("victoryExperience"))
-                }.toMap())
+                }.toMap(), option.optJSONArray("challenges")?.let { values ->
+                    List(values.length()) { values.getJSONObject(it).raidChallenge() }
+                } ?: emptyList())
         }
     }
 
@@ -806,12 +817,17 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     }
 }
 
-private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"))
+private fun JSONObject.plan() = CheckInPlan(getString("habitId"), getInt("version"), getString("method"), if (isNull("weeklyTargetDays")) null else optInt("weeklyTargetDays"), if (isNull("targetCount")) null else optInt("targetCount"), if (isNull("targetDurationSeconds")) null else optInt("targetDurationSeconds"), if (isNull("unit")) null else optString("unit"), nullableInt("weeklyTargetCount"))
 private fun JSONObject.habitSummary() = HabitSummary(getString("id"), getString("name"),
     optString("status", "Active"),
     optJSONObject("currentPlan")?.let { PlanReference(it.getString("id"), it.getInt("version")) })
 private fun JSONObject.nullableString(key: String): String? = if (isNull(key)) null else getString(key)
 private fun JSONObject.reminder() = HabitReminder(getBoolean("enabled"), if (isNull("time")) null else getString("time"))
+
+private fun JSONObject.nullableInt(key: String): Int? = if (isNull(key)) null else getInt(key)
+
+private fun JSONObject.raidChallenge() = RaidChallenge(getInt("version"), getString("difficulty"),
+    getInt("nightDamage"), getInt("experiencePercent"))
 
 private fun JSONObject.raidPreparation(): RaidPreparation {
     val members = getJSONArray("members")
@@ -821,7 +837,7 @@ private fun JSONObject.raidPreparation(): RaidPreparation {
             val member = members.getJSONObject(index)
             RaidPreparationMember(member.getString("membershipId"),
                 if (member.isNull("participating")) null else member.getBoolean("participating"))
-        })
+        }, optJSONObject("challenge")?.raidChallenge())
 }
 private fun JSONObject.invitation() = SquadInvitation(getString("id"),
     if (isNull("code")) null else optString("code"), getString("status"),

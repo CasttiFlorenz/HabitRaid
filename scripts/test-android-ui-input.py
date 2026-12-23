@@ -111,4 +111,32 @@ class InputReplacementTest(unittest.TestCase):
         self.assertIn(('shell','input','keyevent','KEYCODE_WAKEUP'),commands)
         self.assertIn(('shell','wm','dismiss-keyguard'),commands)
 
+class RaidChallengePresentationTest(unittest.TestCase):
+    def test_checks_both_server_challenges_instead_of_legacy_experience_pool(self):
+        class FakeUI:
+            def __init__(self):self.found=[]
+            def find(self,label):
+                if label not in ('普通 · 每日夜袭 3 点 · 经验 100%',
+                                 '困难 · 每日夜袭 8 点 · 经验 200%'):
+                    raise AssertionError('Missing UI control: '+label)
+                self.found.append(label)
+        option={'challenges':[
+            {'difficulty':'normal','nightDamage':3,'experiencePercent':100},
+            {'difficulty':'hard','nightDamage':8,'experiencePercent':200}]}
+        ui=FakeUI()
+        challenges=native.verify_raid_challenges(ui,option)
+        self.assertEqual(2,len(ui.found))
+        self.assertEqual(option['challenges'][1],challenges['hard'])
+
+    def test_changed_server_values_cannot_pass_with_stale_ui(self):
+        class StaleUI:
+            def find(self,label):
+                if label!='普通 · 每日夜袭 3 点 · 经验 100%':
+                    raise AssertionError('Missing UI control: '+label)
+        option={'challenges':[
+            {'difficulty':'normal','nightDamage':3,'experiencePercent':100},
+            {'difficulty':'hard','nightDamage':9,'experiencePercent':250}]}
+        with self.assertRaisesRegex(AssertionError,'9 点 · 经验 250%'):
+            native.verify_raid_challenges(StaleUI(),option)
+
 if __name__=='__main__':unittest.main(verbosity=2)

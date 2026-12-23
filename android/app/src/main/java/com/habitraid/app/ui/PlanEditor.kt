@@ -19,11 +19,14 @@ internal data class PlanFields(
     val count: String = "1",
     val hours: String = "0",
     val minutes: String = "20",
-    val seconds: String = "0"
+    val seconds: String = "0",
+    val weeklyCount: String = "10"
 ) : Serializable {
     val timed get() = method == "timed"
-    val weeklyDays get() = days.toIntOrNull()?.takeIf { it in 1..7 }
-    val quantity get() = count.toIntOrNull()?.takeIf { it in 1..100000 && !timed }
+    val review get() = method == "review"
+    val weeklyTargetCount get() = weeklyCount.toIntOrNull()?.takeIf { it > 0 && review }
+    val weeklyDays get() = days.toIntOrNull()?.takeIf { it in 1..7 && !review }
+    val quantity get() = count.toIntOrNull()?.takeIf { it in 1..100000 && method == "count" }
     val duration: Int? get() {
         if (!timed) return null
         val h = hours.ifBlank { "0" }.toIntOrNull()?.takeIf { it in 0..24 } ?: return null
@@ -31,7 +34,7 @@ internal data class PlanFields(
         val s = seconds.ifBlank { "0" }.toIntOrNull()?.takeIf { it in 0..59 } ?: return null
         return (3600 * h + 60 * m + s).takeIf { it in 60..86400 }
     }
-    val valid get() = weeklyDays != null && when (method) {
+    val valid get() = if (review) weeklyTargetCount != null else weeklyDays != null && when (method) {
         "timed" -> duration != null
         "count" -> quantity != null
         else -> false
@@ -54,7 +57,8 @@ internal data class PlanFields(
 
     companion object {
         fun from(plan: CheckInPlan?) = PlanFields(
-            method = if (plan?.method == "timed") "timed" else "count",
+            method = when (plan?.method) { "review" -> "review"; "timed" -> "timed"; else -> "count" },
+            weeklyCount = (plan?.weeklyTargetCount ?: 10).toString(),
             days = (plan?.weeklyTargetDays ?: 7).toString(),
             count = (plan?.targetCount ?: 1).toString()
         ).withTime(plan?.targetDurationSeconds)
@@ -103,7 +107,8 @@ internal fun PlanEditor(
     request: () -> Unit, save: (PlanFields) -> Unit,
     plan: CheckInPlan? = null, name: String? = null,
     nameEditable: Boolean = true, onName: (String) -> Unit = {},
-    retryDecision: Boolean = false
+    retryDecision: Boolean = false,
+    onTeam: () -> Unit = {}
 ) {
     var fields by rememberSaveable(plan?.habitId, plan?.version) { mutableStateOf(PlanFields.from(plan)) }
     var applied by rememberSaveable(plan?.habitId, plan?.version) { mutableStateOf<String?>(null) }
@@ -120,21 +125,23 @@ internal fun PlanEditor(
     val enabled = !busy && !retryDecision && (advice == null || applied == adviceKey)
     val nameValid = name == null || HabitNameRules.isValid(name)
     if (name != null) HabitNameField(name, enabled && nameEditable, attempted, onName)
-    OutlinedTextField(
-        preferences, onPreferences, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        label = { Text("偏好（可选）") }, maxLines = 3
-    )
-    FilledTonalButton(
-        onClick = { attempted = true; if (nameValid) request() },
-        enabled = enabled, modifier = Modifier.fillMaxWidth()
-    ) {
-        AppIcon(AppSymbol.Spark)
-        Spacer(Modifier.width(8.dp))
-        Text("获取 AI 建议")
+    if (!fields.review) {
+        OutlinedTextField(
+            preferences, onPreferences, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+            label = { Text("偏好（可选）") }, maxLines = 3
+        )
+        FilledTonalButton(
+            onClick = { attempted = true; if (nameValid) request() },
+            enabled = enabled, modifier = Modifier.fillMaxWidth()
+        ) {
+            AppIcon(AppSymbol.Spark)
+            Spacer(Modifier.width(8.dp))
+            Text("获取 AI 建议")
+        }
     }
     HorizontalDivider()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        for ((method, label) in listOf("count" to "次数", "timed" to "计时")) {
+        for ((method, label) in listOf("count" to "次数", "timed" to "计时", "review" to "图文互审")) {
             FilterChip(
                 selected = fields.method == method, enabled = enabled,
                 onClick = { fields = fields.copy(method = method); showTimeError = false },
@@ -143,30 +150,39 @@ internal fun PlanEditor(
             )
         }
     }
-    Metric("每周达标天数", fields.days, enabled, fields.weeklyDays == null, suffixText = "天") {
-        fields = fields.copy(days = it)
-    }
-    if (!fields.timed) {
-        Metric("每日次数", fields.count, enabled, fields.quantity == null, suffixText = "次") {
-            fields = fields.copy(count = it)
+    if (fields.review) {
+        Metric("每周通过次数", fields.weeklyCount, enabled, fields.weeklyTargetCount == null, suffixText = "次") {
+            fields = fields.copy(weeklyCount = it)
         }
+        Text("按队友审核通过的次数累计，一天可完成多次。已配置习惯涉及互审的调整从下周生效。")
+        Text("图文互审需要同队其他成员；没有队友时请先创建或加入小队。")
+        TextButton(onClick = onTeam, enabled = !busy) { Text("前往组队") }
     } else {
-        Text("每日时长", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Metric("时", fields.hours, enabled, showTimeError, Modifier.weight(1f)) {
-                fields = fields.copy(hours = it)
-                showTimeError = false
-            }
-            Metric("分", fields.minutes, enabled, showTimeError, Modifier.weight(1f)) {
-                fields = fields.copy(minutes = it)
-                showTimeError = false
-            }
-            Metric("秒", fields.seconds, enabled, showTimeError, Modifier.weight(1f)) {
-                fields = fields.copy(seconds = it)
-                showTimeError = false
-            }
+        Metric("每周达标天数", fields.days, enabled, fields.weeklyDays == null, suffixText = "天") {
+            fields = fields.copy(days = it)
         }
-        if (showTimeError) Text("时长限 1 分钟至 24 小时，分和秒各不能超过 59", color = MaterialTheme.colorScheme.error)
+        if (!fields.timed) {
+            Metric("每日次数", fields.count, enabled, fields.quantity == null, suffixText = "次") {
+                fields = fields.copy(count = it)
+            }
+        } else {
+            Text("每日时长", style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Metric("时", fields.hours, enabled, showTimeError, Modifier.weight(1f)) {
+                    fields = fields.copy(hours = it)
+                    showTimeError = false
+                }
+                Metric("分", fields.minutes, enabled, showTimeError, Modifier.weight(1f)) {
+                    fields = fields.copy(minutes = it)
+                    showTimeError = false
+                }
+                Metric("秒", fields.seconds, enabled, showTimeError, Modifier.weight(1f)) {
+                    fields = fields.copy(seconds = it)
+                    showTimeError = false
+                }
+            }
+            if (showTimeError) Text("时长限 1 分钟至 24 小时，分和秒各不能超过 59", color = MaterialTheme.colorScheme.error)
+        }
     }
     if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     AppButton(
@@ -175,7 +191,7 @@ internal fun PlanEditor(
             showTimeError = fields.timed && fields.duration == null
             if (nameValid && fields.valid) save(fields)
         },
-        enabled = enabled || (!busy && retryDecision), modifier = Modifier.fillMaxWidth()
+        enabled = (enabled && (!fields.review || fields.valid)) || (!busy && retryDecision), modifier = Modifier.fillMaxWidth()
     ) { Text(if (retryDecision) "重试保存" else "保存方案") }
     if (advice != null) {
         HabitGroup(tinted = true) {

@@ -1,5 +1,8 @@
 package com.habitraid.app.data
 
+data class RaidChallenge(val version: Int, val difficulty: String, val nightDamage: Int,
+    val experiencePercent: Int)
+
 data class RaidDuration(val minimum: Int, val maximum: Int, val step: Int)
 data class RaidCosts(val attack: Int = 0, val defense: Int = 0, val support: Int = 0,
     val rescue: Int = 0, val unit: String = "action_points")
@@ -9,11 +12,12 @@ data class RaidOption(val templateId: String, val templateVersion: Int, val name
     val selectable: Boolean, val disabledReasons: List<String>, val minimumPlayers: Int,
     val objectives: List<String>, val duration: RaidDuration, val difficulties: List<String>,
     val minimumLevel: Int = 1, val costs: RaidCosts = RaidCosts(),
-    val stats: Map<String, RaidDifficultyStats> = emptyMap())
+    val stats: Map<String, RaidDifficultyStats> = emptyMap(),
+    val challenges: List<RaidChallenge> = emptyList())
 data class RaidPreparationMember(val membershipId: String, val participating: Boolean?)
 data class RaidPreparation(val preparationId: String, val version: Int, val templateId: String,
     val templateVersion: Int, val objective: String, val durationMinutes: Int, val difficulty: String,
-    val readyCount: Int, val members: List<RaidPreparationMember>)
+    val readyCount: Int, val members: List<RaidPreparationMember>, val challenge: RaidChallenge? = null)
 data class RaidPreparationInput(val preparationId: String?, val expectedVersion: Int?, val templateId: String,
     val templateVersion: Int, val participantMembershipIds: List<String>, val objective: String,
     val durationMinutes: Int, val difficulty: String)

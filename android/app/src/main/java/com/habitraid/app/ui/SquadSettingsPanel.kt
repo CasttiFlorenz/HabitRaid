@@ -344,6 +344,8 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
             RaidSelectionCard(index + 1, option.name, raid.canEdit(team.myRole)) {
                 model.openRaidConfiguration(option.templateId)
             }
+            RaidChallengeComparison(option.challenges)
+            if (option.challenges.isNotEmpty()) Text("时长 ${raidDurationLabel(option.duration.minimum)} 至 ${raidDurationLabel(option.duration.maximum)}")
         }
         if (!raid.busy) {
             if (raid.options.isEmpty()) Text("暂无可用副本，请刷新")
@@ -366,11 +368,12 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             option.difficulties.forEach { difficulty ->
                 FilterChip(selected = raid.difficulty == difficulty,
-                    onClick = { model.setRaidDifficulty(difficulty) }, enabled = !raid.busy,
+                    onClick = { model.setRaidDifficulty(difficulty) }, enabled = editable,
                     label = { Text(raidDifficultyLabel(difficulty)) })
             }
         }
-        option.stats[raid.difficulty.orEmpty()]?.let { stats ->
+        if (raid.objective == "timed-contribution") RaidChallengeComparison(option.challenges, raid.difficulty)
+        else option.stats[raid.difficulty.orEmpty()]?.let { stats ->
             val hp = stats.bossMaxHp + stats.hpPerExtraPlayer *
                 (raid.participantIds.size - option.minimumPlayers).coerceAtLeast(0)
             RaidStatGrid("首领生命" to hp, "防御" to stats.bossDefense, "总经验" to stats.victoryExperience)
@@ -378,7 +381,7 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
     }
     AppSectionTitle("副本规则", symbol = AppSymbol.Shield)
     HabitGroup {
-        RaidNightRules()
+        if (raid.objective == "timed-contribution") RaidChallengeRules() else RaidNightRules()
     }
     if (!option.selectable) {
         AppBadge(option.disabledReasons.joinToString("，") { raidDisabledReasonLabel(it) }.ifBlank { "暂不可选" },
@@ -430,6 +433,7 @@ private fun BattleEntryPanel(state: SquadPanelState, model: HomeViewModel, onBac
 }
 
 internal fun raidObjectiveLabel(value: String): String = when (value) {
+    "timed-contribution" -> "限时贡献"
     "defeat-boss" -> "击败 Boss"
     else -> value
 }

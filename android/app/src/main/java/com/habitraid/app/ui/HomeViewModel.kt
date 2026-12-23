@@ -112,7 +112,7 @@ data class RaidPreparationState(
     val configuring: Boolean = false
 ) {
     fun canEdit(role: String?): Boolean = role == "Leader" && open && !busy && !startUncertain && !conflict &&
-        battleTarget == null && readiness?.canConfigure != false
+        battleTarget == null && readiness?.runId == null && "already_started" !in readiness?.blockers.orEmpty() && readiness?.canConfigure != false
 
     fun hasChanges(option: RaidOption?): Boolean = option != null && (saved == null ||
         saved.templateId != option.templateId || saved.templateVersion != option.templateVersion ||
@@ -208,7 +208,8 @@ enum class HabitHomeAction { Configure, Count, StartTimer, ContinueTimer, Comple
 fun habitHomeAction(habit: HabitSummary, card: HabitHomeCard?): HabitHomeAction {
     if (habit.status == "Archived" || card == null || !card.planLoaded) return HabitHomeAction.Review
     val plan = card.plan
-    if (plan?.weeklyTargetDays == null) return HabitHomeAction.Configure
+    if (plan?.configured != true) return HabitHomeAction.Configure
+    if (plan.method == "review") return HabitHomeAction.Review
     return when {
         card.progress?.todayAchieved == true -> HabitHomeAction.Completed
         card.progress == null -> HabitHomeAction.Review
@@ -649,7 +650,7 @@ class HomeViewModel(
         (testScope ?: viewModelScope).launch {
             val card = try {
                 val plan = authenticated { planRepository.getPlan(it, habit.id) }
-                if (plan.weeklyTargetDays == null) HabitHomeCard(plan = plan)
+                if (!plan.configured) HabitHomeCard(plan = plan)
                 else {
                     val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
                     if (plan.method == "timed" && !progress.todayAchieved) {
@@ -785,7 +786,7 @@ class HomeViewModel(
     internal fun saveNewFields(fields: PlanFields) {
         if (!fields.valid || !HabitNameRules.isValid(mutableHabitForm.value.name)) return
         previewHabit()
-        saveCreatedHabitPlan(fields.method, fields.weeklyDays, fields.quantity, fields.duration)
+        saveCreatedHabitPlan(fields.method, fields.weeklyDays, fields.quantity, fields.duration, fields.weeklyTargetCount)
     }
 
     internal fun saveEditedFields(fields: PlanFields) {
@@ -800,19 +801,21 @@ class HomeViewModel(
             decideHabitAgentSuggestion(true)
         } else {
             // PUT validates the original plan version and supersedes any pending draft.
-            savePlan(fields.method, fields.weeklyDays, fields.quantity, fields.duration)
+            savePlan(fields.method, fields.weeklyDays, fields.quantity, fields.duration, fields.weeklyTargetCount)
         }
     }
 
     fun saveCreatedHabitPlan(weeklyDays: Int?, count: Int?) =
         saveCreatedHabitPlan("count", weeklyDays, count, null)
 
-    fun saveCreatedHabitPlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?) {
+    fun saveCreatedHabitPlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?, weeklyCount: Int? = null) {
         val current = mutableHabitForm.value
         val name = current.previewName ?: return
-        if (sessionToken == null || current.saving || weeklyDays !in 1..7 ||
+        if (sessionToken == null || current.saving ||
+            (method == "review" && (weeklyCount == null || weeklyCount <= 0)) ||
+            (method != "review" && weeklyDays !in 1..7) ||
             (method == "count" && count !in 1..100000) ||
-            (method == "timed" && durationSeconds !in 60..86400) || method !in setOf("count", "timed")) return
+            (method == "timed" && durationSeconds !in 60..86400) || method !in setOf("count", "timed", "review")) return
         val epoch = sessionEpoch
         val requestId = habitRequestId ?: UUID.randomUUID().also { habitRequestId = it }
         mutableHabitForm.value = current.copy(saving = true, message = null)
@@ -832,10 +835,10 @@ class HomeViewModel(
                     val requested = plan.copy(method = method, weeklyTargetDays = weeklyDays,
                         targetCount = if (method == "count") count else null,
                         targetDurationSeconds = if (method == "timed") durationSeconds else null,
-                        unit = null)
+                        unit = null, weeklyTargetCount = if (method == "review") weeklyCount else null)
                     // A previous save can have committed before the connection was lost.
                     if (plan.copy(unit = null) != requested) {
-                        if (plan.weeklyTargetDays != null) throw ApiFailure(409, "plan_version_conflict")
+                        if (plan.configured) throw ApiFailure(409, "plan_version_conflict")
                         planRepository.savePlan(token, habitId, requested)
                     }
                 }
@@ -1112,14 +1115,14 @@ class HomeViewModel(
         }
     }
 
-    fun savePlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?) {
+    fun savePlan(method: String, weeklyDays: Int?, count: Int?, durationSeconds: Int?, weeklyCount: Int? = null) {
         val detail = mutableHabitDetail.value; val plan = detail.plan ?: return
         if (detail.busy || detail.pendingDecision != null || sessionToken == null) return
         val epoch = sessionEpoch
         mutableHabitDetail.value = detail.copy(busy = true, message = null)
         (testScope ?: viewModelScope).launch {
             try {
-                val saved = authenticated { planRepository.savePlan(it, plan.habitId, plan.copy(method = method, weeklyTargetDays = weeklyDays, targetCount = count, targetDurationSeconds = durationSeconds, unit = null)) }
+                val saved = authenticated { planRepository.savePlan(it, plan.habitId, plan.copy(method = method, weeklyTargetDays = weeklyDays, targetCount = count, targetDurationSeconds = durationSeconds, unit = null, weeklyTargetCount = if (method == "review") weeklyCount else null)) }
                 // A failed follow-up read must not restore the old plan or
                 // make the editor repeat a write that already succeeded.
                 val progress = try {
@@ -2163,7 +2166,7 @@ class HomeViewModel(
             saved = saved, templateId = option?.templateId,
             participantIds = if (saved == null) roster.map { it.membershipId }.toSet()
                 else saved.members.map { it.membershipId }.toSet(),
-            objective = saved?.objective ?: option?.objectives?.firstOrNull(),
+            objective = saved?.objective ?: option?.let { if (it.challenges.isNotEmpty()) "timed-contribution" else it.objectives.firstOrNull() },
             durationMinutes = saved?.durationMinutes ?: option?.duration?.minimum,
             difficulty = saved?.difficulty ?: option?.difficulties?.firstOrNull(),
             conflict = conflict,
@@ -2176,7 +2179,7 @@ class HomeViewModel(
         if (!raid.canEdit(panel.selected?.myRole)) return
         val option = raid.options.firstOrNull { it.templateId == templateId } ?: return
         val next = if (raid.templateId == templateId) raid else raid.copy(
-            templateId = templateId, objective = option.objectives.firstOrNull(),
+            templateId = templateId, objective = if (option.challenges.isNotEmpty()) "timed-contribution" else option.objectives.firstOrNull(),
             durationMinutes = option.duration.minimum, difficulty = option.difficulties.firstOrNull())
         mutableSquadPanel.value = panel.copy(raid = next.copy(configuring = true, message = null))
     }
@@ -2196,7 +2199,7 @@ class HomeViewModel(
         if (!raid.canEdit(panel.selected?.myRole)) return
         val option = raid.options.find { it.templateId == templateId && it.selectable } ?: return
         mutableSquadPanel.value = panel.copy(raid = raid.copy(templateId = templateId,
-            objective = option.objectives.firstOrNull(), durationMinutes = option.duration.minimum,
+            objective = if (option.challenges.isNotEmpty()) "timed-contribution" else option.objectives.firstOrNull(), durationMinutes = option.duration.minimum,
             difficulty = option.difficulties.firstOrNull(), message = null))
     }
 
