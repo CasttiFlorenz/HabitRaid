@@ -21,12 +21,13 @@ internal static class HabitEndpoints
         if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
             return Results.Unauthorized();
 
-        var result = await service.CreateAsync(accountId, input.Name, input.RequestId, ct);
+        var result = await service.CreateAsync(accountId, input.Name, input.RequestId, ct, input.WeeklyReviewTarget);
         return result.Status switch
         {
             HabitCreationStatus.Created => Results.Created((string?)null, result.Habit),
             HabitCreationStatus.LimitReached => Results.Conflict(new
                 { errorCode = "active_habit_limit_reached", activeLimit = Habit.ActiveLimit }),
+            HabitCreationStatus.InvalidReviewTarget => Results.BadRequest(new { errorCode = "invalid_weekly_target" }),
             HabitCreationStatus.InvalidName => Results.BadRequest(new
                 { errorCode = "invalid_habit_name", message = $"Habit name must contain 2–{Habit.NameMaxLength} characters." }),
             HabitCreationStatus.InvalidRequestId => Results.BadRequest(new
@@ -43,7 +44,7 @@ internal static class HabitEndpoints
         return Results.Ok(await service.ListAsync(accountId, ct));
     }
 
-    internal record CreateHabitRequest(string? Name, Guid? RequestId);
+    internal record CreateHabitRequest(string? Name, Guid? RequestId, int? WeeklyReviewTarget = null);
 
     private static async Task<IResult> GetPlanAsync(Guid habitId, DateTimeOffset? atUtc,
         ClaimsPrincipal user, PlanRepository repository, TimeProvider clock, CancellationToken ct)
@@ -71,8 +72,8 @@ internal static class HabitEndpoints
     private static object PlanResponse(CheckInPlan plan) => new
     {
         plan.Id, plan.HabitId, plan.Version,
-        Method = plan.Method switch { "Count" => "count", "Timer" or "Timed" => "timed", _ => plan.Method },
-        plan.WeeklyTargetDays, plan.TargetCount, plan.TargetDurationSeconds,
+        Method = plan.Method switch { CheckInPlan.ReviewMethod => "review", "Count" => "count", "Timer" or "Timed" => "timed", _ => plan.Method },
+        plan.WeeklyTargetCount, plan.WeeklyTargetDays, plan.TargetCount, plan.TargetDurationSeconds,
         Unit = plan.TargetUnit,
         EffectiveAtUtc = plan.CreatedAtUtc
     };

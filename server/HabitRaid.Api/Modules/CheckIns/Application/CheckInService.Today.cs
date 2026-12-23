@@ -16,10 +16,13 @@ internal sealed partial class CheckInService
                            from plan in db.CheckInPlans.AsNoTracking()
                                .Where(p => p.HabitId == habit.Id && p.CreatedAtUtc <= now)
                                .OrderByDescending(p => p.Version).Take(1)
-                           where plan.WeeklyTargetDays != null
+                           where plan.WeeklyTargetDays != null || plan.WeeklyTargetCount != null
                            select plan).ToArrayAsync(ct);
         var completed = await db.DailyCheckIns.AsNoTracking().Where(r => r.AccountId == accountId &&
-            r.CheckInDate == date && r.Status == "Valid").ToDictionaryAsync(r => r.HabitId, ct);
+            r.CheckInDate == date && r.Status == "Valid" && r.Method != "Review").ToDictionaryAsync(r => r.HabitId, ct);
+        var reviews = await ApprovedBetween(accountId, CheckInRules.WeekOf(date).Start, date.AddDays(1))
+            .GroupBy(s => s.HabitId).Select(g => new { Id = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Count, ct);
         var counts = await db.CountIncrements.AsNoTracking().Where(x => x.AccountId == accountId &&
                 x.CheckInDate == date && x.Open).GroupBy(x => new { x.HabitId, x.PlanVersion })
             .Select(g => new { g.Key.HabitId, g.Key.PlanVersion, Actual = g.Max(x => x.ActualValue) })
@@ -30,6 +33,11 @@ internal sealed partial class CheckInService
         await transaction.CommitAsync(ct);
         return plans.Select(p =>
         {
+            if (p.WeeklyTargetCount is int target)
+            {
+                var total = reviews.GetValueOrDefault(p.HabitId);
+                return new TodayProgress(p.HabitId, p.Version, date, total, target, total >= target);
+            }
             if (completed.TryGetValue(p.HabitId, out var record))
                 return new TodayProgress(p.HabitId, record.PlanVersion, date, record.ActualValue, record.TargetValue, true);
             var key = (p.HabitId, p.Version);

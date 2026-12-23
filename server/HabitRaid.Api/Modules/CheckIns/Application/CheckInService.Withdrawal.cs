@@ -42,6 +42,8 @@ internal sealed partial class CheckInService
         if (record is null)
             return CheckInResult<WithdrawCheckInResponse>.Reject(404, "check_in_not_found");
 
+        if (record.Method == HabitRaid.Api.Modules.Habits.Domain.CheckInPlan.ReviewMethod)
+            return CheckInResult<WithdrawCheckInResponse>.Reject(409, "review_withdrawal_forbidden");
         var balances = db.ActionPointAccounts.Where(value => value.AccountId == accountId);
         var postings = db.ActionPointLedgerEntries.Where(value => value.CheckInId == checkInId);
         if (record.Status == "Withdrawn")

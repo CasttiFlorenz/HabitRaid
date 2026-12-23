@@ -58,7 +58,7 @@ internal sealed partial class RaidPreparationService
         var version = await LoadVersionAsync(preparation, ct);
         var rule = await db.RaidRuleVersions.AsNoTracking().SingleAsync(r => r.Id == version.RaidRuleVersionId, ct);
         var members = LiveMembers(await LoadMembersAsync(preparation, ct), roster);
-        var view = ToView(preparation, version, rule, members);
+        var view = await DescribeAsync(ToView(preparation, version, rule, members), ct);
         var balance = await db.ActionPointAccounts.AsNoTracking().Where(x => x.AccountId == actorId)
             .Select(x => x.Balance).SingleOrDefaultAsync(ct);
         var afford = Affordable(balance, rule);

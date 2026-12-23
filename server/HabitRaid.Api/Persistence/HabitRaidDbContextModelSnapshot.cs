@@ -413,19 +413,23 @@ namespace HabitRaid.Api.Persistence
 
                     b.HasIndex("HabitId", "CheckInDate")
                         .IsUnique()
-                        .HasFilter(" \"Status\" = 'Valid' ");
+                        .HasFilter(" \"Status\" = 'Valid' AND \"Method\" <> 'Review' ");
 
                     b.HasIndex("HabitId", "PlanVersion");
+
+                    b.HasIndex("HabitId", "CheckInDate", "PointsAwarded")
+                        .IsUnique()
+                        .HasFilter(" \"Status\" = 'Valid' AND \"PointsAwarded\" > 0 ");
 
                     b.HasIndex("TimerId", "HabitId", "PlanVersion");
 
                     b.ToTable("DailyCheckIns", null, t =>
                         {
-                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\r\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\r\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
+                            t.HasCheckConstraint("CK_DailyCheckIns_Measurement", "\"ActualValue\" >= \"TargetValue\" AND \"TargetValue\" > 0\r\nAND ((\"Method\" = 'Count' AND \"Unit\" IS NOT NULL AND \"TimerId\" IS NULL)\r\n  OR (\"Method\" = 'Review' AND \"Unit\" = '次' AND \"TimerId\" IS NULL AND \"Status\" = 'Valid')\r\n  OR (\"Method\" = 'Timer' AND \"Unit\" IS NULL AND \"TimerId\" IS NOT NULL))");
 
                             t.HasCheckConstraint("CK_DailyCheckIns_Status", " \"Status\" IN ('Valid', 'Withdrawn') ");
 
-                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"WeeklyTargetDays\" BETWEEN 1 AND 7 AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7\r\nAND \"BalanceAfterSubmit\" >= 0 AND \"PointsAwarded\" > 0 AND \"RuleVersion\" > 0");
+                            t.HasCheckConstraint("CK_DailyCheckIns_Submission", "\"BalanceAfterSubmit\" >= 0 AND \"RuleVersion\" > 0 AND (\r\n    (\"Method\" <> 'Review' AND \"WeeklyTargetDays\" BETWEEN 1 AND 7\r\n        AND \"AchievedDaysAfterSubmit\" BETWEEN 1 AND 7 AND \"PointsAwarded\" > 0)\r\n    OR (\"Method\" = 'Review' AND \"WeeklyTargetDays\" > 0\r\n        AND \"AchievedDaysAfterSubmit\" > 0 AND \"PointsAwarded\" IN (0, 1)))");
                         });
                 });
 
@@ -609,8 +613,7 @@ namespace HabitRaid.Api.Persistence
                         .HasColumnType("uuid");
 
                     b.Property<string>("Note")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("text");
 
                     b.Property<int>("PlanVersion")
                         .HasColumnType("integer");

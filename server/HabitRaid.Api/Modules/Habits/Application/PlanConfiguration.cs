@@ -1,7 +1,7 @@
 namespace HabitRaid.Api.Modules.Habits.Application;
 
 internal sealed record SavePlanRequest(Guid? RequestId, int? ExpectedVersion, string? Method,
-    int? WeeklyTargetDays, int? TargetCount, int? TargetDurationSeconds, string? Unit)
+    int? WeeklyTargetDays, int? TargetCount, int? TargetDurationSeconds, string? Unit, int? WeeklyTargetCount = null)
 {
     public string? Validate()
     {
@@ -9,6 +9,10 @@ internal sealed record SavePlanRequest(Guid? RequestId, int? ExpectedVersion, st
             return "invalid_request_id";
         if (ExpectedVersion is null or < 1 or int.MaxValue)
             return "invalid_expected_version";
+        if (Method == "review")
+            return WeeklyTargetCount is > 0 && WeeklyTargetDays == null && TargetCount == null &&
+                TargetDurationSeconds == null && Unit is null or "次" ? null : "invalid_weekly_target";
+        if (WeeklyTargetCount != null) return "invalid_weekly_target";
         if (WeeklyTargetDays is null or < 1 or > 7)
             return "invalid_weekly_target";
         return Method switch

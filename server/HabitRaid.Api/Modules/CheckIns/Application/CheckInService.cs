@@ -113,15 +113,7 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
         achievedDays++;
         var points = CheckInRules.PointsFor(plan.Method);
 
-        // Increment the balance inside the same transaction and serialize postings for this account.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "ActionPointAccounts" ("AccountId", "Balance") VALUES ({accountId}, {points})
-            ON CONFLICT ("AccountId") DO UPDATE
-            SET "Balance" = "ActionPointAccounts"."Balance" + EXCLUDED."Balance"
-            """, ct);
-        var balance = await db.ActionPointAccounts.Where(value => value.AccountId == accountId)
-            .Select(value => value.Balance).SingleAsync(ct);
-
+        var balance = await CreditAsync(accountId, points, ct);
         var checkIn = new DailyCheckIn
         {
             Id = Guid.NewGuid(), AccountId = accountId, HabitId = habitId, HabitName = habit.Name, PlanVersion = plan.Version,
@@ -136,11 +128,7 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
             await OpenCounts(habitId, plan.Version, date).ExecuteUpdateAsync(
                 update => update.SetProperty(x => x.Open, false), ct);
         if (input.Increment) RememberIncrement(accountId, input.RequestId, ToResponse(checkIn, checkIn.Status));
-        db.ActionPointLedgerEntries.Add(new()
-        {
-            Id = Guid.NewGuid(), AccountId = accountId, CheckInId = checkIn.Id, Direction = "Credit",
-            Amount = points, RuleVersion = CheckInRules.RuleVersion, Reason = "CheckInCompleted", PostedAtUtc = now
-        });
+        AddCredit(checkIn, now);
         if (timer is not null)
         {
             timer.AccumulatedTicks = CheckInRules.TimerTicks(timer, now);
@@ -214,4 +202,27 @@ internal sealed partial class CheckInService(HabitRaidDbContext db, TimeProvider
     private Task<CheckInPlan?> CurrentPlanAsync(Guid habitId, DateTime now, CancellationToken ct) =>
         db.CheckInPlans.AsNoTracking().Where(plan => plan.HabitId == habitId && plan.CreatedAtUtc <= now)
             .OrderByDescending(plan => plan.Version).FirstOrDefaultAsync(ct);
+
+    private async Task<long> CreditAsync(Guid accountId, int points, CancellationToken ct)
+    {
+        // Increment the balance inside the same transaction and serialize postings for this account.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "ActionPointAccounts" ("AccountId", "Balance") VALUES ({accountId}, {points})
+            ON CONFLICT ("AccountId") DO UPDATE
+            SET "Balance" = "ActionPointAccounts"."Balance" + EXCLUDED."Balance"
+            """, ct);
+        var balance = await db.ActionPointAccounts.Where(value => value.AccountId == accountId)
+            .Select(value => value.Balance).SingleAsync(ct);
+
+        return balance;
+    }
+
+    private void AddCredit(DailyCheckIn checkIn, DateTime now)
+    {
+        db.ActionPointLedgerEntries.Add(new()
+        {
+            Id = Guid.NewGuid(), AccountId = checkIn.AccountId, CheckInId = checkIn.Id, Direction = "Credit",
+            Amount = checkIn.PointsAwarded, RuleVersion = CheckInRules.RuleVersion, Reason = "CheckInCompleted", PostedAtUtc = now
+        });
+    }
 }

@@ -8,6 +8,23 @@ namespace HabitRaid.Api.Modules.Raids.Application;
 
 internal sealed partial class RaidPreparationService(HabitRaidDbContext db, RaidCatalog catalog, TimeProvider clock)
 {
+    private async Task<RaidChallenge[]> ChallengesAsync(CancellationToken ct) =>
+        (await db.RaidChallenges.AsNoTracking().OrderByDescending(x => x.Version).ToArrayAsync(ct))
+            .DistinctBy(x => x.Difficulty).OrderBy(x => x.NightDamage).ToArray();
+
+    private async Task<RaidPreparationView> DescribeAsync(RaidPreparationView view, CancellationToken ct)
+    {
+        if (view.Objective != RaidChallenge.Objective) return view;
+        var frozen = await db.RaidRuns.AsNoTracking().Where(x => x.RaidPreparationId == view.PreparationId &&
+            x.PreparationVersion == view.Version).SingleOrDefaultAsync(ct);
+        var rules = frozen?.Rules;
+        var challenge = rules?.ChallengeVersion is int version
+            ? new RaidChallenge(version, rules.Difficulty, rules.NightDamage!.Value, rules.ExperiencePercent!.Value,
+                rules.InspirationPercent!.Value, rules.MaxStacks!.Value)
+            : (await ChallengesAsync(ct)).Single(x => x.Difficulty == view.Difficulty);
+        return view with { Challenge = challenge };
+    }
+
     public async Task<RaidPreparationResult<RaidOption[]>> OptionsAsync(Guid squadId, Guid actorId, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -15,8 +32,9 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
         if (!roster.Any(m => m.AccountId == actorId)) return new(null, "squad_not_found");
         var levels = await LoadLevelsAsync(roster, ct);
         var definitions = await catalog.ListAvailableAsync(ct);
+        var challenges = await ChallengesAsync(ct);
         return new(definitions.Where(d => RaidBalance.Find(d) is not null)
-            .Select(d => ToOption(d, levels)).ToArray());
+            .Select(d => ToOption(d, levels, challenges)).ToArray());
     }
 
     public async Task<RaidPreparationResult<RaidPreparationView>> GetAsync(Guid squadId, Guid actorId, CancellationToken ct)
@@ -28,7 +46,7 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
         if (preparation is null) return new(null, "raid_preparation_not_found");
         var version = await LoadVersionAsync(preparation, ct);
         var rule = await db.RaidRuleVersions.SingleAsync(r => r.Id == version.RaidRuleVersionId, ct);
-        return new(ToView(preparation, version, rule, LiveMembers(await LoadMembersAsync(preparation, ct), roster)));
+        return new(await DescribeAsync(ToView(preparation, version, rule, LiveMembers(await LoadMembersAsync(preparation, ct), roster)), ct));
     }
 
     public async Task<RaidPreparationResult<RaidPreparationView>> SaveAsync(Guid squadId, Guid actorId,
@@ -47,7 +65,7 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
 
         var definition = await FindSelectableAsync(input.TemplateId, input.TemplateVersion, ct);
         if (definition is null) return new(null, "raid_template_unavailable");
-        if (!ValidConfiguration(ToOption(definition, []), input)) return new(null, "invalid_raid_configuration");
+        if (!ValidConfiguration(ToOption(definition, [], await ChallengesAsync(ct)), input)) return new(null, "invalid_raid_configuration");
 
         var selected = input.ParticipantMembershipIds is null
             ? []
@@ -83,7 +101,7 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
         db.RaidPreparationMembers.AddRange(members);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(ToView(preparation, version, definition.Rules, members));
+        return new(await DescribeAsync(ToView(preparation, version, definition.Rules, members), ct));
     }
 
     public async Task<RaidPreparationResult<RaidParticipationView>> ParticipateAsync(Guid squadId, Guid actorId,
