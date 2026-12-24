@@ -16,6 +16,9 @@ public sealed partial class HabitRaidDbContext
                 t.HasCheckConstraint("CK_RaidSettlements_Result", """
                     "Reason" IN ('Victory', 'Wipe', 'Timeout') AND "FinalBossHp" >= 0
                     """);
+                t.HasCheckConstraint("CK_RaidSettlements_ExperiencePercent", """
+                    "ExperiencePercent" IS NULL OR "ExperiencePercent" > 0
+                    """);
                 t.HasCheckConstraint("CK_RaidSettlements_Phase", """
                     ("Phase" IN ('Pending', 'Processing', 'Failed') AND "CompletedAtUtc" IS NULL)
                     OR ("Phase" = 'Completed' AND "CompletedAtUtc" IS NOT NULL AND "CompletedAtUtc" >= "EndedAtUtc")

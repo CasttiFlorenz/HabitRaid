@@ -16,18 +16,17 @@ internal static class RaidShields
     }
 
     // Assign only mitigation actually used, in the order in which shields were purchased.
-    internal static Dictionary<Guid, int> Credits(IEnumerable<RaidAction> shields, IReadOnlyList<RaidNightResult> results)
+    internal static IEnumerable<(RaidAction Action, Guid Target, int Amount)> Credits(
+        IEnumerable<RaidAction> shields, IReadOnlyList<RaidNightResult> results)
     {
         var remaining = results.ToDictionary(x => x.AccountId, x => x.Mitigated);
-        Dictionary<Guid, int> credits = [];
         foreach (var shield in shields.OrderBy(a => a.VersionAfter))
         {
             var target = shield.TargetAccountId ?? shield.AccountId;
             var used = Math.Min(remaining[target], shield.EffectAmount);
             if (used <= 0) continue;
             remaining[target] -= used;
-            credits[shield.AccountId] = checked(credits.GetValueOrDefault(shield.AccountId) + used);
+            yield return (shield, target, used);
         }
-        return credits;
     }
 }

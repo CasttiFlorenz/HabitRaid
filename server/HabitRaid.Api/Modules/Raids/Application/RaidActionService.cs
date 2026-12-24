@@ -81,9 +81,10 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
         var bossHp = run.BossHp;
         var cost = run.Rules.AttackCost;
         int effect;
+        int? inspirationStacks = null;
         if (input.Kind == "attack")
         {
-            effect = await run.AttackDamageAsync(character.Attack, actorId, now, checkIns, ct);
+            (effect, inspirationStacks) = await run.AttackEffectAsync(character.Attack, actorId, now, checkIns, ct);
             if (run.Rules.ChallengeVersion == null) bossHp -= effect;
         }
         else
@@ -117,9 +118,10 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
                 }
             }
         }
-        var credit = input.Kind == "defense" ? 0 : effect;
+        var credit = input.Kind == "defense" || (input.Kind == "rescue" && run.Rules.ChallengeVersion != null)
+            ? 0 : effect;
         var write = new RaidActionWrite(runId, actorId, input.RequestId, run.StateVersion, input.Kind!,
-            bossHp, checked(contribution + credit), cost, targetId, effect);
+            bossHp, checked(contribution + credit), cost, targetId, effect, inspirationStacks);
         var finalPlayers = run.Rules.ChallengeVersion == null && bossHp == 0
             ? await db.RaidCharacters.AsNoTracking().Where(c => c.RaidRunId == runId).ToArrayAsync(ct) : null;
         RaidDebit? debit = null;

@@ -32,6 +32,9 @@ public sealed partial class HabitRaidDbContext
                     AND "LedgerEntryId" <> '00000000-0000-0000-0000-000000000000'
                     AND trim("Kind") <> ''
                     """);
+                table.HasCheckConstraint("CK_RaidActions_Inspiration", """
+                    "InspirationStacks" IS NULL OR ("Kind" = 'attack' AND "InspirationStacks" >= 0)
+                    """);
             });
             action.Property(x => x.Id).ValueGeneratedNever();
             action.Property(x => x.Kind).HasMaxLength(16);
@@ -41,6 +44,7 @@ public sealed partial class HabitRaidDbContext
                 .HasForeignKey(x => new { x.RaidRunId, x.TargetAccountId }).OnDelete(DeleteBehavior.Restrict);
             action.HasIndex(x => new { x.RaidRunId, x.AccountId, x.RequestId }).IsUnique();
             action.HasIndex(x => new { x.RaidRunId, x.VersionAfter }).IsUnique();
+            action.HasAlternateKey(x => new { x.RaidRunId, x.Id });
 
             // The ledger ID remains usable in the audit history after account erasure removes the posting.
             action.HasIndex(x => x.LedgerEntryId).IsUnique();

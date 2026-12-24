@@ -6,7 +6,8 @@ namespace HabitRaid.Api.Modules.Raids.Infrastructure;
 
 internal sealed record RaidActionWrite(
     Guid RaidRunId, Guid AccountId, Guid RequestId, int ExpectedVersion, string Kind,
-    int BossHpAfter, int ContributionAfter, int PointCost, Guid? TargetAccountId = null, int EffectAmount = 0);
+    int BossHpAfter, int ContributionAfter, int PointCost, Guid? TargetAccountId = null, int EffectAmount = 0,
+    int? InspirationStacks = null);
 
 // Post through the supplied context and transaction and return the matching debit ID.
 internal delegate Task<Guid?> RaidActionPosting(
@@ -59,7 +60,8 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
             write.RequestId == Guid.Empty || write.PointCost <= 0 ||
             string.IsNullOrWhiteSpace(write.Kind) || write.Kind.Length > 16 ||
             write.BossHpAfter < 0 || write.BossHpAfter > run.BossHp ||
-            write.ContributionAfter < 0 || write.EffectAmount < 0)
+            write.ContributionAfter < 0 || write.EffectAmount < 0 ||
+            (write.InspirationStacks is int stacks && (write.Kind != "attack" || stacks < 0)))
             return null;
 
         run.Participants.AddRange(await db.Set<RaidRunParticipant>().AsNoTracking()
@@ -94,6 +96,7 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
                 ContributionAfter = write.ContributionAfter,
                 TargetAccountId = write.TargetAccountId,
                 EffectAmount = write.EffectAmount,
+                InspirationStacks = write.InspirationStacks,
                 PointCost = write.PointCost,
                 LedgerEntryId = ledgerEntryId.Value,
                 CreatedAt = now
@@ -131,5 +134,5 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
         action.Kind == write.Kind && action.VersionBefore == write.ExpectedVersion &&
         action.BossHpAfter == write.BossHpAfter && action.ContributionAfter == write.ContributionAfter &&
         action.PointCost == write.PointCost && action.TargetAccountId == write.TargetAccountId &&
-        action.EffectAmount == write.EffectAmount;
+        action.EffectAmount == write.EffectAmount && action.InspirationStacks == write.InspirationStacks;
 }

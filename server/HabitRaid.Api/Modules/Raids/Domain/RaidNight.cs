@@ -10,6 +10,16 @@ internal sealed class RaidNight
     public List<RaidNightResult> Results { get; init; } = [];
 }
 
+internal sealed class RaidNightShieldCredit
+{
+    // The defense action identifies the contributing participant. A shield can only be used on its own Beijing day.
+    public Guid ActionId { get; init; }
+    public Guid RaidRunId { get; init; }
+    public DateOnly BusinessDate { get; init; }
+    public Guid TargetAccountId { get; init; }
+    public int Amount { get; init; }
+}
+
 internal sealed class RaidNightResult
 {
     public Guid RaidRunId { get; init; }

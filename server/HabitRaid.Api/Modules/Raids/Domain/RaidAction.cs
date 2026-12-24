@@ -15,6 +15,7 @@ internal sealed class RaidAction
     public int ContributionAfter { get; init; }
     public Guid? TargetAccountId { get; init; }
     public int EffectAmount { get; init; }
+    public int? InspirationStacks { get; init; }
     public int PointCost { get; init; }
     public Guid LedgerEntryId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }

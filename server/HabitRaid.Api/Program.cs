@@ -59,6 +59,9 @@ builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveLogin
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddHttpClient<IPlanCandidateProvider, OpenAiPlanCandidateProvider>(client =>
     client.Timeout = AgentGenerationTiming.Timeout);
+builder.Services.AddHttpClient<OpenAiWeeklyAdviceProvider>(client =>
+    client.Timeout = AgentGenerationTiming.Timeout);
+builder.Services.AddScoped<WeeklyReportAdviceService>();
 builder.Services.AddScoped<AgentDraftService>();
 builder.Services.AddScoped<AgentPreviewService>();
 builder.Services.AddRateLimiter(options =>

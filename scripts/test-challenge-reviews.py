@@ -90,6 +90,14 @@ def exercise():
         request(path, owner, status, native_payload | dict(requestId=str(uuid4()), reviewerMembershipIds=selection))
     request(path, owner, 400, native_payload | dict(reviewerIds=[bid]))
     assert request("action-points/balance", owner)["balance"] == 0
+    request("reviews/inbox", expected=401)
+    request("review-submissions/" + first["id"], expected=401)
+    request("review-submissions/" + first["id"], other, 404)
+    request("review-submissions/" + str(uuid4()), b, 404)
+    assert request("reviews/inbox", other) == []
+    entry, = request("reviews/inbox", b)
+    assert entry["id"] == first["id"] and entry["imageIds"] == payload["imageIds"]
+    assert entry["canDecide"] and entry["status"] == "Pending"
 
     def decide(row, token, decision="approve", status=200):
         return request("review-submissions/" + row["id"] + "/decisions", token, status, dict(decision=decision))
@@ -102,10 +110,15 @@ def exercise():
     assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == "0"
     results = raid.race(lambda: decide(first, b), lambda: decide(first, c))
     assert sorted(x["pointsAwarded"] for x in results) == [0, 1]
+    request("review-submissions/" + first["id"], b, 404)
+    assert request("reviews/inbox", c) == []
     assert decide(first, b)["pointsAwarded"] == 0
     request("check-ins/" + first["id"] + "/withdraw", owner, 404, method="POST")
     second = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[upload(owner) for _ in range(5)]))
     assert decide(second, b, "reject")["status"] == "Pending"
+    assert request("reviews/inbox", b) == []
+    request("review-submissions/" + second["id"], b, 404)
+    assert request("reviews/inbox", c)[0]["id"] == second["id"]
     assert decide(second, c)["pointsAwarded"] == 0
     third = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[upload(owner)]))
     decide(third, b, "reject")
@@ -121,6 +134,29 @@ def exercise():
     assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == '2'
     print("PASS native membership selection, idempotent replay, and no credit before approval")
     print("PASS evidence boundaries, authorization, rollback, concurrent votes, two approvals and one credit")
+
+    archive = request("review-submissions/mine", owner)
+    assert {x["id"]: x["status"] for x in archive} == {
+        first["id"]: "Approved", second["id"]: "Approved",
+        third["id"]: "Rejected", native_new["id"]: "Pending"}
+    assert all(not x["canDecide"] for x in archive) and request("review-submissions/mine", c) == []
+    current_week = archive[0]["weekStart"]
+    assert request(f"review-submissions/mine?weekStart={current_week}", owner) == archive
+    request("review-submissions/mine?weekStart=2026-12-22", owner, 400)
+    stale = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[upload(owner)]))
+    earlier = db.sql(f"""UPDATE "ReviewSubmissions" SET "WeekStart"="WeekStart"-7,
+                            "EndExclusive"="EndExclusive"-7, "SubmittedAt"="SubmittedAt"-interval '7 days'
+                        WHERE "Id"='{stale["id"]}' RETURNING "WeekStart" """).splitlines()[0].strip()
+    stale_path = "review-submissions/" + stale["id"]
+    request(stale_path, c, 404)
+    # Expiring one submission must leave the current week's native request actionable.
+    current, = request("reviews/inbox", c)
+    assert current["id"] == native_new["id"] and current["canDecide"]
+    detail = request(stale_path, owner)
+    assert detail["status"] == "Expired" and not detail["canDecide"]
+    assert request(f"review-submissions/mine?weekStart={earlier}", owner) == [detail]
+    assert db.sql(f"""SELECT "Status" FROM "ReviewSubmissions" WHERE "Id"='{stale["id"]}'""").strip() == "Pending"
+    print("PASS pending inbox, private archive and expiration on read")
 
 
 if __name__ == "__main__":
