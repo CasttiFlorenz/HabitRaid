@@ -137,7 +137,8 @@ def exercise():
 
     archive = request("review-submissions/mine", owner)
     assert {x["id"]: x["status"] for x in archive} == {
-        first["id"]: "Approved", second["id"]: "Approved", third["id"]: "Rejected"}
+        first["id"]: "Approved", second["id"]: "Approved",
+        third["id"]: "Rejected", native_new["id"]: "Pending"}
     assert all(not x["canDecide"] for x in archive) and request("review-submissions/mine", c) == []
     current_week = archive[0]["weekStart"]
     assert request(f"review-submissions/mine?weekStart={current_week}", owner) == archive
@@ -148,7 +149,9 @@ def exercise():
                         WHERE "Id"='{stale["id"]}' RETURNING "WeekStart" """).splitlines()[0].strip()
     stale_path = "review-submissions/" + stale["id"]
     request(stale_path, c, 404)
-    assert request("reviews/inbox", c) == []
+    # Expiring one submission must leave the current week's native request actionable.
+    current, = request("reviews/inbox", c)
+    assert current["id"] == native_new["id"] and current["canDecide"]
     detail = request(stale_path, owner)
     assert detail["status"] == "Expired" and not detail["canDecide"]
     assert request(f"review-submissions/mine?weekStart={earlier}", owner) == [detail]
