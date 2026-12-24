@@ -113,17 +113,21 @@ internal static class ReadyIssuePostgresTests
             // Rows written before the contribution migration have neither stacks nor a settlement multiplier.
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE "RaidRuns" SET "Status" = 'Ended' WHERE "Id" = {legacy.Id};
-                INSERT INTO "RaidSettlements" ("RaidRunId", "Reason", "EndedAtUtc", "FinalBossHp", "Phase")
-                VALUES ({legacy.Id}, 'Timeout', {legacy.EndsAt}, {legacy.BossHp}, 'Pending');
+                INSERT INTO "RaidSettlements" ("RaidRunId", "Reason", "EndedAtUtc", "FinalBossHp", "Phase", "CompletedAtUtc")
+                VALUES ({legacy.Id}, 'Timeout', {legacy.EndsAt}, {legacy.BossHp}, 'Completed', {legacy.EndsAt});
                 INSERT INTO "RaidSettlementContributions" ("RaidRunId", "AccountId", "Contribution", "FinalHp")
                 VALUES ({legacy.Id}, {account.Id}, 7, 9)
                 """);
             await db.Database.MigrateAsync();
             var prior = await new RaidSettlementStore(db).FindAsync(legacy.Id, default);
-            Check(prior is { Reason: RaidEndReason.Timeout, ExperiencePercent: null } &&
+            Check(prior is { Reason: RaidEndReason.Timeout, ExperiencePercent: null, Phase: SettlementPhase.Completed } &&
                 prior.Contributions.Single() is { Contribution: 7, FinalHp: 9 } &&
                 !await db.RaidNightShieldCredits.AnyAsync(c => c.RaidRunId == legacy.Id),
                 "upgrade preserves the historic snapshot without fabricating missing contribution details");
+            Check(!await ProcessSettlementAsync(options, legacy.Id, new Clock(legacy.EndsAt)) &&
+                !await db.ExperienceEntries.AnyAsync(e => e.SourceId == legacy.Id) &&
+                !await db.SettlementRewards.AnyAsync(r => r.RaidRunId == legacy.Id),
+                "upgraded completed history cannot issue new grants");
         }
         await db.Database.MigrateAsync();
         db.ChangeTracker.Clear();
@@ -294,22 +298,24 @@ internal static class ReadyIssuePostgresTests
 
         await CheckReviewsAndImagesAsync(db, options, clock, account.Id, squad, members);
         await CheckContinuousCombatAsync(reopened, clock, frozenHard, legacy.Rules.BossMaxHp, members);
+        await CheckHardWipeAsync(options, frozenHard, account.Id, peer.Id);
         Console.WriteLine($"Ready issues PostgreSQL tests passed ({(upgrade ? "legacy upgrade" : "empty database")}).");
+    }
+
+    private static async Task<bool> ProcessSettlementAsync(DbContextOptions<HabitRaidDbContext> options,
+        Guid runId, Clock clock)
+    {
+        await using var db = new HabitRaidDbContext(options);
+        var grants = new RaidSettlementGrants(db, new ExperienceService(db, clock), new SettlementRewardStore(db));
+        return await new RaidSettlementService(db, clock, new CheckInService(db, clock), grants,
+            new SettlementNotificationStore(db)).ProcessAsync(runId, default);
     }
 
     private static async Task CheckChallengeGrantsAsync(DbContextOptions<HabitRaidDbContext> options, RaidRun run,
         Guid account, int amount)
     {
         var clock = new Clock(run.EndsAt);
-        async Task<bool> SettleAsync()
-        {
-            await using var db = new HabitRaidDbContext(options);
-            var grants = new RaidSettlementGrants(db, new ExperienceService(db, clock), new SettlementRewardStore(db));
-            return await new RaidSettlementService(db, clock, new CheckInService(db, clock), grants,
-                new SettlementNotificationStore(db)).ProcessAsync(run.Id, default);
-        }
-
-        var results = await Task.WhenAll(SettleAsync(), SettleAsync(), SettleAsync());
+        var results = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => ProcessSettlementAsync(options, run.Id, clock)));
         Check(results.Count(settled => settled) == 1, "concurrent challenge settlement awards exactly once");
         await using var read = new HabitRaidDbContext(options);
         var entry = await read.ExperienceEntries.AsNoTracking().SingleAsync(e => e.SourceId == run.Id);
@@ -318,10 +324,39 @@ internal static class ReadyIssuePostgresTests
         Check(entry.AccountId == account && entry.Amount == amount && progress.Experience == amount &&
             await read.SettlementRewards.CountAsync(r => r.RaidRunId == run.Id && r.AccountId == account) == 2 &&
             await read.UserItems.AnyAsync(i => i.AccountId == account && i.ItemId == run.Rules.VictoryItemId) &&
-            !await SettleAsync(), "timeout granted personal XP and the eligible item once");
+            !await ProcessSettlementAsync(options, run.Id, clock), "timeout granted personal XP and the eligible item once");
         var after = await read.UserProgresses.AsNoTracking().SingleAsync(p => p.AccountId == account);
         Check(after.Experience == progress.Experience && after.Level == progress.Level &&
             await read.UserItems.CountAsync(i => i.AccountId == account) == items, "replay leaves XP, level and inventory unchanged");
+    }
+
+    private static async Task CheckHardWipeAsync(DbContextOptions<HabitRaidDbContext> options, RaidRun run,
+        Guid first, Guid second)
+    {
+        await using var db = new HabitRaidDbContext(options);
+        var clock = new Clock(run.StartedAt.AddHours(1));
+        var snapshot = await db.RaidRuns.Include(r => r.Participants).SingleAsync(r => r.Id == run.Id);
+        var players = await db.RaidCharacters.Where(c => c.RaidRunId == run.Id).ToArrayAsync();
+        foreach (var participant in snapshot.Participants)
+            participant.Contribution = participant.AccountId == first ? 40 : participant.AccountId == second ? 15 : 0;
+        foreach (var player in players)
+        {
+            player.CurrentHp = 0;
+            player.Alive = false;
+        }
+        RaidEnd.Finish(db, snapshot, clock.Now, players);
+        await db.SaveChangesAsync();
+
+        Check(await ProcessSettlementAsync(options, run.Id, clock) && !await ProcessSettlementAsync(options, run.Id, clock),
+            "a challenge wipe settles only once");
+        var postings = await db.ExperienceEntries.AsNoTracking().Where(e => e.SourceId == run.Id)
+            .ToDictionaryAsync(e => e.AccountId, e => e.Amount);
+        var settlement = await new RaidSettlementStore(db).FindAsync(run.Id, default);
+        Check(settlement is { Reason: RaidEndReason.Wipe, ExperiencePercent: 200 } &&
+            settlement.Contributions.All(c => c.FinalHp == 0) &&
+            postings.Count == 2 && postings[first] == 80 && postings[second] == 30 &&
+            !await db.SettlementRewards.AnyAsync(r => r.RaidRunId == run.Id && r.ItemId != null),
+            "hard wipe grants full individual XP to fallen members without timeout items");
     }
 
     private static void CheckAuxiliaryCredit()
@@ -488,6 +523,14 @@ internal static class ReadyIssuePostgresTests
             (await beforeBoundary.ReviewDetailsAsync(Guid.NewGuid(), second.Id, default)).Status == 404,
             "inbox and details expose only pending work to each eligible reviewer");
         var atBoundary = new CheckInService(db, new Clock(boundary));
+        var beforeImage = new EvidenceImageStore(db, new Clock(boundary.AddTicks(-1)));
+        var atImage = new EvidenceImageStore(db, new Clock(boundary));
+        var shared = await beforeImage.ReadAsync(c, keep.ImageId, default);
+        var archived = await atImage.ReadAsync(author, keep.ImageId, default);
+        Check(shared != null && archived != null && shared.Bytes.SequenceEqual(archived.Bytes) &&
+            await beforeImage.ReadAsync(b, keep.ImageId, default) == null &&
+            await atImage.ReadAsync(c, keep.ImageId, default) == null,
+            "Shanghai Monday revokes the same image link precisely and preserves the author's image");
         var archive = (await atBoundary.ReviewArchiveAsync(author, second.WeekStart, default)).Value!;
         Check((await atBoundary.ReviewInboxAsync(c, default)).Length == 0 &&
             (await atBoundary.ReviewDetailsAsync(c, second.Id, default)).Status == 404 &&
@@ -505,6 +548,8 @@ internal static class ReadyIssuePostgresTests
             "leaving the original membership immediately revokes full detail access");
         await using var newProcessContext = new HabitRaidDbContext(options);
         var cleaner = new EvidenceImageStore(newProcessContext, new Clock(clock.Now.AddDays(2)));
+        Check(await cleaner.ReadAsync(author, expire.ImageId, default) == null,
+            "an expired draft is unreadable even before the cleanup worker runs");
         var pending = Build(Guid.NewGuid());
         newProcessContext.ReviewSubmissions.Add(pending);
         await newProcessContext.SaveChangesAsync();

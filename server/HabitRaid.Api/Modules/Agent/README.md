@@ -27,6 +27,8 @@
 
 登录后调用 `POST /api/v1/weekly-reports/{weekStart}` 生成或重试本人周报，调用同路径 GET 查进度。周起日使用 `yyyy-MM-dd`，须为已经结束的上海自然周的周一。非法或未结束的周返回 400 和 `invalid_report_week`，GET 读取尚未生成的本人周报返回 404。
 
+周报响应使用 `Cache-Control: private, no-store`，每次读取均按当前登录账号查询。
+
 POST 初次生成返回 202 和同一路径的 `Location`，重复点击共用一份报告。后台从 PostgreSQL 认领，服务重启后接管超过 70 秒的中断任务，旧尝试不能写入后来认领的任务。失败时重新 POST，成功或空周时重复 POST 返回 200 和原结果。
 
 以下四行均为完整响应体。示例中的 `Generating` 对应 POST 202，四种状态均可由 GET 200 读到。

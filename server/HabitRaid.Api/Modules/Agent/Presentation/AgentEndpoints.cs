@@ -12,10 +12,10 @@ internal static class AgentEndpoints
         group.MapPost("/habits/{habitId:guid}/agent-drafts", Generate).RequireRateLimiting("agent");
         group.MapGet("/habits/{habitId:guid}/agent-drafts/pending", GetPending);
         group.MapGet("/agent-drafts/{draftId:guid}", Get);
-        group.MapPost("/weekly-reports/{weekStart}", (string weekStart, ClaimsPrincipal user,
-            WeeklyReportService service, CancellationToken ct) => WeeklyReport(weekStart, user, service, true, ct));
-        group.MapGet("/weekly-reports/{weekStart}", (string weekStart, ClaimsPrincipal user,
-            WeeklyReportService service, CancellationToken ct) => WeeklyReport(weekStart, user, service, false, ct));
+        group.MapPost("/weekly-reports/{weekStart}", (string weekStart, HttpContext http,
+            WeeklyReportService service, CancellationToken ct) => WeeklyReport(weekStart, http, service, true, ct));
+        group.MapGet("/weekly-reports/{weekStart}", (string weekStart, HttpContext http,
+            WeeklyReportService service, CancellationToken ct) => WeeklyReport(weekStart, http, service, false, ct));
         group.MapPost("/agent-drafts/{draftId:guid}/confirm", (Guid draftId, DraftDecisionRequest input,
             ClaimsPrincipal user, DraftDecisionService service, CancellationToken ct) =>
             Decide(draftId, input, user, service, true, ct));
@@ -24,10 +24,11 @@ internal static class AgentEndpoints
             Decide(draftId, input, user, service, false, ct));
     }
 
-    private static async Task<IResult> WeeklyReport(string weekStart, ClaimsPrincipal user,
+    private static async Task<IResult> WeeklyReport(string weekStart, HttpContext http,
         WeeklyReportService service, bool generate, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+        http.Response.Headers.CacheControl = "private, no-store";
+        if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
             return Results.Unauthorized();
         if (!service.TryWeek(weekStart, out var start))
             return Results.BadRequest(new { errorCode = "invalid_report_week" });

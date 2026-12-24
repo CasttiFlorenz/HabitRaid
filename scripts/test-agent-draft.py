@@ -124,6 +124,8 @@ def call(base, path, expected, payload=None, token=None, method=None):
     with response:
         body = response.read()
         assert response.status == expected, (path, expected, response.status, body[:250])
+        if token and path.startswith("weekly-reports/"):
+            assert response.headers.get("Cache-Control") == "private, no-store"
         return json.loads(body) if body else None
 
 
@@ -179,6 +181,7 @@ def verify_weekly(base, query, model, restart):
     call(base, report, 404, token=other)
     assert call(base, report, 200, token=other, method="POST")["status"] == "Empty"
     assert call(base, report, 200, token=other)["statistics"]["habits"] == [] and model.weekly["calls"] == 0
+    call(base, report, 404, token=owner)
     for invalid in (str(current), str(ended + timedelta(days=1)), "bad-date"):
         assert call(base, f"weekly-reports/{invalid}", 400, token=owner, method="POST") == {
             "errorCode": "invalid_report_week"}
