@@ -143,6 +143,8 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<HabitManagementService>();
     builder.Services.AddScoped<CheckInService>();
     builder.Services.AddScoped<WeeklyReportStore>();
+    builder.Services.AddScoped<WeeklyReportService>();
+    builder.Services.AddHostedService<WeeklyReportWorker>();
     builder.Services.AddScoped<EvidenceImageStore>();
     builder.Services.AddHostedService<EvidenceCleanupWorker>();
     builder.Services.AddScoped<RaidAttendance>();

@@ -3,6 +3,7 @@ import base64
 import importlib.util
 import sys
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
 import json
@@ -22,6 +23,25 @@ def upload(token):
                   {"Authorization": "Bearer " + token, "Content-Type": "multipart/form-data; boundary=test"})
     with build_opener(ProxyHandler({})).open(req, timeout=15) as res:
         return json.load(res)["imageId"]
+
+
+def read_image(image_id, token=None, expected=200):
+    headers = {"Authorization": "Bearer " + token} if token else {}
+    req = Request(db.BASE_URL + "/api/v1/evidence-images/" + image_id, headers=headers)
+    try:
+        response = build_opener(ProxyHandler({})).open(req, timeout=15)
+    except HTTPError as error:
+        response = error
+    with response:
+        assert response.status == expected
+        if expected != 200:
+            assert not response.read()
+            return None
+        assert response.headers.get("Cache-Control") == "private, no-store"
+        assert response.headers.get_content_type() == "image/png"
+        data = response.read()
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+        return data
 
 
 def exercise():
@@ -71,6 +91,10 @@ def exercise():
     path = habit + "/review-submissions"
     payload = dict(requestId=str(uuid4()), squadId=team, reviewerIds=[bid, cid], imageIds=[upload(owner)],
                    note="e\u0301" * 200)
+    image = payload["imageIds"][0]
+    original = read_image(image, owner)
+    read_image(image, expected=401)
+    read_image(image, b, 404)
     for extra, status in [(dict(imageIds=[]), 400), (dict(imageIds=[str(uuid4()) for _ in range(6)]), 400),
                           (dict(note="字"*201), 400), (dict(reviewerIds=[]), 400), (dict(reviewerIds=[author]), 400),
                           (dict(reviewerIds=[outsider]), 403), (dict(status="Approved"), 400),
@@ -78,6 +102,8 @@ def exercise():
         request(path, owner, status, payload | extra)
     assert db.sql('SELECT count(*) FROM "ReviewSubmissions"').strip() == "0"
     first = request(path, owner, 201, payload)
+    assert read_image(image, b) == read_image(image, c) == original
+    read_image(image, other, 404)
     assert request(path, owner, 200, payload) == first and first["status"] == "Pending"
     # Native clients select membership IDs from the protected roster, without obtaining account IDs.
     member_b = next(m['membershipId'] for m in request(squad + '/members', b)['items'] if m['isMe'])
@@ -110,6 +136,9 @@ def exercise():
     assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == "0"
     results = raid.race(lambda: decide(first, b), lambda: decide(first, c))
     assert sorted(x["pointsAwarded"] for x in results) == [0, 1]
+    read_image(image, b, 404)
+    read_image(image, c, 404)
+    assert read_image(image, owner) == original
     request("review-submissions/" + first["id"], b, 404)
     assert request("reviews/inbox", c) == []
     assert decide(first, b)["pointsAwarded"] == 0
@@ -143,12 +172,16 @@ def exercise():
     current_week = archive[0]["weekStart"]
     assert request(f"review-submissions/mine?weekStart={current_week}", owner) == archive
     request("review-submissions/mine?weekStart=2026-12-22", owner, 400)
-    stale = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[upload(owner)]))
+    stale_image = upload(owner)
+    stale = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[stale_image]))
+    before = read_image(stale_image, c)
     earlier = db.sql(f"""UPDATE "ReviewSubmissions" SET "WeekStart"="WeekStart"-7,
                             "EndExclusive"="EndExclusive"-7, "SubmittedAt"="SubmittedAt"-interval '7 days'
                         WHERE "Id"='{stale["id"]}' RETURNING "WeekStart" """).splitlines()[0].strip()
     stale_path = "review-submissions/" + stale["id"]
     request(stale_path, c, 404)
+    read_image(stale_image, c, 404)
+    assert read_image(stale_image, owner) == before
     # Expiring one submission must leave the current week's native request actionable.
     current, = request("reviews/inbox", c)
     assert current["id"] == native_new["id"] and current["canDecide"]
@@ -157,6 +190,19 @@ def exercise():
     assert request(f"review-submissions/mine?weekStart={earlier}", owner) == [detail]
     assert db.sql(f"""SELECT "Status" FROM "ReviewSubmissions" WHERE "Id"='{stale["id"]}'""").strip() == "Pending"
     print("PASS pending inbox, private archive and expiration on read")
+
+    native_image, = request("review-submissions/" + native_new["id"], c)["imageIds"]
+    read_image(native_image, c)
+    restricted_image = upload(owner)
+    request(path, owner, 201, payload | dict(requestId=str(uuid4()), reviewerIds=[bid], imageIds=[restricted_image]))
+    read_image(restricted_image, b)
+    read_image(restricted_image, c, 404)
+    # Release the active raid's roster before exercising the normal leave endpoint.
+    db.sql(f"""UPDATE "RaidRuns" SET "Status" = 'Ended' WHERE "Id" = '{run}'""")
+    request(squad + "/leave", c, 204, dict(membershipId=member_c))
+    read_image(native_image, c, 404)
+    read_image(native_image, owner)
+    print("PASS private image bytes and immediate revocation of previously shared links")
 
 
 if __name__ == "__main__":

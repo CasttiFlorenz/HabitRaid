@@ -21,7 +21,22 @@
 
 ## 周报建议（#326）
 
-周报提供器复用 Agent 的远程配置，每次非空周只发送临时代号、目标和完成量。统计卡使用服务端的原始名称、单位与数值。返回内容只允许以有效代号引用简短的定性建议，服务端再映射到原习惯。无习惯时直接返回空周。超时、无效输出或未知代号会保留整份统计并标记可重试。后台认领、进度和重试接口由 #327 接入。
+周报提供器复用 Agent 的远程配置，每次非空周只发送临时代号、目标和完成量。统计卡使用服务端的原始名称、单位与数值。返回内容只允许以有效代号引用简短的定性建议，服务端再映射到原习惯。无习惯时直接返回空周。超时、无效输出或未知代号会保留整份统计并标记可重试。
+
+## 周报接口（#327）
+
+登录后调用 `POST /api/v1/weekly-reports/{weekStart}` 生成或重试本人周报，调用同路径 GET 查进度。周起日使用 `yyyy-MM-dd`，须为已经结束的上海自然周的周一。非法或未结束的周返回 400 和 `invalid_report_week`，GET 读取尚未生成的本人周报返回 404。
+
+POST 初次生成返回 202 和同一路径的 `Location`，重复点击共用一份报告。后台从 PostgreSQL 认领，服务重启后接管超过 70 秒的中断任务，旧尝试不能写入后来认领的任务。失败时重新 POST，成功或空周时重复 POST 返回 200 和原结果。
+
+以下四行均为完整响应体。示例中的 `Generating` 对应 POST 202，四种状态均可由 GET 200 读到。
+
+```jsonl
+{"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[],"status":"Generating","canRetry":false}
+{"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","text":"把打卡安排在下班后。"}],"status":"Completed","canRetry":false}
+{"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[],"status":"Failed","canRetry":true}
+{"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[]},"advice":[],"status":"Empty","canRetry":false}
+```
 
 ## 接口
 

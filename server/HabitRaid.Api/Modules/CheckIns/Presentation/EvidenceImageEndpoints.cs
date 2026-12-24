@@ -6,9 +6,24 @@ namespace HabitRaid.Api.Modules.CheckIns.Presentation;
 
 internal static class EvidenceImageEndpoints
 {
-    internal static void MapEvidenceImageEndpoints(this WebApplication app) =>
-        app.MapPost("/api/v1/evidence-images", UploadAsync).RequireAuthorization()
+    internal static void MapEvidenceImageEndpoints(this WebApplication app)
+    {
+        var images = app.MapGroup("/api/v1/evidence-images").RequireAuthorization();
+        images.MapPost("", UploadAsync)
             .WithMetadata(new RequestSizeLimitAttribute(EvidenceImageStore.MaxBytes + 64 * 1024));
+        images.MapGet("/{id:guid}", DownloadAsync);
+    }
+
+    private static async Task<IResult> DownloadAsync(Guid id, HttpContext http, ClaimsPrincipal user,
+        EvidenceImageStore store, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "private, no-store";
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
+            return Results.Unauthorized();
+        var image = await store.ReadAsync(accountId, id, ct);
+        return image == null ? Results.NotFound() : Results.Stream(new MemoryStream(image.Bytes, writable: false), image.ContentType);
+    }
 
     private static async Task<IResult> UploadAsync(HttpRequest request, ClaimsPrincipal user,
         EvidenceImageStore store, CancellationToken ct)

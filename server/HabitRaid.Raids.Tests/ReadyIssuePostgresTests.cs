@@ -5,9 +5,12 @@ using HabitRaid.Api.Modules.CheckIns.Domain;
 using HabitRaid.Api.Modules.Habits.Application;
 using HabitRaid.Api.Modules.Habits.Domain;
 using HabitRaid.Api.Modules.Identity.Domain;
+using HabitRaid.Api.Modules.Notifications.Infrastructure;
 using HabitRaid.Api.Modules.Raids.Application;
 using HabitRaid.Api.Modules.Raids.Domain;
 using HabitRaid.Api.Modules.Raids.Infrastructure;
+using HabitRaid.Api.Modules.Rewards.Application;
+using HabitRaid.Api.Modules.Rewards.Infrastructure;
 using HabitRaid.Api.Modules.Squads.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -154,30 +157,43 @@ internal static class ReadyIssuePostgresTests
         var connectionsReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         const int contenderCount = 4;
         var opened = 0;
-        async Task<Guid?> ClaimAsync()
+        async Task<bool> EnqueueAsync()
         {
             await using var contender = new HabitRaidDbContext(options);
             await contender.Database.OpenConnectionAsync();
             if (Interlocked.Increment(ref opened) == contenderCount) connectionsReady.SetResult();
             await startRace.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            return await new WeeklyReportStore(contender, clock).TryClaimAsync(account.Id, stats, default);
+            return await new WeeklyReportStore(contender, clock).EnqueueAsync(account.Id, stats, null, default);
         }
-        var attempts = Enumerable.Range(0, contenderCount).Select(_ => ClaimAsync()).ToArray();
+        var attempts = Enumerable.Range(0, contenderCount).Select(_ => EnqueueAsync()).ToArray();
         await connectionsReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
         startRace.SetResult();
-        var first = (await Task.WhenAll(attempts)).Single(attempt => attempt.HasValue)!.Value;
+        Check((await Task.WhenAll(attempts)).Count(attempt => attempt) == 1, "only one concurrent request creates the report");
         var store = new WeeklyReportStore(db, clock);
-        Check(await store.ReadAsync(peer.Id, Monday, default) == null &&
-            await store.TryClaimAsync(peer.Id, stats with { Habits = [new(Guid.NewGuid(), "Peer", 1, "天", 0)] }, default) != null,
-            "accounts claim independently");
-        Check(await store.FinishAsync(account.Id, Monday, first, null, default), "mark failed");
-        var retry = await store.TryClaimAsync(account.Id, stats, default);
-        Check(retry.HasValue && retry != first &&
-            !await store.FinishAsync(account.Id, Monday, first, "stale", default) &&
-            await store.FinishAsync(account.Id, Monday, retry.Value, "Keep going.", default) &&
-            await store.TryClaimAsync(account.Id, stats, default) == null &&
-            (await store.ReadAsync(account.Id, Monday, default)) is { Status: "Completed", Advice: "Keep going." },
-            "only the active attempt may finish; completed reports are reused");
+        Check(await store.ReadAsync(peer.Id, Monday, default) == null, "reports are owned by the requesting account");
+        async Task<HabitRaid.Api.Modules.Agent.Domain.WeeklyReport?> TakeAsync()
+        {
+            await using var workerDb = new HabitRaidDbContext(options);
+            return await new WeeklyReportStore(workerDb, clock).TakeNextAsync(default);
+        }
+        var first = (await Task.WhenAll(Enumerable.Range(0, contenderCount).Select(_ => TakeAsync())))
+            .Single(report => report != null)!;
+        Check(await store.TakeNextAsync(default) == null, "a live lease cannot be acquired again");
+        await using var restartedDb = new HabitRaidDbContext(options);
+        var restarted = new WeeklyReportStore(restartedDb, new Clock(clock.Now.AddMinutes(2)));
+        var recovered = await restarted.TakeNextAsync(default);
+        Check(recovered != null && recovered.AttemptId != first.AttemptId &&
+            !await store.FinishAsync(first, [new(habit, "Stale advice")], default) &&
+            await restarted.FinishAsync(recovered, null, default), "restart replaces expired lease and rejects old results");
+        Check(await restarted.TakeNextAsync(default) == null &&
+            await restarted.EnqueueAsync(account.Id, stats, recovered!.AttemptId, default) &&
+            !await restarted.EnqueueAsync(account.Id, stats, recovered.AttemptId, default),
+            "model failure requires an explicit retry and deduplicates that retry");
+        var retry = await restarted.TakeNextAsync(default);
+        Check(retry != null && await restarted.FinishAsync(retry, [new(habit, "Keep going.")], default) &&
+            !await restarted.EnqueueAsync(account.Id, stats, null, default) &&
+            (await restarted.ReadAsync(account.Id, Monday, default))?.Status == "Completed",
+            "completed report is reused");
 
         var mondayCheckIn = await db.DailyCheckIns.AsNoTracking().SingleAsync(c =>
             c.AccountId == account.Id && c.CheckInDate == Monday.AddDays(7));
@@ -273,10 +289,39 @@ internal static class ReadyIssuePostgresTests
             settlement.Contributions.Single(c => c.AccountId == account.Id).Contribution ==
                 action.Value.Damage + support.Value.Healed + credit.Amount,
             "settlement freezes reason, original multiplier and all three contribution types");
+        await CheckChallengeGrantsAsync(options, frozen, account.Id, settlement!.Contributions
+            .Single(c => c.AccountId == account.Id).Contribution);
 
         await CheckReviewsAndImagesAsync(db, options, clock, account.Id, squad, members);
         await CheckContinuousCombatAsync(reopened, clock, frozenHard, legacy.Rules.BossMaxHp, members);
         Console.WriteLine($"Ready issues PostgreSQL tests passed ({(upgrade ? "legacy upgrade" : "empty database")}).");
+    }
+
+    private static async Task CheckChallengeGrantsAsync(DbContextOptions<HabitRaidDbContext> options, RaidRun run,
+        Guid account, int amount)
+    {
+        var clock = new Clock(run.EndsAt);
+        async Task<bool> SettleAsync()
+        {
+            await using var db = new HabitRaidDbContext(options);
+            var grants = new RaidSettlementGrants(db, new ExperienceService(db, clock), new SettlementRewardStore(db));
+            return await new RaidSettlementService(db, clock, new CheckInService(db, clock), grants,
+                new SettlementNotificationStore(db)).ProcessAsync(run.Id, default);
+        }
+
+        var results = await Task.WhenAll(SettleAsync(), SettleAsync(), SettleAsync());
+        Check(results.Count(settled => settled) == 1, "concurrent challenge settlement awards exactly once");
+        await using var read = new HabitRaidDbContext(options);
+        var entry = await read.ExperienceEntries.AsNoTracking().SingleAsync(e => e.SourceId == run.Id);
+        var progress = await read.UserProgresses.AsNoTracking().SingleAsync(p => p.AccountId == account);
+        var items = await read.UserItems.CountAsync(i => i.AccountId == account);
+        Check(entry.AccountId == account && entry.Amount == amount && progress.Experience == amount &&
+            await read.SettlementRewards.CountAsync(r => r.RaidRunId == run.Id && r.AccountId == account) == 2 &&
+            await read.UserItems.AnyAsync(i => i.AccountId == account && i.ItemId == run.Rules.VictoryItemId) &&
+            !await SettleAsync(), "timeout granted personal XP and the eligible item once");
+        var after = await read.UserProgresses.AsNoTracking().SingleAsync(p => p.AccountId == account);
+        Check(after.Experience == progress.Experience && after.Level == progress.Level &&
+            await read.UserItems.CountAsync(i => i.AccountId == account) == items, "replay leaves XP, level and inventory unchanged");
     }
 
     private static void CheckAuxiliaryCredit()

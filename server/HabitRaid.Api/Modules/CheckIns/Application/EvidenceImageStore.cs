@@ -6,11 +6,24 @@ using SkiaSharp;
 namespace HabitRaid.Api.Modules.CheckIns.Application;
 
 internal sealed record UploadedEvidence(Guid ImageId, DateTimeOffset ExpiresAt);
+internal sealed record EvidenceContent(string ContentType, byte[] Bytes);
 
 internal sealed class EvidenceImageStore(HabitRaidDbContext db, TimeProvider clock)
 {
     internal const int MaxBytes = 5 * 1024 * 1024;
     private const int MaxPixels = 16_000_000;
+
+    internal Task<EvidenceContent?> ReadAsync(Guid viewer, Guid id, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var readable = new ReviewAccess(db).ReadableBy(viewer, CheckInCalendar.DateAt(now.UtcDateTime), now);
+        // Evaluate access and select the bytes in the same database statement.
+        return db.EvidenceImages.AsNoTracking().Where(i => i.Id == id &&
+            (i.SubmissionId == null
+                ? i.AccountId == viewer && i.ExpiresAt > now
+                : readable.Any(s => s.Id == i.SubmissionId)))
+            .Select(i => new EvidenceContent(i.ContentType, i.Content)).SingleOrDefaultAsync(ct);
+    }
 
     internal async Task<UploadedEvidence?> UploadAsync(Guid accountId, IFormFile file, CancellationToken ct)
     {

@@ -82,6 +82,29 @@ internal static class RaidRewardRulesTests
         var split = RaidRewardRules.Calculate(larger, frozen with { VictoryExperience = 7 });
         Require(split.Sum(g => g.Experience) == 6 && split.Single(g => g.AccountId == contributor).Experience == 5,
             "Floor each share independently");
+        foreach (var reason in new[] { RaidEndReason.Timeout, RaidEndReason.Wipe })
+        {
+            foreach (var percent in new[] { 100, 200 })
+            {
+                var challenge = new RaidSettlement
+                {
+                    RaidRunId = run, Reason = reason, ExperiencePercent = percent,
+                    Contributions =
+                    [
+                        new() { AccountId = contributor, Contribution = 40, FinalHp = 0 },
+                        new() { AccountId = idle, Contribution = 15, FinalHp = 0 },
+                        new() { AccountId = Guid.NewGuid(), Contribution = 0, FinalHp = 0 }
+                    ]
+                };
+                var rewards = RaidRewardRules.Calculate(challenge, frozen with { ChallengeVersion = 2, ExperiencePercent = 300 });
+                Require(rewards.Single(x => x.AccountId == contributor).Experience == 40 * percent / 100 &&
+                    rewards.Single(x => x.AccountId == idle).Experience == 15 * percent / 100 &&
+                    rewards.Single(x => x.Experience == 0) is { ItemId: null, NoRewardReason: "no_contribution" },
+                    "A downed challenge participant receives their own XP using the settlement snapshot");
+                Require(rewards.Count(x => x.ItemId == "leaf") == (reason == RaidEndReason.Timeout ? 2 : 0),
+                    "Item eligibility is independent of experience");
+            }
+        }
         Console.WriteLine("Raid rewards: zero/positive contribution, knockout, deterministic replay, loss and frozen rules passed");
     }
 
