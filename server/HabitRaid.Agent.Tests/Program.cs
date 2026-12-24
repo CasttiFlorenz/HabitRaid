@@ -11,6 +11,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 
+await WeeklyReportAdviceTests.RunAsync();
+
 var valid = new PlanCandidate("count", 3, 20, null, "pages", "Read 20 pages",
     "No evidence required", "Remind at 20:00", "Adjust if too difficult", "Fits the reading goal");
 Check(PlanCandidateValidator.Validate(valid) is null, "valid candidate");
