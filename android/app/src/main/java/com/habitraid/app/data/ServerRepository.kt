@@ -2,6 +2,9 @@ package com.habitraid.app.data
 
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
+import okhttp3.MultipartBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import okhttp3.OkHttpClient
 import retrofit2.Invocation
 import java.util.concurrent.TimeUnit
@@ -37,6 +40,15 @@ internal fun habitApiClient() = OkHttpClient.Builder().addInterceptor { chain ->
 }
 
 interface HabitRaidApi {
+    @Multipart
+    @POST("api/v1/evidence-images")
+    suspend fun uploadEvidence(@Header("Authorization") token: String,
+        @Part file: MultipartBody.Part): Response<ResponseBody>
+
+    @POST("api/v1/habits/{id}/review-submissions")
+    suspend fun submitReview(@Header("Authorization") token: String, @Path("id") id: String,
+        @Body request: RequestBody): Response<ResponseBody>
+
     @PUT("api/v1/auth/me/avatar-frame")
     suspend fun equipAvatarFrame(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
 
@@ -398,7 +410,7 @@ interface HabitPlanRepository {
     suspend fun checkInDetail(token: String, id: String): CheckInRecord = throw UnsupportedOperationException()
 }
 
-class ServerRepository internal constructor(private val api: HabitRaidApi) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository, RecordsRepository {
+class ServerRepository internal constructor(private val api: HabitRaidApi) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository, RecordsRepository, ReviewSubmissionRepository {
     override suspend fun records(token: String, category: RecordCategory, page: Int): RecordsPage {
         val response = when (category) {
             RecordCategory.CheckIns -> api.checkIns("Bearer $token", page, 20, null)
@@ -558,6 +570,24 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
 
     override suspend fun deleteHabit(accessToken: String, id: String) {
         read(api.deleteHabit("Bearer $accessToken", id))
+    }
+
+    override suspend fun uploadEvidence(token: String, image: EvidenceImage): UploadedEvidence {
+        require(image.bytes.isNotEmpty() && image.bytes.size <= MAX_EVIDENCE_BYTES)
+        require(image.contentType in setOf("image/jpeg", "image/png"))
+        val file = MultipartBody.Part.createFormData("file",
+            if (image.contentType == "image/png") "evidence.png" else "evidence.jpg",
+            image.bytes.toRequestBody(image.contentType.toMediaType()))
+        val result = JSONObject(read(api.uploadEvidence("Bearer $token", file)))
+        return UploadedEvidence(result.getString("imageId"), result.getString("expiresAt"))
+    }
+
+    override suspend fun submitReview(token: String, habitId: String, input: ReviewSubmissionInput): ReviewSubmissionReceipt {
+        val request = JSONObject().put("requestId", input.requestId.toString()).put("squadId", input.squadId)
+            .put("reviewerMembershipIds", JSONArray(input.reviewerMembershipIds))
+            .put("imageIds", JSONArray(input.imageIds)).put("note", input.note ?: JSONObject.NULL)
+        val result = JSONObject(read(api.submitReview("Bearer $token", habitId, body(request))))
+        return ReviewSubmissionReceipt(result.getString("id"), result.getString("status"), result.getInt("pointsAwarded"))
     }
 
     override suspend fun getPlan(token: String, habitId: String): CheckInPlan = JSONObject(read(api.getPlan("Bearer $token", habitId))).plan()

@@ -44,6 +44,7 @@ Console.WriteLine("Check-in rules, calendar and timer transition unit tests pass
 
 WeeklyProgressTests.Run();
 ReviewDecisionTests.Run();
+ReviewSubmissionSelectionTests.Run();
 
 var checkInId = Guid.NewGuid();
 var raidRunId = Guid.NewGuid();

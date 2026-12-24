@@ -1,0 +1,4 @@
+PASS frozen hard challenge
+PASS weekly counts, scheduling and bypass guards
+PASS native membership selection, idempotent replay, and no credit before approval
+PASS evidence boundaries, authorization, rollback, concurrent votes, two approvals and one credit

@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 HomeViewModel(sessionStore = KeystoreSessionStore(applicationContext),
                     reminderScheduler = AndroidHabitReminderScheduler(applicationContext),
+                    evidenceImages = com.habitraid.app.data.AndroidEvidenceImages(applicationContext),
                     raidSelectionStore = AndroidRaidSelectionStore(applicationContext),
                     raidActionStore = AndroidRaidActionStore(applicationContext),
                     reportNoticeStore = AndroidRaidReportNoticeStore(applicationContext)) as T
@@ -124,6 +125,13 @@ class MainActivity : ComponentActivity() {
             val profileInventory by model.profileInventory.collectAsStateWithLifecycle()
             val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
+            val reviewSubmission by model.reviews.state.collectAsStateWithLifecycle()
+            var imagePickerTicket by rememberSaveable { mutableStateOf<com.habitraid.app.ui.ReviewDraftTicket?>(null) }
+            val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
+                val ticket = imagePickerTicket
+                imagePickerTicket = null
+                model.reviews.addImages(uris.map { it.toString() }, ticket)
+            }
             val rawRecords by model.records.collectAsStateWithLifecycle()
             val records = rawRecords.takeIf { it.owner == state.email } ?: RecordsState()
             val recordsScroll = key(state.email, records.category) { rememberLazyListState() }
@@ -334,6 +342,14 @@ class MainActivity : ComponentActivity() {
                                             model.resumeRaidAfterCheckIn()
                                         }
                                     })
+                            } else if (detailHabit != null && !showHabitSettings && habitDetail.plan?.method == "review") {
+                                LaunchedEffect(state.email, detailHabit.id) { model.openReviewSubmission() }
+                                com.habitraid.app.ui.ReviewSubmissionPanel(reviewSubmission, model.reviews,
+                                    pickImages = {
+                                        imagePickerTicket = model.reviews.ticket()
+                                        if (imagePickerTicket != null) imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    }, back = model::closeHabit, settings = { showHabitSettings = true },
+                                    team = { model.closeHabit(); raidEntry = false; model.loadSquads() })
                             } else if (detailHabit != null && !showHabitSettings &&
                                 habitDetail.plan?.method == "count" && habitDetail.plan?.weeklyTargetDays != null) {
                                 CountCheckInPage(habitDetail, model) { showHabitSettings = true }

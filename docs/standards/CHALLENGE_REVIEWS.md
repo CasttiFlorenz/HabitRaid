@@ -20,6 +20,8 @@ POST /habits 可传 name、requestId 和正整数 weeklyReviewTarget，直接建
 
 1. POST /evidence-images，multipart 字段 file，保存每次返回的 imageId。
 2. POST /habits/{habitId}/review-submissions，传 requestId、squadId、reviewerIds（同队其他成员的账号 UUID 数组）、imageIds（本人未绑定的 1 至 5 张图片）和可选 note（最多 200 个文本元素）。成功 201，保存 id。相同请求重试复用记录，待审不奖励。非法内容返回 400，跨队指定返回 403。
+   #354 原生客户端可改传 `reviewerMembershipIds`（当前小队成员列表的 `membershipId` 数组），无需读取队友账号 UUID。它与 `reviewerIds` 必须二选一。服务端在授权且加锁的当前名单中转换，拒绝本人、跨队、已离队及账号已删除的成员；旧 `reviewerIds` 请求保持兼容。同一请求编号重放按已保存的成员引用核对，不将新成员重新映射到旧申请。成员列表原隐私字段不变。
+
 3. 指定队友 POST /review-submissions/{id}/decisions，传 {"decision":"approve"} 或 {"decision":"reject"}。一票通过，全拒才拒绝。核对原成员身份，跨周待审归档。通过时写打卡和行动点，同一事务失败全部回滚。重试不会重复奖励。
 
 ## #352 读取与存储
