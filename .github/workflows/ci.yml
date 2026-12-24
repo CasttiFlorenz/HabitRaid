@@ -11,6 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  review-concurrency:
+    name: Review concurrency, lost receipts and posting consistency (357)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test three-account reviews and legacy count/timer check-ins
+        run: python3 scripts/test-review-concurrency.py
+      - name: Upload redacted results and database comparisons
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-concurrency-357
+          path: artifacts/review-concurrency/
+          if-no-files-found: error
+
   raid-preparation:
     name: Raid preparation HTTP (188–190)
     runs-on: ubuntu-latest
