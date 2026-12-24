@@ -24,6 +24,7 @@ internal static class ReadyIssuePostgresTests
 
     internal static async Task RunAsync(DbContextOptions<HabitRaidDbContext> options, bool upgrade)
     {
+        CheckAuxiliaryCredit();
         await using var db = new HabitRaidDbContext(options);
         var account = NewAccount("ready-owner");
         var peer = NewAccount("ready-peer");
@@ -216,6 +217,12 @@ internal static class ReadyIssuePostgresTests
             await reopened.RaidActions.CountAsync(a => a.RaidRunId == frozen.Id && a.InspirationStacks == 1) == 1,
             "attack replay reuses the original event and inspiration stacks");
 
+        var unpaid = attack with { RequestId = Guid.NewGuid(), ExpectedVersion = action.Value!.Version };
+        Check((await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, unpaid, default)).Error ==
+            "insufficient_action_points" &&
+            await reopened.RaidActions.CountAsync(a => a.RaidRunId == frozen.Id) == 1 &&
+            await reopened.ActionPointLedgerEntries.CountAsync(e => e.AccountId == account.Id && e.RaidActionId != null) == 1,
+            "empty balance leaves action history and debit count unchanged");
         await AwardActionPointsAsync(reopened, clock, account.Id);
         await reopened.RaidCharacters.Where(c => c.RaidRunId == frozen.Id && c.AccountId == peer.Id)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.CurrentHp, c => c.MaxHp - 2));
@@ -268,7 +275,61 @@ internal static class ReadyIssuePostgresTests
             "settlement freezes reason, original multiplier and all three contribution types");
 
         await CheckReviewsAndImagesAsync(db, options, clock, account.Id, squad, members);
+        await CheckContinuousCombatAsync(reopened, clock, frozenHard, legacy.Rules.BossMaxHp, members);
         Console.WriteLine($"Ready issues PostgreSQL tests passed ({(upgrade ? "legacy upgrade" : "empty database")}).");
+    }
+
+    private static void CheckAuxiliaryCredit()
+    {
+        Check(RaidAction.ImmediateCredit("support", RaidBalance.Healing(5, 8, 10), 2) == 2 &&
+            RaidAction.ImmediateCredit("defense", 4, 2) == 0 &&
+            RaidAction.ImmediateCredit("rescue", 5, 2) == 0 &&
+            RaidAction.ImmediateCredit("rescue", 5, null) == 5, "effective support and legacy rescue");
+        var target = Guid.NewGuid();
+        RaidAction Shield(int version) => new()
+        {
+            AccountId = Guid.NewGuid(), TargetAccountId = target, Kind = "defense",
+            VersionAfter = version, EffectAmount = 4
+        };
+        var first = Shield(1);
+        var second = Shield(2);
+        (RaidAction, int)[] Allocate(int absorbed) => RaidShields.Credits([second, first],
+            [new RaidNightResult { AccountId = target, Mitigated = absorbed }])
+            .Select(c => (c.Action, c.Amount)).ToArray();
+        Check(Allocate(0).Length == 0 && Allocate(3).SequenceEqual([(first, 3)]) &&
+            Allocate(6).SequenceEqual([(first, 4), (second, 2)]), "shield owners share only consumed damage in purchase order");
+    }
+
+    private static async Task CheckContinuousCombatAsync(HabitRaidDbContext db, Clock clock, RaidRun run,
+        int legacyLimit, SquadMembership[] members)
+    {
+        var actor = members[0];
+        var actorId = actor.AccountId!.Value;
+        var helperId = members[1].AccountId!.Value;
+        var service = new RaidActionService(db, clock, new CheckInService(db, clock));
+        await AwardActionPointsAsync(db, clock, actorId);
+        await AwardActionPointsAsync(db, clock, helperId);
+        var character = db.RaidCharacters.Where(c => c.RaidRunId == run.Id && c.AccountId == actorId);
+        await character.ExecuteUpdateAsync(s => s.SetProperty(c => c.Attack, legacyLimit + 10));
+        var first = await service.SubmitAsync(actor.SquadId, run.Id, actorId,
+            new(Guid.NewGuid(), "attack", run.StateVersion), default);
+        Check(first.Value is { BossHp: 0 } hit && hit.Damage > legacyLimit && hit.Contribution == hit.Damage,
+            "challenge damage exceeds the entire legacy HP pool");
+        await character.ExecuteUpdateAsync(s => s.SetProperty(c => c.CurrentHp, 0).SetProperty(c => c.Alive, false));
+        var attempt = new SubmitRaidAction(Guid.NewGuid(), "attack", first.Value!.Version);
+        Check((await service.SubmitAsync(actor.SquadId, run.Id, actorId, attempt, default)).Error ==
+            "raid_character_down", "downed attacker cannot act");
+        var rescue = new SubmitRaidAction(Guid.NewGuid(), "rescue", first.Value.Version, actor.Id);
+        var saved = await service.SubmitAsync(actor.SquadId, run.Id, helperId, rescue, default);
+        Check(saved.Value is { Contribution: 0, Healed: > 0 } &&
+            (await service.SubmitAsync(actor.SquadId, run.Id, helperId, rescue, default)).Value == saved.Value,
+            "rescue grants no healing credit and replays once");
+        var next = attempt with { ExpectedVersion = saved.Value!.Version, RequestId = Guid.NewGuid() };
+        var second = await service.SubmitAsync(actor.SquadId, run.Id, actorId, next, default);
+        Check(second.Value is { Damage: > 0 } again && again.Contribution == first.Value.Damage + again.Damage &&
+            (await service.SubmitAsync(actor.SquadId, run.Id, actorId, next, default)).Value == again &&
+            await db.RaidActions.CountAsync(a => a.RaidRunId == run.Id) == 3,
+            "rescue preserves contribution and the next attack is posted exactly once");
     }
 
     private static async Task AwardActionPointsAsync(HabitRaidDbContext db, Clock clock, Guid account)
@@ -276,7 +337,7 @@ internal static class ReadyIssuePostgresTests
         for (var i = 0; i < 2; i++)
         {
             var habit = Guid.NewGuid();
-            db.Habits.Add(new Habit { Id = habit, AccountId = account, Name = $"Funding habit {i}",
+            db.Habits.Add(new Habit { Id = habit, AccountId = account, Name = $"Funding {habit.ToString("N")[..8]}",
                 CreatedAtUtc = clock.Now.UtcDateTime });
             db.CheckInPlans.Add(new CheckInPlan { Id = Guid.NewGuid(), HabitId = habit, Version = 1, Method = "Count",
                 TargetCount = 1, TargetUnit = "次", WeeklyTargetDays = 1, CreatedAtUtc = clock.Now.UtcDateTime });

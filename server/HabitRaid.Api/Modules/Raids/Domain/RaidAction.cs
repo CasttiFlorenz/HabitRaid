@@ -2,6 +2,14 @@ namespace HabitRaid.Api.Modules.Raids.Domain;
 
 internal sealed class RaidAction
 {
+    // Shield credit belongs to the night that absorbs damage, never the purchase.
+    internal static int ImmediateCredit(string kind, int effect, int? challengeVersion) => kind switch
+    {
+        "defense" => 0,
+        "rescue" when challengeVersion != null => 0,
+        _ => effect
+    };
+
     public Guid Id { get; init; }
     public Guid RaidRunId { get; init; }
     public Guid AccountId { get; init; }

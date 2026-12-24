@@ -71,6 +71,13 @@ internal sealed class RaidActionStore(HabitRaidDbContext db, TimeProvider clock)
             !run.Participants.Any(participant => participant.AccountId == target)))
             return null;
 
+        // Reject inconsistent challenge postings before the debit callback runs.
+        if (run.Rules.ChallengeVersion is int version &&
+            (write.BossHpAfter != run.BossHp ||
+             write.ContributionAfter - actor.Contribution != RaidAction.ImmediateCredit(write.Kind, write.EffectAmount, version) ||
+             (write.Kind == "attack" && write.InspirationStacks is null)))
+            return null;
+
         var actionId = Guid.NewGuid();
         try
         {

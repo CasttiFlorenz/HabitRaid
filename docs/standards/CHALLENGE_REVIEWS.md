@@ -42,6 +42,12 @@ POST /habits 可传 name、requestId 和正整数 weeklyReviewTarget，直接建
 
 迁移 20261224061318_RecordChallengeContribution 保存此明细及结算的经验百分比。结算仍使用结束时冻结的各人贡献与结束原因。迁移前的场次和战报保留已有快照，新增的可空数据不回填。
 
+## #334、#335 行动与贡献
+
+沿用 F12 行动接口。响应 damage 是本次攻击实际伤害，contribution 是行动者在该版本的累计贡献。挑战场次 bossHp 为 0 仍可行动，以场次状态和截止时间判断是否结束。旧版仍按剩余血量截断。余额不足或角色倒下不会扣点。
+
+支援按 healed 实际增量计分，例如缺 2 点时治疗 5 点只加 2。救起保留被救者原贡献，挑战救援不给施救者增加治疗分。防御响应 shield 是购买量，夜袭按购买顺序把实际吸收量记给各自提供者。两人各提供 4 点盾、吸收 6 点时依次加 4 和 2。重放相同请求返回当时的回执，后续夜袭入账不会改写旧回执。
+
 ## 验证
 
 构建 API 镜像后运行 python scripts/test-challenge-reviews.py --api-image <镜像名>，使用隔离数据库，覆盖授权、真实上传、失败回滚与并发审批。scripts/test-weekly-progress.py 同参数回归旧模式。HabitRaid.Raids.Tests 的 ReadyIssuePostgresTests 对同一批记录比较周统计与鼓舞。
