@@ -1,0 +1,5 @@
+Check-in rules, calendar and timer transition unit tests passed.
+Weekly progress: deduplication, empty, Beijing, cross-week and cross-year tests passed.
+Peer review transitions and Shanghai week boundary passed.
+Review membership selection and legacy compatibility tests passed.
+Action-point ledger source contract passed.

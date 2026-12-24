@@ -79,6 +79,16 @@ def exercise():
     assert db.sql('SELECT count(*) FROM "ReviewSubmissions"').strip() == "0"
     first = request(path, owner, 201, payload)
     assert request(path, owner, 200, payload) == first and first["status"] == "Pending"
+    # Native clients select membership IDs from the protected roster, without obtaining account IDs.
+    member_b = next(m['membershipId'] for m in request(squad + '/members', b)['items'] if m['isMe'])
+    member_c = next(m['membershipId'] for m in request(squad + '/members', c)['items'] if m['isMe'])
+    member_me = next(m['membershipId'] for m in request(squad + '/members', owner)['items'] if m['isMe'])
+    native_payload = {key: value for key, value in payload.items() if key != 'reviewerIds'}
+    native_payload['reviewerMembershipIds'] = [member_b, member_c]
+    assert request(path, owner, 200, native_payload) == first
+    for selection, status in [([], 400), ([member_b, member_b], 400), ([member_me], 403), ([str(uuid4())], 403)]:
+        request(path, owner, status, native_payload | dict(requestId=str(uuid4()), reviewerMembershipIds=selection))
+    request(path, owner, 400, native_payload | dict(reviewerIds=[bid]))
     assert request("action-points/balance", owner)["balance"] == 0
     request("reviews/inbox", expected=401)
     request("review-submissions/" + first["id"], expected=401)
@@ -118,6 +128,11 @@ def exercise():
     assert progress["achievedCount"] == 2 and progress["targetCount"] == 10
     assert request("action-points/balance", owner)["balance"] == 1
     assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == "2"
+    native_new = request(path, owner, 201, native_payload | dict(requestId=str(uuid4()), imageIds=[upload(owner)]))
+    assert native_new['status'] == 'Pending' and native_new['pointsAwarded'] == 0
+    assert request('action-points/balance', owner)['balance'] == 1
+    assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == '2'
+    print("PASS native membership selection, idempotent replay, and no credit before approval")
     print("PASS evidence boundaries, authorization, rollback, concurrent votes, two approvals and one credit")
 
     archive = request("review-submissions/mine", owner)
