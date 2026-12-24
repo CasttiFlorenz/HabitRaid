@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HabitRaid.Api.Modules.CheckIns.Application;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record SubmitReview(Guid RequestId, Guid SquadId, Guid[]? ImageIds, Guid[]? ReviewerIds, string? Note);
+internal sealed record SubmitReview(Guid RequestId, Guid SquadId, Guid[]? ImageIds, Guid[]? ReviewerIds, string? Note, Guid[]? ReviewerMembershipIds = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record DecideReview(string? Decision);
 internal sealed record ReviewReceipt(Guid Id, string Status, int PointsAwarded);
@@ -26,11 +26,11 @@ internal sealed partial class CheckInService
     {
         if (input.RequestId == Guid.Empty || input.SquadId == Guid.Empty ||
             input.ImageIds is not { Length: >= 1 and <= 5 } files || files.Distinct().Count() != files.Length ||
-            input.ReviewerIds is not { Length: > 0 } voters || voters.Contains(author) ||
-            voters.Distinct().Count() != voters.Length || voters.Contains(Guid.Empty) ||
+            !ReviewSubmissionSelection.Valid(input.ReviewerIds, input.ReviewerMembershipIds, author) ||
             (input.Note != null && (input.Note.Contains('\0') || new StringInfo(input.Note).LengthInTextElements > 200)))
             return CheckInResult<ReviewReceipt>.Reject(400, "invalid_review_submission");
 
+        var voters = input.ReviewerIds ?? [];
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var habit = await LockHabitAsync(author, habitId, ct);
         if (habit == null) return CheckInResult<ReviewReceipt>.Reject(404, "habit_not_found");
@@ -41,11 +41,19 @@ internal sealed partial class CheckInService
             var bound = await db.EvidenceImages.Where(i => i.SubmissionId == prior.Id)
                 .OrderBy(i => i.Position).Select(i => i.Id).ToArrayAsync(ct);
             if (prior.HabitId != habitId || prior.SquadId != input.SquadId || prior.Note != input.Note ||
-                !bound.SequenceEqual(files) || !prior.Reviewers.Select(i => i.ReviewerId).ToHashSet().SetEquals(voters))
+                !bound.SequenceEqual(files) || !(input.ReviewerMembershipIds is { } membershipIds
+                    ? prior.Reviewers.Select(i => i.MembershipId).ToHashSet().SetEquals(membershipIds)
+                    : prior.Reviewers.Select(i => i.ReviewerId).ToHashSet().SetEquals(voters)))
                 return CheckInResult<ReviewReceipt>.Reject(409, "review_request_conflict");
             return CheckInResult<ReviewReceipt>.Ok(new(prior.Id, prior.Status.ToString(), 0));
         }
         var roster = await ReviewRosterAsync(input.SquadId, ct);
+        if (input.ReviewerMembershipIds is { } selected)
+        {
+            var resolved = ReviewSubmissionSelection.ResolveMemberships(author, selected, roster);
+            if (resolved == null) return CheckInResult<ReviewReceipt>.Reject(403, "invalid_review_roster");
+            voters = resolved;
+        }
         var me = roster.SingleOrDefault(m => m.AccountId == author);
         if (me == null || voters.Any(id => !roster.Any(m => m.AccountId == id)))
             return CheckInResult<ReviewReceipt>.Reject(403, "invalid_review_roster");

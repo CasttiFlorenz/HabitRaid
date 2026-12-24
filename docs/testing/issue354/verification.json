@@ -1,0 +1,40 @@
+{
+  "base": "f6cb594e91d165849abd2cd0c52fd4c94b2250d9",
+  "branch": "feat/issue-354",
+  "workingTree": true,
+  "version": "0.1.0-dev",
+  "verifiedAtUtc": "2026-12-24T05:56:04.065745+00:00",
+  "android": {
+    "total": 356,
+    "passed": 349,
+    "skipped": 7,
+    "failures": 0,
+    "newSuites": [
+      {
+        "name": "com.habitraid.app.data.Issue354EvidenceTest",
+        "tests": 2,
+        "failures": 0
+      },
+      {
+        "name": "com.habitraid.app.data.Issue354ReviewContractsTest",
+        "tests": 1,
+        "failures": 0
+      },
+      {
+        "name": "com.habitraid.app.ui.Issue354SessionTest",
+        "tests": 2,
+        "failures": 0
+      },
+      {
+        "name": "com.habitraid.app.ui.Issue354SubmissionTest",
+        "tests": 12,
+        "failures": 0
+      }
+    ]
+  },
+  "apkSha256": "6485399d7b027ce4af7fd73e1f26f2a369e664fca5b504c054c70c25a6bd7402",
+  "serverUnitTests": "passed",
+  "realApiPostgres": "passed",
+  "screenshots": false,
+  "recordings": false
+}

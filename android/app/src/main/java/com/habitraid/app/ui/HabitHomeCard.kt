@@ -68,7 +68,7 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
                     HabitHomeAction.StartTimer -> "开始计时"
                     HabitHomeAction.ContinueTimer -> "继续计时"
                     HabitHomeAction.Completed -> "查看结果"
-                    HabitHomeAction.Review -> "查看详情"
+                    HabitHomeAction.Review -> if (card?.plan?.method == "review") "图文打卡" else "查看详情"
                 })
             }
         }

@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "screenshots": false,
+  "recordings": false,
+  "checks": [
+    "system picker limits sixth item",
+    "preview and remove then reselect",
+    "201st character rejected at 200",
+    "switching squads clears reviewers",
+    "upload connection failure retains draft",
+    "retry uploads five images without submitting",
+    "dropped POST response retries one immutable submission",
+    "pending: zero points and progress",
+    "explicit another submission resets form",
+    "account switch clears unsent image and note"
+  ],
+  "submissionCount": 1,
+  "boundImages": 5,
+  "points": 0,
+  "achievedCount": 0
+}

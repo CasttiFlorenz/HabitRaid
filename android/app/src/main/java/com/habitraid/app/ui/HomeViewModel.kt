@@ -246,9 +246,22 @@ class HomeViewModel(
     private val reportRepository: RaidReportRepository? = repository as? RaidReportRepository,
     private val reportNoticeStore: RaidReportNoticeStore = MemoryRaidReportNoticeStore(),
     private val inventoryRepository: ProfileInventoryRepository? = repository as? ProfileInventoryRepository,
-    private val recordsRepository: RecordsRepository? = repository as? RecordsRepository
+    private val recordsRepository: RecordsRepository? = repository as? RecordsRepository,
+    private val reviewRepository: com.habitraid.app.data.ReviewSubmissionRepository = repository as? com.habitraid.app.data.ReviewSubmissionRepository ?: ServerRepository(),
+    private val evidenceImages: com.habitraid.app.data.EvidenceImageSource = com.habitraid.app.data.UnavailableEvidenceImages
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
+    internal val reviews = ReviewSubmissionController(testScope ?: viewModelScope,
+        squads = { page -> authenticated { squadRepository.squads(it, page) } },
+        members = { id, page -> authenticated { squadRepository.members(it, id, page) } },
+        upload = { uri ->
+            val epoch = sessionEpoch
+            val image = evidenceImages.read(uri)
+            if (epoch != sessionEpoch || logoutInProgress) throw kotlinx.coroutines.CancellationException("Session changed")
+            authenticated { reviewRepository.uploadEvidence(it, image) }
+        },
+        submit = { habit, input -> authenticated { reviewRepository.submitReview(it, habit, input) } },
+        unauthorized = { clearSession("登录已失效，请重新登录") }, nowMillis = nowMillis)
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
     private val mutableHabitForm = MutableStateFlow(HabitFormState())
@@ -569,6 +582,7 @@ class HomeViewModel(
 
     private fun setActiveSession(session: AuthSession, newEpoch: Boolean = false) {
         if (newEpoch) {
+            reviews.clear()
             battleMonitor.close()
             actionController.clear()
             checkInReturnController.clear()
@@ -866,6 +880,7 @@ class HomeViewModel(
     fun openHabit(habit: HabitSummary) {
         checkInReturnController.interrupt()
         if (sessionToken == null || mutableHabitDetail.value.busy) return
+        if (reviews.state.value.habitId != habit.id) reviews.clear()
         val epoch = sessionEpoch
         val known = mutableHabitDetail.value.takeIf { it.habit?.id == habit.id }
         mutableHabitDetail.value = HabitDetailState(habit = habit, timer = known?.timer, busy = true)
@@ -879,11 +894,15 @@ class HomeViewModel(
                 }
                 val plan = authenticated { planRepository.getPlan(it, habit.id) }
                 val progress = authenticated { planRepository.weeklyProgress(it, habit.id) }
-                val draft = authenticated { agentRepository.pendingAgentDraft(it, habit.id) }
+                val draft = if (plan.method == "review") null else authenticated { agentRepository.pendingAgentDraft(it, habit.id) }
                 val today = if (plan.method == "count") readToday()[habit.id] else null
                 val loaded = HabitDetailState(latest, plan, progress, timer = known?.timer, reminder = reminder,
                     agentDraft = draft, todayCount = today?.takeIf { it.planVersion == plan.version }?.actualValue)
                 publishDetail(epoch, habit.id, if (plan.method == "timed") lookupTimer(loaded) else loaded)
+                if (epoch == sessionEpoch && mutableHabitDetail.value.habit?.id == habit.id) {
+                    if (plan.method == "review") activeSession?.email?.let { reviews.open(it, habit.id, latest.name) }
+                    else reviews.clear()
+                }
                 if (sessionEpoch == epoch && mutableHabitDetail.value.habit?.id == habit.id) refreshActionPointBalance()
             } catch (error: ApiFailure) {
                 if (error.status == 401) clearSession("登录已失效，请重新登录")
@@ -977,6 +996,13 @@ class HomeViewModel(
                 publishDetail(epoch, habit.id, pending.copy(busy = false, message = "操作结果无效，请重试原操作"))
             }
         }
+    }
+
+    internal fun openReviewSubmission() {
+        val detail = mutableHabitDetail.value
+        val habit = detail.habit ?: return
+        val owner = activeSession?.email ?: return
+        if (detail.plan?.method == "review" && !logoutInProgress) reviews.open(owner, habit.id, habit.name)
     }
 
     fun closeHabit() {
@@ -1603,6 +1629,7 @@ class HomeViewModel(
     fun signOut() {
         val current = activeSession ?: return
         if (mutableState.value.busy) return
+        reviews.clear()
         profileInventoryController.attach(null)
         recordsController.attach(null);reportController.attach(null);reportInboxController.attach(null)
         battleMonitor.close()
@@ -1693,6 +1720,7 @@ class HomeViewModel(
     }
 
     private fun clearSession(message: String? = null) {
+        reviews.clear()
         clearTimerJobs()
         profileInventoryController.attach(null)
         recordsController.attach(null);reportController.attach(null);reportInboxController.attach(null)
