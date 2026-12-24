@@ -1,0 +1,1854 @@
+{
+  "issue": 357,
+  "status": "passed",
+  "revision": "f6cb594e91d165849abd2cd0c52fd4c94b2250d9",
+  "apiImage": "habitraid-review357:f6cb594",
+  "project": "habitraid-review357-1eb7500a6e",
+  "startedAtUtc": "2026-12-24T06:51:01.741252+00:00",
+  "columns": [
+    "weeklyProgress",
+    "balance",
+    "ledgerEntries",
+    "validCheckIns"
+  ],
+  "requests": [
+    {
+      "path": "habits/db39e9d3-2057-32ab-ff81-c63372aa9f01/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "950e0c95-e659-48e1-93ca-26b5250356e8"
+      },
+      "response": {
+        "id": "81267bd8-1359-4ab4-81bc-857ee5464039",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/81267bd8-1359-4ab4-81bc-857ee5464039/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "reject"
+      },
+      "response": {
+        "id": "81267bd8-1359-4ab4-81bc-857ee5464039",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/81267bd8-1359-4ab4-81bc-857ee5464039/decisions",
+      "actor": "C",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "reject"
+      },
+      "response": {
+        "id": "81267bd8-1359-4ab4-81bc-857ee5464039",
+        "status": "Rejected",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/81267bd8-1359-4ab4-81bc-857ee5464039/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "81267bd8-1359-4ab4-81bc-857ee5464039",
+        "status": "Rejected",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/db39e9d3-2057-32ab-ff81-c63372aa9f01/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "89919971-414c-4cdb-84e0-b68c87fd9e6a"
+      },
+      "response": {
+        "id": "f496823c-488e-4c43-b54d-27761eecdb54",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/f496823c-488e-4c43-b54d-27761eecdb54/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "reject"
+      },
+      "response": {
+        "id": "f496823c-488e-4c43-b54d-27761eecdb54",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/f496823c-488e-4c43-b54d-27761eecdb54/decisions",
+      "actor": "C",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "f496823c-488e-4c43-b54d-27761eecdb54",
+        "status": "Approved",
+        "pointsAwarded": 1
+      }
+    },
+    {
+      "path": "habits/3230f4aa-a4f0-450d-8987-8bcd5f1e08dd/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "f3447010-4a85-4e5d-868a-4e3f15a50627"
+      },
+      "response": {
+        "id": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/8880818e-4637-4a62-a6a0-afe3cd9a7ad5/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+        "status": "Approved",
+        "pointsAwarded": 1
+      }
+    },
+    {
+      "path": "review-submissions/8880818e-4637-4a62-a6a0-afe3cd9a7ad5/decisions",
+      "actor": "C",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/8880818e-4637-4a62-a6a0-afe3cd9a7ad5/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/8880818e-4637-4a62-a6a0-afe3cd9a7ad5/decisions",
+      "actor": "C",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/8880818e-4637-4a62-a6a0-afe3cd9a7ad5/decisions",
+      "actor": "C",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "reject"
+      },
+      "response": {
+        "id": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/3230f4aa-a4f0-450d-8987-8bcd5f1e08dd/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "9fc2a167-0cb4-4527-9ef4-c27b53bce351"
+      },
+      "response": {
+        "id": "27a2e28a-6d52-4926-b48f-435326a0b0c5",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/27a2e28a-6d52-4926-b48f-435326a0b0c5/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "27a2e28a-6d52-4926-b48f-435326a0b0c5",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/9277104c-6f52-f040-a791-fc09f59493db/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "b28a10f2-729f-4ed5-8e5b-a24b6320061d"
+      },
+      "body": "discarded-unread"
+    },
+    {
+      "path": "habits/9277104c-6f52-f040-a791-fc09f59493db/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "requestId": "b28a10f2-729f-4ed5-8e5b-a24b6320061d"
+      },
+      "response": {
+        "id": "15169863-8aad-47a8-bac7-c0c7acceb2b0",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/15169863-8aad-47a8-bac7-c0c7acceb2b0/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "body": "discarded-unread"
+    },
+    {
+      "path": "review-submissions/15169863-8aad-47a8-bac7-c0c7acceb2b0/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "15169863-8aad-47a8-bac7-c0c7acceb2b0",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/9277104c-6f52-f040-a791-fc09f59493db/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "requestId": "b28a10f2-729f-4ed5-8e5b-a24b6320061d"
+      },
+      "response": {
+        "id": "15169863-8aad-47a8-bac7-c0c7acceb2b0",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/b9f0b34b-6256-2606-a605-0fe0513822b5/review-submissions",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "461b0a42-cf8e-46a0-b3fe-2a3e5d8d6d0e"
+      },
+      "response": {
+        "id": "87a69347-2ded-4c3c-89f0-39921f8aa29d",
+        "status": "Pending",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "review-submissions/87a69347-2ded-4c3c-89f0-39921f8aa29d/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 500,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "status": 500
+      }
+    },
+    {
+      "path": "review-submissions/87a69347-2ded-4c3c-89f0-39921f8aa29d/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "87a69347-2ded-4c3c-89f0-39921f8aa29d",
+        "status": "Approved",
+        "pointsAwarded": 1
+      }
+    },
+    {
+      "path": "review-submissions/87a69347-2ded-4c3c-89f0-39921f8aa29d/decisions",
+      "actor": "B",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "decision": "approve"
+      },
+      "response": {
+        "id": "87a69347-2ded-4c3c-89f0-39921f8aa29d",
+        "status": "Approved",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/818d3a92-9c90-4270-7743-515198c675fa/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "81ef7654-d496-4c41-83bc-2abfc0b99213",
+        "planVersion": 2,
+        "count": 1,
+        "increment": true
+      },
+      "response": {
+        "id": "a25c4760-9b06-4419-88c1-d008a31f0402",
+        "status": "InProgress",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/818d3a92-9c90-4270-7743-515198c675fa/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "requestId": "81ef7654-d496-4c41-83bc-2abfc0b99213",
+        "planVersion": 2,
+        "count": 1,
+        "increment": true
+      },
+      "response": {
+        "id": "a25c4760-9b06-4419-88c1-d008a31f0402",
+        "status": "InProgress",
+        "pointsAwarded": 0
+      }
+    },
+    {
+      "path": "habits/818d3a92-9c90-4270-7743-515198c675fa/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "819327dd-6c8c-43fd-bfc2-62b4ae3a63f8",
+        "planVersion": 2,
+        "count": 1,
+        "increment": true
+      },
+      "response": {
+        "id": "913e2f78-344b-4aa7-b585-1c3b4a658e86",
+        "status": "Valid",
+        "pointsAwarded": 1
+      }
+    },
+    {
+      "path": "habits/818d3a92-9c90-4270-7743-515198c675fa/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "requestId": "819327dd-6c8c-43fd-bfc2-62b4ae3a63f8",
+        "planVersion": 2,
+        "count": 1,
+        "increment": true
+      },
+      "response": {
+        "id": "913e2f78-344b-4aa7-b585-1c3b4a658e86",
+        "status": "Valid",
+        "pointsAwarded": 1
+      }
+    },
+    {
+      "path": "habits/818d3a92-9c90-4270-7743-515198c675fa/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 409,
+      "request": {
+        "requestId": "57feeaf5-7745-41c0-b85f-be9fe5245128",
+        "planVersion": 2,
+        "count": 1,
+        "increment": true
+      },
+      "response": {
+        "errorCode": "daily_check_in_exists"
+      }
+    },
+    {
+      "path": "habits/f70db5cc-eb47-0486-4558-10a26a63a18e/check-in-timers",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "d2a85cbb-221b-44e5-8d1b-a46924dd0b0f",
+        "planVersion": 2
+      },
+      "response": {
+        "id": "22ebbfdc-f28f-4e02-9d5a-3499860c79ad",
+        "status": "Running"
+      }
+    },
+    {
+      "path": "habits/f70db5cc-eb47-0486-4558-10a26a63a18e/check-in-timers",
+      "actor": "A",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "requestId": "d2a85cbb-221b-44e5-8d1b-a46924dd0b0f",
+        "planVersion": 2
+      },
+      "response": {
+        "id": "22ebbfdc-f28f-4e02-9d5a-3499860c79ad",
+        "status": "Running"
+      }
+    },
+    {
+      "path": "habits/f70db5cc-eb47-0486-4558-10a26a63a18e/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 422,
+      "request": {
+        "requestId": "ab257d1c-2932-453f-a4b8-310e495a7b6f",
+        "planVersion": 2,
+        "timerId": "22ebbfdc-f28f-4e02-9d5a-3499860c79ad"
+      },
+      "response": {
+        "errorCode": "check_in_target_not_met"
+      }
+    },
+    {
+      "path": "habits/f70db5cc-eb47-0486-4558-10a26a63a18e/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 201,
+      "request": {
+        "requestId": "ab257d1c-2932-453f-a4b8-310e495a7b6f",
+        "planVersion": 2,
+        "timerId": "22ebbfdc-f28f-4e02-9d5a-3499860c79ad"
+      },
+      "response": {
+        "id": "752959a3-f195-4330-9abf-e02738bf2909",
+        "status": "Valid",
+        "pointsAwarded": 1
+      }
+    },
+    {
+      "path": "habits/f70db5cc-eb47-0486-4558-10a26a63a18e/check-ins",
+      "actor": "A",
+      "method": "POST",
+      "status": 200,
+      "request": {
+        "requestId": "ab257d1c-2932-453f-a4b8-310e495a7b6f",
+        "planVersion": 2,
+        "timerId": "22ebbfdc-f28f-4e02-9d5a-3499860c79ad"
+      },
+      "response": {
+        "id": "752959a3-f195-4330-9abf-e02738bf2909",
+        "status": "Valid",
+        "pointsAwarded": 1
+      }
+    }
+  ],
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-24T06:52:07.963199+00:00",
+  "format": "state-deltas-v1",
+  "cases": [
+    "submission-does-not-credit",
+    "first-reject-keeps-pending",
+    "all-reject-no-progress-balance-ledger",
+    "reject-before-approve-no-credit",
+    "reject-then-approve",
+    "concurrent-approvals-single-checkin-credit",
+    "terminal-and-conflicting-vote-replay",
+    "same-day-pending-no-credit",
+    "same-day-second-progress-without-credit",
+    "lost-submission-receipt-reuses-row",
+    "lost-approval-receipt-single-posting",
+    "ledger-failure-full-rollback",
+    "ledger-failure-retry-single-posting",
+    "count-partial-and-replay-no-credit",
+    "legacy-count-completion",
+    "timer-start-and-premature-submit-no-credit",
+    "legacy-timer-completion",
+    "legacy-timer-replay"
+  ],
+  "comparisons": [
+    {
+      "name": "submission-does-not-credit",
+      "before": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "first-reject-keeps-pending",
+      "before": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "all-reject-no-progress-balance-ledger",
+      "before": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "reject-before-approve-no-credit",
+      "before": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "reject-then-approve",
+      "before": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "expectedDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "actualDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "concurrent-approvals-single-checkin-credit",
+      "before": [
+        0,
+        1,
+        1,
+        0
+      ],
+      "after": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "expectedDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "actualDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "terminal-and-conflicting-vote-replay",
+      "before": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "after": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "same-day-pending-no-credit",
+      "before": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "after": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "same-day-second-progress-without-credit",
+      "before": [
+        1,
+        2,
+        2,
+        1
+      ],
+      "after": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "expectedDelta": [
+        1,
+        0,
+        0,
+        1
+      ],
+      "actualDelta": [
+        1,
+        0,
+        0,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "lost-submission-receipt-reuses-row",
+      "before": [
+        0,
+        2,
+        2,
+        0
+      ],
+      "after": [
+        0,
+        2,
+        2,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "lost-approval-receipt-single-posting",
+      "before": [
+        0,
+        2,
+        2,
+        0
+      ],
+      "after": [
+        1,
+        3,
+        3,
+        1
+      ],
+      "expectedDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "actualDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "ledger-failure-full-rollback",
+      "before": [
+        0,
+        3,
+        3,
+        0
+      ],
+      "after": [
+        0,
+        3,
+        3,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "ledger-failure-retry-single-posting",
+      "before": [
+        0,
+        3,
+        3,
+        0
+      ],
+      "after": [
+        1,
+        4,
+        4,
+        1
+      ],
+      "expectedDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "actualDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "count-partial-and-replay-no-credit",
+      "before": [
+        0,
+        4,
+        4,
+        0
+      ],
+      "after": [
+        0,
+        4,
+        4,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "legacy-count-completion",
+      "before": [
+        0,
+        4,
+        4,
+        0
+      ],
+      "after": [
+        1,
+        5,
+        5,
+        1
+      ],
+      "expectedDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "actualDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "timer-start-and-premature-submit-no-credit",
+      "before": [
+        0,
+        5,
+        5,
+        0
+      ],
+      "after": [
+        0,
+        5,
+        5,
+        0
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "legacy-timer-completion",
+      "before": [
+        0,
+        5,
+        5,
+        0
+      ],
+      "after": [
+        1,
+        6,
+        6,
+        1
+      ],
+      "expectedDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "actualDelta": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "status": "passed"
+    },
+    {
+      "name": "legacy-timer-replay",
+      "before": [
+        1,
+        6,
+        6,
+        1
+      ],
+      "after": [
+        1,
+        6,
+        6,
+        1
+      ],
+      "expectedDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "actualDelta": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "status": "passed"
+    }
+  ],
+  "initialStage": "all-reject-before-submit",
+  "initialState": {
+    "habitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+    "week": {
+      "habitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+      "start": "2026-12-21",
+      "endExclusive": "2026-12-28",
+      "timeZone": "Asia/Shanghai",
+      "planVersion": 2,
+      "targetDays": null,
+      "achievedDays": 0,
+      "targetMet": false,
+      "today": "2026-12-24",
+      "todayAchieved": false,
+      "targetCount": 10,
+      "achievedCount": 0,
+      "unit": "次"
+    },
+    "database": {
+      "balances": {
+        "060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Balance": 0
+        },
+        "69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Balance": 0
+        },
+        "948bde92-9578-4307-a86c-e4bf73d99312": {
+          "Balance": 0
+        }
+      },
+      "submissions": {},
+      "votes": {},
+      "records": {},
+      "ledger": {}
+    }
+  },
+  "transitions": [
+    {
+      "stage": "all-reject-pending",
+      "changes": {
+        "database": {
+          "submissions": {
+            "81267bd8-1359-4ab4-81bc-857ee5464039": {
+              "HabitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+              "Status": "Pending",
+              "ApprovedAt": null
+            }
+          },
+          "votes": {
+            "81267bd8-1359-4ab4-81bc-857ee5464039/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "Vote": null,
+              "DecidedAt": null
+            },
+            "81267bd8-1359-4ab4-81bc-857ee5464039/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "Vote": null,
+              "DecidedAt": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "all-reject-one-vote",
+      "changes": {
+        "database": {
+          "votes": {
+            "81267bd8-1359-4ab4-81bc-857ee5464039/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "DecidedAt": "2026-12-24T06:51:21.873065+00:00",
+              "Vote": "Reject"
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "all-reject-after",
+      "changes": {
+        "database": {
+          "submissions": {
+            "81267bd8-1359-4ab4-81bc-857ee5464039": {
+              "Status": "Rejected"
+            }
+          },
+          "votes": {
+            "81267bd8-1359-4ab4-81bc-857ee5464039/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "DecidedAt": "2026-12-24T06:51:23.237504+00:00",
+              "Vote": "Reject"
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "all-reject-replay",
+      "changes": {}
+    },
+    {
+      "stage": "reject-approve-before",
+      "changes": {
+        "database": {
+          "submissions": {
+            "f496823c-488e-4c43-b54d-27761eecdb54": {
+              "HabitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+              "Status": "Pending",
+              "ApprovedAt": null
+            }
+          },
+          "votes": {
+            "f496823c-488e-4c43-b54d-27761eecdb54/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "Vote": null,
+              "DecidedAt": null
+            },
+            "f496823c-488e-4c43-b54d-27761eecdb54/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "Vote": null,
+              "DecidedAt": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "reject-approve-middle",
+      "changes": {
+        "database": {
+          "votes": {
+            "f496823c-488e-4c43-b54d-27761eecdb54/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "DecidedAt": "2026-12-24T06:51:27.394733+00:00",
+              "Vote": "Reject"
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "reject-approve-after",
+      "changes": {
+        "database": {
+          "balances": {
+            "948bde92-9578-4307-a86c-e4bf73d99312": {
+              "Balance": 1
+            }
+          },
+          "ledger": {
+            "794dad58-4e6e-48f9-ab35-939360248a0c": {
+              "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+              "CheckInId": "f496823c-488e-4c43-b54d-27761eecdb54",
+              "Direction": "Credit",
+              "Amount": 1,
+              "Reason": "CheckInCompleted"
+            }
+          },
+          "records": {
+            "f496823c-488e-4c43-b54d-27761eecdb54": {
+              "HabitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+              "Method": "Review",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 1,
+              "BalanceAfterSubmit": 1
+            }
+          },
+          "submissions": {
+            "f496823c-488e-4c43-b54d-27761eecdb54": {
+              "ApprovedAt": "2026-12-24T06:51:28.720747+00:00",
+              "Status": "Approved"
+            }
+          },
+          "votes": {
+            "f496823c-488e-4c43-b54d-27761eecdb54/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "DecidedAt": "2026-12-24T06:51:28.720747+00:00",
+              "Vote": "Approve"
+            }
+          }
+        },
+        "week": {
+          "achievedCount": 1,
+          "todayAchieved": true
+        }
+      }
+    },
+    {
+      "stage": "concurrent-before",
+      "changes": {
+        "database": {
+          "submissions": {
+            "8880818e-4637-4a62-a6a0-afe3cd9a7ad5": {
+              "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+              "Status": "Pending",
+              "ApprovedAt": null
+            }
+          },
+          "votes": {
+            "8880818e-4637-4a62-a6a0-afe3cd9a7ad5/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "Vote": null,
+              "DecidedAt": null
+            },
+            "8880818e-4637-4a62-a6a0-afe3cd9a7ad5/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "Vote": null,
+              "DecidedAt": null
+            }
+          }
+        },
+        "habitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+        "week": {
+          "achievedCount": 0,
+          "habitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+          "todayAchieved": false
+        }
+      }
+    },
+    {
+      "stage": "concurrent-after",
+      "changes": {
+        "database": {
+          "balances": {
+            "948bde92-9578-4307-a86c-e4bf73d99312": {
+              "Balance": 2
+            }
+          },
+          "ledger": {
+            "41f24dcd-add6-41f1-ae74-fa323a254a6b": {
+              "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+              "CheckInId": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+              "Direction": "Credit",
+              "Amount": 1,
+              "Reason": "CheckInCompleted"
+            }
+          },
+          "records": {
+            "8880818e-4637-4a62-a6a0-afe3cd9a7ad5": {
+              "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+              "Method": "Review",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 1,
+              "BalanceAfterSubmit": 2
+            }
+          },
+          "submissions": {
+            "8880818e-4637-4a62-a6a0-afe3cd9a7ad5": {
+              "ApprovedAt": "2026-12-24T06:51:31.926403+00:00",
+              "Status": "Approved"
+            }
+          },
+          "votes": {
+            "8880818e-4637-4a62-a6a0-afe3cd9a7ad5/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "DecidedAt": "2026-12-24T06:51:31.926403+00:00",
+              "Vote": "Approve"
+            }
+          }
+        },
+        "week": {
+          "achievedCount": 1,
+          "todayAchieved": true
+        }
+      }
+    },
+    {
+      "stage": "concurrent-terminal-replay",
+      "changes": {}
+    },
+    {
+      "stage": "same-day-second-before-submit",
+      "changes": {}
+    },
+    {
+      "stage": "same-day-second-pending",
+      "changes": {
+        "database": {
+          "submissions": {
+            "27a2e28a-6d52-4926-b48f-435326a0b0c5": {
+              "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+              "Status": "Pending",
+              "ApprovedAt": null
+            }
+          },
+          "votes": {
+            "27a2e28a-6d52-4926-b48f-435326a0b0c5/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "Vote": null,
+              "DecidedAt": null
+            },
+            "27a2e28a-6d52-4926-b48f-435326a0b0c5/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "Vote": null,
+              "DecidedAt": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "same-day-second-after",
+      "changes": {
+        "database": {
+          "records": {
+            "27a2e28a-6d52-4926-b48f-435326a0b0c5": {
+              "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+              "Method": "Review",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 0,
+              "BalanceAfterSubmit": 2
+            }
+          },
+          "submissions": {
+            "27a2e28a-6d52-4926-b48f-435326a0b0c5": {
+              "ApprovedAt": "2026-12-24T06:51:37.131228+00:00",
+              "Status": "Approved"
+            }
+          },
+          "votes": {
+            "27a2e28a-6d52-4926-b48f-435326a0b0c5/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "DecidedAt": "2026-12-24T06:51:37.131228+00:00",
+              "Vote": "Approve"
+            }
+          }
+        },
+        "week": {
+          "achievedCount": 2
+        }
+      }
+    },
+    {
+      "stage": "lost-submission-before",
+      "changes": {
+        "habitId": "9277104c-6f52-f040-a791-fc09f59493db",
+        "week": {
+          "achievedCount": 0,
+          "habitId": "9277104c-6f52-f040-a791-fc09f59493db",
+          "todayAchieved": false
+        }
+      }
+    },
+    {
+      "stage": "lost-submission-committed",
+      "changes": {
+        "database": {
+          "submissions": {
+            "15169863-8aad-47a8-bac7-c0c7acceb2b0": {
+              "HabitId": "9277104c-6f52-f040-a791-fc09f59493db",
+              "Status": "Pending",
+              "ApprovedAt": null
+            }
+          },
+          "votes": {
+            "15169863-8aad-47a8-bac7-c0c7acceb2b0/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "Vote": null,
+              "DecidedAt": null
+            },
+            "15169863-8aad-47a8-bac7-c0c7acceb2b0/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "Vote": null,
+              "DecidedAt": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "stage": "lost-submission-replayed",
+      "changes": {}
+    },
+    {
+      "stage": "lost-approval-committed",
+      "changes": {
+        "database": {
+          "balances": {
+            "948bde92-9578-4307-a86c-e4bf73d99312": {
+              "Balance": 3
+            }
+          },
+          "ledger": {
+            "34ddfefd-ba8d-4be1-a71e-81d04276bebc": {
+              "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+              "CheckInId": "15169863-8aad-47a8-bac7-c0c7acceb2b0",
+              "Direction": "Credit",
+              "Amount": 1,
+              "Reason": "CheckInCompleted"
+            }
+          },
+          "records": {
+            "15169863-8aad-47a8-bac7-c0c7acceb2b0": {
+              "HabitId": "9277104c-6f52-f040-a791-fc09f59493db",
+              "Method": "Review",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 1,
+              "BalanceAfterSubmit": 3
+            }
+          },
+          "submissions": {
+            "15169863-8aad-47a8-bac7-c0c7acceb2b0": {
+              "ApprovedAt": "2026-12-24T06:51:42.187197+00:00",
+              "Status": "Approved"
+            }
+          },
+          "votes": {
+            "15169863-8aad-47a8-bac7-c0c7acceb2b0/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "DecidedAt": "2026-12-24T06:51:42.187197+00:00",
+              "Vote": "Approve"
+            }
+          }
+        },
+        "week": {
+          "achievedCount": 1,
+          "todayAchieved": true
+        }
+      }
+    },
+    {
+      "stage": "lost-approval-replayed",
+      "changes": {}
+    },
+    {
+      "stage": "ledger-fault-before",
+      "changes": {
+        "database": {
+          "submissions": {
+            "87a69347-2ded-4c3c-89f0-39921f8aa29d": {
+              "HabitId": "b9f0b34b-6256-2606-a605-0fe0513822b5",
+              "Status": "Pending",
+              "ApprovedAt": null
+            }
+          },
+          "votes": {
+            "87a69347-2ded-4c3c-89f0-39921f8aa29d/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "Vote": null,
+              "DecidedAt": null
+            },
+            "87a69347-2ded-4c3c-89f0-39921f8aa29d/69bef981-75fa-483b-9d45-1c6621955e39": {
+              "Vote": null,
+              "DecidedAt": null
+            }
+          }
+        },
+        "habitId": "b9f0b34b-6256-2606-a605-0fe0513822b5",
+        "week": {
+          "achievedCount": 0,
+          "habitId": "b9f0b34b-6256-2606-a605-0fe0513822b5",
+          "todayAchieved": false
+        }
+      }
+    },
+    {
+      "stage": "ledger-fault-rollback",
+      "changes": {}
+    },
+    {
+      "stage": "ledger-fault-retried",
+      "changes": {
+        "database": {
+          "balances": {
+            "948bde92-9578-4307-a86c-e4bf73d99312": {
+              "Balance": 4
+            }
+          },
+          "ledger": {
+            "f9ca37fd-c76b-4ee3-8efd-dd7d299d8c28": {
+              "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+              "CheckInId": "87a69347-2ded-4c3c-89f0-39921f8aa29d",
+              "Direction": "Credit",
+              "Amount": 1,
+              "Reason": "CheckInCompleted"
+            }
+          },
+          "records": {
+            "87a69347-2ded-4c3c-89f0-39921f8aa29d": {
+              "HabitId": "b9f0b34b-6256-2606-a605-0fe0513822b5",
+              "Method": "Review",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 1,
+              "BalanceAfterSubmit": 4
+            }
+          },
+          "submissions": {
+            "87a69347-2ded-4c3c-89f0-39921f8aa29d": {
+              "ApprovedAt": "2026-12-24T06:51:50.240562+00:00",
+              "Status": "Approved"
+            }
+          },
+          "votes": {
+            "87a69347-2ded-4c3c-89f0-39921f8aa29d/060e79de-594e-4dc6-a5c0-548e024190ca": {
+              "DecidedAt": "2026-12-24T06:51:50.240562+00:00",
+              "Vote": "Approve"
+            }
+          }
+        },
+        "week": {
+          "achievedCount": 1,
+          "todayAchieved": true
+        }
+      }
+    },
+    {
+      "stage": "ledger-fault-retry-replay",
+      "changes": {}
+    },
+    {
+      "stage": "count-before",
+      "changes": {
+        "habitId": "818d3a92-9c90-4270-7743-515198c675fa",
+        "week": {
+          "achievedCount": {
+            "$remove": true
+          },
+          "habitId": "818d3a92-9c90-4270-7743-515198c675fa",
+          "targetCount": {
+            "$remove": true
+          },
+          "targetDays": 3,
+          "todayAchieved": false,
+          "unit": {
+            "$remove": true
+          }
+        }
+      }
+    },
+    {
+      "stage": "count-partial",
+      "changes": {}
+    },
+    {
+      "stage": "count-completed",
+      "changes": {
+        "database": {
+          "balances": {
+            "948bde92-9578-4307-a86c-e4bf73d99312": {
+              "Balance": 5
+            }
+          },
+          "ledger": {
+            "61996745-ab18-4322-a6a1-c1a43c53219a": {
+              "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+              "CheckInId": "913e2f78-344b-4aa7-b585-1c3b4a658e86",
+              "Direction": "Credit",
+              "Amount": 1,
+              "Reason": "CheckInCompleted"
+            }
+          },
+          "records": {
+            "913e2f78-344b-4aa7-b585-1c3b4a658e86": {
+              "HabitId": "818d3a92-9c90-4270-7743-515198c675fa",
+              "Method": "Count",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 1,
+              "BalanceAfterSubmit": 5
+            }
+          }
+        },
+        "week": {
+          "achievedDays": 1,
+          "todayAchieved": true
+        }
+      }
+    },
+    {
+      "stage": "count-completion-replay",
+      "changes": {}
+    },
+    {
+      "stage": "timer-before",
+      "changes": {
+        "habitId": "f70db5cc-eb47-0486-4558-10a26a63a18e",
+        "week": {
+          "achievedDays": 0,
+          "habitId": "f70db5cc-eb47-0486-4558-10a26a63a18e",
+          "todayAchieved": false
+        }
+      }
+    },
+    {
+      "stage": "timer-running",
+      "changes": {}
+    },
+    {
+      "stage": "timer-completed",
+      "changes": {
+        "database": {
+          "balances": {
+            "948bde92-9578-4307-a86c-e4bf73d99312": {
+              "Balance": 6
+            }
+          },
+          "ledger": {
+            "a5946aad-8a13-4c95-a444-0fdbf0988647": {
+              "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+              "CheckInId": "752959a3-f195-4330-9abf-e02738bf2909",
+              "Direction": "Credit",
+              "Amount": 1,
+              "Reason": "CheckInCompleted"
+            }
+          },
+          "records": {
+            "752959a3-f195-4330-9abf-e02738bf2909": {
+              "HabitId": "f70db5cc-eb47-0486-4558-10a26a63a18e",
+              "Method": "Timer",
+              "Status": "Valid",
+              "CheckInDate": "2026-12-24",
+              "PointsAwarded": 1,
+              "BalanceAfterSubmit": 6
+            }
+          }
+        },
+        "week": {
+          "achievedDays": 1,
+          "todayAchieved": true
+        }
+      }
+    },
+    {
+      "stage": "timer-completion-replay",
+      "changes": {}
+    }
+  ],
+  "finalState": {
+    "habitId": "f70db5cc-eb47-0486-4558-10a26a63a18e",
+    "week": {
+      "habitId": "f70db5cc-eb47-0486-4558-10a26a63a18e",
+      "start": "2026-12-21",
+      "endExclusive": "2026-12-28",
+      "timeZone": "Asia/Shanghai",
+      "planVersion": 2,
+      "targetDays": 3,
+      "achievedDays": 1,
+      "targetMet": false,
+      "today": "2026-12-24",
+      "todayAchieved": true
+    },
+    "database": {
+      "balances": {
+        "060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Balance": 0
+        },
+        "69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Balance": 0
+        },
+        "948bde92-9578-4307-a86c-e4bf73d99312": {
+          "Balance": 6
+        }
+      },
+      "submissions": {
+        "15169863-8aad-47a8-bac7-c0c7acceb2b0": {
+          "HabitId": "9277104c-6f52-f040-a791-fc09f59493db",
+          "Status": "Approved",
+          "ApprovedAt": "2026-12-24T06:51:42.187197+00:00"
+        },
+        "27a2e28a-6d52-4926-b48f-435326a0b0c5": {
+          "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+          "Status": "Approved",
+          "ApprovedAt": "2026-12-24T06:51:37.131228+00:00"
+        },
+        "81267bd8-1359-4ab4-81bc-857ee5464039": {
+          "HabitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+          "Status": "Rejected",
+          "ApprovedAt": null
+        },
+        "87a69347-2ded-4c3c-89f0-39921f8aa29d": {
+          "HabitId": "b9f0b34b-6256-2606-a605-0fe0513822b5",
+          "Status": "Approved",
+          "ApprovedAt": "2026-12-24T06:51:50.240562+00:00"
+        },
+        "8880818e-4637-4a62-a6a0-afe3cd9a7ad5": {
+          "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+          "Status": "Approved",
+          "ApprovedAt": "2026-12-24T06:51:31.926403+00:00"
+        },
+        "f496823c-488e-4c43-b54d-27761eecdb54": {
+          "HabitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+          "Status": "Approved",
+          "ApprovedAt": "2026-12-24T06:51:28.720747+00:00"
+        }
+      },
+      "votes": {
+        "15169863-8aad-47a8-bac7-c0c7acceb2b0/060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Vote": "Approve",
+          "DecidedAt": "2026-12-24T06:51:42.187197+00:00"
+        },
+        "15169863-8aad-47a8-bac7-c0c7acceb2b0/69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Vote": null,
+          "DecidedAt": null
+        },
+        "27a2e28a-6d52-4926-b48f-435326a0b0c5/060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Vote": "Approve",
+          "DecidedAt": "2026-12-24T06:51:37.131228+00:00"
+        },
+        "27a2e28a-6d52-4926-b48f-435326a0b0c5/69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Vote": null,
+          "DecidedAt": null
+        },
+        "81267bd8-1359-4ab4-81bc-857ee5464039/060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Vote": "Reject",
+          "DecidedAt": "2026-12-24T06:51:21.873065+00:00"
+        },
+        "81267bd8-1359-4ab4-81bc-857ee5464039/69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Vote": "Reject",
+          "DecidedAt": "2026-12-24T06:51:23.237504+00:00"
+        },
+        "87a69347-2ded-4c3c-89f0-39921f8aa29d/060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Vote": "Approve",
+          "DecidedAt": "2026-12-24T06:51:50.240562+00:00"
+        },
+        "87a69347-2ded-4c3c-89f0-39921f8aa29d/69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Vote": null,
+          "DecidedAt": null
+        },
+        "8880818e-4637-4a62-a6a0-afe3cd9a7ad5/060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Vote": "Approve",
+          "DecidedAt": "2026-12-24T06:51:31.926403+00:00"
+        },
+        "8880818e-4637-4a62-a6a0-afe3cd9a7ad5/69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Vote": null,
+          "DecidedAt": null
+        },
+        "f496823c-488e-4c43-b54d-27761eecdb54/060e79de-594e-4dc6-a5c0-548e024190ca": {
+          "Vote": "Reject",
+          "DecidedAt": "2026-12-24T06:51:27.394733+00:00"
+        },
+        "f496823c-488e-4c43-b54d-27761eecdb54/69bef981-75fa-483b-9d45-1c6621955e39": {
+          "Vote": "Approve",
+          "DecidedAt": "2026-12-24T06:51:28.720747+00:00"
+        }
+      },
+      "records": {
+        "15169863-8aad-47a8-bac7-c0c7acceb2b0": {
+          "HabitId": "9277104c-6f52-f040-a791-fc09f59493db",
+          "Method": "Review",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 1,
+          "BalanceAfterSubmit": 3
+        },
+        "27a2e28a-6d52-4926-b48f-435326a0b0c5": {
+          "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+          "Method": "Review",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 0,
+          "BalanceAfterSubmit": 2
+        },
+        "752959a3-f195-4330-9abf-e02738bf2909": {
+          "HabitId": "f70db5cc-eb47-0486-4558-10a26a63a18e",
+          "Method": "Timer",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 1,
+          "BalanceAfterSubmit": 6
+        },
+        "87a69347-2ded-4c3c-89f0-39921f8aa29d": {
+          "HabitId": "b9f0b34b-6256-2606-a605-0fe0513822b5",
+          "Method": "Review",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 1,
+          "BalanceAfterSubmit": 4
+        },
+        "8880818e-4637-4a62-a6a0-afe3cd9a7ad5": {
+          "HabitId": "3230f4aa-a4f0-450d-8987-8bcd5f1e08dd",
+          "Method": "Review",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 1,
+          "BalanceAfterSubmit": 2
+        },
+        "913e2f78-344b-4aa7-b585-1c3b4a658e86": {
+          "HabitId": "818d3a92-9c90-4270-7743-515198c675fa",
+          "Method": "Count",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 1,
+          "BalanceAfterSubmit": 5
+        },
+        "f496823c-488e-4c43-b54d-27761eecdb54": {
+          "HabitId": "db39e9d3-2057-32ab-ff81-c63372aa9f01",
+          "Method": "Review",
+          "Status": "Valid",
+          "CheckInDate": "2026-12-24",
+          "PointsAwarded": 1,
+          "BalanceAfterSubmit": 1
+        }
+      },
+      "ledger": {
+        "34ddfefd-ba8d-4be1-a71e-81d04276bebc": {
+          "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+          "CheckInId": "15169863-8aad-47a8-bac7-c0c7acceb2b0",
+          "Direction": "Credit",
+          "Amount": 1,
+          "Reason": "CheckInCompleted"
+        },
+        "41f24dcd-add6-41f1-ae74-fa323a254a6b": {
+          "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+          "CheckInId": "8880818e-4637-4a62-a6a0-afe3cd9a7ad5",
+          "Direction": "Credit",
+          "Amount": 1,
+          "Reason": "CheckInCompleted"
+        },
+        "61996745-ab18-4322-a6a1-c1a43c53219a": {
+          "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+          "CheckInId": "913e2f78-344b-4aa7-b585-1c3b4a658e86",
+          "Direction": "Credit",
+          "Amount": 1,
+          "Reason": "CheckInCompleted"
+        },
+        "794dad58-4e6e-48f9-ab35-939360248a0c": {
+          "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+          "CheckInId": "f496823c-488e-4c43-b54d-27761eecdb54",
+          "Direction": "Credit",
+          "Amount": 1,
+          "Reason": "CheckInCompleted"
+        },
+        "a5946aad-8a13-4c95-a444-0fdbf0988647": {
+          "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+          "CheckInId": "752959a3-f195-4330-9abf-e02738bf2909",
+          "Direction": "Credit",
+          "Amount": 1,
+          "Reason": "CheckInCompleted"
+        },
+        "f9ca37fd-c76b-4ee3-8efd-dd7d299d8c28": {
+          "AccountId": "948bde92-9578-4307-a86c-e4bf73d99312",
+          "CheckInId": "87a69347-2ded-4c3c-89f0-39921f8aa29d",
+          "Direction": "Credit",
+          "Amount": 1,
+          "Reason": "CheckInCompleted"
+        }
+      }
+    }
+  }
+}

@@ -25,6 +25,42 @@ OUT = db.ROOT / "artifacts/review-concurrency"
 CASES, STATES, REQUESTS, SECRETS = [], [], [], []
 
 
+def indexed_state(snapshot):
+    # Use the same stable-record indexing as test-action-concurrency.py (#221).
+    keys = dict(balances=("AccountId",), submissions=("Id",), votes=("SubmissionId", "ReviewerId"),
+                records=("Id",), ledger=("Id",))
+    database = {name: {"/".join(str(row[key]) for key in fields):
+                {key: value for key, value in row.items() if key not in fields}
+                for row in snapshot["database"][name]} for name, fields in keys.items()}
+    return dict(habitId=snapshot["habitId"], week=snapshot["week"], database=database)
+
+
+def changed_fields(before, after):
+    # Keep #221's state-deltas-v1 convention, including explicit removals.
+    changes = {}
+    for key in before.keys() | after.keys():
+        if key not in after:
+            changes[key] = {"$remove": True}
+        elif key not in before:
+            changes[key] = after[key]
+        elif before[key] != after[key]:
+            changes[key] = changed_fields(before[key], after[key]) if (
+                isinstance(before[key], dict) and isinstance(after[key], dict)) else after[key]
+    return dict(sorted(changes.items()))
+
+
+def compact_report(report):
+    result = {key: value for key, value in report.items() if key not in ("cases", "states")}
+    result.update(format="state-deltas-v1", cases=[row["name"] for row in report["cases"]],
+                  comparisons=report["cases"])
+    if report["states"]:
+        states = [indexed_state(row) for row in report["states"]]
+        result.update(initialStage=report["states"][0]["stage"], initialState=states[0],
+            transitions=[dict(stage=row["stage"], changes=changed_fields(before, after))
+                for row, before, after in zip(report["states"][1:], states, states[1:])], finalState=states[-1])
+    return result
+
+
 def redact(value):
     for secret in SECRETS + inv.CODES:
         value = value.replace(secret, "[REDACTED]")
@@ -330,15 +366,7 @@ def main():
                 if cleanup.returncode:
                     report["status"] = "failed"
                 report["finishedAtUtc"] = datetime.now(timezone.utc).isoformat()
-                (OUT / "results.json").write_text(redact(json.dumps(report, ensure_ascii=False, indent=2)) + "\n", encoding="utf-8")
-                table = ["# Issue #357 measured results", "", f"Status: {report['status']}; API source: `{revision}`.", "",
-                         "Columns: weekly progress / account balance / ledger entries / valid check-ins.", "",
-                         "| Case | Before | After | Expected delta | Actual delta | Result |",
-                         "| --- | --- | --- | --- | --- | --- |"]
-                for row in CASES:
-                    table.append("| " + " | ".join(str(row[key]) for key in
-                        ("name", "before", "after", "expectedDelta", "actualDelta", "status")) + " |")
-                (OUT / "results.md").write_text("\n".join(table) + "\n", encoding="utf-8")
+                (OUT / "results.json").write_text(redact(json.dumps(compact_report(report), ensure_ascii=False, indent=2)) + "\n", encoding="utf-8")
                 check(cleanup.returncode == 0, "Disposable test resources were not cleaned up")
     print(f"Issue #357: {len(CASES)} groups passed; evidence: {OUT}", flush=True)
 
