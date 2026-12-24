@@ -118,8 +118,7 @@ internal sealed class RaidActionService(HabitRaidDbContext db, TimeProvider cloc
                 }
             }
         }
-        var credit = input.Kind == "defense" || (input.Kind == "rescue" && run.Rules.ChallengeVersion != null)
-            ? 0 : effect;
+        var credit = RaidAction.ImmediateCredit(input.Kind!, effect, run.Rules.ChallengeVersion);
         var write = new RaidActionWrite(runId, actorId, input.RequestId, run.StateVersion, input.Kind!,
             bossHp, checked(contribution + credit), cost, targetId, effect, inspirationStacks);
         var finalPlayers = run.Rules.ChallengeVersion == null && bossHp == 0
