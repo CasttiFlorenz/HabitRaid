@@ -88,7 +88,7 @@ internal sealed partial class RaidPreparationService
         var actor = characters[actorId];
         var definition = await new RaidCatalog(db).FindAsync(rules.RaidTemplateId, rules.RuleVersion, ct);
         var effects = definition != null && RaidBalance.Find(definition) is { } profile
-            ? new BattleEffects(await run.AttackDamageAsync(actor.Attack, actorId, now, new CheckInService(db, clock), ct),
+            ? new BattleEffects((await run.AttackEffectAsync(actor.Attack, actorId, now, new CheckInService(db, clock), ct)).Damage,
                 actor.Defense, profile.HealHp, profile.RescueHp)
             : null;
         var events = await RecentEventsAsync(run, settlement, actorId, ct);

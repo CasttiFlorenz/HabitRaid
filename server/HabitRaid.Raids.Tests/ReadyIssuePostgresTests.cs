@@ -106,7 +106,20 @@ internal static class ReadyIssuePostgresTests
                     ARRAY['ChallengeVersion','NightDamage','ExperiencePercent','InspirationPercent','MaxStacks']
                 WHERE "Id" = {legacy.Id}
                 """);
+            // Rows written before the contribution migration have neither stacks nor a settlement multiplier.
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "RaidRuns" SET "Status" = 'Ended' WHERE "Id" = {legacy.Id};
+                INSERT INTO "RaidSettlements" ("RaidRunId", "Reason", "EndedAtUtc", "FinalBossHp", "Phase")
+                VALUES ({legacy.Id}, 'Timeout', {legacy.EndsAt}, {legacy.BossHp}, 'Pending');
+                INSERT INTO "RaidSettlementContributions" ("RaidRunId", "AccountId", "Contribution", "FinalHp")
+                VALUES ({legacy.Id}, {account.Id}, 7, 9)
+                """);
             await db.Database.MigrateAsync();
+            var prior = await new RaidSettlementStore(db).FindAsync(legacy.Id, default);
+            Check(prior is { Reason: RaidEndReason.Timeout, ExperiencePercent: null } &&
+                prior.Contributions.Single() is { Contribution: 7, FinalHp: 9 } &&
+                !await db.RaidNightShieldCredits.AnyAsync(c => c.RaidRunId == legacy.Id),
+                "upgrade preserves the historic snapshot without fabricating missing contribution details");
         }
         await db.Database.MigrateAsync();
         db.ChangeTracker.Clear();
@@ -194,22 +207,84 @@ internal static class ReadyIssuePostgresTests
             "only future runs use updated configuration");
 
         var actionService = new RaidActionService(reopened, clock, new CheckInService(reopened, clock));
-        var action = await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id,
-            new SubmitRaidAction(Guid.NewGuid(), "attack", frozen.StateVersion), default);
+        var attack = new SubmitRaidAction(Guid.NewGuid(), "attack", frozen.StateVersion);
+        var action = await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, attack, default);
         Check(action.Value is { Damage: 6, BossHp: 0, Contribution: 6, Charged: 1, Balance: 0 } &&
             !await reopened.RaidSettlements.AnyAsync(s => s.RaidRunId == frozen.Id),
             "challenge writes real attack and debit at zero boss HP without ending the run");
+        Check((await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, attack, default)).Value == action.Value &&
+            await reopened.RaidActions.CountAsync(a => a.RaidRunId == frozen.Id && a.InspirationStacks == 1) == 1,
+            "attack replay reuses the original event and inspiration stacks");
+
+        await AwardActionPointsAsync(reopened, clock, account.Id);
+        await reopened.RaidCharacters.Where(c => c.RaidRunId == frozen.Id && c.AccountId == peer.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.CurrentHp, c => c.MaxHp - 2));
+        var support = await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id,
+            new(Guid.NewGuid(), "support", action.Value!.Version, members[1].Id), default);
+        Check(support.Value is { Healed: 2, Contribution: 8 }, "support credits only effective healing");
+        var defense = new SubmitRaidAction(Guid.NewGuid(), "defense", support.Value!.Version, members[1].Id);
+        var shield = await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, defense, default);
+        Check(shield.Value is { Shield: 4, Contribution: 8 } &&
+            (await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, defense, default)).Value == shield.Value,
+            "a replayed defense buys one shield and credits nothing until used");
+
         var afterMidnight = new Clock(clock.Now.AddDays(1));
-        Check(await new RaidNightService(reopened, afterMidnight).ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default) == 1 &&
+        var night = new RaidNightService(reopened, afterMidnight);
+        await reopened.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "RaidNightShieldCredits" ADD CONSTRAINT "TestRejectCredit" CHECK (false) NOT VALID
+            """);
+        try
+        {
+            await night.ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default);
+            throw new InvalidOperationException("Forced credit write failure did not abort the night.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { ConstraintName: "TestRejectCredit" }) { }
+        Check(!await reopened.RaidNights.AnyAsync(n => n.RaidRunId == frozen.Id) &&
+            !await reopened.RaidNightShieldCredits.AnyAsync(c => c.RaidRunId == frozen.Id) &&
+            await reopened.RaidRuns.Where(r => r.Id == frozen.Id).Select(r => r.StateVersion).SingleAsync() == shield.Value!.Version,
+            "failed shield credit rolled back the night, combat changes and version");
+        await reopened.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "RaidNightShieldCredits" DROP CONSTRAINT "TestRejectCredit"
+            """);
+        Check(await night.ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default) == 1 &&
+            await night.ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default) == 0 &&
             await reopened.RaidNightResults.CountAsync(r => r.RaidRunId == frozen.Id && r.RawDamage == 3 && r.Missed == 0) == 3,
-            "challenge night uses the frozen damage, even with no missed check-ins");
+            "challenge night uses frozen damage and can only be applied once");
+        var credit = await reopened.RaidNightShieldCredits.SingleAsync(c => c.RaidRunId == frozen.Id);
+        Check(credit.ActionId == shield.Value!.ActionId && credit.TargetAccountId == peer.Id && credit.Amount == 3 &&
+            credit.BusinessDate == CheckInCalendar.DateAt(clock.Now.UtcDateTime),
+            "the exact defense action receives the effective night mitigation");
+        await RejectDuplicateAsync(options, new RaidNightShieldCredit
+        {
+            ActionId = credit.ActionId, RaidRunId = credit.RaidRunId, BusinessDate = credit.BusinessDate,
+            TargetAccountId = credit.TargetAccountId, Amount = credit.Amount
+        });
         await new RaidNightService(reopened, new Clock(frozen.EndsAt))
             .ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default);
-        Check(await reopened.RaidSettlements.AnyAsync(s => s.RaidRunId == frozen.Id && s.Reason == RaidEndReason.Timeout),
-            "challenge ends at its frozen deadline, independent of boss HP");
+        var settlement = await new RaidSettlementStore(reopened).FindAsync(frozen.Id, default);
+        Check(settlement is { Reason: RaidEndReason.Timeout, ExperiencePercent: 100 } &&
+            settlement.Contributions.Single(c => c.AccountId == account.Id).Contribution ==
+                action.Value.Damage + support.Value.Healed + credit.Amount,
+            "settlement freezes reason, original multiplier and all three contribution types");
 
         await CheckReviewsAndImagesAsync(db, options, clock, account.Id, squad, members);
         Console.WriteLine($"Ready issues PostgreSQL tests passed ({(upgrade ? "legacy upgrade" : "empty database")}).");
+    }
+
+    private static async Task AwardActionPointsAsync(HabitRaidDbContext db, Clock clock, Guid account)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            var habit = Guid.NewGuid();
+            db.Habits.Add(new Habit { Id = habit, AccountId = account, Name = $"Funding habit {i}",
+                CreatedAtUtc = clock.Now.UtcDateTime });
+            db.CheckInPlans.Add(new CheckInPlan { Id = Guid.NewGuid(), HabitId = habit, Version = 1, Method = "Count",
+                TargetCount = 1, TargetUnit = "次", WeeklyTargetDays = 1, CreatedAtUtc = clock.Now.UtcDateTime });
+            await db.SaveChangesAsync();
+            var award = await new CheckInService(db, clock).SubmitAsync(account, habit,
+                new(Guid.NewGuid(), 1, 1, null, null), default);
+            Check(award.Value?.PointsAwarded == 1, "test action must be funded by a valid check-in credit");
+        }
     }
 
     private static async Task CheckReviewsAndImagesAsync(HabitRaidDbContext db,
@@ -229,6 +304,11 @@ internal static class ReadyIssuePostgresTests
         };
         var first = Build(request);
         var second = Build(Guid.NewGuid());
+        second.Reviewers.AddRange(members.Skip(1).Select((m, index) => new ReviewInvitation
+        {
+            ReviewerId = m.AccountId!.Value, MembershipId = m.Id, Vote = index == 0 ? ReviewVote.Reject : null,
+            DecidedAt = index == 0 ? clock.Now : null
+        }));
         first.Status = ReviewStatus.Approved;
         first.ApprovedAt = clock.Now;
         first.Reviewers.AddRange(members.Skip(1).Select((m, index) => new ReviewInvitation
@@ -290,6 +370,33 @@ internal static class ReadyIssuePostgresTests
             !await images.BindAsync(members[1].AccountId!.Value, second.Id, [keep.ImageId], default) &&
             await images.BindAsync(author, second.Id, [keep.ImageId], default) &&
             await images.BindAsync(author, second.Id, [keep.ImageId], default), "binding is atomic, owner-only and idempotent");
+        var b = members[1].AccountId!.Value;
+        var c = members[2].AccountId!.Value;
+        var boundary = new DateTimeOffset(CheckInCalendar.StartUtc(second.EndExclusive));
+        var beforeBoundary = new CheckInService(db, new Clock(boundary.AddSeconds(-1)));
+        Check((await beforeBoundary.ReviewInboxAsync(b, default)).Length == 0 &&
+            (await beforeBoundary.ReviewInboxAsync(c, default)).Single() is { CanDecide: true } inbox &&
+            inbox.Id == second.Id && inbox.ImageIds.SequenceEqual([keep.ImageId]) &&
+            (await beforeBoundary.ReviewDetailsAsync(c, first.Id, default)).Status == 404 &&
+            (await beforeBoundary.ReviewDetailsAsync(b, second.Id, default)).Status == 404 &&
+            (await beforeBoundary.ReviewDetailsAsync(Guid.NewGuid(), second.Id, default)).Status == 404,
+            "inbox and details expose only pending work to each eligible reviewer");
+        var atBoundary = new CheckInService(db, new Clock(boundary));
+        var archive = (await atBoundary.ReviewArchiveAsync(author, second.WeekStart, default)).Value!;
+        Check((await atBoundary.ReviewInboxAsync(c, default)).Length == 0 &&
+            (await atBoundary.ReviewDetailsAsync(c, second.Id, default)).Status == 404 &&
+            (await atBoundary.ReviewDetailsAsync(author, second.Id, default)).Value is
+                { CanDecide: false, Status: ReviewStatus.Expired } &&
+            archive.Single(r => r.Id == first.Id).Status == ReviewStatus.Approved &&
+            archive.Single(r => r.Id == rejected.Id).Status == ReviewStatus.Rejected &&
+            archive.Single(r => r.Id == second.Id).Status == ReviewStatus.Expired &&
+            (await atBoundary.ReviewArchiveAsync(c, second.WeekStart, default)).Value!.Length == 0 &&
+            (await atBoundary.ReviewArchiveAsync(author, second.WeekStart.AddDays(1), default)).Status == 400,
+            "Shanghai Monday closes pending reviews immediately, and only the author sees historical results");
+        await db.SquadMemberships.Where(m => m.Id == members[2].Id).ExecuteUpdateAsync(set => set
+            .SetProperty(m => m.EndedAtUtc, clock.Now.UtcDateTime).SetProperty(m => m.EndReason, "Left"));
+        Check((await beforeBoundary.ReviewDetailsAsync(c, second.Id, default)).Status == 404,
+            "leaving the original membership immediately revokes full detail access");
         await using var newProcessContext = new HabitRaidDbContext(options);
         var cleaner = new EvidenceImageStore(newProcessContext, new Clock(clock.Now.AddDays(2)));
         var pending = Build(Guid.NewGuid());

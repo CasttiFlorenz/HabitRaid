@@ -18,6 +18,18 @@ internal static partial class CheckInEndpoints
             ClaimsPrincipal user, CheckInService service, CancellationToken ct) =>
             TryAccountId(user, out var actor) ? Write(await service.DecideAsync(actor, id, input, ct))
                 : Results.Unauthorized()).RequireAuthorization();
+        var reviews = app.MapGroup("/api/v1").RequireAuthorization();
+        reviews.MapGet("/reviews/inbox", async (ClaimsPrincipal user, CheckInService service, CancellationToken ct) =>
+            TryAccountId(user, out var actor) ? Results.Ok(await service.ReviewInboxAsync(actor, ct))
+                : Results.Unauthorized());
+        reviews.MapGet("/review-submissions/mine", async (DateOnly? weekStart, ClaimsPrincipal user,
+            CheckInService service, CancellationToken ct) =>
+            TryAccountId(user, out var actor) ? Write(await service.ReviewArchiveAsync(actor, weekStart, ct))
+                : Results.Unauthorized());
+        reviews.MapGet("/review-submissions/{id:guid}", async (Guid id, ClaimsPrincipal user,
+            CheckInService service, CancellationToken ct) =>
+            TryAccountId(user, out var actor) ? Write(await service.ReviewDetailsAsync(actor, id, ct))
+                : Results.Unauthorized());
         habit.MapPost("/check-in-timers", StartTimerAsync);
         habit.MapGet("/check-in-timers", CurrentTimerAsync);
         habit.MapPatch("/check-in-timers/{timerId:guid}", ChangeTimerAsync);

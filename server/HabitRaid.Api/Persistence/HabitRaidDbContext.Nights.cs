@@ -7,6 +7,7 @@ public sealed partial class HabitRaidDbContext
 {
     internal DbSet<RaidNight> RaidNights => Set<RaidNight>();
     internal DbSet<RaidNightResult> RaidNightResults => Set<RaidNightResult>();
+    internal DbSet<RaidNightShieldCredit> RaidNightShieldCredits => Set<RaidNightShieldCredit>();
 
     private static void ConfigureRaidNights(ModelBuilder model)
     {
@@ -33,6 +34,19 @@ public sealed partial class HabitRaidDbContext
                     AND "HpAfter" = CASE WHEN "RawDamage" - "Mitigated" >= "HpBefore" THEN 0 ELSE "HpBefore" - ("RawDamage" - "Mitigated") END
                     """);
             });
+        });
+        model.Entity<RaidNightShieldCredit>(credit =>
+        {
+            credit.ToTable("RaidNightShieldCredits", t =>
+                t.HasCheckConstraint("CK_RaidNightShieldCredits_Amount", """ "Amount" > 0 """));
+            credit.HasKey(c => c.ActionId);
+            credit.Property(c => c.ActionId).ValueGeneratedNever();
+            credit.HasOne<RaidAction>().WithOne()
+                .HasForeignKey<RaidNightShieldCredit>(c => new { c.RaidRunId, c.ActionId })
+                .HasPrincipalKey<RaidAction>(a => new { a.RaidRunId, a.Id }).OnDelete(DeleteBehavior.Restrict);
+            credit.HasOne<RaidNightResult>().WithMany()
+                .HasForeignKey(c => new { c.RaidRunId, c.BusinessDate, AccountId = c.TargetAccountId })
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

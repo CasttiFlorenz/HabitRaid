@@ -28,6 +28,18 @@ POST /habits 可传 name、requestId 和正整数 weeklyReviewTarget，直接建
 
 部署 API 前应用 20261223082934_RecordReviewCheckIns。DailyCheckIns 普通模式保留每日唯一，互审按提交 ID 区分，正奖励每天每习惯唯一。互审历史快照的 WeeklyTargetDays 和 AchievedDaysAfterSubmit 表示次数。备注改用 text，应用层按文本元素校验。已有同日多条记录时不能直接回退到旧唯一索引。
 
+## #350 待审与归档
+
+- GET /reviews/inbox 返回当前上海自然周仍需本人投票的提交。作者和审核人须保留提交时的小队成员身份。个人拒绝立即移出本人的待审列表，其他受邀队友仍可处理。
+- GET /review-submissions/mine?weekStart=YYYY-MM-DD 返回本人指定周的提交，省略时读取本周。weekStart 必须为周一。跨周未决项在读取时显示 Expired，已通过与已拒绝结果可继续查阅。
+- GET /review-submissions/{id} 返回作者本人的提交或本人待审项。其余访问和未知 ID 均返回 404。记录带有 status、canDecide 和按上传顺序排列的 imageIds。
+
+## #331 个人贡献与结算依据
+
+攻击与支援使用行动行的贡献差值，攻击另保存鼓舞层数。实际抵挡通过 RaidNightShieldCredits 关联原防御行动和受保护者的夜袭结果。以行动 ID 为主键，按购买顺序分配本次实际用掉的护盾。救援在限时挑战中只恢复队友，贡献来自攻击、抵挡和有效治疗。
+
+迁移 20261224061318_RecordChallengeContribution 保存此明细及结算的经验百分比。结算仍使用结束时冻结的各人贡献与结束原因。迁移前的场次和战报保留已有快照，新增的可空数据不回填。
+
 ## 验证
 
 构建 API 镜像后运行 python scripts/test-challenge-reviews.py --api-image <镜像名>，使用隔离数据库，覆盖授权、真实上传、失败回滚与并发审批。scripts/test-weekly-progress.py 同参数回归旧模式。HabitRaid.Raids.Tests 的 ReadyIssuePostgresTests 对同一批记录比较周统计与鼓舞。

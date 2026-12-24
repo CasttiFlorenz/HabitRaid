@@ -69,9 +69,9 @@ internal static class RaidOpeningRulesTests
             new() { AccountId = target, Kind = "defense", VersionAfter = 2, EffectAmount = 4 },
             new() { AccountId = caster, TargetAccountId = target, Kind = "defense", VersionAfter = 1, EffectAmount = 4 }
         ];
-        var credits = RaidShields.Credits(shields, [new() { AccountId = target, Mitigated = 5 }]);
-        if (credits[caster] != 4 || credits[target] != 1 ||
-            RaidShields.Credits(shields, [new() { AccountId = target, Mitigated = 0 }]).Count != 0)
+        var credits = RaidShields.Credits(shields, [new() { AccountId = target, Mitigated = 5 }]).ToArray();
+        if (!credits.SequenceEqual(new[] { (shields[1], target, 4), (shields[0], target, 1) }) ||
+            RaidShields.Credits(shields, [new() { AccountId = target, Mitigated = 0 }]).Any())
             throw new Exception("Unused shield granted contribution");
 
         var midnight = new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.FromHours(8));

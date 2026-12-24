@@ -21,13 +21,20 @@ internal sealed class RaidNightStore(HabitRaidDbContext db)
             throw new ArgumentException("Expected one result per participant for the frozen run and day.", nameof(results));
 
         var shields = await RaidShields.ForDay(db, run.Id, date).ToListAsync(ct);
-        var credits = RaidShields.Credits(shields, results);
-        foreach (var participant in run.Participants)
+        var credits = RaidShields.Credits(shields, results).ToArray();
+        var participants = run.Participants.ToDictionary(p => p.AccountId);
+        foreach (var (action, target, amount) in credits)
         {
-            if (!credits.TryGetValue(participant.AccountId, out var amount)) continue;
+            var participant = participants[action.AccountId];
             var entry = db.Entry(participant);
             if (entry.State == EntityState.Detached) db.Attach(participant);
             participant.Contribution = checked(participant.Contribution + amount);
+            if (run.Rules.ChallengeVersion != null)
+                db.RaidNightShieldCredits.Add(new()
+                {
+                    ActionId = action.Id, RaidRunId = run.Id, BusinessDate = date,
+                    TargetAccountId = target, Amount = amount
+                });
         }
         db.RaidNights.Add(new RaidNight
         {

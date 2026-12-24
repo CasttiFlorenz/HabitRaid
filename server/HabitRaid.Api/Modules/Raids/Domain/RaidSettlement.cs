@@ -9,6 +9,7 @@ internal sealed class RaidSettlement
     public RaidEndReason Reason { get; init; }
     public DateTimeOffset EndedAtUtc { get; init; }
     public int FinalBossHp { get; init; }
+    public int? ExperiencePercent { get; init; }
     public SettlementPhase Phase { get; set; } = SettlementPhase.Pending;
     public DateTimeOffset? CompletedAtUtc { get; set; }
     public List<RaidSettlementContribution> Contributions { get; init; } = [];

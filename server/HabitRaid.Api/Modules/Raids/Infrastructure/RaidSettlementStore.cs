@@ -16,6 +16,7 @@ internal sealed class RaidSettlementStore(HabitRaidDbContext db)
         var result = new RaidSettlement
         {
             RaidRunId = run.Id, Reason = reason, EndedAtUtc = endedAtUtc, FinalBossHp = run.BossHp,
+            ExperiencePercent = run.Rules.ExperiencePercent,
             Contributions = run.Participants.Select(p => new RaidSettlementContribution
             {
                 RaidRunId = run.Id, AccountId = p.AccountId, Contribution = p.Contribution, FinalHp = hp?[p.AccountId]
