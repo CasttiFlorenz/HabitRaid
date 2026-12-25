@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from runpy import run_path
@@ -45,7 +46,24 @@ class FakeModel(BaseHTTPRequestHandler):
         assert "tools" not in payload and payload["text"]["format"]["strict"] is True
         instructions = payload["instructions"]
         model_input = json.loads(payload["input"])
-        if payload["text"]["format"]["name"] == "habitraid_search_topic":
+        schema = payload["text"]["format"]["name"]
+        if schema == "habitraid_weekly_advice":
+            assert model_input == {"habits": [{"code": "h1", "target": 3, "completed": 0}]}
+            weekly = self.server.weekly
+            with weekly["lock"]:
+                weekly["calls"] += 1
+                call = weekly["calls"]
+            if call == 1:
+                assert weekly["release_first"].wait(30)
+            if call == 3:
+                assert weekly["release_interrupted"].wait(40)
+            try:
+                self.reply({"advice": [{"code": "unknown" if call == 1 else "h1", "text": "安排固定提醒。"}]})
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                if call != 3:
+                    raise
+            return
+        if schema == "habitraid_search_topic":
             assert instructions.startswith("【检索主题】")
             assert set(model_input) == {"goal"}
             # Empty topics exercise offline fallback and keep CI away from external search.
@@ -106,13 +124,12 @@ def call(base, path, expected, payload=None, token=None, method=None):
     with response:
         body = response.read()
         assert response.status == expected, (path, expected, response.status, body[:250])
+        if token and path.startswith("weekly-reports/"):
+            assert response.headers.get("Cache-Control") == "private, no-store"
         return json.loads(body) if body else None
 
 
-def run(override):
-    compose(override, "up", "-d", "--build", "db", "api")
-    port = compose(override, "port", "api", "8080").stdout.strip().rsplit(":", 1)[1]
-    base = f"http://127.0.0.1:{port}"
+def wait_for_api(base):
     for _ in range(90):
         try:
             with urlopen(f"{base}/health/ready", timeout=2) as response:
@@ -123,11 +140,108 @@ def run(override):
     else:
         raise RuntimeError("API did not become ready")
 
+
+def run(override, model):
+    compose(override, "up", "-d", "--build", "db", "api")
+    def api_base():
+        port = compose(override, "port", "api", "8080").stdout.strip().rsplit(":", 1)[1]
+        return f"http://127.0.0.1:{port}"
+
+    base = api_base()
+    wait_for_api(base)
     query = lambda statement: sql(override, statement)
     if "--preview-only" in sys.argv:
         verify_preview(base, query)
-    else:
+    elif "--weekly-only" not in sys.argv:
         verify(base, query)
+
+    if "--preview-only" not in sys.argv:
+        def restart():
+            compose(override, "restart", "api")
+            # Docker may reassign the ephemeral host port when the API restarts.
+            return api_base()
+
+        verify_weekly(base, query, model, restart)
+
+
+def verify_weekly(base, query, model, restart):
+    model.weekly = dict(calls=0, lock=threading.Lock(), release_first=threading.Event(),
+                        release_interrupted=threading.Event())
+
+    def register():
+        credentials = {"email": f"weekly-{uuid4().hex}@example.test", "password": "ValidPass123", "code": "042731"}
+        seed_code(credentials["email"], credentials["code"], write_sql=query, key=ENV["RESEND_API_KEY"])
+        aid = call(base, "auth/register", 201, credentials)["id"]
+        return aid, call(base, "auth/login", 200, credentials)["accessToken"]
+
+    account, owner = register()
+    _, other = register()
+    current = date.fromisoformat(query("SELECT date_trunc('week', now() AT TIME ZONE 'Asia/Shanghai')::date"))
+    ended = current - timedelta(days=7)
+    previous = ended - timedelta(days=7)
+    report = f"weekly-reports/{ended}"
+    recovered = f"weekly-reports/{previous}"
+    call(base, report, 401)
+    call(base, report, 404, token=other)
+    assert call(base, report, 200, token=other, method="POST")["status"] == "Empty"
+    assert call(base, report, 200, token=other)["statistics"]["habits"] == [] and model.weekly["calls"] == 0
+    call(base, report, 404, token=owner)
+    for invalid in (str(current), str(ended + timedelta(days=1)), "bad-date"):
+        assert call(base, f"weekly-reports/{invalid}", 400, token=owner, method="POST") == {
+            "errorCode": "invalid_report_week"}
+
+    name = "Private weekly habit"
+    habit = call(base, "habits", 201, {"name": name, "requestId": str(uuid4())}, owner)["id"]
+    call(base, f"habits/{habit}/check-in-plan", 200,
+         {"requestId": str(uuid4()), "expectedVersion": 1, "method": "count", "targetCount": 1,
+          "weeklyTargetDays": 3}, owner, "PUT")
+    query(f"""UPDATE "Habits" SET "CreatedAtUtc" = '{previous}T00:00:00Z' WHERE "Id" = '{habit}';
+              UPDATE "CheckInPlans" SET "CreatedAtUtc" = '{previous}T00:00:00Z' WHERE "HabitId" = '{habit}';""")
+
+    def wait_until(predicate):
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline:
+            if result := predicate():
+                return result
+            time.sleep(.25)
+        raise AssertionError("Timed out waiting for weekly report")
+
+    def wait_status(path, status):
+        def poll():
+            value = call(base, path, 200, token=owner)
+            return value if value["status"] == status else None
+        return wait_until(poll)
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            posts = list(pool.map(lambda _: call(base, report, 202, token=owner, method="POST"), range(2)))
+        assert posts[0] == posts[1] and posts[0]["status"] == "Generating"
+        assert posts[0]["statistics"]["habits"] == [
+            dict(habitId=habit, name=name, target=3, unit="天", completed=0)]
+        wait_until(lambda: model.weekly["calls"] == 1)
+        assert call(base, report, 200, token=owner) == posts[0]
+        assert call(base, report, 200, token=other)["status"] == "Empty"
+        model.weekly["release_first"].set()
+        failed = wait_status(report, "Failed")
+        assert failed["canRetry"] and failed["statistics"] == posts[0]["statistics"] and failed["advice"] == []
+        call(base, report, 202, token=owner, method="POST")
+        complete = wait_status(report, "Completed")
+        assert complete["advice"] == [dict(habitId=habit, text="安排固定提醒。")] and not complete["canRetry"]
+        assert call(base, report, 200, token=owner, method="POST") == complete and model.weekly["calls"] == 2
+
+        call(base, recovered, 202, token=owner, method="POST")
+        wait_until(lambda: model.weekly["calls"] == 3)
+        base = restart()
+        model.weekly["release_interrupted"].set()
+        wait_for_api(base)
+        query(f"""UPDATE "WeeklyReports" SET "UpdatedAt" = now() - interval '2 minutes'
+                  WHERE "AccountId" = '{account}' AND "WeekStart" = '{previous}' AND "Status" = 'Generating';""")
+        assert wait_status(recovered, "Completed")["advice"] == complete["advice"] and model.weekly["calls"] == 4
+        call(base, recovered, 404, token=other)
+        print("PASS weekly report authorization, empty and completed reuse, concurrent POST, retry and restart recovery")
+    finally:
+        model.weekly["release_first"].set()
+        model.weekly["release_interrupted"].set()
 
 
 def verify_preview(base, query):
@@ -333,7 +447,7 @@ services:
       Agent__Model: fake-model
 """, encoding="utf-8")
     try:
-        run(override)
+        run(override, model)
     finally:
         if sys.exc_info()[0] is not None:
             logs = compose(override, "logs", "--tail=80", check=False)
