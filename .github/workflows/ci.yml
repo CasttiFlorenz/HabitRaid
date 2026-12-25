@@ -11,6 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  review-privacy:
+    name: Review old links, memberships and week-boundary privacy (358)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test clock mount permissions and atomic replacements
+        run: python3 scripts/test-review-privacy-clock.py
+      - name: Test role permissions with a controlled server clock
+        run: python3 scripts/test-review-privacy.py
+      - name: Upload redacted permission matrix and database evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-privacy-results
+          path: artifacts/review-privacy/
+          if-no-files-found: error
+
   review-concurrency:
     name: Review concurrency, lost receipts and posting consistency (357)
     runs-on: ubuntu-latest
@@ -286,7 +304,17 @@ jobs:
           java-version: '21'
       - name: Run Android unit tests and build debug APK
         working-directory: android
-        run: bash gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/android-build.log"
+          for delay in 0 30 90; do
+            sleep "$delay"
+            if bash gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            grep -q 'Received status code 429' "$log" || exit 1
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: android-debug-apk
@@ -316,6 +344,7 @@ jobs:
           target: google_apis
           disable-animations: false
           script: |
+            adb shell settings put system screen_off_timeout 3600000
             python3 scripts/test-android-ui.py --account-switch-only
             python3 scripts/test-android-ui.py
             python3 scripts/test-android-ui.py --records-only
