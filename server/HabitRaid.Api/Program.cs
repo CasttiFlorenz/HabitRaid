@@ -146,7 +146,9 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<WeeklyReportService>();
     builder.Services.AddHostedService<WeeklyReportWorker>();
     builder.Services.AddScoped<EvidenceImageStore>();
-    builder.Services.AddHostedService<EvidenceCleanupWorker>();
+    if (!(builder.Environment.IsEnvironment("Testing") &&
+          builder.Configuration.GetValue<bool>("Testing:DisableEvidenceCleanup")))
+        builder.Services.AddHostedService<EvidenceCleanupWorker>();
     builder.Services.AddScoped<RaidAttendance>();
     builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddScoped<DraftDecisionService>();
