@@ -251,6 +251,13 @@ class HomeViewModel(
     private val evidenceImages: com.habitraid.app.data.EvidenceImageSource = com.habitraid.app.data.UnavailableEvidenceImages
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
+    internal val reading = ReadingController(testScope ?: viewModelScope,
+        report = { week, request -> authenticated { (recordsRepository ?: ServerRepository()).weeklyReport(it, week, request) } },
+        list = { week -> authenticated { (recordsRepository ?: ServerRepository()).reviewList(it, week) } },
+        detail = { id -> authenticated { (recordsRepository ?: ServerRepository()).reviewDetail(it, id) } },
+        image = { id -> authenticated { (recordsRepository ?: ServerRepository()).reviewImage(it, id) } },
+        decide = { id, approve -> authenticated { (recordsRepository ?: ServerRepository()).reviewDecision(it, id, approve) } },
+        unauthorized = { clearSession("登录已失效，请重新登录") })
     internal val reviews = ReviewSubmissionController(testScope ?: viewModelScope,
         squads = { page -> authenticated { squadRepository.squads(it, page) } },
         members = { id, page -> authenticated { squadRepository.members(it, id, page) } },
@@ -583,6 +590,7 @@ class HomeViewModel(
     private fun setActiveSession(session: AuthSession, newEpoch: Boolean = false) {
         if (newEpoch) {
             reviews.clear()
+            reading.attach(session.email)
             battleMonitor.close()
             actionController.clear()
             checkInReturnController.clear()
@@ -1630,6 +1638,7 @@ class HomeViewModel(
         val current = activeSession ?: return
         if (mutableState.value.busy) return
         reviews.clear()
+        reading.attach(null)
         profileInventoryController.attach(null)
         recordsController.attach(null);reportController.attach(null);reportInboxController.attach(null)
         battleMonitor.close()
@@ -1704,6 +1713,7 @@ class HomeViewModel(
         if (battleRepository != null) battleMonitor.open(mutableSquadPanel.value.raid.battleTarget)
         if (actionRepository != null) actionController.attach(activeSession?.email, mutableSquadPanel.value.raid.battleTarget)
         recordsController.attach(activeSession?.email)
+        reading.attach(activeSession?.email)
         if(reportRepository!=null){reportController.attach(activeSession?.email);reportInboxController.attach(activeSession?.email)}
         profileInventoryController.attach(activeSession?.email)
         if (mutableHabitDetail.value.plan?.method == "timed") {
@@ -1721,6 +1731,7 @@ class HomeViewModel(
 
     private fun clearSession(message: String? = null) {
         reviews.clear()
+        reading.attach(null)
         clearTimerJobs()
         profileInventoryController.attach(null)
         recordsController.attach(null);reportController.attach(null);reportInboxController.attach(null)
