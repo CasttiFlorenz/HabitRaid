@@ -19,6 +19,10 @@ import com.habitraid.app.data.RecordCategory
 @Composable
 internal fun RecordsPanel(state: RecordsState, scroll: LazyListState, model: HomeViewModel,
     modifier: Modifier = Modifier) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { model.reading.open(ReadingPage.Report) }) { Text("个人周报") }
+        TextButton(onClick = { model.reading.open(ReadingPage.Archive) }) { Text("图文归档") }
+    }
     val raids = state.category == RecordCategory.Raids
     val label = if (raids) "副本记录" else "打卡记录"
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

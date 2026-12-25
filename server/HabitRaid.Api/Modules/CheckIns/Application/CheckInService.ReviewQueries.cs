@@ -6,7 +6,7 @@ namespace HabitRaid.Api.Modules.CheckIns.Application;
 
 internal sealed record ReviewView(Guid Id, Guid HabitId, Guid AuthorId, Guid SquadId, DateOnly WeekStart,
     DateTimeOffset SubmittedAt, DateTimeOffset? ApprovedAt, string? Note, Guid[] ImageIds, bool CanDecide,
-    [property: JsonConverter(typeof(JsonStringEnumConverter<ReviewStatus>))] ReviewStatus Status);
+    [property: JsonConverter(typeof(JsonStringEnumConverter<ReviewStatus>))] ReviewStatus Status, string HabitName, string AuthorName);
 
 internal sealed partial class CheckInService
 {
@@ -44,5 +44,7 @@ internal sealed partial class CheckInService
             .Select(s => new ReviewView(s.Id, s.HabitId, s.AccountId, s.SquadId, s.WeekStart, s.SubmittedAt,
                 s.ApprovedAt, s.Note, db.EvidenceImages.Where(i => i.SubmissionId == s.Id)
                     .OrderBy(i => i.Position).Select(i => i.Id).ToArray(), s.AccountId != viewer,
-                s.Status == ReviewStatus.Pending && today >= s.EndExclusive ? ReviewStatus.Expired : s.Status));
+                s.Status == ReviewStatus.Pending && today >= s.EndExclusive ? ReviewStatus.Expired : s.Status,
+                db.Habits.Where(h => h.Id == s.HabitId).Select(h => h.Name).FirstOrDefault() ?? "图文习惯",
+                db.Accounts.Where(a => a.Id == s.AccountId).Select(a => a.Nickname).FirstOrDefault() ?? "队友"));
 }

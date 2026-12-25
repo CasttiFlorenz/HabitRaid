@@ -23,6 +23,11 @@ sealed interface RaidEvent {
 data class RecordsPage(val items: List<AccountRecord>, val page: Int, val hasMore: Boolean)
 
 interface RecordsRepository {
+    suspend fun weeklyReport(token: String, week: String, request: Boolean): WeeklyReading = throw UnsupportedOperationException()
+    suspend fun reviewList(token: String, week: String?): List<ReviewReading> = throw UnsupportedOperationException()
+    suspend fun reviewDetail(token: String, id: String): ReviewReading = throw UnsupportedOperationException()
+    suspend fun reviewDecision(token: String, id: String, approve: Boolean) { throw UnsupportedOperationException() }
+    suspend fun reviewImage(token: String, id: String): ByteArray = throw UnsupportedOperationException()
     suspend fun records(token: String, category: RecordCategory, page: Int): RecordsPage
 }
 
@@ -47,3 +52,20 @@ internal fun parseRecords(raw: String, category: RecordCategory): RecordsPage {
     }
     return RecordsPage(items, result.getInt("page"), result.getBoolean("hasMore"))
 }
+
+data class WeeklyMetric(val id: String, val name: String, val target: Int, val completed: Int, val unit: String)
+data class WeeklyReading(val status: String, val canRetry: Boolean, val metrics: List<WeeklyMetric>, val advice: Map<String, String>)
+data class ReviewReading(val id: String, val habitName: String, val authorName: String, val status: String,
+    val note: String?, val images: List<String>, val canDecide: Boolean, val week: String, val submittedAt: String)
+internal fun parseWeeklyReading(raw: String): WeeklyReading {
+    val json = JSONObject(raw); val rows = json.getJSONObject("statistics").getJSONArray("habits")
+    val advice = json.getJSONArray("advice")
+    return WeeklyReading(json.getString("status"), json.getBoolean("canRetry"), List(rows.length()) {
+        val row = rows.getJSONObject(it)
+        WeeklyMetric(row.getString("habitId"), row.getString("name"), row.getInt("target"), row.getInt("completed"), row.getString("unit"))
+    }, (0 until advice.length()).associate { val row = advice.getJSONObject(it); row.getString("habitId") to row.getString("text") })
+}
+internal fun parseReviewReading(json: JSONObject) = ReviewReading(json.getString("id"), json.optString("habitName", "图文习惯"),
+    json.optString("authorName", "队友"), json.getString("status"), if (json.isNull("note")) null else json.getString("note"),
+    json.getJSONArray("imageIds").let { ids -> List(ids.length()) { ids.getString(it) } }, json.getBoolean("canDecide"),
+    json.getString("weekStart"), json.getString("submittedAt"))

@@ -1,0 +1,112 @@
+package com.habitraid.app.ui
+
+import com.habitraid.app.data.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.*
+import java.time.temporal.TemporalAdjusters
+
+internal enum class ReadingPage { Report, Inbox, Archive }
+internal data class ReadingState(val owner: String? = null, val page: ReadingPage? = null,
+    val week: LocalDate = monday(), val reportWeek: LocalDate = monday().minusWeeks(1),
+    val report: WeeklyReading? = null, val rows: List<ReviewReading> = emptyList(),
+    val detail: ReviewReading? = null, val images: Map<String, ByteArray> = emptyMap(),
+    val busy: Boolean = false, val message: String? = null)
+internal fun monday(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
+    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+internal class ReadingController(private val scope: CoroutineScope,
+    private val report: suspend (String, Boolean) -> WeeklyReading,
+    private val list: suspend (String?) -> List<ReviewReading>,
+    private val detail: suspend (String) -> ReviewReading,
+    private val image: suspend (String) -> ByteArray,
+    private val decide: suspend (String, Boolean) -> Unit,
+    private val unauthorized: () -> Unit) {
+    private val mutable = MutableStateFlow(ReadingState())
+    val state = mutable.asStateFlow()
+    private var epoch = 0
+    private var visible = false
+    private var job: Job? = null
+    fun attach(owner: String?) { epoch++; job?.cancel(); visible = false; mutable.value = ReadingState(owner) }
+    fun open(page: ReadingPage) {
+        epoch++; job?.cancel()
+        mutable.value = state.value.copy(page = page, detail = null, images = emptyMap(), report = null, rows = emptyList(), busy = false, message = null)
+        visible(true)
+    }
+    fun visible(value: Boolean) {
+        visible = value; epoch++; job?.cancel()
+        mutable.value = state.value.copy(busy = false, images = emptyMap())
+        if (value && state.value.page != null) refresh()
+    }
+    fun close(): Boolean {
+        if (state.value.detail != null) { epoch++; job?.cancel(); mutable.value = state.value.copy(detail = null, images = emptyMap(), busy = false); refresh(); return false }
+        visible(false); mutable.value = state.value.copy(page = null); return true
+    }
+    fun week(delta: Long) {
+        val old = state.value
+        val date = (if (old.page == ReadingPage.Report) old.reportWeek else old.week).plusWeeks(delta)
+        if (date > (if (old.page == ReadingPage.Report) monday().minusWeeks(1) else monday())) return
+        epoch++; job?.cancel()
+        mutable.value = old.copy(week = if (old.page == ReadingPage.Archive) date else old.week,
+            reportWeek = if (old.page == ReadingPage.Report) date else old.reportWeek,
+            report = null, rows = emptyList(), detail = null, images = emptyMap(), busy = false, message = null)
+        refresh()
+    }
+    fun select(id: String) { epoch++; job?.cancel(); mutable.value = state.value.copy(detail = state.value.rows.find { it.id == id }, images = emptyMap(), busy = false); refresh() }
+    fun refresh(retry: Boolean = false, vote: Boolean? = null) {
+        if (!visible || state.value.owner == null || state.value.page == null || state.value.busy) return
+        val generation = ++epoch
+        mutable.value = state.value.copy(busy = true, message = null)
+        job = scope.launch {
+            var retryRequest = retry
+            try {
+                do {
+                    val old = state.value
+                    if (old.page == ReadingPage.Report) {
+                        val result = try { report(old.reportWeek.toString(), retryRequest) }
+                            catch (error: ApiFailure) { if (generation != epoch || !visible) return@launch; if (error.status == 404 && !retryRequest) report(old.reportWeek.toString(), true) else throw error }
+                        if (generation != epoch) return@launch
+                        mutable.value = state.value.copy(report = result, busy = false)
+                        retryRequest = false
+                        if (result.status != "Generating") return@launch
+                    } else {
+                        if (vote != null && old.page == ReadingPage.Inbox && old.detail?.canDecide == true) {
+                            // Revalidate before every decision; races are still resolved by the server.
+                            val latest = detail(old.detail.id)
+                            if (generation != epoch) return@launch
+                            if (latest.canDecide && latest.status == "Pending") decide(latest.id, vote)
+                            if (generation != epoch) return@launch
+                            mutable.value = state.value.copy(detail = null, images = emptyMap())
+                        }
+                        val rows = list(if (old.page == ReadingPage.Inbox) null else old.week.toString())
+                        if (generation != epoch) return@launch
+                        mutable.value = state.value.copy(rows = rows)
+                        val selected = state.value.detail
+                        if (selected != null) {
+                            val latest = detail(selected.id)
+                            if (generation != epoch) return@launch
+                            if (old.page == ReadingPage.Inbox && (!latest.canDecide || latest.status != "Pending")) {
+                                mutable.value = state.value.copy(detail = null, images = emptyMap(), message = "请求已处理或已失效")
+                            } else {
+                                val bytes = linkedMapOf<String, ByteArray>()
+                                for (id in latest.images) { bytes[id] = image(id); if (generation != epoch) return@launch }
+                                mutable.value = state.value.copy(detail = latest, images = bytes)
+                            }
+                        }
+                        mutable.value = state.value.copy(busy = false)
+                        if (old.page != ReadingPage.Inbox) return@launch
+                    }
+                    delay(3000)
+                } while (visible && generation == epoch)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                if (generation != epoch) return@launch
+                if (error is ApiFailure && error.status == 401) { attach(null); unauthorized(); return@launch }
+                val lost = error is ApiFailure && error.status in setOf(403,404,409)
+                mutable.value = state.value.copy(busy = false, detail = if (lost) null else state.value.detail,
+                    images = emptyMap(), message = if (lost) "请求已处理或无权查看，请刷新" else "暂时无法加载，请重试；已有统计保留")
+            }
+        }
+    }
+}

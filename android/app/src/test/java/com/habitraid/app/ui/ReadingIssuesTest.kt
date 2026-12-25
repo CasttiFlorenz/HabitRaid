@@ -1,0 +1,62 @@
+package com.habitraid.app.ui
+import com.habitraid.app.data.*
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.IOException
+class ReadingIssuesTest {
+ private fun row(id: String = "r", status: String = "Pending") = ReviewReading(id,"习惯","队友",status,"说明",listOf("i"),true,monday().toString(),"2026-12-20T00:00:00Z")
+ private val ready = WeeklyReading("Completed",false,listOf(WeeklyMetric("h","阅读",10,2,"次")),mapOf("h" to "保持节奏"))
+ private fun controller(scope: CoroutineScope, report: suspend (String,Boolean)->WeeklyReading = {_,_->ready},
+  list: suspend (String?)->List<ReviewReading> = {listOf(row())}, detail: suspend (String)->ReviewReading = {row(it)},
+  image: suspend (String)->ByteArray = {byteArrayOf(1)}, decide: suspend (String,Boolean)->Unit = {_,_->}) =
+  ReadingController(scope,report,list,detail,image,decide,{}).also { it.attach("a") }
+ @Test fun reportDefaultsToLastCompleteWeekAndRemembersSelection() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined); val c=controller(scope)
+  c.open(ReadingPage.Report);assertEquals(monday().minusWeeks(1),c.state.value.reportWeek)
+  c.week(-1);val week=c.state.value.reportWeek;c.close();c.open(ReadingPage.Report)
+  assertEquals(week,c.state.value.reportWeek);c.week(20);assertEquals(week,c.state.value.reportWeek);scope.cancel()
+ }
+ @Test fun slowOldWeekCannotOverwriteNewWeek() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);val gate=CompletableDeferred<Unit>();var calls=0
+  val c=controller(scope, report={_,_->if(calls++==0){withContext(NonCancellable){gate.await()};ready.copy(status="Failed")}else ready})
+  c.open(ReadingPage.Report);c.week(-1);gate.complete(Unit)
+  assertEquals("Completed",c.state.value.report!!.status);scope.cancel()
+ }
+ @Test fun failedRefreshKeepsStatisticsAndRetryUsesPost() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var fail=false;var post=false
+  val c=controller(scope,report={_,request->post=request;if(fail)throw IOException();ready.copy(status="Failed",canRetry=true)})
+  c.open(ReadingPage.Report);fail=true;c.refresh();assertEquals(2,c.state.value.report!!.metrics.single().completed)
+  fail=false;c.refresh(true);assertTrue(post);scope.cancel()
+ }
+ @Test fun hidingCancelsPollAndAccountChangeClearsContent() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var calls=0
+  val c=controller(scope,report={_,_->calls++;ready.copy(status="Generating")})
+  c.open(ReadingPage.Report);c.visible(false);val before=calls;c.refresh();assertEquals(before,calls)
+  c.attach("b");assertNull(c.state.value.report);assertNull(c.state.value.page);scope.cancel()
+ }
+ @Test fun archivePreservesTwoSameDaySubmissionsAndNeverDecides() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var votes=0
+  val c=controller(scope,list={listOf(row("one"),row("two"))},decide={_,_->votes++})
+  c.open(ReadingPage.Archive);assertEquals(2,c.state.value.rows.size);c.week(-1);c.select("one");c.refresh(vote=true)
+  assertEquals(0,votes);assertNotNull(c.state.value.detail);scope.cancel()
+ }
+ @Test fun anotherReviewerFinishingClosesDetailWithoutVote() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var finished=false;var votes=0
+  val c=controller(scope,detail={row(it,if(finished)"Approved" else "Pending")},decide={_,_->votes++})
+  c.open(ReadingPage.Inbox);c.select("r");assertTrue(c.state.value.images.isNotEmpty())
+  finished=true;c.refresh(vote=true);assertEquals(0,votes);assertNull(c.state.value.detail);assertTrue(c.state.value.images.isEmpty());scope.cancel()
+ }
+ @Test fun expiredOrLostAccessOnResumeClearsImagesAndDetail() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var lost=false
+  val c=controller(scope,detail={if(lost)throw ApiFailure(404) else row(it)})
+  c.open(ReadingPage.Inbox);c.select("r");c.visible(false);assertTrue(c.state.value.images.isEmpty())
+  lost=true;c.visible(true);assertNull(c.state.value.detail);scope.cancel()
+ }
+ @Test fun lateImageCannotLeakAcrossAccounts() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);val gate=CompletableDeferred<Unit>()
+  val c=controller(scope,image={withContext(NonCancellable){gate.await()};byteArrayOf(1)})
+  c.open(ReadingPage.Inbox);c.select("r");c.attach("b");gate.complete(Unit)
+  assertTrue(c.state.value.images.isEmpty());assertNull(c.state.value.detail);scope.cancel()
+ }
+}
