@@ -56,6 +56,28 @@ GET /evidence-images/{id} 每次请求随登录令牌校验权限。未绑定且
 
 支援按 healed 实际增量计分，例如缺 2 点时治疗 5 点只加 2。救起保留被救者原贡献，挑战救援不给施救者增加治疗分。防御响应 shield 是购买量，夜袭按购买顺序把实际吸收量记给各自提供者。两人各提供 4 点盾、吸收 6 点时依次加 4 和 2。重放相同请求返回当时的回执，后续夜袭入账不会改写旧回执。
 
+## #337、#338 夜袭、重连和历史
+
+GET /squads/{squadId}/raid-runs/current 和 /squads/{squadId}/raid-runs/{runId} 共用战斗快照。以下为旧版字段节选，仍按漏打计算夜袭，以剩余生命限制攻击。
+
+~~~json
+{"phase":"active","boss":{"currentHp":12,"maxHp":24},"effects":{"attack":5},"myRisk":{"missedHabits":2,"baseDamage":4,"shield":0,"expectedDamage":4}}
+~~~
+
+挑战按 challenge.version 识别。客户端用 actions 判断是否可行动，忽略兼容字段 boss.currentHp 和 finalBossHp。以下为困难模式节选。
+
+~~~json
+{"phase":"active","challenge":{"version":2,"remainingSeconds":86400,"myContribution":40,"inspirationStacks":1,"bonusPercent":10,"expectedAttack":6,"nightDamage":8,"experiencePercent":200},"nextMidnight":"2026-12-25T16:00:00Z","myRisk":{"missedHabits":0,"baseDamage":8,"shield":4,"expectedDamage":4}}
+~~~
+
+按上海时间逐个补算严格早于截止点的午夜。打卡增加攻击鼓舞，护盾抵扣固定夜伤。expectedDamage 为抵挡后的伤害，实际生命最低为零。没有下一次有效夜袭时 nextMidnight 与 myRisk 为空或省略。重连读取大厅或战斗时，参与者可触发已到期夜袭补算，与后台使用同一场次锁。全员倒下立即停止，离线期间先团灭再到期仍按团灭结算。
+
+结算完成后 GET /squads/{squadId}/raid-lobby 返回 none，队长 canCreate 为 true。旧版继续返回 completed。历史沿用场次 ID，GET /raid-runs/{runId}/report 的挑战战报节选如下。settling 时等待结算完成再展示实际入账。
+
+~~~json
+{"phase":"completed","reason":"Wipe","myContribution":40,"experiencePercent":200,"ranking":[{"name":"甲","contribution":40,"isMe":true},{"name":"乙","contribution":15,"isMe":false}],"reward":{"experience":{"amount":80},"items":[]}}
+~~~
+
 ## 验证
 
 构建 API 镜像后运行 python scripts/test-challenge-reviews.py --api-image <镜像名>，使用隔离数据库，覆盖授权、真实上传、失败回滚与并发审批。scripts/test-weekly-progress.py 同参数回归旧模式。HabitRaid.Raids.Tests 的 ReadyIssuePostgresTests 对同一批记录比较周统计与鼓舞。

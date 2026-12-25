@@ -9,7 +9,9 @@ namespace HabitRaid.Api.Modules.Raids.Application;
 internal sealed record PersonalResult(RaidExperienceReport Experience, RaidItemReport[] Items, string? NoRewardReason);
 internal sealed record ContributionRow(string Name, int Contribution, bool IsMe);
 internal sealed record RaidReport(Guid RunId, string Phase, string Reason, DateTimeOffset EndedAtUtc,
-    int FinalBossHp, long TeamContribution, int MyContribution, int? MyFinalHp, PersonalResult? Reward, ContributionRow[]? Ranking = null);
+    int FinalBossHp, long TeamContribution, int MyContribution, int? MyFinalHp, PersonalResult? Reward, ContributionRow[]? Ranking = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? ExperiencePercent = null);
 
 internal sealed class RaidReportService(HabitRaidDbContext db, RaidSettlementStore settlements)
 {
@@ -19,7 +21,7 @@ internal sealed class RaidReportService(HabitRaidDbContext db, RaidSettlementSto
         var done = end.CompletedAtUtc != null;
         return new(end.RaidRunId, done ? "completed" : "settling", end.Reason.ToString(), end.EndedAtUtc,
             end.FinalBossHp, end.Contributions.Sum(c => (long)c.Contribution), mine.Contribution, mine.FinalHp,
-            done ? reward ?? throw new InvalidOperationException("Missing personal result") : null);
+            done ? reward ?? throw new InvalidOperationException("Missing personal result") : null, ExperiencePercent: end.ExperiencePercent);
     }
 
     internal async Task<RaidPreparationResult<RaidReport>> ReadAsync(Guid id, Guid actor, CancellationToken ct)
