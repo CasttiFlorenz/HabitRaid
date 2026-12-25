@@ -147,6 +147,7 @@ internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
         val risk = s.myRisk
         when {
             raidIsSpectating(s) -> Text("获救后重新计算夜袭风险")
+            s.challenge != null -> Text(s.nightBreakdown())
             risk == null -> Text("本人风险暂不可用，请刷新")
             else -> RaidStatGrid("预计漏打" to risk.missedHabits, "基础伤害" to risk.baseDamage,
                 "护盾" to risk.shield, "预计伤害" to risk.expectedDamage)
@@ -166,14 +167,14 @@ fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit, can
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val atRisk = s.phase == "active" && s.nextMidnight != null && !raidIsSpectating(s)
-                if (atRisk) {
+                if (atRisk && s.challenge == null) {
                     Text(raidRiskExplanation(s), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(enabled = canLeave, onClick = onCheckIns) { Text("去打卡降低风险") }
                 }
-                RaidNightRules()
+                if (s.challenge == null) RaidNightRules() else Text(s.nightBreakdown())
                 raidYesterdayReport(s)?.myNight?.let {
                     HorizontalDivider()
-                    Text(raidNightExplanation(it), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (s.challenge == null) raidNightExplanation(it) else "基础伤害 ${it.rawDamage}，护盾抵扣 ${it.mitigated}，生命 ${it.hpBefore} → ${it.hpAfter}", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

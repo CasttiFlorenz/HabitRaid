@@ -11,7 +11,7 @@ data class RaidReportReward(val experience: RaidReportExperience, val items: Lis
 data class ContributionRow(val name: String, val contribution: Long, val isMe: Boolean)
 data class RaidReport(val runId: String, val phase: String, val reason: String, val endedAtUtc: String,
     val finalBossHp: Int, val teamContribution: Long, val myContribution: Long, val myFinalHp: Int?, val reward: RaidReportReward?,
-    val ranking: List<ContributionRow> = emptyList())
+    val ranking: List<ContributionRow> = emptyList(), val experiencePercent: Int? = null)
 interface RaidReportRepository {
     suspend fun raidReport(token: String, runId: String): RaidReport
     suspend fun raidReportNotices(token: String): List<RaidReportNotice>
@@ -55,5 +55,5 @@ internal fun parseRaidReport(raw: String): RaidReport {
         j.optJSONArray("ranking")?.let { rows -> List(rows.length()) { i ->
             val row = rows.getJSONObject(i)
             ContributionRow(row.getString("name"), row.getLong("contribution"), row.getBoolean("isMe"))
-        } }.orEmpty())
+        } }.orEmpty(), j.intOrNull("experiencePercent"))
 }

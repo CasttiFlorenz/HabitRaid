@@ -153,6 +153,7 @@ private fun attackIntent(s: RaidBattleSnapshot): String {
     if (s.phase != "active") return "战斗结束"
     val whenAt = beijingDateTime(s.nextMidnight) ?: return "本场无夜袭"
     val time = whenAt.format(java.time.format.DateTimeFormatter.ofPattern("MM/dd HH:mm"))
+    if (s.challenge != null && s.myRisk != null) return "$time  夜袭 · 盾后 ${s.myRisk.expectedDamage} 点"
     val damage = s.myRisk?.expectedDamage ?: return "$time  夜袭"
     return "$time  夜袭  预计造成 ${damage} 点伤害"
 }
@@ -173,6 +174,7 @@ private fun Modifier.aim(label: String?, tint: Color, shape: Shape, reveal: Bool
 @Composable
 private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?, model: HomeViewModel) {
     val boss = s.boss
+    val challenge = s.challenge
     Column(Modifier.fillMaxWidth()
         .aim(draft?.let { "点击首领释放攻击" }, Flame, MaterialTheme.shapes.large, true) {
             if (draft != null) model.castRaidAction(draft)
@@ -184,10 +186,17 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(boss.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             AppIcon(AppSymbol.Clock, "副本截止倒计时", tint = Gold, size = 16.dp)
-            Text(raidCountdown(s.endsAt, now, s.phase != "active"), color = Gold,
+            val deadline = if (challenge != null && now == null) {
+                val seconds = challenge.remainingSeconds
+                "%02d:%02d:%02d".format(java.util.Locale.ROOT, seconds / 3600, seconds / 60 % 60, seconds % 60)
+            } else raidCountdown(s.endsAt, now, s.phase != "active")
+            Text(deadline, color = Gold,
                 style = MaterialTheme.typography.titleSmall, fontFamily = FontFamily.Monospace)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (challenge != null) {
+            Text("我的贡献 ${challenge.myContribution}", color = Gold, style = MaterialTheme.typography.titleMedium)
+            Text(challenge.attackSummary(), color = Lavender, style = MaterialTheme.typography.labelLarge)
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Meter(boss.currentHp, boss.maxHp, Flame, "首领生命", Modifier.weight(1f).height(9.dp))
             Text("${boss.currentHp} / ${boss.maxHp}", style = MaterialTheme.typography.labelMedium)
         }
@@ -198,12 +207,15 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
             title = { Text("守护者的技能") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    s.myRisk?.let { risk ->
-
+                    if (challenge == null) s.myRisk?.let { risk ->
                         Text("预计造成 ${risk.expectedDamage} 点伤害", color = Flame, style = MaterialTheme.typography.titleLarge)
                         HorizontalDivider()
                     }
-                    RaidNightRules()
+                    if (challenge == null) RaidNightRules()
+                    else s.nextMidnight?.let { midnight ->
+                        Text(beijingTime(midnight))
+                        Text(s.nightBreakdown())
+                    } ?: Text("本场无夜袭")
                 }
             },
             confirmButton = { TextButton(onClick = { showRules = false }) { Text("知道了") } }
@@ -212,7 +224,7 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
             .clickable(onClickLabel = "查看夜袭规则") { showRules = true }
             .padding(horizontal = 12.dp, vertical = 5.dp), color = intent, style = MaterialTheme.typography.labelMedium)
         Box(contentAlignment = Alignment.BottomCenter) {
-            GuardianArt(boss.name, s.phase == "active" && boss.currentHp > 0)
+            GuardianArt(boss.name, s.phase == "active" && (challenge != null || boss.currentHp > 0))
             if (draft != null) Text("点击首领释放攻击",
                 Modifier.background(Flame, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
                 color = BattleInk, style = MaterialTheme.typography.labelLarge)

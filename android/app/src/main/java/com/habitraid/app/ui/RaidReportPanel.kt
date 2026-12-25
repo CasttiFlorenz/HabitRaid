@@ -14,6 +14,11 @@ import androidx.compose.ui.unit.dp
 import com.habitraid.app.data.RaidReport
 import com.habitraid.app.data.RaidReportReward
 
+internal fun RaidReport.experienceLine(): String {
+    val amount = reward?.experience?.amount ?: return "结算中"
+    return experiencePercent?.let { "$myContribution 贡献 × $it% = $amount 经验" } ?: "+$amount 经验"
+}
+
 internal data class ReportContent(val title: String, val result: RaidReport?, val reward: RaidReportReward?) {
     val levelChange: String? get() {
         val xp = reward?.experience ?: return null
@@ -31,7 +36,14 @@ internal fun reportContent(state: RaidReportState): ReportContent {
     val result = state.report?.takeIf {
         it.runId == state.runId && state.stage in setOf(RaidReportStage.Completed, RaidReportStage.Settling)
     }
-    val title = result?.let { raidReportReason(it.reason) } ?: when (state.stage) {
+    val title = result?.let { report ->
+        when {
+            report.experiencePercent == null -> raidReportReason(report.reason)
+            report.reason == "Timeout" -> "挑战到期"
+            report.reason == "Wipe" -> "全员倒下"
+            else -> raidReportReason(report.reason)
+        }
+    } ?: when (state.stage) {
         RaidReportStage.Failed -> "报告读取失败"
         RaidReportStage.Denied -> "无法查看本场报告"
         RaidReportStage.NotEnded -> "战斗尚未结束"
@@ -89,7 +101,7 @@ fun RaidReportPanel(state: RaidReportState, onRefresh: () -> Unit, onClose: () -
         val reward = content.reward
         AppSectionTitle("经验收入", symbol = AppSymbol.Spark)
         HabitGroup {
-            Text(if (reward == null) "结算中" else "+${reward.experience.amount} 经验",
+            Text(report.experienceLine(),
                 style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         }
         AppSectionTitle("物品收入", symbol = AppSymbol.Leaf)

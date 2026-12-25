@@ -1001,3 +1001,7 @@ Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编
 - **验证** 执行的检查、结果和未验证项
 - **后续** 剩余工作或待验证问题
 ```
+
+## #340 #341 守护者挑战
+
+按照 CHANGELOG F12、行动时序图与 SRS 9.7，按 challenge 和 experiencePercent 区分挑战与旧局，使用服务端快照展示攻击、风险和个人结算。真实模拟器联调改用透明转发支持实时连接，验证打卡返回、盾后零伤、倒地救援及两种战报。详见 docs/testing/issues-340-341/README.md。
