@@ -37,7 +37,9 @@ internal sealed class RaidRiskService(HabitRaidDbContext db, TimeProvider clock)
         if (midnight >= run.EndsAt || requestedDate.HasValue && now < midnight)
             return null;
 
-        var habits = run.Rules.ChallengeVersion != null ? [] : await new RaidAttendance(db, clock).RiskDetailsAsync(viewerId, run.StartedAt, date, now, ct);
+        if (run.Rules.ChallengeVersion != null)
+            return new(midnight, date, run.Rules.DamageAtMidnight(0, shield), []);
+        var habits = await new RaidAttendance(db, clock).RiskDetailsAsync(viewerId, run.StartedAt, date, now, ct);
         var damage = run.Rules.DamageAtMidnight(habits.Count(h => h.Missed), shield);
         return new(midnight, date, damage, habits);
     }
