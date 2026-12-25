@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Raids.Application;
 
-internal sealed partial class RaidPreparationService(HabitRaidDbContext db, RaidCatalog catalog, TimeProvider clock)
+internal sealed partial class RaidPreparationService(HabitRaidDbContext db, RaidCatalog catalog, TimeProvider clock, IRaidEvents? publisher = null)
 {
     private async Task<RaidChallenge[]> ChallengesAsync(CancellationToken ct) =>
         (await db.RaidChallenges.AsNoTracking().OrderByDescending(x => x.Version).ToArrayAsync(ct))

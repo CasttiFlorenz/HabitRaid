@@ -15,8 +15,26 @@ internal sealed partial class RaidPreparationService
 {
     public async Task<RaidPreparationResult<RaidLobby>> LobbyAsync(Guid squadId, Guid actorId, CancellationToken ct)
     {
+        await AdvanceChallengeAsync(squadId, actorId, null, ct);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         return await LobbyInSnapshotAsync(squadId, actorId, ct);
+    }
+
+    // Catch up before taking the read snapshot, using the same lock as the deadline worker.
+    private async Task AdvanceChallengeAsync(Guid squadId, Guid actorId, Guid? requested, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var today = CheckIns.Application.CheckInCalendar.DateAt(now.UtcDateTime);
+        var midnight = new DateTimeOffset(CheckIns.Application.CheckInCalendar.StartUtc(today));
+        var yesterday = today.AddDays(-1);
+        var due = await RaidRosterLock.Unfinished(db, squadId)
+            .Where(r => r.Status == "Active" && (!requested.HasValue || r.Id == requested) &&
+                r.Participants.Any(p => p.AccountId == actorId) &&
+                (r.EndsAt <= now || (r.StartedAt < midnight &&
+                    !db.RaidNights.Any(n => n.RaidRunId == r.Id && n.BusinessDate == yesterday))))
+            .ToListAsync(ct);
+        foreach (var run in due.Where(r => r.Rules.ChallengeVersion != null))
+            await new RaidNightService(db, clock, publisher).ResolveThroughAsync(run.Id, DateOnly.MaxValue, ct);
     }
 
     internal static RaidLobby RunLobby(string phase, Guid? runId, bool leader) =>
@@ -53,8 +71,9 @@ internal sealed partial class RaidPreparationService
             join settlement in db.RaidSettlements on run.Id equals settlement.RaidRunId
             where prep.SquadId == squadId && settlement.CompletedAtUtc != null
             orderby run.StartedAt descending, run.Id
-            select new { run.Id, Joined = run.Participants.Any(p =>
+            select new { run.Id, settlement.ExperiencePercent, Joined = run.Participants.Any(p =>
                 p.MembershipId == actor.Id && p.AccountId == actorId) }).FirstOrDefaultAsync(ct);
+        if (last?.ExperiencePercent != null) return new(RunLobby("none", null, leader));
         return new(RunLobby(last == null ? "none" : "completed", last?.Joined == true ? last.Id : null, leader));
     }
 
