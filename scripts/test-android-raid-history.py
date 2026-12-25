@@ -20,6 +20,7 @@ def main():
     args = argparse.ArgumentParser(); args.add_argument('--offline', action='store_true'); options = args.parse_args()
     OUT.mkdir(parents=True, exist_ok=True); result = dict(status='failed'); restore = None
     ui = native.UI(); q = inv.request
+    cleanup = native.ExitStack()
     try:
         size = adb('shell','wm','size'); density = adb('shell','wm','density')
         restore = (re.search(r'Override size: (\d+x\d+)',size), re.search(r'Override density: (\d+)',density), adb('shell','settings','get','system','font_scale').strip())
@@ -75,7 +76,8 @@ def main():
         assert [x['reward']['experience']['amount'] for x in expected] == [13,1]
         print('PASS 22 frozen ended runs settled and missed notices prepared', flush=True)
         launcher = ['cmd.exe','/c',str(ROOT/'android/gradlew.bat')] if os.name == 'nt' else ['bash',str(ROOT/'android/gradlew')]
-        command = [*launcher,':app:assembleDebug','-PacceptanceApplicationId='+APP,'-PapiBaseUrl=http://10.0.2.2:'+db.BASE_URL.rsplit(':',1)[1]+'/','--console=plain']
+        api_url = native.connect_api(db.BASE_URL.rsplit(':', 1)[1], cleanup)
+        command = [*launcher,':app:assembleDebug','-PacceptanceApplicationId='+APP,'-PapiBaseUrl='+api_url,'--console=plain']
         if options.offline: command.append('--offline')
         build = subprocess.run(command,cwd=ROOT/'android',capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=300)
         (OUT/'gradle.log').write_text(build.stdout+build.stderr,encoding='utf-8'); assert build.returncode == 0, 'Inspect gradle.log'
@@ -170,6 +172,7 @@ def main():
                 adb('shell','wm','density',restore[1].group(1) if restore[1] else 'reset')
                 adb('shell','settings','put','system','font_scale',restore[2])
         finally:
+            cleanup.close()
             db.compose('unpause','api',check=False)
             result['cleanupExitCode'] = db.compose('down','-v','--remove-orphans',check=False).returncode
             (OUT/'summary.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
