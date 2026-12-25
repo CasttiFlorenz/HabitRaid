@@ -121,6 +121,8 @@ def exercise():
         request(path, owner, status, payload | extra)
     assert db.sql('SELECT count(*) FROM "ReviewSubmissions"').strip() == "0"
     first = request(path, owner, 201, payload)
+    detail = request('review-submissions/' + first['id'], owner)
+    assert detail['habitName'] == 'Practice' and detail['authorName']
     assert read_image(image, b) == read_image(image, c) == original
     read_image(image, other, 404)
     assert request(path, owner, 200, payload) == first and first["status"] == "Pending"

@@ -125,12 +125,20 @@ class MainActivity : ComponentActivity() {
             val profileInventory by model.profileInventory.collectAsStateWithLifecycle()
             val raidCheckInReturn by model.raidCheckInReturn.collectAsStateWithLifecycle()
             val habitDetail by model.habitDetail.collectAsStateWithLifecycle()
+            val readingState by model.reading.state.collectAsStateWithLifecycle()
             val reviewSubmission by model.reviews.state.collectAsStateWithLifecycle()
             var imagePickerTicket by rememberSaveable { mutableStateOf<com.habitraid.app.ui.ReviewDraftTicket?>(null) }
             val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
                 val ticket = imagePickerTicket
                 imagePickerTicket = null
                 model.reviews.addImages(uris.map { it.toString() }, ticket)
+            }
+            if (readingState.page != null && readingState.owner == state.email) {
+                HabitRaidTheme {
+                    com.habitraid.app.ui.ReadingDialog(readingState, model.reading) {
+                        model.refreshHabits(); model.refreshActionPointBalance()
+                    }
+                }
             }
             val rawRecords by model.records.collectAsStateWithLifecycle()
             val records = rawRecords.takeIf { it.owner == state.email } ?: RecordsState()

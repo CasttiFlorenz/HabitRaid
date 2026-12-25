@@ -40,6 +40,11 @@ internal fun habitApiClient() = OkHttpClient.Builder().addInterceptor { chain ->
 }
 
 interface HabitRaidApi {
+    @GET suspend fun readingGet(@Header("Authorization") token: String, @retrofit2.http.Url path: String): Response<ResponseBody>
+    @POST suspend fun readingPost(@Header("Authorization") token: String, @retrofit2.http.Url path: String, @Body request: RequestBody): Response<ResponseBody>
+    @retrofit2.http.Streaming
+    @GET suspend fun readingImage(@Header("Authorization") token: String, @retrofit2.http.Url path: String): Response<ResponseBody>
+
     @Multipart
     @POST("api/v1/evidence-images")
     suspend fun uploadEvidence(@Header("Authorization") token: String,
@@ -423,6 +428,26 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
         read(api.equipAvatarFrame("Bearer $token", body(JSONObject().put("frameId", frameId ?: JSONObject.NULL))))
     }
 
+    override suspend fun weeklyReport(token: String, week: String, request: Boolean): WeeklyReading {
+        val path = "api/v1/weekly-reports/$week"
+        return parseWeeklyReading(read(if (request) api.readingPost("Bearer $token", path, body(JSONObject())) else api.readingGet("Bearer $token", path)))
+    }
+    override suspend fun reviewList(token: String, week: String?): List<ReviewReading> {
+        val path = if (week == null) "api/v1/reviews/inbox" else "api/v1/review-submissions/mine?weekStart=$week"
+        val rows = JSONArray(read(api.readingGet("Bearer $token", path)))
+        return List(rows.length()) { parseReviewReading(rows.getJSONObject(it)) }
+    }
+    override suspend fun reviewDetail(token: String, id: String) = parseReviewReading(JSONObject(read(api.readingGet("Bearer $token", "api/v1/review-submissions/$id"))))
+    override suspend fun reviewDecision(token: String, id: String, approve: Boolean) {
+        read(api.readingPost("Bearer $token", "api/v1/review-submissions/$id/decisions", body(JSONObject().put("decision", if (approve) "approve" else "reject"))))
+    }
+    override suspend fun reviewImage(token: String, id: String): ByteArray {
+        val response = api.readingImage("Bearer $token", "api/v1/evidence-images/$id")
+        if (!response.isSuccessful) { response.errorBody()?.close(); throw ApiFailure(response.code()) }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            response.body()?.use { it.byteStream().use(EvidenceImageRules::read) } ?: throw java.io.IOException()
+        }
+    }
     override suspend fun ownedProfileItems(token: String)=parseOwnedProfileItems(read(api.ownedProfileItems("Bearer $token")))
     override suspend fun raidHistory(token: String, cursor: String?, pageSize: Int) =
         parseRaidHistory(read(api.raidHistory("Bearer $token", cursor, pageSize)))

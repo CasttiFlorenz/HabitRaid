@@ -55,6 +55,7 @@ fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () 
 
 @Composable
 fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
+    TextButton(onClick = { model.reading.open(ReadingPage.Inbox) }) { Text("待我审核") }
     var quickAction by rememberSaveable(state.selected?.id) { mutableStateOf<String?>(null) }
     val preview = state.preview.takeIf { quickAction == "join" && state.selected == null }
     val back: () -> Unit = {
