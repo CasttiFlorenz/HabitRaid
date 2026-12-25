@@ -8,6 +8,21 @@ from xml.etree import ElementTree as ET
 spec=importlib.util.spec_from_file_location('native_input',Path(__file__).with_name('test-android-ui.py'))
 native=importlib.util.module_from_spec(spec);spec.loader.exec_module(native)
 
+class EmulatorConnectionTest(unittest.TestCase):
+    def test_connection_removed_on_failure(self):
+        with patch.object(native, 'adb') as adb, patch.object(native.subprocess, 'run') as remove:
+            with self.assertRaises(RuntimeError), native.ExitStack() as stack:
+                self.assertEqual(native.connect_api('49123', stack), 'http://127.0.0.1:49123/')
+                raise RuntimeError('test interrupted')
+            adb.assert_called_once_with('reverse', '--no-rebind', 'tcp:49123', 'tcp:49123')
+            self.assertEqual(remove.call_args.args[0][-3:], ['reverse', '--remove', 'tcp:49123'])
+
+    def test_existing_mapping_untouched(self):
+        with patch.object(native, 'adb', side_effect=RuntimeError), patch.object(native.subprocess, 'run') as remove:
+            with self.assertRaises(RuntimeError), native.ExitStack() as stack:
+                native.connect_api('49123', stack)
+            remove.assert_not_called()
+
 class InputReplacementTest(unittest.TestCase):
     def exercise(self,previous,replacement,password=False,ignore_delete=False,truncate=False,
                  missed_taps=0,clipped=False,delayed=False,ignore_end=False,lose_focus=False):

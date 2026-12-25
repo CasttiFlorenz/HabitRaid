@@ -4,6 +4,7 @@ Run with an already booted emulator: python scripts/test-android-ui.py [--offlin
 Only the separate com.habitraid.uiacceptance package is installed. Display settings are restored.
 """
 import argparse,importlib.util,json,os,re,shutil,subprocess,sys,time
+from contextlib import ExitStack
 from pathlib import Path
 from uuid import uuid4
 from xml.etree import ElementTree as ET
@@ -14,6 +15,13 @@ inv=importlib.util.module_from_spec(spec);spec.loader.exec_module(inv);db=inv.db
 ADB=os.environ.get('ADB') or shutil.which('adb') or 'D:/Android/SDK/platform-tools/adb.exe'
 SERIAL=os.environ.get('ANDROID_SERIAL','emulator-5554')
 def adb(*args):return subprocess.check_output([ADB,'-s',SERIAL,*args],timeout=45).decode('utf-8',errors='replace')
+def connect_api(port, cleanup):
+    # Bypass emulator NAT for the isolated Compose service bound to host loopback.
+    endpoint = f'tcp:{int(port)}'
+    adb('reverse', '--no-rebind', endpoint, endpoint)
+    cleanup.callback(subprocess.run, [ADB, '-s', SERIAL, 'reverse', '--remove', endpoint], timeout=15, check=False)
+    return f'http://127.0.0.1:{port}/'
+
 def launch_app():
     adb('shell','input','keyevent','KEYCODE_WAKEUP')
     adb('shell','wm','dismiss-keyguard')
@@ -274,13 +282,15 @@ def main():
     if options.login_only:OUT=ROOT/'artifacts/android-login-267'
     if options.account_switch_only:OUT=ROOT/'artifacts/android-switch-267'
     OUT.mkdir(parents=True,exist_ok=True);report=dict(status='failed',cases=[]);ui=UI();restore=None;rotation=None
+    cleanup=ExitStack()
     try:
         size=adb('shell','wm','size');density=adb('shell','wm','density');font=adb('shell','settings','get','system','font_scale').strip()
         restore=(re.search(r'Override size: (\d+x\d+)',size),re.search(r'Override density: (\d+)',density),font)
         if options.rotation_only:rotation=(adb('shell','settings','get','system','accelerometer_rotation').strip(),adb('shell','settings','get','system','user_rotation').strip())
         db.start_api('--build');db.wait_for_api();port=db.BASE_URL.rsplit(':',1)[1]
+        api_url=connect_api(port, cleanup)
         launcher=['cmd.exe','/c',str(ROOT/'android/gradlew.bat')] if os.name=='nt' else ['bash',str(ROOT/'android/gradlew')]
-        command=[*launcher,':app:assembleDebug','-PacceptanceApplicationId='+APP,'-PapiBaseUrl=http://10.0.2.2:'+port+'/','--console=plain']
+        command=[*launcher,':app:assembleDebug','-PacceptanceApplicationId='+APP,'-PapiBaseUrl='+api_url,'--console=plain']
         if options.offline:command.append('--offline')
         build=subprocess.run(command,cwd=ROOT/'android',capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=300)
         (OUT/'gradle.log').write_text(build.stdout+build.stderr,encoding='utf-8');assert build.returncode==0,'Build failed; inspect gradle.log'
@@ -442,6 +452,7 @@ def main():
     except Exception as e:
         report['error']=str(e);raise
     finally:
+        cleanup.close()
         if rotation:
             adb('shell','settings','put','system','user_rotation',rotation[1]);adb('shell','settings','put','system','accelerometer_rotation',rotation[0])
         if restore:
