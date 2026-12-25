@@ -334,6 +334,7 @@ jobs:
           target: google_apis
           disable-animations: false
           script: |
+            adb shell settings put system screen_off_timeout 3600000
             python3 scripts/test-android-ui.py --account-switch-only
             python3 scripts/test-android-ui.py
             python3 scripts/test-android-ui.py --records-only

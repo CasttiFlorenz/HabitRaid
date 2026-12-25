@@ -35,12 +35,14 @@ class UI:
         attempts=0
         app_nodes=0
         hierarchy=False
+        packages=[]
         while time.monotonic()-started < 60:
             attempts+=1
             raw=adb('exec-out','uiautomator','dump','/dev/tty')
             if '<?xml' in raw and '</hierarchy>' in raw:
                 tree=ET.fromstring(raw[raw.index('<?xml'):raw.index('</hierarchy>')+12])
                 hierarchy=True
+                packages=sorted({n.get('package','') for n in tree.iter('node')})
                 nodes=[n for n in tree.iter('node') if n.get('package')==APP]
                 app_nodes=len(nodes)
                 if any(n.get('text')=='邮箱' or n.get('content-desc')=='邮箱' for n in nodes):
@@ -48,9 +50,10 @@ class UI:
                     return
             time.sleep(.5)
         windows=adb('shell','dumpsys','window','windows')
-        focused=any('mCurrentFocus=' in line and APP+'/' in line for line in windows.splitlines())
+        focus=next((line.strip() for line in windows.splitlines() if 'mCurrentFocus=' in line),'unknown')
+        focused=APP+'/' in focus
         raise AssertionError(f'Cold start missing 邮箱: probes={attempts}, hierarchy={hierarchy}, '
-                             f'appNodes={app_nodes}, appFocused={focused}')
+                             f'appNodes={app_nodes}, appFocused={focused}, packages={packages}, focus={focus}')
     def tree(self):
         for attempt in range(4):
             raw=adb('exec-out','uiautomator','dump','/dev/tty')
