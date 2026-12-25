@@ -1,0 +1,5354 @@
+{
+  "issue": 358,
+  "status": "passed",
+  "revision": "1ec71c55fdf7ea6ad07627e9fb210ed335978f86",
+  "apiImage": "habitraid-review358:1ec71c5",
+  "project": "habitraid-review-privacy-a0140f6d44",
+  "startedAtUtc": "2026-12-25T06:38:03.744432+00:00",
+  "cases": [
+    "disabled-cleanup-retains-expired-image",
+    "leaving-revokes-saved-links-and-decisions",
+    "rejoin-requires-new-invitation",
+    "sunday-2359-role-list-detail-image-matrix",
+    "sunday-unauthorized-and-terminal-writes-immutable",
+    "anonymous-and-guessed-ids-no-disclosure",
+    "approval-immediately-before-week-boundary",
+    "monday-0000-role-list-detail-image-matrix",
+    "week-boundary-expires-without-background-cleanup",
+    "closed-week-old-decision-links-cannot-change-votes-or-rewards",
+    "monday-after-restart-role-list-detail-image-matrix",
+    "author-history-survives-api-restart",
+    "enabled-cleanup-control-removes-only-expired-unbound-image"
+  ],
+  "matrix": [
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "status": "Pending",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "status": "Approved",
+        "pointsAwarded": 1
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "status": "Pending",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "status": "Rejected",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": false,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/dc3cbad4-c296-4f8c-8b68-f67464a66dbc",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": true,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "imageIds": [
+          "4bbf62e1-45a2-44a8-a4ec-984a6a99c521"
+        ],
+        "canDecide": true,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "squads/43ee1140-8ac2-4da0-b0d8-96eb679eae7b/leave",
+      "expectedStatus": 204,
+      "status": 204,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "imageIds": [
+          "4bbf62e1-45a2-44a8-a4ec-984a6a99c521"
+        ],
+        "canDecide": false,
+        "status": "Invalidated"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+        "imageIds": [
+          "408b2c93-380d-4c44-a250-9898bcad0823"
+        ],
+        "canDecide": true,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+        "status": "Rejected",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "squads/43ee1140-8ac2-4da0-b0d8-96eb679eae7b/leave",
+      "expectedStatus": 204,
+      "status": 204,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+            "status": "Pending",
+            "canDecide": false
+          },
+          {
+            "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+            "status": "Rejected",
+            "canDecide": false
+          },
+          {
+            "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+            "status": "Invalidated",
+            "canDecide": false
+          },
+          {
+            "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+            "status": "Pending",
+            "canDecide": false
+          },
+          {
+            "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+            "status": "Rejected",
+            "canDecide": false
+          },
+          {
+            "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+            "status": "Approved",
+            "canDecide": false
+          }
+        ]
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": false,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "imageIds": [
+          "385258f4-2cbe-46fb-9fc4-31bc5c99317a"
+        ],
+        "canDecide": false,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "imageIds": [
+          "a4096078-b533-4484-9aa2-8e5b4935abfb"
+        ],
+        "canDecide": false,
+        "status": "Approved"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "imageIds": [
+          "286561a9-1fd7-4bea-bed6-1ee672e993ed"
+        ],
+        "canDecide": false,
+        "status": "Rejected"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "imageIds": [
+          "4bbf62e1-45a2-44a8-a4ec-984a6a99c521"
+        ],
+        "canDecide": false,
+        "status": "Invalidated"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+        "imageIds": [
+          "408b2c93-380d-4c44-a250-9898bcad0823"
+        ],
+        "canDecide": false,
+        "status": "Rejected"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+            "status": "Pending",
+            "canDecide": true
+          }
+        ]
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": true,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+            "status": "Pending",
+            "canDecide": true
+          },
+          {
+            "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+            "status": "Pending",
+            "canDecide": true
+          }
+        ]
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": true,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "imageIds": [
+          "385258f4-2cbe-46fb-9fc4-31bc5c99317a"
+        ],
+        "canDecide": true,
+        "status": "Pending"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "status": "Approved",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "status": "Rejected",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "status": "Approved",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "status": "Rejected",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "anonymous",
+      "method": "GET",
+      "path": "review-submissions/21c2735d-5a74-49c5-b05c-385cde1d7795",
+      "expectedStatus": 401,
+      "status": 401,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "anonymous",
+      "method": "GET",
+      "path": "evidence-images/c90292c3-11c4-49f4-a75c-a72334fee860",
+      "expectedStatus": 401,
+      "status": 401,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "anonymous",
+      "method": "POST",
+      "path": "review-submissions/cc45a02d-e572-4aee-b31c-609410220358/decisions",
+      "expectedStatus": 401,
+      "status": 401,
+      "response": {},
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/a79f3e27-e3b0-49a6-93f3-6e0e33181a93",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/32d2c832-f3d5-4a58-b4c3-734b35641a29",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/7bfc5a9f-5c89-4659-a01e-dd373b32f301/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "anonymous",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 401,
+      "status": 401,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "actor": "anonymous",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 401,
+      "status": 401,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T15:59:59.999999+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+        "status": "Approved",
+        "pointsAwarded": 0
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+            "status": "Approved",
+            "canDecide": false
+          },
+          {
+            "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+            "status": "Expired",
+            "canDecide": false
+          },
+          {
+            "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+            "status": "Rejected",
+            "canDecide": false
+          },
+          {
+            "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+            "status": "Invalidated",
+            "canDecide": false
+          },
+          {
+            "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+            "status": "Expired",
+            "canDecide": false
+          },
+          {
+            "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+            "status": "Rejected",
+            "canDecide": false
+          },
+          {
+            "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+            "status": "Approved",
+            "canDecide": false
+          }
+        ]
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": false,
+        "status": "Expired"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "imageIds": [
+          "385258f4-2cbe-46fb-9fc4-31bc5c99317a"
+        ],
+        "canDecide": false,
+        "status": "Expired"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "imageIds": [
+          "a4096078-b533-4484-9aa2-8e5b4935abfb"
+        ],
+        "canDecide": false,
+        "status": "Approved"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "imageIds": [
+          "286561a9-1fd7-4bea-bed6-1ee672e993ed"
+        ],
+        "canDecide": false,
+        "status": "Rejected"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "imageIds": [
+          "4bbf62e1-45a2-44a8-a4ec-984a6a99c521"
+        ],
+        "canDecide": false,
+        "status": "Invalidated"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+        "imageIds": [
+          "408b2c93-380d-4c44-a250-9898bcad0823"
+        ],
+        "canDecide": false,
+        "status": "Rejected"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+        "imageIds": [
+          "9d128b47-0aa1-4499-b549-eae31747a4ca"
+        ],
+        "canDecide": false,
+        "status": "Approved"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/mine",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "approve"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "POST",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751/decisions",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null,
+      "decision": "reject"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PATCH",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "PUT",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "DELETE",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 405,
+      "status": 405,
+      "response": {},
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+            "status": "Approved",
+            "canDecide": false
+          },
+          {
+            "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+            "status": "Expired",
+            "canDecide": false
+          },
+          {
+            "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+            "status": "Rejected",
+            "canDecide": false
+          },
+          {
+            "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+            "status": "Invalidated",
+            "canDecide": false
+          },
+          {
+            "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+            "status": "Expired",
+            "canDecide": false
+          },
+          {
+            "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+            "status": "Rejected",
+            "canDecide": false
+          },
+          {
+            "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+            "status": "Approved",
+            "canDecide": false
+          }
+        ]
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "imageIds": [
+          "fe9aecdb-fb60-46d8-a225-72a96c7be931"
+        ],
+        "canDecide": false,
+        "status": "Expired"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "imageIds": [
+          "385258f4-2cbe-46fb-9fc4-31bc5c99317a"
+        ],
+        "canDecide": false,
+        "status": "Expired"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "imageIds": [
+          "a4096078-b533-4484-9aa2-8e5b4935abfb"
+        ],
+        "canDecide": false,
+        "status": "Approved"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "imageIds": [
+          "286561a9-1fd7-4bea-bed6-1ee672e993ed"
+        ],
+        "canDecide": false,
+        "status": "Rejected"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "imageIds": [
+          "4bbf62e1-45a2-44a8-a4ec-984a6a99c521"
+        ],
+        "canDecide": false,
+        "status": "Invalidated"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+        "imageIds": [
+          "408b2c93-380d-4c44-a250-9898bcad0823"
+        ],
+        "canDecide": false,
+        "status": "Rejected"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "id": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+        "imageIds": [
+          "9d128b47-0aa1-4499-b549-eae31747a4ca"
+        ],
+        "canDecide": false,
+        "status": "Approved"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "A",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      },
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "B",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "C",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "D",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "reviews/inbox",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/mine?weekStart=2026-12-21",
+      "expectedStatus": 200,
+      "status": 200,
+      "response": {
+        "items": []
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/49b3e490-6436-4ed7-9560-013206bbd49d",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/d08393f5-3517-41f5-bc62-3299908592f6",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/408b2c93-380d-4c44-a250-9898bcad0823",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "review-submissions/a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {
+        "errorCode": "review_not_found"
+      },
+      "cacheControl": null
+    },
+    {
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "actor": "E",
+      "method": "GET",
+      "path": "evidence-images/9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "expectedStatus": 404,
+      "status": 404,
+      "response": {},
+      "cacheControl": "private, no-store"
+    }
+  ],
+  "sundayUtc": "2026-12-27T15:59:00+00:00",
+  "mondayUtc": "2026-12-27T16:00:00+00:00",
+  "roles": {
+    "A": "author",
+    "B": "invited reviewer",
+    "C": "other invited reviewer",
+    "D": "unselected member",
+    "E": "departed reviewer"
+  },
+  "cleanupExitCode": 0,
+  "finishedAtUtc": "2026-12-25T06:39:39.212679+00:00",
+  "fixtures": {
+    "pending": {
+      "id": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+      "imageId": "fe9aecdb-fb60-46d8-a225-72a96c7be931",
+      "reviewers": "BCE",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    },
+    "partial": {
+      "id": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+      "imageId": "385258f4-2cbe-46fb-9fc4-31bc5c99317a",
+      "reviewers": "BC",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    },
+    "approved": {
+      "id": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+      "imageId": "a4096078-b533-4484-9aa2-8e5b4935abfb",
+      "reviewers": "BC",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    },
+    "rejected": {
+      "id": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+      "imageId": "286561a9-1fd7-4bea-bed6-1ee672e993ed",
+      "reviewers": "BC",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    },
+    "departed": {
+      "id": "49b3e490-6436-4ed7-9560-013206bbd49d",
+      "imageId": "4bbf62e1-45a2-44a8-a4ec-984a6a99c521",
+      "reviewers": "E",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    },
+    "rejoined": {
+      "id": "d08393f5-3517-41f5-bc62-3299908592f6",
+      "imageId": "408b2c93-380d-4c44-a250-9898bcad0823",
+      "reviewers": "E",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    },
+    "last_moment": {
+      "id": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+      "imageId": "9d128b47-0aa1-4499-b549-eae31747a4ca",
+      "reviewers": "B",
+      "image": {
+        "sha256": "7ce78e46a0340f336b19b46c5ae401650bd9ef87073dc096b22d8f523c8e9ca3",
+        "bytes": 86
+      }
+    }
+  },
+  "format": "state-deltas-v1",
+  "initialStage": "disabled-cleanup-before-restart",
+  "initialState": {
+    "submissions": {
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02": {
+        "Status": "Pending",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "45b38d3c-4657-4d17-971c-98fcc9a46435": {
+        "Status": "Rejected",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "49b3e490-6436-4ed7-9560-013206bbd49d": {
+        "Status": "Pending",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "94ba6afd-5d3e-44de-a9bb-ecc46808fea9": {
+        "Status": "Pending",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8": {
+        "Status": "Approved",
+        "ApprovedAt": "2026-12-27T15:58:00+00:00",
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      }
+    },
+    "votes": {
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/883fd0e3-9a12-4735-a52d-ce6c5bc23fef": {
+        "MembershipId": "c9c6222e-a737-4b9c-8494-91344b071074",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "45b38d3c-4657-4d17-971c-98fcc9a46435/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "45b38d3c-4657-4d17-971c-98fcc9a46435/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "49b3e490-6436-4ed7-9560-013206bbd49d/883fd0e3-9a12-4735-a52d-ce6c5bc23fef": {
+        "MembershipId": "c9c6222e-a737-4b9c-8494-91344b071074",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "94ba6afd-5d3e-44de-a9bb-ecc46808fea9/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "94ba6afd-5d3e-44de-a9bb-ecc46808fea9/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Approve",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      }
+    },
+    "memberships": {
+      "0bd6c54f-db7c-46bf-b543-1a9315412367": {
+        "AccountId": "33618e79-a7a4-4aaf-b917-b5c602586aaf",
+        "EndedAtUtc": null
+      },
+      "3484363a-1c1d-4b8b-92b4-2e5eb79ea240": {
+        "AccountId": "baa33a44-9e7d-46bc-8269-0655c402a848",
+        "EndedAtUtc": null
+      },
+      "7772eb6f-f784-4f30-b28a-7c381e218f72": {
+        "AccountId": "6509b4a4-f9fe-43f9-a979-7278c09fd415",
+        "EndedAtUtc": null
+      },
+      "c147ced2-fb37-43a6-9e2f-b322e724903b": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "EndedAtUtc": null
+      },
+      "c9c6222e-a737-4b9c-8494-91344b071074": {
+        "AccountId": "883fd0e3-9a12-4735-a52d-ce6c5bc23fef",
+        "EndedAtUtc": null
+      }
+    },
+    "images": {
+      "286561a9-1fd7-4bea-bed6-1ee672e993ed": {
+        "SubmissionId": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "385258f4-2cbe-46fb-9fc4-31bc5c99317a": {
+        "SubmissionId": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "4bbf62e1-45a2-44a8-a4ec-984a6a99c521": {
+        "SubmissionId": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "a4096078-b533-4484-9aa2-8e5b4935abfb": {
+        "SubmissionId": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "dc3cbad4-c296-4f8c-8b68-f67464a66dbc": {
+        "SubmissionId": null,
+        "ExpiresAt": "2026-12-27T15:57:59+00:00",
+        "bytes": 86
+      },
+      "fe9aecdb-fb60-46d8-a225-72a96c7be931": {
+        "SubmissionId": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      }
+    },
+    "records": {
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "HabitId": "4abf2560-80e7-93eb-2b59-7ab9e7e12d8e",
+        "Status": "Valid",
+        "PointsAwarded": 1
+      }
+    },
+    "balances": {
+      "95aa270c-c082-4181-82b1-8a446899fd33": {
+        "Balance": 1
+      }
+    },
+    "ledger": {
+      "f8a66e74-0031-45d0-a57d-aabcc454ea06": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "CheckInId": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "Amount": 1,
+        "Direction": "Credit"
+      }
+    }
+  },
+  "transitions": [
+    {
+      "stage": "disabled-cleanup-after-restart",
+      "atUtc": "2026-12-27T15:58:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "sunday-2359-before-reads",
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "changes": {
+        "images": {
+          "408b2c93-380d-4c44-a250-9898bcad0823": {
+            "SubmissionId": "d08393f5-3517-41f5-bc62-3299908592f6",
+            "ExpiresAt": "2026-12-28T15:58:00+00:00",
+            "bytes": 86
+          }
+        },
+        "memberships": {
+          "3dca4907-3a29-43d0-ba83-7dc5f330041e": {
+            "AccountId": "883fd0e3-9a12-4735-a52d-ce6c5bc23fef",
+            "EndedAtUtc": "2026-12-27T15:58:00+00:00"
+          },
+          "c9c6222e-a737-4b9c-8494-91344b071074": {
+            "EndedAtUtc": "2026-12-27T15:58:00+00:00"
+          }
+        },
+        "submissions": {
+          "49b3e490-6436-4ed7-9560-013206bbd49d": {
+            "Status": "Invalidated"
+          },
+          "d08393f5-3517-41f5-bc62-3299908592f6": {
+            "Status": "Rejected",
+            "ApprovedAt": null,
+            "WeekStart": "2026-12-21",
+            "EndExclusive": "2026-12-28"
+          }
+        },
+        "votes": {
+          "d08393f5-3517-41f5-bc62-3299908592f6/883fd0e3-9a12-4735-a52d-ce6c5bc23fef": {
+            "MembershipId": "3dca4907-3a29-43d0-ba83-7dc5f330041e",
+            "Vote": "Reject",
+            "DecidedAt": "2026-12-27T15:58:00+00:00"
+          }
+        }
+      }
+    },
+    {
+      "stage": "sunday-2359-after-reads",
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "sunday-denied-writes-before",
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "sunday-denied-writes-after",
+      "atUtc": "2026-12-27T15:59:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "before-monday-boundary",
+      "atUtc": "2026-12-27T15:59:59.999999+00:00",
+      "changes": {
+        "images": {
+          "9d128b47-0aa1-4499-b549-eae31747a4ca": {
+            "SubmissionId": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+            "ExpiresAt": "2026-12-28T15:59:00+00:00",
+            "bytes": 86
+          }
+        },
+        "records": {
+          "a3911114-3be2-4cc2-938c-6aece2bd9751": {
+            "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+            "HabitId": "4abf2560-80e7-93eb-2b59-7ab9e7e12d8e",
+            "Status": "Valid",
+            "PointsAwarded": 0
+          }
+        },
+        "submissions": {
+          "a3911114-3be2-4cc2-938c-6aece2bd9751": {
+            "Status": "Approved",
+            "ApprovedAt": "2026-12-27T15:59:59.999999+00:00",
+            "WeekStart": "2026-12-21",
+            "EndExclusive": "2026-12-28"
+          }
+        },
+        "votes": {
+          "a3911114-3be2-4cc2-938c-6aece2bd9751/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+            "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+            "Vote": "Approve",
+            "DecidedAt": "2026-12-27T15:59:59.999999+00:00"
+          }
+        }
+      }
+    },
+    {
+      "stage": "monday-before-any-request",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-0000-before-reads",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-0000-after-reads",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-read-only-projection",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-writes-before",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-writes-after",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {
+        "submissions": {
+          "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02": {
+            "Status": "Expired"
+          },
+          "94ba6afd-5d3e-44de-a9bb-ecc46808fea9": {
+            "Status": "Expired"
+          }
+        }
+      }
+    },
+    {
+      "stage": "monday-unsupported-edits-after",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-after-restart-before-reads",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-after-restart-after-reads",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "monday-after-restart-check",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {}
+    },
+    {
+      "stage": "cleanup-enabled-control",
+      "atUtc": "2026-12-27T16:00:00+00:00",
+      "changes": {
+        "images": {
+          "dc3cbad4-c296-4f8c-8b68-f67464a66dbc": {
+            "$remove": true
+          }
+        }
+      }
+    }
+  ],
+  "finalState": {
+    "submissions": {
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02": {
+        "Status": "Expired",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "45b38d3c-4657-4d17-971c-98fcc9a46435": {
+        "Status": "Rejected",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "49b3e490-6436-4ed7-9560-013206bbd49d": {
+        "Status": "Invalidated",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "94ba6afd-5d3e-44de-a9bb-ecc46808fea9": {
+        "Status": "Expired",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "a3911114-3be2-4cc2-938c-6aece2bd9751": {
+        "Status": "Approved",
+        "ApprovedAt": "2026-12-27T15:59:59.999999+00:00",
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "d08393f5-3517-41f5-bc62-3299908592f6": {
+        "Status": "Rejected",
+        "ApprovedAt": null,
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8": {
+        "Status": "Approved",
+        "ApprovedAt": "2026-12-27T15:58:00+00:00",
+        "WeekStart": "2026-12-21",
+        "EndExclusive": "2026-12-28"
+      }
+    },
+    "votes": {
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02/883fd0e3-9a12-4735-a52d-ce6c5bc23fef": {
+        "MembershipId": "c9c6222e-a737-4b9c-8494-91344b071074",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "45b38d3c-4657-4d17-971c-98fcc9a46435/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "45b38d3c-4657-4d17-971c-98fcc9a46435/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "49b3e490-6436-4ed7-9560-013206bbd49d/883fd0e3-9a12-4735-a52d-ce6c5bc23fef": {
+        "MembershipId": "c9c6222e-a737-4b9c-8494-91344b071074",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "94ba6afd-5d3e-44de-a9bb-ecc46808fea9/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "94ba6afd-5d3e-44de-a9bb-ecc46808fea9/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "a3911114-3be2-4cc2-938c-6aece2bd9751/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Approve",
+        "DecidedAt": "2026-12-27T15:59:59.999999+00:00"
+      },
+      "d08393f5-3517-41f5-bc62-3299908592f6/883fd0e3-9a12-4735-a52d-ce6c5bc23fef": {
+        "MembershipId": "3dca4907-3a29-43d0-ba83-7dc5f330041e",
+        "Vote": "Reject",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8/33618e79-a7a4-4aaf-b917-b5c602586aaf": {
+        "MembershipId": "0bd6c54f-db7c-46bf-b543-1a9315412367",
+        "Vote": null,
+        "DecidedAt": null
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8/6509b4a4-f9fe-43f9-a979-7278c09fd415": {
+        "MembershipId": "7772eb6f-f784-4f30-b28a-7c381e218f72",
+        "Vote": "Approve",
+        "DecidedAt": "2026-12-27T15:58:00+00:00"
+      }
+    },
+    "memberships": {
+      "0bd6c54f-db7c-46bf-b543-1a9315412367": {
+        "AccountId": "33618e79-a7a4-4aaf-b917-b5c602586aaf",
+        "EndedAtUtc": null
+      },
+      "3484363a-1c1d-4b8b-92b4-2e5eb79ea240": {
+        "AccountId": "baa33a44-9e7d-46bc-8269-0655c402a848",
+        "EndedAtUtc": null
+      },
+      "3dca4907-3a29-43d0-ba83-7dc5f330041e": {
+        "AccountId": "883fd0e3-9a12-4735-a52d-ce6c5bc23fef",
+        "EndedAtUtc": "2026-12-27T15:58:00+00:00"
+      },
+      "7772eb6f-f784-4f30-b28a-7c381e218f72": {
+        "AccountId": "6509b4a4-f9fe-43f9-a979-7278c09fd415",
+        "EndedAtUtc": null
+      },
+      "c147ced2-fb37-43a6-9e2f-b322e724903b": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "EndedAtUtc": null
+      },
+      "c9c6222e-a737-4b9c-8494-91344b071074": {
+        "AccountId": "883fd0e3-9a12-4735-a52d-ce6c5bc23fef",
+        "EndedAtUtc": "2026-12-27T15:58:00+00:00"
+      }
+    },
+    "images": {
+      "286561a9-1fd7-4bea-bed6-1ee672e993ed": {
+        "SubmissionId": "45b38d3c-4657-4d17-971c-98fcc9a46435",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "385258f4-2cbe-46fb-9fc4-31bc5c99317a": {
+        "SubmissionId": "94ba6afd-5d3e-44de-a9bb-ecc46808fea9",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "408b2c93-380d-4c44-a250-9898bcad0823": {
+        "SubmissionId": "d08393f5-3517-41f5-bc62-3299908592f6",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "4bbf62e1-45a2-44a8-a4ec-984a6a99c521": {
+        "SubmissionId": "49b3e490-6436-4ed7-9560-013206bbd49d",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "9d128b47-0aa1-4499-b549-eae31747a4ca": {
+        "SubmissionId": "a3911114-3be2-4cc2-938c-6aece2bd9751",
+        "ExpiresAt": "2026-12-28T15:59:00+00:00",
+        "bytes": 86
+      },
+      "a4096078-b533-4484-9aa2-8e5b4935abfb": {
+        "SubmissionId": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      },
+      "fe9aecdb-fb60-46d8-a225-72a96c7be931": {
+        "SubmissionId": "0cbe8e56-d0d7-4ea7-9d69-b4df075fca02",
+        "ExpiresAt": "2026-12-28T15:58:00+00:00",
+        "bytes": 86
+      }
+    },
+    "records": {
+      "a3911114-3be2-4cc2-938c-6aece2bd9751": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "HabitId": "4abf2560-80e7-93eb-2b59-7ab9e7e12d8e",
+        "Status": "Valid",
+        "PointsAwarded": 0
+      },
+      "e79f811f-7f89-4474-9db5-c2d86f6981f8": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "HabitId": "4abf2560-80e7-93eb-2b59-7ab9e7e12d8e",
+        "Status": "Valid",
+        "PointsAwarded": 1
+      }
+    },
+    "balances": {
+      "95aa270c-c082-4181-82b1-8a446899fd33": {
+        "Balance": 1
+      }
+    },
+    "ledger": {
+      "f8a66e74-0031-45d0-a57d-aabcc454ea06": {
+        "AccountId": "95aa270c-c082-4181-82b1-8a446899fd33",
+        "CheckInId": "e79f811f-7f89-4474-9db5-c2d86f6981f8",
+        "Amount": 1,
+        "Direction": "Credit"
+      }
+    }
+  }
+}
