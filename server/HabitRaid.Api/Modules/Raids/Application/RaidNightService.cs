@@ -90,7 +90,7 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
             RaidEnd.Finish(db, run, new DateTimeOffset(CheckInCalendar.StartUtc(date.AddDays(1))), characters);
             break;
         }
-        if (expire) RaidEnd.Finish(db, run, now, characters);
+        if (expire && run.Status == "Active") RaidEnd.Finish(db, run, now, characters);
         await db.SaveChangesAsync(ct);
         return applied;
     }

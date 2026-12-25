@@ -20,7 +20,11 @@ internal sealed record BattleEffects(int Attack, int Defense, int Support, int R
 internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
     BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
     BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents,
-    DateTimeOffset ServerTime, BattleRiskSummary? MyRiskSummary, BattleEffects? Effects, int ShieldCap);
+    DateTimeOffset ServerTime, BattleRiskSummary? MyRiskSummary, BattleEffects? Effects, int ShieldCap,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ChallengeState? Challenge = null);
+internal sealed record ChallengeState(int Version, long RemainingSeconds, int MyContribution, int InspirationStacks,
+    int BonusPercent, int ExpectedAttack, int NightDamage, int ExperiencePercent);
 
 internal sealed partial class RaidPreparationService
 {
@@ -36,6 +40,7 @@ internal sealed partial class RaidPreparationService
     public async Task<RaidPreparationResult<RaidBattle>> BattleAsync(
         Guid squadId, Guid actorId, Guid? runId, CancellationToken ct)
     {
+        await AdvanceChallengeAsync(squadId, actorId, runId, ct);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         if (runId is null)
         {
@@ -87,19 +92,26 @@ internal sealed partial class RaidPreparationService
         var actions = AvailableActions(live, balance, costs, risk != null, members);
         var actor = characters[actorId];
         var definition = await new RaidCatalog(db).FindAsync(rules.RaidTemplateId, rules.RuleVersion, ct);
+        var attack = rules.ChallengeVersion != null && !live ? (Damage: 0, Stacks: (int?)0)
+            : await run.AttackEffectAsync(actor.Attack, actorId, now, new CheckInService(db, clock), ct);
+        var challenge = rules.ChallengeVersion is int version ? new ChallengeState(version,
+            live ? (long)Math.Ceiling((run.EndsAt - now).TotalSeconds) : 0,
+            members.Single(m => m.IsMe).Contribution, attack.Stacks ?? 0,
+            (attack.Stacks ?? 0) * rules.InspirationPercent!.Value, attack.Damage,
+            rules.NightDamage!.Value, rules.ExperiencePercent!.Value) : null;
         var effects = definition != null && RaidBalance.Find(definition) is { } profile
-            ? new BattleEffects((await run.AttackEffectAsync(actor.Attack, actorId, now, new CheckInService(db, clock), ct)).Damage,
+            ? new BattleEffects(attack.Damage,
                 actor.Defense, profile.HealHp, profile.RescueHp)
             : null;
         var events = await RecentEventsAsync(run, settlement, actorId, ct);
         return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),
             new(rules.TemplateName, run.BossHp, rules.BossMaxHp, rules.BossDefense),
-            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, live ? RaidOpening.NextMidnight(now) : null,
+            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, live && (challenge == null || night) ? RaidOpening.NextMidnight(now) : null,
             characters[actorId].Alive ? risk?.Damage : null, events, now,
-            characters[actorId].Alive && risk != null ? new BattleRiskSummary(risk.BusinessDate, risk.Habits.Length,
+            challenge == null && characters[actorId].Alive && risk != null ? new BattleRiskSummary(risk.BusinessDate, risk.Habits.Length,
                 risk.Habits.Count(h => h.CheckedToday), risk.Habits.Count(h => h.Exempt), risk.Habits.Count(h => h.Missed),
                 risk.Habits.Count(h => h.AchievedDays >= h.Target.WeeklyTargetDays)) : null,
-            effects, rules.NightDamageCap));
+            effects, rules.NightDamage ?? rules.NightDamageCap, challenge));
     }
 
     private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, Guid viewerId, CancellationToken ct)

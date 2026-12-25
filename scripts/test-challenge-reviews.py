@@ -7,6 +7,7 @@ from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
 import json
+import time
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("raid", Path(__file__).with_name("test-raid-preparation.py"))
@@ -72,7 +73,25 @@ def exercise():
     request(config, owner, 409, body | dict(difficulty="normal"), "PUT")
     assert db.sql(f"""SELECT "Rules"->>'NightDamage',"Rules"->>'ExperiencePercent' FROM "RaidRuns"
                       WHERE "Id"='{run}'""").strip() == "8|200"
-    print("PASS frozen hard challenge", flush=True)
+    path = squad + "/raid-runs/" + run
+    live = request(path, owner)
+    assert live["challenge"]["nightDamage"] == 8 and live["challenge"]["experiencePercent"] == 200
+    assert live["challenge"]["expectedAttack"] == live["effects"]["attack"]
+    assert 0 < live["challenge"]["remainingSeconds"] <= 86400
+    db.sql(f"""UPDATE "RaidRuns" SET "StartedAt"=now()-interval '24 hours 1 second',
+               "EndsAt"=now()-interval '1 second' WHERE "Id"='{run}'""")
+    for _ in range(60):
+        lobby = request(squad + "/raid-lobby", owner)
+        if lobby["phase"] == "none":
+            break
+        time.sleep(0.5)
+    assert lobby["phase"] == "none" and lobby["canCreate"]
+    history = request(path, owner)
+    assert history["phase"] == "completed" and history["challenge"]["remainingSeconds"] == 0
+    report = request(f"raid-runs/{run}/report", owner)
+    assert report["reason"] == "Timeout" and report["experiencePercent"] == 200
+    assert len(report["ranking"]) == 3 and report["reward"]["experience"]["amount"] == 0
+    print("PASS frozen hard challenge, timeout, lobby and history", flush=True)
 
     hid = request("habits", owner, 201, dict(name="Practice", requestId=str(uuid4())))["id"]
     habit = "habits/" + hid

@@ -228,6 +228,11 @@ internal static class ReadyIssuePostgresTests
             "only future runs use updated configuration");
 
         var actionService = new RaidActionService(reopened, clock, new CheckInService(reopened, clock));
+        var battle = new RaidPreparationService(reopened, new RaidCatalog(reopened), clock);
+        var preview = (await battle.BattleAsync(squad.Id, account.Id, frozen.Id, default)).Value!;
+        Check(preview.Challenge is { RemainingSeconds: 172800, InspirationStacks: 1, BonusPercent: 10,
+                ExpectedAttack: 6, MyContribution: 0 } && preview.MyRisk?.ExpectedDamage == 3 &&
+            preview.MyRiskSummary == null, "challenge attack preview and independent fixed risk");
         var attack = new SubmitRaidAction(Guid.NewGuid(), "attack", frozen.StateVersion);
         var action = await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, attack, default);
         Check(action.Value is { Damage: 6, BossHp: 0, Contribution: 6, Charged: 1, Balance: 0 } &&
@@ -255,6 +260,12 @@ internal static class ReadyIssuePostgresTests
             (await actionService.SubmitAsync(squad.Id, frozen.Id, account.Id, defense, default)).Value == shield.Value,
             "a replayed defense buys one shield and credits nothing until used");
 
+        var protectedPeer = (await battle.BattleAsync(squad.Id, peer.Id, frozen.Id, default)).Value!;
+        var updated = (await battle.BattleAsync(squad.Id, account.Id, frozen.Id, default)).Value!;
+        Check(protectedPeer.MyRisk is { Shield: 4, ExpectedDamage: 0 } &&
+            updated.MyRisk == preview.MyRisk && updated.Challenge!.BonusPercent > preview.Challenge!.BonusPercent &&
+            updated.Challenge.ExpectedAttack > preview.Challenge.ExpectedAttack,
+            "only defense changes risk while check-ins improve attacks");
         var afterMidnight = new Clock(clock.Now.AddDays(1));
         var night = new RaidNightService(reopened, afterMidnight);
         await reopened.Database.ExecuteSqlRawAsync("""
@@ -277,6 +288,8 @@ internal static class ReadyIssuePostgresTests
             await night.ResolveThroughAsync(frozen.Id, DateOnly.MaxValue, default) == 0 &&
             await reopened.RaidNightResults.CountAsync(r => r.RaidRunId == frozen.Id && r.RawDamage == 3 && r.Missed == 0) == 3,
             "challenge night uses frozen damage and can only be applied once");
+        Check(await reopened.RaidNightResults.AnyAsync(x => x.RaidRunId == frozen.Id && x.AccountId == peer.Id &&
+            x.HpAfter == x.HpBefore && x.Mitigated == 3), "ordinary shield preview matches actual HP");
         var credit = await reopened.RaidNightShieldCredits.SingleAsync(c => c.RaidRunId == frozen.Id);
         Check(credit.ActionId == shield.Value!.ActionId && credit.TargetAccountId == peer.Id && credit.Amount == 3 &&
             credit.BusinessDate == CheckInCalendar.DateAt(clock.Now.UtcDateTime),
@@ -298,7 +311,7 @@ internal static class ReadyIssuePostgresTests
 
         await CheckReviewsAndImagesAsync(db, options, clock, account.Id, squad, members);
         await CheckContinuousCombatAsync(reopened, clock, frozenHard, legacy.Rules.BossMaxHp, members);
-        await CheckHardWipeAsync(options, frozenHard, account.Id, peer.Id);
+        await CheckHardWipeAsync(options, frozenHard, account.Id, peer.Id, squad.Id, members[1].Id);
         Console.WriteLine($"Ready issues PostgreSQL tests passed ({(upgrade ? "legacy upgrade" : "empty database")}).");
     }
 
@@ -331,24 +344,56 @@ internal static class ReadyIssuePostgresTests
     }
 
     private static async Task CheckHardWipeAsync(DbContextOptions<HabitRaidDbContext> options, RaidRun run,
-        Guid first, Guid second)
+        Guid first, Guid second, Guid squad, Guid target)
     {
         await using var db = new HabitRaidDbContext(options);
         var clock = new Clock(run.StartedAt.AddHours(1));
         var snapshot = await db.RaidRuns.Include(r => r.Participants).SingleAsync(r => r.Id == run.Id);
         var players = await db.RaidCharacters.Where(c => c.RaidRunId == run.Id).ToArrayAsync();
         foreach (var participant in snapshot.Participants)
-            participant.Contribution = participant.AccountId == first ? 40 : participant.AccountId == second ? 15 : 0;
+            participant.Contribution = participant.AccountId == first ? 36 : participant.AccountId == second ? 15 : 0;
         foreach (var player in players)
         {
-            player.CurrentHp = 0;
-            player.Alive = false;
+            player.CurrentHp = player.AccountId == first || player.AccountId == second ? 12 : 1;
+            player.Alive = true;
         }
-        RaidEnd.Finish(db, snapshot, clock.Now, players);
         await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await AwardActionPointsAsync(db, clock, first);
+        var actions = new RaidActionService(db, clock, new CheckInService(db, clock));
+        var shield = await actions.SubmitAsync(squad, run.Id, first,
+            new(Guid.NewGuid(), "defense", snapshot.StateVersion, target), default);
+        Check(shield.Value?.Shield == 4, "hard shield purchased");
+        var before = new RaidPreparationService(db, new RaidCatalog(db), clock);
+        Check((await before.BattleAsync(squad, second, run.Id, default)).Value?.MyRisk?.ExpectedDamage == 4 &&
+            (await before.BattleAsync(squad, first, run.Id, default)).Value?.MyRisk?.ExpectedDamage == 8,
+            "hard shield and bare previews");
+        var next = new Clock(run.StartedAt.AddDays(1));
+        var reconnect = new RaidPreparationService(db, new RaidCatalog(db), next);
+        var state = (await reconnect.BattleAsync(squad, first, run.Id, default)).Value!;
+        Check(state.Phase == "active" && state.Members.Count(m => m.Down) == 1 &&
+            state.Members.Single(m => m.IsMe).CurrentHp == 4 &&
+            state.Members.Single(m => m.MembershipId == target).CurrentHp == 8 &&
+            state.Challenge!.MyContribution == 40 &&
+            await new RaidNightService(db, next).ResolveThroughAsync(run.Id, DateOnly.MaxValue, default) == 0,
+            "one knockout keeps challenge active and replay grants no extra shield credit");
+        clock = new Clock(run.EndsAt.AddDays(2));
+        var history = new RaidPreparationService(db, new RaidCatalog(db), clock);
+        var ended = (await history.BattleAsync(squad, first, run.Id, default)).Value!;
+        Check(ended.EndReason == "Wipe" && ended.NextMidnight == null &&
+            ended.Challenge?.RemainingSeconds == 0 && await db.RaidNights.CountAsync(n => n.RaidRunId == run.Id) == 2 &&
+            (await new RaidActionService(db, clock, new CheckInService(db, clock)).SubmitAsync(squad, run.Id,
+                first, new(Guid.NewGuid(), "attack", ended.Version), default)).Error == "raid_ended",
+            "offline wipe precedes timeout and blocks new actions");
+        Check(!RaidNightService.DueDates(run.StartedAt, RaidOpening.NextMidnight(run.StartedAt),
+            clock.Now, DateOnly.MaxValue).Any(), "deadline at midnight has no extra night");
 
         Check(await ProcessSettlementAsync(options, run.Id, clock) && !await ProcessSettlementAsync(options, run.Id, clock),
             "a challenge wipe settles only once");
+        var report = (await new RaidReportService(db, new RaidSettlementStore(db)).ReadAsync(run.Id, first, default)).Value!;
+        Check(report is { ExperiencePercent: 200, MyContribution: 40, Reason: "Wipe" } &&
+            report.Reward!.Experience.Amount == 80 && report.Reward.Items.Length == 0 &&
+            report.Ranking![0].IsMe && report.Ranking.Length == 3, "historical report matches grants");
         var postings = await db.ExperienceEntries.AsNoTracking().Where(e => e.SourceId == run.Id)
             .ToDictionaryAsync(e => e.AccountId, e => e.Amount);
         var settlement = await new RaidSettlementStore(db).FindAsync(run.Id, default);
