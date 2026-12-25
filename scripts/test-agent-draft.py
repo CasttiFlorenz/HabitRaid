@@ -143,8 +143,11 @@ def wait_for_api(base):
 
 def run(override, model):
     compose(override, "up", "-d", "--build", "db", "api")
-    port = compose(override, "port", "api", "8080").stdout.strip().rsplit(":", 1)[1]
-    base = f"http://127.0.0.1:{port}"
+    def api_base():
+        port = compose(override, "port", "api", "8080").stdout.strip().rsplit(":", 1)[1]
+        return f"http://127.0.0.1:{port}"
+
+    base = api_base()
     wait_for_api(base)
     query = lambda statement: sql(override, statement)
     if "--preview-only" in sys.argv:
@@ -155,7 +158,8 @@ def run(override, model):
     if "--preview-only" not in sys.argv:
         def restart():
             compose(override, "restart", "api")
-            wait_for_api(base)
+            # Docker may reassign the ephemeral host port when the API restarts.
+            return api_base()
 
         verify_weekly(base, query, model, restart)
 
@@ -227,7 +231,9 @@ def verify_weekly(base, query, model, restart):
 
         call(base, recovered, 202, token=owner, method="POST")
         wait_until(lambda: model.weekly["calls"] == 3)
-        restart()
+        base = restart()
+        model.weekly["release_interrupted"].set()
+        wait_for_api(base)
         query(f"""UPDATE "WeeklyReports" SET "UpdatedAt" = now() - interval '2 minutes'
                   WHERE "AccountId" = '{account}' AND "WeekStart" = '{previous}' AND "Status" = 'Generating';""")
         assert wait_status(recovered, "Completed")["advice"] == complete["advice"] and model.weekly["calls"] == 4
