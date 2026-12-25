@@ -104,7 +104,7 @@ internal class ReadingController(private val scope: CoroutineScope,
                 if (generation != epoch) return@launch
                 if (error is ApiFailure && error.status == 401) { attach(null); unauthorized(); return@launch }
                 val lost = error is ApiFailure && error.status in setOf(403,404,409)
-                mutable.value = state.value.copy(busy = false, detail = if (lost) null else state.value.detail,
+                mutable.value = state.value.copy(busy = false, rows = if (lost) emptyList() else state.value.rows, detail = if (lost) null else state.value.detail,
                     images = emptyMap(), message = if (lost) "请求已处理或无权查看，请刷新" else "暂时无法加载，请重试；已有统计保留")
             }
         }

@@ -1002,3 +1002,7 @@ Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编
 - **验证** 执行的检查、结果和未验证项
 - **后续** 剩余工作或待验证问题
 ```
+
+## 2026-12-25 #328 #355 #356 验收复测
+
+真实接口复测发现流式图片读取阻塞主线程，切到 IO 调度后模拟器已显示图片。失权清空旧列表。详见 docs/testing/issues-328-355-356/README.md。

@@ -444,7 +444,9 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     override suspend fun reviewImage(token: String, id: String): ByteArray {
         val response = api.readingImage("Bearer $token", "api/v1/evidence-images/$id")
         if (!response.isSuccessful) { response.errorBody()?.close(); throw ApiFailure(response.code()) }
-        return response.body()?.use { it.byteStream().use(EvidenceImageRules::read) } ?: throw java.io.IOException()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            response.body()?.use { it.byteStream().use(EvidenceImageRules::read) } ?: throw java.io.IOException()
+        }
     }
     override suspend fun ownedProfileItems(token: String)=parseOwnedProfileItems(read(api.ownedProfileItems("Bearer $token")))
     override suspend fun raidHistory(token: String, cursor: String?, pageSize: Int) =
