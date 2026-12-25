@@ -9,11 +9,10 @@
 | 项目 | 信息 |
 | --- | --- |
 | 测试人员 | 于恩熙（GitHub：StellarX12） |
-| 执行时间 | 2026-12-25 14:38:03–14:39:39（Asia/Shanghai） |
+| 执行时间 | 权限修复后复测：2026-12-25 15:02:27–15:03:55（Asia/Shanghai） |
 | 源码基线 | `1ec71c55fdf7ea6ad07627e9fb210ed335978f86`，另含本任务的 Testing 专用清理开关 |
 | 环境 | Windows、Python 3.12.7、Docker Engine 29.4.1、Compose v5.1.3、.NET 10 API、PostgreSQL 17 |
-| API 镜像 | `habitraid-review358:1ec71c5`，由当前 API 源码构建 |
-| 隔离项目 | `habitraid-review-privacy-a0140f6d44`，动态回环端口及独立数据、密钥卷 |
+| API 镜像 | `habitraid-review358:1ec71c5`，由上述 API 基线及 Testing 开关构建；本次文件权限修复仅修改测试脚本，复用同一镜像 |
 | 模拟时刻 | 上海 2026-12-27 周日 23:59、23:59:59.999999，以及 2026-12-28 周一 00:00 |
 | 实测结果 | 13 组检查通过，378 条 HTTP 检查，18 个数据库检查点 |
 | 清理结果 | 测试容器和卷已删除，退出码 0 |
@@ -119,6 +118,16 @@
 
 **判定：通过。**
 
+### TC-09 Linux 非 root 容器的时钟挂载权限回归
+
+**操作步骤：** 读取失败任务 `159957879408` 和 `159957904192` 的日志及脱敏产物。在 Linux SDK 容器内用非 root 用户重现原临时目录的读取失败，再验证专用目录和原子替换文件的权限；新增 `test-review-privacy-clock.py` 两项回归，最后复跑完整专项。
+
+**预期结果：** 非 root API 能读取时钟初始文件及每次替换后的文件；临时父目录和 Compose 配置保持私有。严格 umask 不影响可读性。
+
+**实际结果：** CI 的 `/auth/login` 500 来自 `FileClock` 读取 `/review-clock/clock.txt` 的 `UnauthorizedAccessException`。原 `TemporaryDirectory` 在 Linux 上为 0700，API 的 UID 1654 无权访问。改为只读挂载单独的 0755 子目录，写入每份临时替换文件时设为 0644，再原子替换；父目录仍为 0700，不向容器暴露 Compose 配置。Linux 下原方式复现拒绝读取，修复后的周日与周一两次读取均成功。两项 Python 回归通过，完整专项仍为 13 组、378 条 HTTP、18 个数据库检查点，清理退出码 0。修复后的测试工作树基于 `2ee47fe`，原 API 权限规则未修改。此前只在 Windows 完成完整实测，遗漏了 Linux 文件权限差异。
+
+**判定：通过。** 完整专项证据已更新为此次修复后实测；远程 CI 在推送后独立复核。
+
 ## 4. 权限、状态与数据对照
 
 | 时刻／记录 | 作者 A | 指定人 B | 指定人 C | 未选成员 D | 退队者 E |
@@ -148,6 +157,7 @@
 
 ```powershell
 python scripts/test-review-privacy.py
+python scripts/test-review-privacy-clock.py
 ```
 
 如复用从本分支源码构建的本地镜像：

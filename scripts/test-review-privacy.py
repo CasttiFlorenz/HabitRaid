@@ -26,6 +26,17 @@ CLOCK = None
 NOW = None
 
 
+def prepare_clock(root):
+    global CLOCK
+    # TemporaryDirectory is 0700 on Linux. Mount only a traversable child,
+    # leaving the parent and Compose override private.
+    directory = Path(root) / "clock"
+    directory.mkdir()
+    directory.chmod(0o755)
+    CLOCK = directory / "clock.txt"
+    return directory
+
+
 def clock(value):
     global NOW
     NOW = value
@@ -33,6 +44,9 @@ def clock(value):
     # a concurrent background read never sees a truncated timestamp.
     pending = CLOCK.with_suffix(".next")
     pending.write_text(value.isoformat(), encoding="utf-8")
+    # The API runs as a different UID. Keep every replacement readable even
+    # when the runner's umask is restrictive; the bind mount remains read-only.
+    pending.chmod(0o644)
     pending.replace(CLOCK)
 
 
@@ -278,7 +292,6 @@ def compact(report):
 
 
 def main():
-    global CLOCK
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--api-image", help="Reuse an API image built from the current source")
     args = parser.parse_args()
@@ -293,12 +306,12 @@ def main():
         sundayUtc=(base + timedelta(minutes=1)).isoformat(), mondayUtc=(base + timedelta(minutes=2)).isoformat(),
         roles=dict(A="author", B="invited reviewer", C="other invited reviewer", D="unselected member", E="departed reviewer"))
     with TemporaryDirectory(prefix="habitraid-review358-") as root:
-        CLOCK = Path(root) / "clock.txt"
+        clock_root = prepare_clock(root)
         clock(base)
         override = Path(root) / "compose.json"
         config = dict(services=dict(api=dict(environment=dict(ASPNETCORE_ENVIRONMENT="Testing",
             Testing__ClockFile="/review-clock/clock.txt", Testing__DisableEvidenceCleanup="true"),
-            volumes=[dict(type="bind", source=str(Path(root)), target="/review-clock", read_only=True)])))
+            volumes=[dict(type="bind", source=str(clock_root), target="/review-clock", read_only=True)])))
         if args.api_image:
             config["services"]["api"]["image"] = args.api_image
         override.write_text(json.dumps(config), encoding="utf-8")

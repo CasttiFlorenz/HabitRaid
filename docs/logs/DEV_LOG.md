@@ -1,5 +1,11 @@
 # 开发日志
 
+## 2026-12-25 修复 #358 CI 时钟挂载权限
+
+- PR #371 的 push 任务 `159957879408` 与 pull_request 任务 `159957904192` 在首个账号登录返回 500。CI 的 compose.log 确认 FileClock 读取 `/review-clock/clock.txt` 时发生 UnauthorizedAccessException：Linux 临时目录缺省 0700，容器的非 root 用户无法进入；原 Windows 本地验证未覆盖这一差异。
+- 仅挂载独立的 0755 时钟子目录，每次写入原子替换文件后显式设为 0644。父临时目录和 Compose 配置保持私有，时钟挂载仍只读，容器继续以原非 root 用户运行；无业务、认证、权限规则或数据库变更。
+- 新增 `test-review-privacy-clock.py` 的临时目录隔离、严格 umask 下两次原子替换回归，并在同一 CI 任务中先执行。在 Linux 容器中以 UID 1654 重现旧方式失败并验证新方式可读；两个 Python 回归及完整专项 13 组／378 条 HTTP／18 份数据库检查点通过，清理退出码 0。更新[验收记录 TC-09](../testing/旧链接退队与跨周隐私验收/report.md#tc-09-linux-非-root-容器的时钟挂载权限回归)及修复后[实测证据](../testing/旧链接退队与跨周隐私验收/results.json)，远程 CI 待此次修复推送后复核。
+
 ## 2026-12-25 旧链接、退队与跨周隐私验收（#358）
 
 - **关联** [#358](https://github.com/CasttiFlorenz/HabitRaid/issues/358)，基于 main `1ec71c55fdf7ea6ad07627e9fb210ed335978f86`，前置 #349、#351 已完成。

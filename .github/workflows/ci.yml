@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Test clock mount permissions and atomic replacements
+        run: python3 scripts/test-review-privacy-clock.py
       - name: Test role permissions with a controlled server clock
         run: python3 scripts/test-review-privacy.py
       - name: Upload redacted permission matrix and database evidence
