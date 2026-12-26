@@ -50,7 +50,7 @@ internal sealed class DraftDecisionService(HabitRaidDbContext db, PlanRepository
             if (draft.RuleVersion != 1 || candidate is null || PlanCandidateValidator.Validate(candidate) != null)
                 return (null, "draft_invalid");
             var request = new SavePlanRequest(input.RequestId, draft.HabitVersion, candidate.Method,
-                candidate.WeeklyTargetDays, candidate.TargetCount, candidate.TargetDurationSeconds, candidate.Unit);
+                candidate.WeeklyTargetDays, candidate.TargetCount, candidate.TargetDurationSeconds, candidate.Unit, candidate.WeeklyTargetCount);
             if (request.Validate() != null) return (null, "draft_invalid");
             var (_, error) = await plans.AppendLockedAsync(habit.Id, request, allowReplay: false, ct);
             if (error != null) return (null, error);

@@ -72,7 +72,7 @@ def request(path, actor="A", expected=200, payload=None, method=None):
         image = content_type.startswith("image/")
         body = json.loads(raw) if raw and not image else None
         summary = dict(sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw)) if image else (
-            dict(items=[dict(id=x["id"], status=x["status"], canDecide=x["canDecide"]) for x in body])
+            dict(items=[dict(id=x["id"], status=x["status"], canDecide=x.get("canDecide")) for x in body])
             if isinstance(body, list) else {key: value for key, value in (body or {}).items()
                 if key in ("id", "status", "canDecide", "imageIds", "errorCode", "pointsAwarded")})
         MATRIX.append(dict(atUtc=NOW.isoformat(), actor=actor, method=req.get_method(), path=path,
@@ -126,7 +126,7 @@ def submit(habit, squad, label, voters):
     return row
 
 
-def read_matrix(phase, week, statuses, visible):
+def read_matrix(phase, week, statuses, visible, *, current_week=False):
     before = snapshot(phase + "-before-reads")
     for actor in ACTORS:
         inbox = request("reviews/inbox", actor)
@@ -135,16 +135,29 @@ def read_matrix(phase, week, statuses, visible):
         expected = {ROWS[x]["id"] for x in ROWS} if actor == "A" else set()
         check({x["id"] for x in archive} == expected and all(not x["canDecide"] for x in archive), "Archive ownership/read-only failure")
         for label, row in ROWS.items():
-            allowed = actor == "A" or label in visible.get(actor, [])
+            actionable = label in visible.get(actor, [])
+            allowed = actor == "A" or actionable or (current_week and actor == "B" and label == "approved")
             detail = request("review-submissions/" + row["id"], actor, 200 if allowed else 404)
             picture = request("evidence-images/" + row["imageId"], actor, 200 if allowed else 404)
             if allowed:
-                check(detail["status"] == statuses[label] and detail["canDecide"] == (actor != "A") and
+                check(detail["status"] == statuses[label] and detail["canDecide"] == actionable and
                       detail["imageIds"] == [row["imageId"]], f"{phase}: {actor}/{label} detail mismatch")
                 if "image" in row:
                     check(picture == row["image"], "Same image address changed bytes")
                 else:
                     row["image"] = picture
+    approvals = [x for x in request("check-ins/records", "B") if x["reviewedByMe"]]
+    check({x["id"] for x in approvals} == {row["id"] for label, row in ROWS.items()
+          if label in ("approved", "last_moment")}, "Reviewer approval history mismatch")
+    for receipt in approvals:
+        if current_week:
+            check(receipt["submitterName"] and receipt["habitName"] == "Privacy verification" and
+                  receipt["note"] == "Synthetic privacy fixture" and receipt["imageIds"] == [ROWS["approved"]["imageId"]],
+                  "Current-week reviewer details missing")
+        else:
+            check(not receipt.get("submitterName") and not receipt.get("habitId") and
+                  receipt["habitName"] == "图文审核" and not receipt.get("note") and not receipt["imageIds"],
+                  "Expired approval history disclosed another user's content")
     check(snapshot(phase + "-after-reads") == before, "Read endpoints mutated database")
     passed(phase + "-role-list-detail-image-matrix")
 
@@ -212,7 +225,7 @@ def exercise(base, restart):
     clock(base + timedelta(minutes=1))  # Shanghai Sunday 23:59.
     statuses = dict(pending="Pending", partial="Pending", approved="Approved", rejected="Rejected",
                     departed="Invalidated", rejoined="Rejected")
-    read_matrix("sunday-2359", week, statuses, dict(B=["pending"], C=["pending", "partial"]))
+    read_matrix("sunday-2359", week, statuses, dict(B=["pending"], C=["pending", "partial"]), current_week=True)
     before = snapshot("sunday-denied-writes-before")
     for label in ROWS:
         for actor in ("A", "D", "E"):

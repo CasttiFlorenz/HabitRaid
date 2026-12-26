@@ -30,7 +30,7 @@ internal static class AgentEndpoints
         http.Response.Headers.CacheControl = "private, no-store";
         if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
             return Results.Unauthorized();
-        if (!service.TryWeek(weekStart, out var start))
+        if (!service.TryWeek(weekStart, out var start, includeCurrent: !generate))
             return Results.BadRequest(new { errorCode = "invalid_report_week" });
 
         if (!generate)

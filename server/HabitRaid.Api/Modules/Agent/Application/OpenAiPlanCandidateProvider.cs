@@ -40,8 +40,12 @@ public sealed class OpenAiPlanCandidateProvider(HttpClient client, IConfiguratio
         仅关键词相似、摘要不能支持建议或无可用资料时不署来源，不声称已检索。
 
         【输出格式】
-        只返回一个 JSON 对象，以下十个字段均必填，无其他字段、Markdown 或额外文字。
-        method 为 count 或 timed，weeklyTargetDays 为 1 到 7 的整数，unit 始终为 null。
+        只返回一个 JSON 对象，以下十一个字段均必填，无其他字段、Markdown 或额外文字。
+        method 为 count、timed 或 review，unit 始终为 null。
+        绘画、手作、整理等适合展示成果的习惯可选 review。指定 review 或明确要求照片打卡时必须使用 review。
+        review 的 weeklyTargetCount 为每周审核通过的次数，正整数，可同日多次。weeklyTargetDays、targetCount、targetDurationSeconds 均为 null。
+        review 的理由说明建议每周几次、选择这个频率的依据和适合的时段，说明拍摄什么、请队友审核，避免拍到隐私。
+        count 和 timed 的 weeklyTargetCount 为 null，weeklyTargetDays 为 1 到 7 的整数。
         count 时 targetCount 为 1 到 100000 的整数，targetDurationSeconds 为 null。
         timed 时 targetDurationSeconds 为 60 到 86400 的整数秒，targetCount 为 null。
         completionCriteria 描述达标动作，evidenceRequirements 说明如何自行记录且不声称已验证，
@@ -75,8 +79,9 @@ public sealed class OpenAiPlanCandidateProvider(HttpClient client, IConfiguratio
             type = "object",
             properties = new
             {
-                method = new { type = "string", @enum = new[] { "count", "timed" } },
-                weeklyTargetDays = new { type = "integer" },
+                method = new { type = "string", @enum = new[] { "count", "timed", "review" } },
+                weeklyTargetDays = new { type = new[] { "integer", "null" } },
+                weeklyTargetCount = new { type = new[] { "integer", "null" } },
                 targetCount = new { type = new[] { "integer", "null" } },
                 targetDurationSeconds = new { type = new[] { "integer", "null" } },
                 unit = new { type = new[] { "string", "null" } },
@@ -86,7 +91,7 @@ public sealed class OpenAiPlanCandidateProvider(HttpClient client, IConfiguratio
                 riskNotice = new { type = "string" },
                 rationale = new { type = "string" }
             },
-            required = new[] { "method", "weeklyTargetDays", "targetCount",
+            required = new[] { "method", "weeklyTargetDays", "weeklyTargetCount", "targetCount",
                 "targetDurationSeconds", "unit", "completionCriteria",
                 "evidenceRequirements", "reminderRecommendation", "riskNotice", "rationale" },
             additionalProperties = false

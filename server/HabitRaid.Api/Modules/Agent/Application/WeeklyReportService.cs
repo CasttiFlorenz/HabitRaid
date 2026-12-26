@@ -8,13 +8,21 @@ namespace HabitRaid.Api.Modules.Agent.Application;
 
 internal sealed class WeeklyReportService(WeeklyReportStore store, CheckInService checkIns, TimeProvider clock)
 {
-    internal bool TryWeek(string value, out DateOnly start) =>
+    private DateOnly CurrentWeek =>
+        CheckInRules.WeekOf(CheckInCalendar.DateAt(clock.GetUtcNow().UtcDateTime)).Start;
+
+    internal bool TryWeek(string value, out DateOnly start, bool includeCurrent = false) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out start)
         && start > DateOnly.MinValue && start.DayOfWeek == DayOfWeek.Monday
-        && start < CheckInRules.WeekOf(CheckInCalendar.DateAt(clock.GetUtcNow().UtcDateTime)).Start;
+        && (includeCurrent ? start <= CurrentWeek : start < CurrentWeek);
 
-    internal async Task<WeeklyReportAdvice?> ReadAsync(Guid account, DateOnly start, CancellationToken ct) =>
-        await store.ReadAsync(account, start, ct) is { } report ? Project(report) : null;
+    internal async Task<WeeklyReportAdvice?> ReadAsync(Guid account, DateOnly start, CancellationToken ct)
+    {
+        // An open week has no immutable snapshot. Reading it never queues a model call.
+        if (start == CurrentWeek)
+            return new(await checkIns.WeekStatisticsAsync(account, start, ct), [], "Live", false);
+        return await store.ReadAsync(account, start, ct) is { } report ? Project(report) : null;
+    }
 
     internal async Task<WeeklyReportAdvice> RequestAsync(Guid account, DateOnly start, CancellationToken ct)
     {

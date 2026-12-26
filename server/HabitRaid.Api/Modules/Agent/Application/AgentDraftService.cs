@@ -33,7 +33,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
     {
         if (input.RequestId == Guid.Empty || input.Goal?.Length > 500 ||
             input.Preferences?.Length > 500 || input.Unit?.Length > 40 ||
-            input.PreferredMethod is not (null or "count" or "timed"))
+            input.PreferredMethod is not (null or "count" or "timed" or "review"))
             return AgentServiceResult.Error(400, "invalid_request");
 
         await using var db = await factory.CreateDbContextAsync(ct);

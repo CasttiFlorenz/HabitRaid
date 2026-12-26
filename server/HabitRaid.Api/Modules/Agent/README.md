@@ -25,7 +25,7 @@
 
 ## 周报接口（#327）
 
-登录后调用 `POST /api/v1/weekly-reports/{weekStart}` 生成或重试本人周报，调用同路径 GET 查进度。周起日使用 `yyyy-MM-dd`，须为已经结束的上海自然周的周一。非法或未结束的周返回 400 和 `invalid_report_week`，GET 读取尚未生成的本人周报返回 404。
+登录后调用 `POST /api/v1/weekly-reports/{weekStart}` 生成或重试本人周报，调用同路径 GET 查进度。周起日使用 `yyyy-MM-dd`，须为上海自然周的周一。GET 本周返回实时统计，状态 `Live`，不存档、不调用模型。已结束周沿用正式周报流程，GET 尚未生成的周报返回 404。未来周、非法日期或 POST 本周均返回 400 和 `invalid_report_week`。
 
 周报响应使用 `Cache-Control: private, no-store`，每次读取均按当前登录账号查询。
 
