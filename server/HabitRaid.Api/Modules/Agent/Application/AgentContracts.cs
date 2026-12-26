@@ -12,10 +12,10 @@ internal static class AgentGenerationTiming
 public sealed record GenerateDraftRequest(Guid RequestId, string? Goal, string? Preferences,
     string? PreferredMethod, string? Unit);
 
-public sealed record PlanCandidate(string Method, int WeeklyTargetDays, int? TargetCount,
+public sealed record PlanCandidate(string Method, int? WeeklyTargetDays, int? TargetCount,
     int? TargetDurationSeconds, string? Unit, string CompletionCriteria,
     string EvidenceRequirements, string ReminderRecommendation, string RiskNotice,
-    string Rationale);
+    string Rationale, int? WeeklyTargetCount = null);
 
 public sealed class PlanGenerationResult(PlanCandidate candidate)
 {
@@ -38,8 +38,11 @@ public static class PlanCandidateValidator
     public static string? Validate(PlanCandidate? value)
     {
         if (value is null) return "invalid_output";
-        if (value.Method is not ("count" or "timed")) return "unsupported_method";
-        if (value.WeeklyTargetDays is < 1 or > 7) return "invalid_weekly_target";
+        if (value.Method is not ("count" or "timed" or "review")) return "unsupported_method";
+        if (value.Method == "review" && (value.WeeklyTargetCount is null or < 1 ||
+            value.WeeklyTargetDays != null || value.TargetCount != null || value.TargetDurationSeconds != null ||
+            value.Unit != null)) return "invalid_review_target";
+        if (value.Method != "review" && (value.WeeklyTargetCount != null || value.WeeklyTargetDays is null or < 1 or > 7)) return "invalid_weekly_target";
         if (value.Method == "count" && (value.TargetCount is null or < 1 or > 100000
             || value.TargetDurationSeconds is not null || string.IsNullOrWhiteSpace(value.Unit)))
             return "invalid_count_target";

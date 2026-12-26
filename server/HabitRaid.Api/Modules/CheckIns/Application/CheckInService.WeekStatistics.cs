@@ -10,12 +10,14 @@ internal sealed partial class CheckInService
 {
     internal async Task<WeekStatistics> WeekStatisticsAsync(Guid accountId, DateOnly? date, CancellationToken ct)
     {
-        var today = CheckInCalendar.DateAt(UtcNow());
-        var current = CheckInRules.WeekOf(today).Start;
-        if (date >= current) throw new ArgumentOutOfRangeException(nameof(date));
+        var now = UtcNow();
+        var today = CheckInCalendar.DateAt(now);
+        var (current, next) = CheckInRules.WeekOf(today);
+        if (date >= next) throw new ArgumentOutOfRangeException(nameof(date));
         var (start, end) = CheckInRules.WeekOf(date ?? current.AddDays(-1));
         var from = CheckInCalendar.StartUtc(start);
-        var until = CheckInCalendar.StartUtc(end);
+        // Use an exclusive cutoff at PostgreSQL precision. Never preview a scheduled plan.
+        var until = start == current ? now.AddTicks(TimeSpan.TicksPerMicrosecond) : CheckInCalendar.StartUtc(end);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
 
         // A later edit or archive must not replace the last plan effective during this week.

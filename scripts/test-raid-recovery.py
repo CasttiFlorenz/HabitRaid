@@ -65,6 +65,7 @@ def main(verify=None):
         evidence = json.loads((OUT/'versions.json').read_text(encoding='utf-8'))
         assert evidence['status'] == 'passed'
         assert all(stage['runId'] == run for stage in evidence['stages']), 'Evidence is not from this run'
+        assert [stage['bossHp'] for stage in evidence['stages']] == [16, 9, 9, 9, 2], 'Unexpected boosted attack or replay'
         if verify: verify(inv, squad, run, a, b)
         report.update(status='passed', runId=run, versions=[x['version'] for x in evidence['stages']])
         print(json.dumps(report), flush=True)

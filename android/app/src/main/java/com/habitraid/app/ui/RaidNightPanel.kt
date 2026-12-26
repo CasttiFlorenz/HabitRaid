@@ -149,7 +149,7 @@ internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
             raidIsSpectating(s) -> Text("获救后重新计算夜袭风险")
             s.challenge != null -> Text(s.nightBreakdown())
             risk == null -> Text("本人风险暂不可用，请刷新")
-            else -> RaidStatGrid("预计漏打" to risk.missedHabits, "基础伤害" to risk.baseDamage,
+            else -> RaidStatGrid("基础伤害" to risk.baseDamage,
                 "护盾" to risk.shield, "预计伤害" to risk.expectedDamage)
         }
     }
@@ -157,7 +157,7 @@ internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
 
 @Composable
 internal fun RaidNightRules() {
-    Text("每日 00:00，守护者对全体参战成员发动一次「夜袭」。每名成员每有 1 项习惯在前一日未完成打卡，便受到 2 点伤害，单次伤害上限为 20 点。已达成当周目标的习惯不计入漏打次数。",
+    Text("每日首次达标一项习惯，获得 1 层「鼓舞」，每层使攻击伤害提高 10%，最多 5 层。每日 00:00 层数重置，守护者对存活成员发动「夜袭」，普通难度造成 3 点伤害，困难难度造成 8 点伤害，护盾可抵扣至 0 点。",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -168,13 +168,12 @@ fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit, can
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val atRisk = s.phase == "active" && s.nextMidnight != null && !raidIsSpectating(s)
                 if (atRisk && s.challenge == null) {
-                    Text(raidRiskExplanation(s), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(enabled = canLeave, onClick = onCheckIns) { Text("去打卡降低风险") }
+                    OutlinedButton(enabled = canLeave, onClick = onCheckIns) { Text("打卡获得鼓舞") }
                 }
                 if (s.challenge == null) RaidNightRules() else Text(s.nightBreakdown())
                 raidYesterdayReport(s)?.myNight?.let {
                     HorizontalDivider()
-                    Text(if (s.challenge == null) raidNightExplanation(it) else "基础伤害 ${it.rawDamage}，护盾抵扣 ${it.mitigated}，生命 ${it.hpBefore} → ${it.hpAfter}", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (it.missed > 0 || it.weeklyExempt > 0) raidNightExplanation(it) else "基础伤害 ${it.rawDamage}，护盾抵扣 ${it.mitigated}，生命 ${it.hpBefore} → ${it.hpAfter}", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

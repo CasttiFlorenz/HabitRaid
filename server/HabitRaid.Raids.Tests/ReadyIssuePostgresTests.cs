@@ -563,10 +563,12 @@ internal static class ReadyIssuePostgresTests
         Check((await beforeBoundary.ReviewInboxAsync(b, default)).Length == 0 &&
             (await beforeBoundary.ReviewInboxAsync(c, default)).Single() is { CanDecide: true } inbox &&
             inbox.Id == second.Id && inbox.ImageIds.SequenceEqual([keep.ImageId]) &&
-            (await beforeBoundary.ReviewDetailsAsync(c, first.Id, default)).Status == 404 &&
+            (await beforeBoundary.ReviewDetailsAsync(c, first.Id, default)).Value is
+                { CanDecide: false, Status: ReviewStatus.Approved } &&
+            (await beforeBoundary.ReviewDetailsAsync(b, first.Id, default)).Status == 404 &&
             (await beforeBoundary.ReviewDetailsAsync(b, second.Id, default)).Status == 404 &&
             (await beforeBoundary.ReviewDetailsAsync(Guid.NewGuid(), second.Id, default)).Status == 404,
-            "inbox and details expose only pending work to each eligible reviewer");
+            "inbox contains pending work only and approvers retain read-only access until Monday");
         var atBoundary = new CheckInService(db, new Clock(boundary));
         var beforeImage = new EvidenceImageStore(db, new Clock(boundary.AddTicks(-1)));
         var atImage = new EvidenceImageStore(db, new Clock(boundary));
@@ -578,6 +580,7 @@ internal static class ReadyIssuePostgresTests
             "Shanghai Monday revokes the same image link precisely and preserves the author's image");
         var archive = (await atBoundary.ReviewArchiveAsync(author, second.WeekStart, default)).Value!;
         Check((await atBoundary.ReviewInboxAsync(c, default)).Length == 0 &&
+            (await atBoundary.ReviewDetailsAsync(c, first.Id, default)).Status == 404 &&
             (await atBoundary.ReviewDetailsAsync(c, second.Id, default)).Status == 404 &&
             (await atBoundary.ReviewDetailsAsync(author, second.Id, default)).Value is
                 { CanDecide: false, Status: ReviewStatus.Expired } &&

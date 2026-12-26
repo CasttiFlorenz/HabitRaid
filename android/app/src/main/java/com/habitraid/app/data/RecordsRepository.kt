@@ -7,7 +7,10 @@ enum class RecordCategory { CheckIns, Raids }
 sealed interface AccountRecord {
     val id: String
 
-    data class CheckIn(val habitName: String, val record: CheckInRecord) : AccountRecord {
+    data class CheckIn(val habitName: String, val record: CheckInRecord,
+        val submittedAtUtc: String? = null, val note: String? = null,
+        val imageIds: List<String> = emptyList(), val reviewedByMe: Boolean = false,
+        val approvedAt: String? = null, val submitterName: String? = null) : AccountRecord {
         override val id get() = record.id
     }
 
@@ -21,6 +24,27 @@ sealed interface RaidEvent {
 }
 
 data class RecordsPage(val items: List<AccountRecord>, val page: Int, val hasMore: Boolean)
+
+internal fun parseCheckInHistory(raw: String): RecordsPage {
+    val rows = org.json.JSONArray(raw)
+    return RecordsPage(List(rows.length()) { i ->
+        val row = rows.getJSONObject(i)
+        val method = row.getString("method").lowercase()
+        val target = row.getInt("targetValue")
+        val reviewed = row.getBoolean("reviewedByMe")
+        val submitter = if (row.isNull("submitterName")) null else row.getString("submitterName").takeIf { it.isNotBlank() }
+        val redacted = reviewed && submitter == null
+        val plan = CheckInPlanSnapshot(0, method, null, target.takeIf { method == "count" },
+            target.takeIf { method == "timed" }, if (row.isNull("unit")) null else row.getString("unit"))
+        val record = CheckInRecord(row.getString("id"), if (row.isNull("habitId")) "" else row.getString("habitId"),
+            row.getString("status"), row.getInt("actualValue").takeUnless { method == "review" },
+            row.getInt("pointsAwarded"), 0, row.getString("date"), plan)
+        AccountRecord.CheckIn(if (redacted) "图文审核" else row.getString("habitName"), record, row.getString("submittedAtUtc"),
+            if (redacted || row.isNull("note")) null else row.getString("note"),
+            if (redacted) emptyList() else row.getJSONArray("imageIds").let { ids -> List(ids.length()) { ids.getString(it) } },
+            reviewed, if (row.isNull("approvedAt")) null else row.getString("approvedAt"), submitter)
+    }, 1, false)
+}
 
 interface RecordsRepository {
     suspend fun weeklyReport(token: String, week: String, request: Boolean): WeeklyReading = throw UnsupportedOperationException()

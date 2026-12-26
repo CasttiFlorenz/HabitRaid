@@ -9,7 +9,7 @@ public sealed class AgentPreviewService(IPlanCandidateProvider provider)
     {
         if (input.RequestId == Guid.Empty || input.Goal?.Length > 500 ||
             input.Preferences?.Length > 500 || input.Unit?.Length > 40 ||
-            input.PreferredMethod is not (null or "count" or "timed"))
+            input.PreferredMethod is not (null or "count" or "timed" or "review"))
             return new(400, ErrorCode: "invalid_request");
         if (string.IsNullOrWhiteSpace(input.Goal)) return new(400, ErrorCode: "goal_required");
         try

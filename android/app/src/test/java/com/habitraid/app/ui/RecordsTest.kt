@@ -7,6 +7,49 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RecordsTest {
+    @Test fun historyRangeIncludesBothEndpointsAndAllowsOpenBounds() {
+        assertTrue(inHistoryRange("2026-12-21", "2026-12-21", null))
+        assertTrue(inHistoryRange("2026-12-27", null, "2026-12-27"))
+        assertTrue(inHistoryRange("2026-12-27", "2026-12-27", "2026-12-27"))
+        assertFalse(inHistoryRange("2026-12-28", "2026-12-21", "2026-12-27"))
+        assertFalse(inHistoryRange("2026-12-20", "2026-12-21", null))
+    }
+
+    @Test fun teammateEvidenceExpiresAtMondayWhileOwnEvidenceRemains() {
+        val json = """[{"id":"approval","habitName":"散步","status":"Approved","method":"Review",
+            "actualValue":0,"targetValue":0,"pointsAwarded":0,"date":"2026-12-21",
+            "submittedAtUtc":"2026-12-21T09:00:00Z","approvedAt":"2026-12-21T10:00:00Z",
+            "submitterName":"小林","note":"公园","imageIds":["photo"],"reviewedByMe":true}]"""
+        val row = parseCheckInHistory(json).items.single() as AccountRecord.CheckIn
+        val monday = java.time.LocalDate.parse("2026-12-21")
+        val current = row.visibleForWeek(monday)
+        assertEquals("小林", current.submitterName)
+        assertEquals("公园", current.note)
+        assertEquals(listOf("photo"), current.imageIds)
+        val expired = row.visibleForWeek(monday.plusWeeks(1))
+        assertEquals("图文审核", expired.habitName)
+        assertNull(expired.submitterName)
+        assertNull(expired.note)
+        assertTrue(expired.imageIds.isEmpty())
+        assertEquals(row.approvedAt, expired.submittedAtUtc)
+        val own = row.copy(reviewedByMe = false, submitterName = null)
+        assertEquals(own, own.visibleForWeek(monday.plusWeeks(1)))
+    }
+
+    @Test fun mergedHistoryRetainsOwnEvidenceButHidesAnonymousReviewEvidence() {
+        val own = """{"id":"mine","habitId":"h","habitName":"晚间散步","status":"Approved",
+            "method":"Review","actualValue":0,"targetValue":0,"pointsAwarded":1,
+            "date":"2026-12-21","submittedAtUtc":"2026-12-21T09:00:00Z","note":"散步",
+            "imageIds":["i"],"reviewedByMe":false}"""
+        val vote = own.replace("mine","vote").replace("false","true")
+        val rows = parseCheckInHistory("[$own,$vote]").items.filterIsInstance<AccountRecord.CheckIn>()
+        assertEquals("散步",rows.first().note)
+        assertEquals(listOf("i"),rows.first().imageIds)
+        assertEquals("review",rows.first().record.plan?.method)
+        assertTrue(rows.last().reviewedByMe)
+        assertNull(rows.last().note)
+        assertTrue(rows.last().imageIds.isEmpty())
+    }
     private val check = AccountRecord.CheckIn("晚间散步", CheckInRecord("c", "habit", "Valid", 1, 3, 8))
     private val action = AccountRecord.Raid("a", "r", "队名", "2026-12-19T00:00:00Z", 2,
         RaidEvent.Action("attack", 1, 4))

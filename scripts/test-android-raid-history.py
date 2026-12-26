@@ -94,15 +94,15 @@ def main():
         def open_raids():
             # Wait for the active category, not just the permanently visible tab label.
             def active(label):
-                return any(n.get('package')==APP and n.get('content-desc')=='刷新'+label
+                return any(n.get('package')==APP and n.get('content-desc')=='筛选'+label
                            for n in ui.tree().iter('node'))
             if active('副本记录'):
                 return
-            ui.find('刷新打卡记录',False)
+            ui.find('筛选打卡记录',False)
             ui.tap('副本记录',False)
             if active('打卡记录'):
                 ui.tap('副本记录',False)
-            ui.find('刷新副本记录',False)
+            ui.find('筛选副本记录',False)
         login(aid); records(); ui.find('午休散步',False)
         ui.find('+'+str(check['pointsAwarded'])+'行动点',False)
         assert not any('提交时方案' in text or '撤回' in text for text in ui.record('check-in-records',393))
@@ -132,7 +132,7 @@ def main():
         assert positions == [(n.get('text'),n.get('bounds')) for n in after.iter('node') if n.get('package')==APP and n.get('text','').startswith('晨读小组 ')], 'History scroll position changed'
         ui.record('history-restored',393); print('PASS mixed-feed pagination and exact scroll restoration',flush=True)
         db.compose('pause','api'); ui.record('before-offline-refresh',393)
-        refresh = ui.find('刷新副本记录',False)
+        refresh = ui.find('副本记录',False)
         print('Refreshing history at '+refresh.get('bounds'),flush=True)
         ui.tap_node(refresh); ui.record('offline-loading',393)
         for attempt in range(12):
@@ -154,7 +154,7 @@ def main():
         ui.find('还没有打卡记录',False); open_raids()
         ui.tap('夜跑互助组',False); ui.find('副本结算',False)
         ui.find('团队贡献榜'); ui.find('夜跑互助组'); ui.find('+18 经验')
-        ui.tap('返回副本记录'); ui.find('刷新副本记录',False)
+        ui.tap('返回副本记录'); ui.find('筛选副本记录',False)
         ui.tap('今日',False)
         if '新建' not in ui.texts(ui.tree()):
             ui.tap('今日',False)

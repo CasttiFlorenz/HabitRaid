@@ -157,10 +157,13 @@ def exercise():
     assert db.sql('SELECT count(*) FROM "DailyCheckIns"').strip() == "0"
     results = raid.race(lambda: decide(first, b), lambda: decide(first, c))
     assert sorted(x["pointsAwarded"] for x in results) == [0, 1]
-    read_image(image, b, 404)
-    read_image(image, c, 404)
+    winner, other_reviewer = (b, c) if results[0]["pointsAwarded"] else (c, b)
+    assert read_image(image, winner) == original
+    read_image(image, other_reviewer, 404)
     assert read_image(image, owner) == original
-    request("review-submissions/" + first["id"], b, 404)
+    approved = request("review-submissions/" + first["id"], winner)
+    assert approved["status"] == "Approved" and not approved["canDecide"]
+    request("review-submissions/" + first["id"], other_reviewer, 404)
     assert request("reviews/inbox", c) == []
     assert decide(first, b)["pointsAwarded"] == 0
     request("check-ins/" + first["id"] + "/withdraw", owner, 404, method="POST")
@@ -226,6 +229,13 @@ def exercise():
     request(squad + "/leave", c, 204, dict(membershipId=member_c))
     read_image(native_image, c, 404)
     read_image(native_image, owner)
+    # C approved the second submission. A previous approval no longer grants content access
+    # after leaving, even inside the same calendar week.
+    request("review-submissions/" + second["id"], c, 404)
+    read_image(next(x for x in archive if x["id"] == second["id"])["imageIds"][0], c, 404)
+    former = next(x for x in request("check-ins/records", c) if x["id"] == second["id"])
+    assert former["reviewedByMe"] and not former["imageIds"] and not former.get("note")
+    assert not former.get("submitterName") and former["habitName"] == "图文审核"
     print("PASS private image bytes and immediate revocation of previously shared links")
 
 

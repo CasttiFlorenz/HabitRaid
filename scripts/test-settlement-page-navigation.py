@@ -38,7 +38,7 @@ def main():
         client=json.loads((OUT/'client.json').read_text(encoding='utf-8'));assert client['status']=='passed'
         assert db.sql(f'''SELECT count(*) FROM "RaidRuns" r JOIN "RaidPreparations" p ON p."Id"=r."RaidPreparationId" WHERE p."SquadId"='{squad}';''')=='4'
         assert q('raid-runs/'+run+'/report',a)['phase']=='completed'
-        report.update(status='passed',threeReasonsAndNoReward=True,profileLevel=2,newPreparationWithoutOldBattle=True,newRunNotStarted=True)
+        report.update(status='passed',threeReasonsAndNoReward=True,profileLevel=client['profileLevel'],newPreparationWithoutOldBattle=True,newRunNotStarted=True)
         print(json.dumps(report),flush=True)
     except subprocess.CalledProcessError as e:
         (OUT/'service-error.log').write_text((e.stdout or '')+(e.stderr or ''),encoding='utf-8');raise RuntimeError('Service failed; inspect service-error.log') from None

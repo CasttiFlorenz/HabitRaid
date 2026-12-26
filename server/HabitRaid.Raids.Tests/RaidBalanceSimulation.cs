@@ -30,32 +30,26 @@ internal static class RaidBalanceSimulation
         var balance = RaidBalance.Get(definition);
         foreach (var difficulty in balance.Difficulties)
         {
-            Simulate("daily", 2, difficulty, 1, (_, _) => 1, "victory", distinctDays: difficulty == "normal" ? 2 : 3);
-            Simulate("daily", 3, difficulty, 1, (_, _) => 1, "victory", distinctDays: difficulty == "normal" ? 2 : 3);
+            Simulate("daily", 2, difficulty, 1, (_, _) => 1, difficulty == "normal" ? "victory" : "wipe", distinctDays: 2);
+            Simulate("daily", 3, difficulty, 1, (_, _) => 1, difficulty == "normal" ? "victory" : "wipe", distinctDays: 2);
         }
 
-        Simulate("partial", 3, "normal", 3, (player, day) => player == day ? 0 : 1, "victory", distinctDays: 3);
-        Simulate("offline", 2, "normal", 5, (_, _) => 0, "wipe", distinctDays: 2);
+        Simulate("partial", 3, "normal", 3, (player, day) => player == day ? 0 : 1, "victory", distinctDays: 2);
+        Simulate("offline", 2, "normal", 5, (_, _) => 0, "timeout", distinctDays: 4);
         Simulate("offline", 3, "hard", 7, (_, _) => 0, "wipe", distinctDays: 2);
-        Simulate("many habits", 3, "hard", 12, (_, _) => 9, "victory", distinctDays: 3);
+        Simulate("many habits", 3, "hard", 12, (_, _) => 9, "victory", distinctDays: 2);
         Simulate("zero applicable habits", 2, "normal", 0, (_, _) => 0, "timeout", distinctDays: 4);
-        Simulate("weekly waiver resets (save points)", 2, "hard", 7, (_, day) => day == 0 ? 5 : 0,
-            "wipe", distinctDays: 4, weeklyTarget: 1, spendPoints: false);
-
-        var misses = new[] { 0, 3, 5, 7, 12 };
-        var damages = misses.Select(count => balance.NightDamage(count)).ToArray();
-        Require(damages.SequenceEqual(new[] { 0, 6, 10, 14, 20 }), "night damage table");
-        Console.WriteLine("Night damage (misses:damage) " + string.Join(" ", misses.Zip(damages, (m, d) => $"{m}:{d}")));
-        Require(balance.NightDamage(0, 4) == 0 && balance.NightDamage(7, 4) == 10, "shield");
-        Console.WriteLine("Seven applicable habits, two weekly waivers: 7 -> 5 misses, 14 -> 10 damage");
+        Simulate("save points", 2, "hard", 7, (_, day) => day == 0 ? 5 : 0,
+            "wipe", distinctDays: 2, spendPoints: false);
 
         void Simulate(string name, int playerCount, string difficulty, int habits,
-            Func<int, int, int> completedHabits, string expected, int distinctDays, int weeklyTarget = 4, bool spendPoints = true)
+            Func<int, int, int> completedHabits, string expected, int distinctDays, bool spendPoints = true)
         {
             var playerStats = balance.PlayerStats(definition.Rules.MinimumLevel);
             var bossStats = balance.BossStats(difficulty, playerCount);
             var bossHp = bossStats.MaxHp;
             var health = Enumerable.Repeat(playerStats.MaxHp, playerCount).ToArray();
+            var habitIds = Enumerable.Range(0, habits).Select(_ => Guid.NewGuid()).ToArray();
             var points = new int[playerCount];
             var completed = new HashSet<(int Player, int Habit, DateOnly Date)>();
             var startedAt = LocalToUtc(FirstDay, new TimeOnly(12, 0));
@@ -81,7 +75,9 @@ internal static class RaidBalanceSimulation
                     if (spendPoints && health[player] > 0 && bossHp > 0 && points[player] >= definition.Rules.AttackCost)
                     {
                         points[player] -= definition.Rules.AttackCost;
-                        bossHp = Math.Max(0, bossHp - balance.AttackDamage(playerStats.Attack, bossStats.Defense));
+                        var attack = RaidBalance.Inspiration(playerStats.Attack, bossStats.Defense,
+                            completed.Where(c => c.Player == player && c.Date == day).Select(c => habitIds[c.Habit]));
+                        bossHp = Math.Max(0, bossHp - attack.ExpectedDamage);
                     }
                 }
 
@@ -100,17 +96,8 @@ internal static class RaidBalanceSimulation
                     break;
                 }
 
-                var week = CheckInRules.WeekOf(day);
                 for (var player = 0; player < playerCount; player++)
-                {
-                    var missed = Enumerable.Range(0, habits).Count(habit =>
-                        !completed.Contains((player, habit, day))
-                        && completed.Count(entry => entry.Player == player && entry.Habit == habit
-                            && entry.Date >= week.Start && entry.Date <= day) < weeklyTarget);
-                    if (weeklyTarget == 1)
-                        Require(missed == (days <= 3 ? 2 : 7), "Sunday must use the preceding week");
-                    health[player] = Math.Max(0, health[player] - balance.NightDamage(missed));
-                }
+                    health[player] = Math.Max(0, health[player] - RaidRunRules.DefaultNightDamage(difficulty));
 
                 Print(day, "midnight");
                 if (health.All(hp => hp == 0))

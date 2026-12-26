@@ -10,6 +10,13 @@ internal static partial class CheckInEndpoints
         var records = app.MapGroup("/api/v1/check-ins").RequireAuthorization();
         records.MapGet("/{checkInId:guid}", DetailAsync);
         records.MapGet("", HistoryAsync);
+        records.MapGet("/records", async (DateOnly? from, DateOnly? to, HttpContext http,
+            CheckInService service, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            return TryAccountId(http.User, out var accountId)
+                ? Write(await service.RecordsAsync(accountId, from, to, ct)) : Results.Unauthorized();
+        });
         records.MapGet("/today", async (ClaimsPrincipal user, CheckInService service, CancellationToken ct) =>
             TryAccountId(user, out var accountId)
                 ? Results.Ok(await service.TodayAsync(accountId, ct)) : Results.Unauthorized());

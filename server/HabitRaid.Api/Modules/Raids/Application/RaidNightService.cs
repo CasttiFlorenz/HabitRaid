@@ -56,7 +56,6 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
         db.Attach(run);
         await db.Entry(run).Collection(r => r.Participants).LoadAsync(ct);
         var characters = await db.RaidCharacters.Where(c => c.RaidRunId == run.Id).ToArrayAsync(ct);
-        var attendance = new RaidAttendance(db, clock);
         var nights = new RaidNightStore(db);
         var applied = 0;
         foreach (var date in pending)
@@ -67,9 +66,7 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
             foreach (var player in characters)
             {
                 var id = player.AccountId;
-                var habits = player.Alive && run.Rules.ChallengeVersion == null
-                    ? await attendance.DetailsAsync(id, id, run.StartedAt, date, ct) : [];
-                var damage = player.Alive ? run.Rules.DamageAtMidnight(habits.Count(h => h.Missed), amounts[id].Sum())
+                var damage = player.Alive ? run.Rules.DamageAtMidnight(0, amounts[id].Sum())
                     : new RaidNightDamage(0, 0, 0, 0);
                 var before = player.CurrentHp;
                 player.CurrentHp = Math.Max(0, before - damage.ExpectedDamage);
@@ -77,8 +74,8 @@ internal sealed class RaidNightService(HabitRaidDbContext db, TimeProvider clock
                 results.Add(new RaidNightResult
                 {
                     RaidRunId = run.Id, BusinessDate = date, AccountId = id, RuleVersion = run.Rules.RuleVersion,
-                    ChallengeVersion = run.Rules.ChallengeVersion,
-                    Missed = damage.MissedHabits, WeeklyExempt = habits.Count(h => h.Exempt),
+                    ChallengeVersion = run.Rules.CombatVersion,
+                    Missed = 0, WeeklyExempt = 0,
                     RawDamage = damage.BaseDamage, Mitigated = damage.BaseDamage - damage.ExpectedDamage,
                     HpBefore = before, HpAfter = player.CurrentHp
                 });

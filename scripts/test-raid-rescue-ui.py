@@ -32,7 +32,9 @@ def main():
         launcher=['cmd.exe','/c',str(ROOT/'android/gradlew.bat')] if os.name=='nt' else [str(ROOT/'android/gradlew')]
         result=subprocess.run([*launcher,':app:testDebugUnitTest','--tests','com.habitraid.app.ui.Issue220RealInterfaceTest','--rerun-tasks','--offline','--console=plain'],cwd=ROOT/'android',env=env,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=300)
         (OUT/'gradle.log').write_text(result.stdout+result.stderr,encoding='utf-8');assert result.returncode==0,'Client integration failed; inspect gradle.log'
-        assert json.loads((OUT/'client.json').read_text(encoding='utf-8'))['status']=='passed'
+        evidence=json.loads((OUT/'client.json').read_text(encoding='utf-8'))
+        assert evidence['status']=='passed' and evidence['runId']==run
+        assert evidence['hpAfter']==4 and evidence['charged']==1 and evidence['sentRequests']==1
         assert db.sql(f'''SELECT count(*) FROM "RaidActions" WHERE "RaidRunId"='{run}';''')=='1'
         assert db.sql(f'''SELECT count(*) FROM "ActionPointLedgerEntries" WHERE "RaidRunId"='{run}';''')=='1'
         report.update(status='passed',automaticDownObserver=True,oldSelectionNoCharge=True,actions=1,debits=1)

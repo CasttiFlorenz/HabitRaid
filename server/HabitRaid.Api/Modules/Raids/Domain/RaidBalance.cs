@@ -80,7 +80,7 @@ internal sealed class RaidBalance
     internal static int Healing(int healHp, int currentHp, int maxHp) =>
         currentHp <= 0 ? 0 : Math.Min(healHp, Math.Max(0, maxHp - currentHp));
 
-    // F12 only. Existing runs still use the original remaining-HP limit.
+    // HP-based battles cap this boosted value at the remaining boss health.
     internal static RaidInspiration Inspiration(int attack, int bossDefense, IEnumerable<Guid> achievedHabitIds,
         int maxStacks = 5, int percentPerStack = 10)
     {

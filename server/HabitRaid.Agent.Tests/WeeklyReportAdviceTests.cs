@@ -47,6 +47,10 @@ internal static class WeeklyReportAdviceTests
             using var client = new HttpClient(new ModelHandler("responses", output));
             VerifyFailure(await Service(client, "responses").GenerateAsync(stats, default), stats);
         }
+        // A valid first item cannot mask a missing second habit.
+        var pair = stats with { Habits = [stats.Habits[0], new(Guid.NewGuid(), "Another", 3, "次", 1)] };
+        using (var partial = new HttpClient(new ModelHandler("responses", good)))
+            VerifyFailure(await Service(partial, "responses").GenerateAsync(pair, default), pair);
         using var slow = new HttpClient(new ModelHandler("responses", good, timeout: true))
             { Timeout = TimeSpan.FromMilliseconds(100) };
         VerifyFailure(await Service(slow, "responses").GenerateAsync(stats, default), stats);

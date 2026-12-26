@@ -86,6 +86,12 @@ class FakeModel(BaseHTTPRequestHandler):
             "reminderRecommendation": "晚上提醒", "riskNotice": "可按情况调整",
             "rationale": RATIONALE,
         }
+        if model_input["preferredMethod"] == "review":
+            assert "weeklyTargetCount" in payload["text"]["format"]["schema"]["required"]
+            candidate.update(method="review", weeklyTargetCount=3, weeklyTargetDays=None,
+                             targetCount=None, unit=None, completionCriteria="完成一张速写",
+                             evidenceRequirements="拍摄作品并交给队友审核",
+                             rationale="每周三次，隔天画一幅，预留审核时间。")
         try:
             self.reply(candidate)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
@@ -154,6 +160,7 @@ def run(override, model):
         verify_preview(base, query)
     elif "--weekly-only" not in sys.argv:
         verify(base, query)
+        verify_preview(base, query)
 
     if "--preview-only" not in sys.argv:
         def restart():
@@ -265,6 +272,18 @@ def verify_preview(base, query):
     assert invalid["errorCode"] == "invalid_weekly_target"
     call(base, "agent-drafts/preview", 400, {**payload, "goal": " "}, token)
     assert snapshot() == before, "Failed or abandoned previews persisted data"
+    photo = {"requestId": str(uuid4()), "goal": "速写练习", "preferredMethod": "review"}
+    proposed = call(base, "agent-drafts/preview", 200, photo, token)["recommendation"]
+    assert proposed["method"] == "review" and proposed["weeklyTargetCount"] == 3
+    assert proposed["weeklyTargetDays"] is None and "审核" in proposed["rationale"]
+    assert snapshot() == before
+    sketch = call(base, "habits", 201, {"name": photo["goal"], "requestId": str(uuid4())}, token)
+    route = f"habits/{sketch['id']}/check-in-plan"
+    config = dict(requestId=str(uuid4()), expectedVersion=1, method=proposed["method"],
+                  weeklyTargetCount=proposed["weeklyTargetCount"])
+    call(base, route, 200, config, token, "PUT")
+    assert call(base, route, 200, token=token)["weeklyTargetCount"] == 3
+    print("Photo review preview and weekly plan save passed.", flush=True)
     # Persist the final edited fields only after the user saves the preview.
     habit = call(base, "habits", 201, {"name": payload["goal"], "requestId": str(uuid4())}, token)
     plan = f"habits/{habit['id']}/check-in-plan"

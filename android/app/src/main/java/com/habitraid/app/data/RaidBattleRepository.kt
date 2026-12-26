@@ -13,7 +13,8 @@ data class RaidNightCause(val missed: Int, val weeklyExempt: Int, val rawDamage:
 data class RaidRiskSummary(val businessDate: String, val totalHabits: Int, val checkedToday: Int, val weeklyExempt: Int, val missed: Int, val weeklyTargetMet: Int? = null)
 data class RaidBattleEvent(val kind: String, val at: String, val version: Int?, val actorMembershipId: String?,
     val targetMembershipId: String?, val amount: Int?, val businessDate: String?, val team: List<RaidNightMember>, val myNight: RaidNightCause? = null)
-data class RaidSkillEffects(val attack: Int, val defense: Int, val support: Int, val rescue: Int)
+data class RaidSkillEffects(val attack: Int, val defense: Int, val support: Int, val rescue: Int,
+    val inspirationStacks: Int? = null, val bonusPercent: Int? = null)
 data class BattleChallenge(val version: Int, val remainingSeconds: Long, val myContribution: Long,
     val inspirationStacks: Int, val bonusPercent: Int, val expectedAttack: Int, val nightDamage: Int,
     val experiencePercent: Int)
@@ -62,7 +63,7 @@ internal fun parseRaidBattle(raw: String): RaidBattleSnapshot {
                     it.getInt("mitigated"), it.getInt("hpBefore"), it.getInt("hpAfter")) }) } }, root.text("serverTime"),
         summary?.let { RaidRiskSummary(it.getString("businessDate"), it.getInt("totalHabits"), it.getInt("checkedToday"), it.getInt("weeklyExempt"), it.getInt("missed"), it.number("weeklyTargetMet")) },
         root.optJSONObject("effects")?.let { RaidSkillEffects(it.getInt("attack"), it.getInt("defense"),
-            it.getInt("support"), it.getInt("rescue")) }, root.number("shieldCap"),
+            it.getInt("support"), it.getInt("rescue"), it.number("inspirationStacks"), it.number("bonusPercent")) }, root.number("shieldCap"),
         root.optJSONObject("challenge")?.let { c ->
             BattleChallenge(c.getInt("version"), c.getLong("remainingSeconds"), c.getLong("myContribution"),
                 c.getInt("inspirationStacks"), c.getInt("bonusPercent"), c.getInt("expectedAttack"),

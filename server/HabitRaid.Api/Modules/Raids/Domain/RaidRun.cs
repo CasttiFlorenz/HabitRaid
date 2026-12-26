@@ -29,9 +29,16 @@ internal sealed record RaidRunRules(
     public int? InspirationPercent { get; init; }
     public int? MaxStacks { get; init; }
 
+    // HP-based runs keep their victory condition, but use v2 combat for future actions
+    // and nights. Never rewrite existing action receipts or settled night records.
+    internal int CombatVersion => ChallengeVersion ?? 2;
+    internal static int DefaultNightDamage(string difficulty) => difficulty == "hard" ? 8 : 3;
+    internal int FixedNightDamage => NightDamage ?? DefaultNightDamage(Difficulty);
+    internal int StackLimit => MaxStacks ?? 5;
+    internal int BonusPerStack => InspirationPercent ?? 10;
+
     internal RaidNightDamage DamageAtMidnight(int missed, int shield) =>
-        NightDamage is int damage ? new(0, damage, shield, Math.Max(0, damage - shield)) :
-            RaidBalance.CalculateNightDamage(missed, DamagePerMiss, NightDamageCap, shield);
+        new(0, FixedNightDamage, shield, Math.Max(0, FixedNightDamage - shield));
 }
 
 internal sealed class RaidRunParticipant

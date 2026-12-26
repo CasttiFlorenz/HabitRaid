@@ -100,6 +100,13 @@ def wait_until(predicate):
 def fixture(week):
     aid,a=inv.account()
     bid,b=inv.account()
+    current=week+timedelta(days=7)
+    live_path=f"weekly-reports/{current}"
+    initial=inv.request(live_path,a)
+    check(initial["status"]=="Live" and initial["statistics"]["habits"]==[] and not initial["advice"]
+          and not initial["canRetry"],"New account should have live empty statistics")
+    inv.request(live_path,a,400,method="POST")
+    inv.request(f"weekly-reports/{current+timedelta(days=7)}",a,400)
     shared.SECRETS.extend([a,b])
     team=inv.team(a)
     inv.request("squad-invitations/join",b,201,dict(code=inv.create(team,a)["code"],requestId=str(uuid4())))
@@ -130,6 +137,12 @@ def fixture(week):
                 inv.request(f"review-submissions/{row['id']}/decisions",b,200,dict(decision="approve"))
             completed=2
         expected.append(dict(habitId=hid,name=name,target=target,unit="次" if method=="review" else "天",completed=completed))
+    live=inv.request(live_path,a)
+    check(live["status"]=="Live" and sorted(live["statistics"]["habits"],key=lambda h:h["habitId"])==
+          sorted(expected,key=lambda h:h["habitId"]),"Current-week statistics did not reflect new records")
+    check(inv.request(live_path,b)["statistics"]["habits"]==[],"Another account received the author's habits")
+    check(db.sql('SELECT count(*) FROM "WeeklyReports"')=="0","Open-week read persisted a report")
+    CASES.append("live-stats-fresh-isolated-and-never-cached")
     day=week+timedelta(days=1)
     since=week-timedelta(days=7)
     db.sql(f'''UPDATE "Habits" SET "CreatedAtUtc"='{since}T00:00:00Z' WHERE "AccountId"='{aid}';

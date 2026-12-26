@@ -79,13 +79,13 @@ internal static class NightAcceptanceTests
             }
             Check(await Night(new DateOnly(2026,12,13))==1,"Missing midnight");
             db.ChangeTracker.Clear();
-            var expected=scenario switch { "baseline"=>new[]{6,10,14},"two-weekly-exemptions"=>new[]{6,10,10},_=>new[]{0,0,0} };
+            var expected=new[]{8,8,8};
             var rows=await db.RaidNightResults.AsNoTracking().Where(n=>n.RaidRunId==run.Id).ToArrayAsync();
             for(var i=0;i<3;i++)
             {
                 var row=rows.Single(n=>n.AccountId==actors[i].Id);
-                Check(row.HpBefore==16&&row.HpAfter==16-expected[i]&&row.RawDamage==expected[i],"Independent 3/5/7 damage table mismatch");
-                Check(row.WeeklyExempt==(scenario=="two-weekly-exemptions"&&i==2?2:0),"Wrong weekly exemption count");
+                Check(row.HpBefore==16&&row.HpAfter==16-expected[i]&&row.RawDamage==expected[i],"Fixed hard damage must be independent of attendance");
+                Check(row.WeeklyExempt==0 && row.Missed==0,"Fixed damage must not reveal attendance");
             }
             var snapshot=await Hp();
             var duplicate=await Night(new DateOnly(2026,12,13));
@@ -94,10 +94,15 @@ internal static class NightAcceptanceTests
             records.Add(new {scenario,runId=run.Id,firstNight=actors.Select((a,i)=>new {player=i,damage=expected[i],hp=16-expected[i]}),daytimeActionsWithoutRetaliation=scenario=="baseline"?3:0});
             if(scenario=="two-weekly-exemptions")
             {
+                // One shield keeps the rescuer alive through the second hard night.
+                await using var guardDb=new HabitRaidDbContext(options);
+                var defense=await new RaidActionService(guardDb,clock,new CheckInService(guardDb,clock))
+                    .SubmitAsync(squad.Id,run.Id,actors[0].Id,new(Guid.NewGuid(),"defense",1,roster[0].Id),default);
+                Check(defense.Value?.Shield==4,"Second-night defense failed");
                 clock.Now=midnight.AddDays(1);
                 await Night(new DateOnly(2026,12,14));db.ChangeTracker.Clear();
                 var second=await db.RaidNightResults.AsNoTracking().Where(n=>n.RaidRunId==run.Id&&n.BusinessDate==new DateOnly(2026,12,14)).ToArrayAsync();
-                Check(second.All(n=>n.WeeklyExempt==0)&&second.Single(n=>n.AccountId==actors[2].Id).Missed==7,"New week retained exemptions");
+                Check(second.Length==3 && second.All(n=>n.WeeklyExempt==0 && n.Missed==0 && n.RawDamage==8) && second.Single(n=>n.AccountId==actors[0].Id).HpAfter==4,"Wrong fixed damage after week rollover");
                 var version=await db.RaidRuns.Where(r=>r.Id==run.Id).Select(r=>r.StateVersion).SingleAsync();
                 await using var rescueDb=new HabitRaidDbContext(options);
                 var rescued=await new RaidActionService(rescueDb,clock,new CheckInService(rescueDb,clock)).SubmitAsync(squad.Id,run.Id,actors[0].Id,new(Guid.NewGuid(),"rescue",version,roster[1].Id),default);
@@ -105,12 +110,12 @@ internal static class NightAcceptanceTests
                 Check(await db.RaidCharacters.AnyAsync(c=>c.RaidRunId==run.Id&&c.AccountId==actors[1].Id&&c.CurrentHp==4&&c.RescuesUsed==1),"Wrong rescue HP or count");
                 clock.Now=midnight.AddDays(2);await Night(new DateOnly(2026,12,15));db.ChangeTracker.Clear();
                 Check((await new RaidSettlementStore(db).FindAsync(run.Id,default))?.Reason==RaidEndReason.Wipe,"Missing wipe after rescue");
-                Check(await db.ActionPointLedgerEntries.CountAsync(l=>l.RaidRunId==run.Id)==1,"Night charged points or rescue posted twice");
-                records.Add(new {scenario="week-reset-rescue-wipe",weeklyExempt=0,rescueHp=4,rescueCost=1,nights=3});
+                Check(await db.ActionPointLedgerEntries.CountAsync(l=>l.RaidRunId==run.Id)==2,"Night charged points or rescue posted twice");
+                records.Add(new {scenario="week-reset-rescue-wipe",weeklyExempt=0,rescueHp=4,defenseCost=1,rescueCost=1,nights=3});
             }
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
-        await File.WriteAllTextAsync(report,JsonSerializer.Serialize(new {status="passed",cases=records,reused="Existing #202 evidence covers shield, offline catch-up and transaction rollback; not rerun here"},new JsonSerializerOptions {WriteIndented=true}));
-        Console.WriteLine("PASS #222 exact damage, two weekly exemptions, daytime actions, all-attendance, week reset, paid rescue and wipe; existing shield/rollback/recovery reused");
+        await File.WriteAllTextAsync(report,JsonSerializer.Serialize(new {status="passed",cases=records},new JsonSerializerOptions {WriteIndented=true}));
+        Console.WriteLine("PASS #222 fixed hard damage, varying attendance, daytime actions, all-attendance, week reset, paid rescue and wipe; shield and rescue verified");
     }
 }

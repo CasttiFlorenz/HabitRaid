@@ -9,7 +9,7 @@ import java.time.temporal.TemporalAdjusters
 
 internal enum class ReadingPage { Report, Inbox, Archive }
 internal data class ReadingState(val owner: String? = null, val page: ReadingPage? = null,
-    val week: LocalDate = monday(), val reportWeek: LocalDate = monday().minusWeeks(1),
+    val week: LocalDate = monday(), val reportWeek: LocalDate = week,
     val report: WeeklyReading? = null, val rows: List<ReviewReading> = emptyList(),
     val detail: ReviewReading? = null, val images: Map<String, ByteArray> = emptyMap(),
     val busy: Boolean = false, val message: String? = null)
@@ -31,7 +31,9 @@ internal class ReadingController(private val scope: CoroutineScope,
     fun attach(owner: String?) { epoch++; job?.cancel(); visible = false; mutable.value = ReadingState(owner) }
     fun open(page: ReadingPage) {
         epoch++; job?.cancel()
-        mutable.value = state.value.copy(page = page, detail = null, images = emptyMap(), report = null, rows = emptyList(), busy = false, message = null)
+        mutable.value = state.value.copy(page = page, detail = null, images = emptyMap(),
+            reportWeek = if (page == ReadingPage.Report) monday() else state.value.reportWeek,
+            report = null, rows = emptyList(), busy = false, message = null)
         visible(true)
     }
     fun visible(value: Boolean) {
@@ -46,7 +48,13 @@ internal class ReadingController(private val scope: CoroutineScope,
     fun week(delta: Long) {
         val old = state.value
         val date = (if (old.page == ReadingPage.Report) old.reportWeek else old.week).plusWeeks(delta)
-        if (date > (if (old.page == ReadingPage.Report) monday().minusWeeks(1) else monday())) return
+        selectWeek(date)
+    }
+    fun selectWeek(monday: LocalDate) {
+        val old = state.value
+        if (old.page != ReadingPage.Report && old.page != ReadingPage.Archive) return
+        if (monday.dayOfWeek != DayOfWeek.MONDAY || monday > com.habitraid.app.ui.monday()) return
+        val date = monday
         epoch++; job?.cancel()
         mutable.value = old.copy(week = if (old.page == ReadingPage.Archive) date else old.week,
             reportWeek = if (old.page == ReadingPage.Report) date else old.reportWeek,
@@ -64,8 +72,13 @@ internal class ReadingController(private val scope: CoroutineScope,
                 do {
                     val old = state.value
                     if (old.page == ReadingPage.Report) {
-                        val result = try { report(old.reportWeek.toString(), retryRequest) }
-                            catch (error: ApiFailure) { if (generation != epoch || !visible) return@launch; if (error.status == 404 && !retryRequest) report(old.reportWeek.toString(), true) else throw error }
+                        val completed = old.reportWeek < monday()
+                        val week = old.reportWeek.toString()
+                        val result = try { report(week, completed && retryRequest) }
+                            catch (error: ApiFailure) {
+                                if (generation != epoch || !visible) return@launch
+                                if (completed && error.status == 404 && !retryRequest) report(week, true) else throw error
+                            }
                         if (generation != epoch) return@launch
                         mutable.value = state.value.copy(report = result, busy = false)
                         retryRequest = false

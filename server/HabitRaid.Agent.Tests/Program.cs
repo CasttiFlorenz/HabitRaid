@@ -38,6 +38,14 @@ Check(new PlanGenerationResult(timed).Candidate == timed && PlanCandidateValidat
 Check(PlanCandidateValidator.Validate(timed with { Unit = "次" }) == "invalid_duration_target",
     "count unit cannot leak into timed plans");
 
+var review = valid with { Method = "review", Unit = null, TargetCount = null, WeeklyTargetDays = null, WeeklyTargetCount = 10 };
+Check(PlanCandidateValidator.Validate(review) is null, "review supports several submissions per day");
+Check(PlanCandidateValidator.Validate(review with { WeeklyTargetDays = 1 }) == "invalid_review_target" &&
+      PlanCandidateValidator.Validate(review with { WeeklyTargetCount = 0 }) == "invalid_review_target" &&
+      PlanCandidateValidator.Validate(review with { WeeklyTargetCount = null }) == "invalid_review_target" &&
+      PlanCandidateValidator.Validate(valid with { WeeklyTargetCount = 1 }) == "invalid_weekly_target",
+      "weekly counts and daily plans are mutually exclusive");
+
 var previewInput = new GenerateDraftRequest(Guid.NewGuid(), "Read books", null, "count", "pages");
 var previews = new AgentPreviewService(new StubProvider(valid));
 var preview = await previews.PreviewAsync(previewInput, CancellationToken.None);

@@ -490,3 +490,10 @@ Android 按读回配置调度本地通知，在关闭、归档或删除成功后
 | 429 / 5xx | 请求受限 / 服务异常 | 显示可重试状态，写入重试复用 requestId |
 
 新增业务错误使用稳定的 errorCode 和可读 message，例如 `{"errorCode":"invalid_habit_name","message":"请输入习惯名称"}`。版本冲突在允许读取该资源时附 currentVersion。现有认证接口部分错误仅有 message，401 可能无正文；客户端先处理状态码。已发布字段改名、改变类型或将可选字段改为必填时，提供兼容期或新增版本。接口 PR 附一份成功、一份失败的脱敏请求响应，标清已验证的状态码。
+
+## 个人记录、周报和图文方案（#381、#382）
+
+- `GET /api/v1/check-ins/records?from=2026-12-14&to=2026-12-20` 只返回本人记录及本人通过的审核动作。日期按北京时间，两个边界均含当天，可单独省略。起日迟于终日返回 400。本人图文按提交日展示一次，审核动作按通过日排序。
+- `reviewedByMe` 区分审核动作。本人投通过票且双方原小队成员关系有效时，本周可读取 `submitterName`、习惯名、留言和图片。跨周或资格失效后只保留动作，不允许查看队友原文和图片。周一零点未决记录显示 `Expired`，不增加行动点。
+- `GET /api/v1/weekly-reports/{weekStart}` 使用周一日期。本周返回 `Live`，按实时进度展示，不调用远程模型。已结束周可用同路径 POST 生成建议，缺项或无效响应保留统计供重试。
+- AI 方案 `method=review` 使用正整数 `weeklyTargetCount`。天数、每日次数、时长及单位为 null。预览不入库，确认后保存。详细配置见 [Agent](../../server/HabitRaid.Api/Modules/Agent/README.md)。
