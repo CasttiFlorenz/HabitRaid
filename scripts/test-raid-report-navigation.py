@@ -42,10 +42,11 @@ def main():
             db.sql('ALTER TABLE "SettlementNotifications" DROP CONSTRAINT "Report239Hold";')
             assert process.wait(timeout=120)==0,'Client integration failed; inspect gradle.log'
         client=json.loads((OUT/'client.json').read_text(encoding='utf-8'));assert client['status']=='passed'
-        assert db.sql(f'''SELECT count(*) FROM "ExperienceEntries" WHERE "SourceId"='{run}';''')=='2'
+        # The 10 XP pool is split by contributions 12:1, rounded down per player.
+        assert db.sql(f'''SELECT count(*) FROM "ExperienceEntries" WHERE "SourceId"='{run}';''')=='1'
         assert db.sql(f'''SELECT count(*) FROM "SettlementNotifications" WHERE "RaidRunId"='{run}';''')=='2'
         assert q('raid-runs/notifications',a)==[]
-        report.update(status='passed',settlingToCompleted=True,sameRunAfterLogin=True,threeReasons=True,accountIsolation=True,experienceEntries=2)
+        report.update(status='passed',settlingToCompleted=True,sameRunAfterLogin=True,threeReasons=True,accountIsolation=True,experienceEntries=1)
         print(json.dumps(report),flush=True)
     except subprocess.CalledProcessError as e:
         (OUT/'service-error.log').write_text((e.stdout or '')+(e.stderr or ''),encoding='utf-8');raise RuntimeError('Service failed; inspect service-error.log') from None

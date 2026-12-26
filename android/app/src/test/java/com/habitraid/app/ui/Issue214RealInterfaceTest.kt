@@ -77,9 +77,15 @@ class Issue214RealInterfaceTest {
             val initial = monitor.state.value.snapshot!!
             val me = initial.members.single { it.isMe }
             assertEquals(10, me.currentHp)
-            action("attack", initial.version)
+            val attacker = repository.raidBattle(member, squad, run)
+            assertEquals(4, attacker.effects?.inspirationStacks)
+            assertEquals(40, attacker.effects?.bonusPercent)
+            assertEquals(7, attacker.effects?.attack)
+            assertEquals(3, attacker.myRisk?.expectedDamage)
+            assertEquals(3, initial.myRisk?.expectedDamage)
+            assertEquals(7, action("attack", initial.version).getInt("damage"))
             await { monitor.state.value.snapshot?.version == initial.version + 1 }
-            assertTrue(monitor.state.value.snapshot!!.boss.currentHp < initial.boss.currentHp)
+            assertEquals(initial.boss.currentHp - 7, monitor.state.value.snapshot!!.boss.currentHp)
             record("automatic-update-after-teammate-attack")
             gate.drop()
             await { monitor.state.value.connection == RaidConnectionStatus.Recovering }
@@ -101,6 +107,7 @@ class Issue214RealInterfaceTest {
             assertEquals(RaidConnectionStatus.Paused, monitor.state.value.connection)
             monitor.resume()
             await { monitor.state.value.connection == RaidConnectionStatus.Live && monitor.state.value.snapshot?.version == recovered.version + 1 }
+            assertEquals(initial.boss.currentHp - 14, monitor.state.value.snapshot!!.boss.currentHp)
             record("foreground-recovered-missed-action")
             passed = true
         } finally {

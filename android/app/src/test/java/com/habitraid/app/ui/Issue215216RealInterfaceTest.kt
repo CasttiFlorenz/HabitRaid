@@ -37,15 +37,17 @@ class Issue215216RealInterfaceTest {
             receipt
         },{scope.launch{sync()}},{fail("Unexpected auth failure")},store)
         fun record(label:String){val s=battle.snapshot!!;records+=mapOf("stage" to label,"version" to s.version,
-            "balance" to s.myBalance,"bossHp" to s.boss.currentHp,"contribution" to s.teamContribution,
-            "hp" to s.members.map{it.currentHp},"missed" to (s.myRisk?.missedHabits?:-1))}
+            "balance" to s.myBalance,"personalContribution" to s.challenge!!.myContribution,"contribution" to s.teamContribution,
+            "hp" to s.members.map{it.currentHp},"stacks" to s.challenge!!.inspirationStacks,"attack" to s.challenge!!.expectedAttack)}
         suspend fun act(kind:String,id:String?=null){controller.select(kind);if(id!=null)controller.chooseTarget(id)
             val before=battle.snapshot!!.version;controller.confirm();await{controller.state.value.stage==RaidActionStage.Success}
             await{(battle.snapshot?.version?:-1)>before}}
         var success=false
         try {
-            sync();assertNotNull(battle.snapshot!!.serverTime);assertEquals(1,battle.snapshot!!.myRisk!!.missedHabits)
-            assertEquals(2,battle.snapshot!!.myRisk!!.expectedDamage);record("before-check-in")
+            sync();assertNotNull(battle.snapshot!!.serverTime);assertNull(battle.snapshot!!.myRiskSummary)
+            assertEquals(4,battle.snapshot!!.challenge!!.inspirationStacks)
+            assertEquals(7,battle.snapshot!!.challenge!!.expectedAttack)
+            assertEquals(3,battle.snapshot!!.myRisk!!.expectedDamage);record("before-check-in")
             val hp=battle.snapshot!!.members.map{it.currentHp}
             withContext(Dispatchers.IO){
                 val body=JSONObject().put("requestId",UUID.randomUUID()).put("planVersion",env("PLAN").toInt()).put("count",1)
@@ -53,9 +55,14 @@ class Issue215216RealInterfaceTest {
                     .header("Authorization","Bearer $a").post(body.toString().toRequestBody("application/json".toMediaType())).build()
                 OkHttpClient().newCall(request).execute().use{assertEquals(201,it.code)}
             }
-            sync();assertEquals(0,battle.snapshot!!.myRisk!!.expectedDamage);assertEquals(hp,battle.snapshot!!.members.map{it.currentHp});record("after-check-in-hp-unchanged")
+            sync();assertEquals(3,battle.snapshot!!.myRisk!!.expectedDamage)
+            assertEquals(5,battle.snapshot!!.challenge!!.inspirationStacks)
+            assertEquals(8,battle.snapshot!!.challenge!!.expectedAttack)
+            val originalContribution = battle.snapshot!!.teamContribution
+            assertEquals(hp,battle.snapshot!!.members.map{it.currentHp});record("after-check-in-hp-unchanged")
             controller.attach("a",target);controller.select("attack");controller.confirm()
             await{controller.state.value.stage==RaidActionStage.Unknown};val original=pending!!;sync();record("committed-response-lost")
+            assertEquals(originalContribution + 8, battle.snapshot!!.teamContribution)
             val teammate=battle.snapshot!!.members.single{!it.isMe}.membershipId
             repo.raidAction(b,target.squadId,target.runId,RaidActionInput(UUID.randomUUID().toString(),"defense",battle.snapshot!!.version,teammate))
             controller.retry();await{controller.state.value.stage==RaidActionStage.Success};await{battle.snapshot!!.version==2}
@@ -65,7 +72,7 @@ class Issue215216RealInterfaceTest {
             act("defense",me);assertEquals(4,battle.snapshot!!.members.single{it.isMe}.shield);record("defense")
             act("support",teammate);assertEquals(15,battle.snapshot!!.members.single{!it.isMe}.currentHp);record("support")
             controller.select("attack");val before=battle.snapshot!!.myBalance
-            repo.raidAction(b,target.squadId,target.runId,RaidActionInput(UUID.randomUUID().toString(),"defense",battle.snapshot!!.version,teammate))
+            repo.raidAction(b,target.squadId,target.runId,RaidActionInput(UUID.randomUUID().toString(),"attack",battle.snapshot!!.version,null))
             controller.confirm();await{controller.state.value.stage==RaidActionStage.Stale};await{battle.snapshot!!.version==5}
             assertEquals(before,battle.snapshot!!.myBalance);record("server-stale-rejected-without-debit")
             success=true

@@ -24,7 +24,9 @@ class Issue242RealInterfaceTest {
             }
             val original=model.raidReport.value.report!!
             model.leaveRaidReportForProfile();await{model.profileInventory.value.snapshot!=null && !model.profileInventory.value.loading}
-            assertNull(model.raidReport.value.runId);assertNull(model.squadPanel.value.raid.battleTarget);assertEquals(2,model.state.value.showcase!!.level)
+            assertNull(model.raidReport.value.runId);assertNull(model.squadPanel.value.raid.battleTarget)
+            val profile=model.state.value.showcase!!
+            assertEquals(9L,profile.experience);assertEquals(1,profile.level)
             model.openRaidReport(env("RUN"));await{model.raidReport.value.stage==RaidReportStage.Completed}
             model.leaveRaidReportForHall();await{!model.squadPanel.value.busy && model.squadPanel.value.page.items.isNotEmpty()}
             assertNull(model.raidReport.value.runId);assertNull(model.battle.value.snapshot)
@@ -32,7 +34,7 @@ class Issue242RealInterfaceTest {
             assertEquals("completed",model.squadPanel.value.lobby!!.phase);assertTrue(model.squadPanel.value.lobby!!.canCreate)
             assertNull(model.squadPanel.value.raid.battleTarget);assertFalse(model.squadPanel.value.raid.open);assertNull(model.raidReport.value.runId)
             delay(100);assertNull(model.battle.value.snapshot)
-            model.openRaidFromLobby(env("SQUAD"),createNew=true)
+            model.openRaidFromLobby(env("SQUAD"))
             await{!model.squadPanel.value.busy && model.squadPanel.value.raid.open}
             assertNull(model.squadPanel.value.raid.saved);assertNull(model.squadPanel.value.raid.battleTarget)
             model.saveRaidPreparation();await{model.squadPanel.value.raid.saved!=null && !model.squadPanel.value.raid.busy}
@@ -40,7 +42,7 @@ class Issue242RealInterfaceTest {
             assertTrue(saved.members.all{it.participating==null});assertNull(model.squadPanel.value.raid.battleTarget)
             model.openRaidReport(env("RUN"));await{model.raidReport.value.stage==RaidReportStage.Completed};assertEquals(original,model.raidReport.value.report)
             File(env("EVIDENCE")).writeText(JSONObject().put("status","passed").put("runId",original.runId)
-                .put("profileLevel",2).put("newPreparationId",saved.preparationId).put("readyCount",saved.readyCount)
+                .put("profileLevel",profile.level).put("newPreparationId",saved.preparationId).put("readyCount",saved.readyCount)
                 .put("oldBattleNotReopened",true).put("historicalReportUnchanged",true).put("threeReasonsAndNoReward",true).toString(2))
         }finally{model.onBackground();model.closeRaidReport();scope.cancel()}
     }

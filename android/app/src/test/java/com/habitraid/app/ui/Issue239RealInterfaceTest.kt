@@ -28,8 +28,13 @@ class Issue239RealInterfaceTest {
             assertEquals(env("RUN"),model.raidReport.value.runId);assertNull(model.raidReport.value.report!!.reward)
             assertNull(model.squadPanel.value.raid.battleTarget)
             File(env("PENDING")).writeText("settling")
+            // Completing the live run returns its leader to configuration; history holds the result.
+            await{model.squadPanel.value.lobby?.phase=="completed" && model.squadPanel.value.raid.open}
+            assertNull(model.raidReport.value.runId);assertNull(model.squadPanel.value.raid.battleTarget)
+            model.openRaidReport(env("RUN"))
             await{model.raidReport.value.stage==RaidReportStage.Completed}
-            val first=model.raidReport.value.report!!;assertEquals("Victory",first.reason);assertEquals(10L,first.reward!!.experience.amount)
+            val first=model.raidReport.value.report!!;assertEquals("Victory",first.reason)
+            assertEquals(12L,first.myContribution);assertEquals(9L,first.reward!!.experience.amount)
             model.refreshRaidReportNotices();await{model.raidReportInbox.value.notices.any{it.runId==env("RUN")} && !model.raidReportInbox.value.loading}
             val notice=model.raidReportInbox.value.notices.single{it.runId==env("RUN")}
             model.openRaidReport(notice.runId);model.openRaidReport(notice.runId);delay(50)
@@ -43,9 +48,12 @@ class Issue239RealInterfaceTest {
             model.openRaidReport(notice.runId);await{model.raidReport.value.stage==RaidReportStage.Completed};assertEquals(first,model.raidReport.value.report)
             model.signOut();await{model.state.value.email==null};login("MEMBER")
             assertNull(model.raidReport.value.report);model.openRaidFromLobby(env("SQUAD"))
+            await{model.squadPanel.value.lobby?.phase=="completed" && !model.squadPanel.value.busy}
+            assertNull(model.raidReport.value.runId);assertNull(model.squadPanel.value.raid.battleTarget)
+            model.openRaidReport(first.runId)
             await{model.raidReport.value.stage==RaidReportStage.Completed}
             val spectator=model.raidReport.value.report!!;assertEquals(first.runId,spectator.runId);assertEquals(0,spectator.myFinalHp)
-            assertEquals(1L,spectator.myContribution);assertEquals(10L,spectator.reward!!.experience.amount)
+            assertEquals(1L,spectator.myContribution);assertEquals(0L,spectator.reward!!.experience.amount)
             for((run,reason) in listOf(env("WIPE") to "Wipe",env("TIMEOUT") to "Timeout")) {
                 model.openRaidReport(run);await{model.raidReport.value.stage==RaidReportStage.Completed}
                 assertEquals(reason,model.raidReport.value.report!!.reason);assertEquals(0L,model.raidReport.value.report!!.reward!!.experience.amount)

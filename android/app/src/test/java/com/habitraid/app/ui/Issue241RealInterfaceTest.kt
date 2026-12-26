@@ -37,7 +37,8 @@ class Issue241RealInterfaceTest {
             login("LEADER");model.refreshProfile();await{model.profileInventory.value.snapshot!=null && !model.profileInventory.value.loading}
             val before=model.profileInventory.value.snapshot!!;assertEquals(1,before.profile.level);assertEquals(0L,before.profile.experience)
             assertEquals(setOf("first","tide"),before.items.map{it.id}.toSet());record("before-settlement")
-            failProfile=true;model.openRaidFromLobby(env("SQUAD"));await{model.raidReport.value.stage==RaidReportStage.Settling}
+            // Keep the report open from history. A live battle returns to the lobby on completion.
+            failProfile=true;model.openRaidReport(env("RUN"));await{model.raidReport.value.stage==RaidReportStage.Settling}
             File(env("PENDING")).writeText("settling")
             await{model.raidReport.value.stage==RaidReportStage.Completed && model.profileInventory.value.message!=null}
             val report=model.raidReport.value.report!!;assertEquals(9L,report.reward!!.experience.amount)
