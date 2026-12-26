@@ -1,0 +1,244 @@
+{
+  "issue": 343,
+  "difficulty": "hard",
+  "checkpoint": "second-night",
+  "status": "passed",
+  "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+  "clockBeforeUtc": "2027-01-02T16:00:00+00:00",
+  "clockAfterUtc": "2027-01-03T16:00:00+00:00",
+  "before": {
+    "players": [
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "hp": 8,
+        "maxHp": 16,
+        "contribution": 12
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物甲",
+        "hp": 16,
+        "maxHp": 16,
+        "contribution": 5
+      }
+    ],
+    "actions": [
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物甲",
+        "requestId": "de893575-3a1b-44c8-8797-41a509eb7380",
+        "kind": "attack",
+        "effect": 5,
+        "cost": 1,
+        "contributionBefore": 0,
+        "contributionAfter": 5,
+        "stacks": 2
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "requestId": "92a5f222-d968-4223-a574-6132c85481b4",
+        "kind": "attack",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 0,
+        "contributionAfter": 4,
+        "stacks": 0
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "requestId": "17a8c2e1-a31e-4e61-89af-f0375060ad9a",
+        "kind": "defense",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 4,
+        "contributionAfter": 4,
+        "stacks": null
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "requestId": "cae6b955-2a73-49e1-b513-258e7dfdb73d",
+        "kind": "support",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 8,
+        "contributionAfter": 12,
+        "stacks": null
+      }
+    ],
+    "nights": [
+      {
+        "Missed": 0,
+        "HpAfter": 12,
+        "HpBefore": 16,
+        "Mitigated": 4,
+        "RaidRunId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "RawDamage": 8,
+        "RuleVersion": 1,
+        "BusinessDate": "2027-01-02",
+        "WeeklyExempt": 0,
+        "ChallengeVersion": 2
+      },
+      {
+        "Missed": 0,
+        "HpAfter": 8,
+        "HpBefore": 16,
+        "Mitigated": 0,
+        "RaidRunId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "RawDamage": 8,
+        "RuleVersion": 1,
+        "BusinessDate": "2027-01-02",
+        "WeeklyExempt": 0,
+        "ChallengeVersion": 2
+      }
+    ],
+    "balances": [
+      {
+        "actor": "人物甲",
+        "balance": 9
+      },
+      {
+        "actor": "人物乙",
+        "balance": 5
+      }
+    ]
+  },
+  "after": {
+    "players": [
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物甲",
+        "hp": 8,
+        "maxHp": 16,
+        "contribution": 5
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "hp": 0,
+        "maxHp": 16,
+        "contribution": 12
+      }
+    ],
+    "actions": [
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物甲",
+        "requestId": "de893575-3a1b-44c8-8797-41a509eb7380",
+        "kind": "attack",
+        "effect": 5,
+        "cost": 1,
+        "contributionBefore": 0,
+        "contributionAfter": 5,
+        "stacks": 2
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "requestId": "92a5f222-d968-4223-a574-6132c85481b4",
+        "kind": "attack",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 0,
+        "contributionAfter": 4,
+        "stacks": 0
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "requestId": "17a8c2e1-a31e-4e61-89af-f0375060ad9a",
+        "kind": "defense",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 4,
+        "contributionAfter": 4,
+        "stacks": null
+      },
+      {
+        "runId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "actor": "人物乙",
+        "requestId": "cae6b955-2a73-49e1-b513-258e7dfdb73d",
+        "kind": "support",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 8,
+        "contributionAfter": 12,
+        "stacks": null
+      }
+    ],
+    "nights": [
+      {
+        "Missed": 0,
+        "HpAfter": 12,
+        "HpBefore": 16,
+        "Mitigated": 4,
+        "RaidRunId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "RawDamage": 8,
+        "RuleVersion": 1,
+        "BusinessDate": "2027-01-02",
+        "WeeklyExempt": 0,
+        "ChallengeVersion": 2
+      },
+      {
+        "Missed": 0,
+        "HpAfter": 8,
+        "HpBefore": 16,
+        "Mitigated": 0,
+        "RaidRunId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "RawDamage": 8,
+        "RuleVersion": 1,
+        "BusinessDate": "2027-01-02",
+        "WeeklyExempt": 0,
+        "ChallengeVersion": 2
+      },
+      {
+        "Missed": 0,
+        "HpAfter": 8,
+        "HpBefore": 16,
+        "Mitigated": 0,
+        "RaidRunId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "RawDamage": 8,
+        "RuleVersion": 1,
+        "BusinessDate": "2027-01-03",
+        "WeeklyExempt": 0,
+        "ChallengeVersion": 2
+      },
+      {
+        "Missed": 0,
+        "HpAfter": 0,
+        "HpBefore": 8,
+        "Mitigated": 0,
+        "RaidRunId": "8d69c15e-fcaa-405a-83d4-bc63a5b1b083",
+        "RawDamage": 8,
+        "RuleVersion": 1,
+        "BusinessDate": "2027-01-03",
+        "WeeklyExempt": 0,
+        "ChallengeVersion": 2
+      }
+    ],
+    "balances": [
+      {
+        "actor": "人物甲",
+        "balance": 9
+      },
+      {
+        "actor": "人物乙",
+        "balance": 5
+      }
+    ]
+  },
+  "checks": [
+    "B support heals A by4 and costs1; contribution8 to12",
+    "second night raw damage8 and no mitigation",
+    "A HP16 to8, contribution5",
+    "B HP8 to0, contribution12 preserved",
+    "balances A9/B5 unchanged, four actions, active run, no settlement or XP posting"
+  ],
+  "screenshots": [
+    "screenshots/hard-11-member-down-A.png",
+    "screenshots/hard-12-member-down-B.png"
+  ]
+}
