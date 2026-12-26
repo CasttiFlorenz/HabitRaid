@@ -55,7 +55,6 @@ fun RaidLobbyPanel(state: SquadPanelState, model: HomeViewModel, onCheckIns: () 
 
 @Composable
 fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
-    TextButton(onClick = { model.reading.open(ReadingPage.Inbox) }) { Text("待我审核") }
     var quickAction by rememberSaveable(state.selected?.id) { mutableStateOf<String?>(null) }
     val preview = state.preview.takeIf { quickAction == "join" && state.selected == null }
     val back: () -> Unit = {
@@ -72,6 +71,19 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
     if (title == null && quickAction == null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("我的小队", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            FilledTonalButton(
+                onClick = { model.reading.open(ReadingPage.Inbox) },
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 36.dp)
+            ) {
+                AppIcon(AppSymbol.Records, size = 17.dp)
+                Spacer(Modifier.width(5.dp))
+                Text("待我审核", style = MaterialTheme.typography.labelLarge)
+            }
             AppRefreshButton("刷新", !state.busy, { model.loadSquads(state.page.page) }, state.busy)
         }
     } else AppPageHeader(title ?: when {

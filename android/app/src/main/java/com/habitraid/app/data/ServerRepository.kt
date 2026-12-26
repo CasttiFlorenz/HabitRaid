@@ -385,7 +385,7 @@ data class CheckInRecord(val id: String, val habitId: String, val status: String
     val plan: CheckInPlanSnapshot? = null)
 data class CheckInHistoryPage(val items: List<CheckInRecord>, val page: Int, val hasMore: Boolean)
 data class CheckInTimer(val id: String, val habitId: String, val planVersion: Int, val status: String, val stateVersion: Int, val elapsedSeconds: Int, val expiresAtUtc: String?)
-data class AgentRecommendation(val method: String, val weeklyTargetDays: Int, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?, val completionCriteria: String, val evidenceRequirements: String, val reminderRecommendation: String, val riskNotice: String, val rationale: String)
+data class AgentRecommendation(val method: String, val weeklyTargetDays: Int?, val targetCount: Int?, val targetDurationSeconds: Int?, val unit: String?, val completionCriteria: String, val evidenceRequirements: String, val reminderRecommendation: String, val riskNotice: String, val rationale: String, val weeklyTargetCount: Int? = null)
 data class AgentDraft(val id: String, val habitId: String, val habitVersion: Int, val status: String, val recommendation: AgentRecommendation)
 
 interface AgentRepository {
@@ -418,7 +418,7 @@ interface HabitPlanRepository {
 class ServerRepository internal constructor(private val api: HabitRaidApi) : AuthRepository, HabitRepository, SquadRepository, HabitPlanRepository, AgentRepository, RaidPreparationRepository, RaidContinuityRepository, RaidBattleRepository, RaidActionRepository, RaidReportRepository, ProfileInventoryRepository, RaidHistoryRepository, RecordsRepository, ReviewSubmissionRepository {
     override suspend fun records(token: String, category: RecordCategory, page: Int): RecordsPage {
         val response = when (category) {
-            RecordCategory.CheckIns -> api.checkIns("Bearer $token", page, 20, null)
+            RecordCategory.CheckIns -> return parseCheckInHistory(read(api.readingGet("Bearer $token", "api/v1/check-ins/records")))
             RecordCategory.Raids -> api.raidRecords("Bearer $token", page, 20)
         }
         return parseRecords(read(response), category)
@@ -922,7 +922,8 @@ private fun JSONObject.agentDraft(): AgentDraft = AgentDraft(
 private fun JSONObject.agentRecommendation(): AgentRecommendation =
     let { recommendation -> AgentRecommendation(
             method = recommendation.getString("method"),
-            weeklyTargetDays = recommendation.getInt("weeklyTargetDays"),
+            weeklyTargetDays = recommendation.nullableInt("weeklyTargetDays"),
+            weeklyTargetCount = recommendation.nullableInt("weeklyTargetCount"),
             targetCount = if (recommendation.isNull("targetCount")) null else recommendation.optInt("targetCount"),
             targetDurationSeconds = if (recommendation.isNull("targetDurationSeconds")) null else recommendation.optInt("targetDurationSeconds"),
             unit = if (recommendation.isNull("unit")) null else recommendation.optString("unit"),

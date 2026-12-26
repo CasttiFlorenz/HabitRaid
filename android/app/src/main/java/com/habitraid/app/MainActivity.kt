@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
                 imagePickerTicket = null
                 model.reviews.addImages(uris.map { it.toString() }, ticket)
             }
-            if (readingState.page != null && readingState.owner == state.email) {
+            if (readingState.page != null && readingState.page != com.habitraid.app.ui.ReadingPage.Report && readingState.owner == state.email) {
                 HabitRaidTheme {
                     com.habitraid.app.ui.ReadingDialog(readingState, model.reading) {
                         model.refreshHabits(); model.refreshActionPointBalance()
@@ -408,9 +408,8 @@ class MainActivity : ComponentActivity() {
                                             adviceKey = habitDetail.agentDraft?.id,
                                             plan = plan,
                                             retryDecision = habitDetail.pendingDecision == true,
-                                            request = { model.requestHabitAgentSuggestion(habitAgentPreferences) },
+                                            request = { model.requestHabitAgentSuggestion(habitAgentPreferences, it) },
                                             save = model::saveEditedFields,
-                                            onTeam = { model.closeHabit(); raidEntry = false; model.loadSquads() }
                                         )
                                     }
                                     HabitGroup {
@@ -535,10 +534,9 @@ class MainActivity : ComponentActivity() {
                                         adviceKey = habitForm.suggestionKey,
                                         request = {
                                             model.previewHabit()
-                                            model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null })
+                                            model.requestAgentSuggestion(agentPreferences.trim().ifBlank { null }, it)
                                         },
                                         save = model::saveNewFields,
-                                        onTeam = { creatingHabit = false; raidEntry = false; model.loadSquads() }
                                     )
                                     habitForm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 }

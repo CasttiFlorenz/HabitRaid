@@ -11,11 +11,33 @@ class ReadingIssuesTest {
   list: suspend (String?)->List<ReviewReading> = {listOf(row())}, detail: suspend (String)->ReviewReading = {row(it)},
   image: suspend (String)->ByteArray = {byteArrayOf(1)}, decide: suspend (String,Boolean)->Unit = {_,_->}) =
   ReadingController(scope,report,list,detail,image,decide,{}).also { it.attach("a") }
- @Test fun reportDefaultsToLastCompleteWeekAndRemembersSelection() {
+ @Test fun reportDefaultsToCurrentWeekOnEveryEntry() {
   val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined); val c=controller(scope)
-  c.open(ReadingPage.Report);assertEquals(monday().minusWeeks(1),c.state.value.reportWeek)
-  c.week(-1);val week=c.state.value.reportWeek;c.close();c.open(ReadingPage.Report)
-  assertEquals(week,c.state.value.reportWeek);c.week(20);assertEquals(week,c.state.value.reportWeek);scope.cancel()
+  c.open(ReadingPage.Report);assertEquals(monday(),c.state.value.reportWeek)
+  c.week(-1);assertEquals(monday().minusWeeks(1),c.state.value.reportWeek);c.close();c.open(ReadingPage.Report)
+  assertEquals(monday(),c.state.value.reportWeek);c.week(20);assertEquals(monday(),c.state.value.reportWeek);scope.cancel()
+ }
+ @Test fun currentWeekUsesFreshReadsOnlyAndRejectsFutureSelections() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+  val calls=mutableListOf<Pair<String,Boolean>>()
+  val c=controller(scope, report={week,post->calls.add(week to post);ready.copy(status="Live")})
+  c.open(ReadingPage.Report);c.refresh(true)
+  c.selectWeek(monday().plusWeeks(1));c.selectWeek(monday().minusDays(1))
+  assertEquals(List(2){monday().toString() to false},calls)
+  c.selectWeek(monday().minusWeeks(2));assertEquals(monday().minusWeeks(2),c.state.value.reportWeek)
+  c.selectWeek(monday());assertEquals(monday(),c.state.value.reportWeek)
+  scope.cancel()
+ }
+ @Test fun frequencyDistinguishesGoalAndProposal() {
+  val photo = WeeklyMetric("photo","随拍",3,1,"次")
+  assertEquals("本周目标：3 次", photo.frequencyLabel(true))
+  assertEquals("建议调整为：每周 1 次", photo.frequencyLabel(false))
+  assertEquals("建议维持：每周 3 天", WeeklyMetric("read","阅读",3,4,"天").frequencyLabel(false))
+ }
+ @Test fun expiryIsSeparateFromBothFinalVotes() {
+  assertEquals("已过期", reviewStatus("Expired"))
+  assertEquals("已通过", reviewStatus("Approved"))
+  assertEquals("已拒绝", reviewStatus("Rejected"))
  }
  @Test fun slowOldWeekCannotOverwriteNewWeek() {
   val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);val gate=CompletableDeferred<Unit>();var calls=0
@@ -26,7 +48,7 @@ class ReadingIssuesTest {
  @Test fun failedRefreshKeepsStatisticsAndRetryUsesPost() {
   val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var fail=false;var post=false
   val c=controller(scope,report={_,request->post=request;if(fail)throw IOException();ready.copy(status="Failed",canRetry=true)})
-  c.open(ReadingPage.Report);fail=true;c.refresh();assertEquals(2,c.state.value.report!!.metrics.single().completed)
+  c.open(ReadingPage.Report);c.week(-1);fail=true;c.refresh();assertEquals(2,c.state.value.report!!.metrics.single().completed)
   fail=false;c.refresh(true);assertTrue(post);scope.cancel()
  }
  @Test fun hidingCancelsPollAndAccountChangeClearsContent() {

@@ -336,6 +336,8 @@ class HomeViewModel(
             recordsController.select(category)
     }
     fun refreshRecords() = recordsController.refresh()
+    internal suspend fun historyImage(id: String): ByteArray =
+        authenticated { (recordsRepository ?: ServerRepository()).reviewImage(it, id) }
     fun retryRecords() = recordsController.retry()
     fun moreRecords() = recordsController.more()
     fun openHistoricalRaidReport(runId: String) {
@@ -798,7 +800,7 @@ class HomeViewModel(
         if (sessionToken == null || current.saving) return
         if (confirm) {
             saveCreatedHabitPlan(suggestion.method, suggestion.weeklyTargetDays, suggestion.targetCount,
-                suggestion.targetDurationSeconds)
+                suggestion.targetDurationSeconds, suggestion.weeklyTargetCount)
         } else {
             mutableHabitForm.value = current.copy(agentSuggestion = null, manualMode = true,
                 agentRequestId = null, message = null)
@@ -928,7 +930,7 @@ class HomeViewModel(
         }
     }
 
-    fun requestHabitAgentSuggestion(preferences: String?) {
+    fun requestHabitAgentSuggestion(preferences: String?, preferredMethod: String? = null) {
         val detail = mutableHabitDetail.value
         val habit = detail.habit ?: return
         if (detail.busy || sessionToken == null) return
@@ -937,7 +939,7 @@ class HomeViewModel(
             mutableHabitDetail.value = detail.copy(message = "上一操作结果未知，请重试原操作或重新打开习惯")
             return
         }
-        val input = AgentPreviewInput(habit.name, preferences?.trim()?.ifBlank { null }, null)
+        val input = AgentPreviewInput(habit.name, preferences?.trim()?.ifBlank { null }, preferredMethod)
         val requestId = detail.agentRequestId?.takeIf { detail.draftInput == input } ?: UUID.randomUUID()
         val pending = detail.copy(busy = true, agentRequestId = requestId, draftInput = input,
             agentDraft = null, agentDecisionRequestId = null, message = null)
@@ -945,7 +947,7 @@ class HomeViewModel(
         (testScope ?: viewModelScope).launch {
             try {
                 val draft = authenticated { token -> agentRepository.generateAgentDraft(token, habit.id,
-                    requestId, input.goal, input.preferences, null) }
+                    requestId, input.goal, input.preferences, input.method) }
                 publishDetail(epoch, habit.id, pending.copy(busy = false,
                     agentDraft = draft.takeIf { it.status == "PendingConfirmation" },
                     agentRequestId = null, draftInput = null, message = if (draft.status == "PendingConfirmation")

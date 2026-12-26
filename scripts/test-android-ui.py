@@ -82,15 +82,15 @@ class UI:
         raise AssertionError('Missing UI control: '+label+'; visible='+repr(self.texts(tree)))
     def tap(self,label,scroll=True):self.tap_node(self.find(label,scroll))
     def record_tab(self,label):
-        # Both captions are always present. Only the active category owns its refresh action.
+        # The calendar label identifies the selected category even when all tabs are visible.
         assert label in ('打卡记录','副本记录')
         other='副本记录' if label=='打卡记录' else '打卡记录'
         for _ in range(2):
             nodes=[n for n in self.tree().iter('node') if n.get('package')==APP]
-            if any(n.get('content-desc')=='刷新'+label for n in nodes):return
-            if any(n.get('content-desc')=='刷新'+other for n in nodes):
+            if any(n.get('content-desc')=='筛选'+label for n in nodes):return
+            if any(n.get('content-desc')=='筛选'+other for n in nodes):
                 self.tap_node(next(n for n in nodes if n.get('text')==label))
-        self.find('刷新'+label,False)
+        self.find('筛选'+label,False)
     def delete_keys(self,key,count):
         # Separate injections let Compose apply each edit before the next key.
         for index in range(count):
@@ -191,7 +191,7 @@ def verify_raid_challenges(ui,option):
     assert {'normal','hard'} <= challenges.keys(), 'Both challenge difficulties must be available'
     for code,label in (('normal','普通'),('hard','困难')):
         row=challenges[code]
-        ui.find(f"{label} · 每日夜袭 {row['nightDamage']} 点 · 经验 {row['experiencePercent']}%")
+        ui.find(f"{label}，每日夜袭 {row['nightDamage']} 点，经验 {row['experiencePercent']}%")
     return challenges
 
 
@@ -436,7 +436,7 @@ def main():
             saved=inv.request(base+'/raid-preparation',token)
             assert saved['difficulty']=='hard' and saved['readyCount']==1
             assert saved['objective']=='timed-contribution' and saved['challenge']==challenges['hard']
-            ui.find(f"困难 · 每日夜袭 {saved['challenge']['nightDamage']} 点 · 经验 {saved['challenge']['experiencePercent']}%")
+            ui.find(f"困难，每日夜袭 {saved['challenge']['nightDamage']} 点，经验 {saved['challenge']['experiencePercent']}%")
             ui.back();ui.find('我的副本')
             for tab in ('副本','今日'):
                 ui.tap(tab);ui.tap('刷新副本入口');ui.find(squad_name)

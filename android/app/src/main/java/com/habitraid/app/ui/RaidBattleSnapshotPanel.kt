@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.habitraid.app.data.RaidBattleMember
@@ -153,7 +154,6 @@ private fun attackIntent(s: RaidBattleSnapshot): String {
     if (s.phase != "active") return "战斗结束"
     val whenAt = beijingDateTime(s.nextMidnight) ?: return "本场无夜袭"
     val time = whenAt.format(java.time.format.DateTimeFormatter.ofPattern("MM/dd HH:mm"))
-    if (s.challenge != null && s.myRisk != null) return "$time  夜袭 · 盾后 ${s.myRisk.expectedDamage} 点"
     val damage = s.myRisk?.expectedDamage ?: return "$time  夜袭"
     return "$time  夜袭  预计造成 ${damage} 点伤害"
 }
@@ -195,7 +195,6 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
         }
         if (challenge != null) {
             Text("我的贡献 ${challenge.myContribution}", color = Gold, style = MaterialTheme.typography.titleMedium)
-            Text(challenge.attackSummary(), color = Lavender, style = MaterialTheme.typography.labelLarge)
         } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Meter(boss.currentHp, boss.maxHp, Flame, "首领生命", Modifier.weight(1f).height(9.dp))
             Text("${boss.currentHp} / ${boss.maxHp}", style = MaterialTheme.typography.labelMedium)
@@ -211,8 +210,8 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
                         Text("预计造成 ${risk.expectedDamage} 点伤害", color = Flame, style = MaterialTheme.typography.titleLarge)
                         HorizontalDivider()
                     }
-                    if (challenge == null) RaidNightRules()
-                    else s.nextMidnight?.let { midnight ->
+                    RaidNightRules()
+                    if (challenge != null) s.nextMidnight?.let { midnight ->
                         Text(beijingTime(midnight))
                         Text(s.nightBreakdown())
                     } ?: Text("本场无夜袭")
@@ -228,6 +227,32 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
             if (draft != null) Text("点击首领释放攻击",
                 Modifier.background(Flame, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
                 color = BattleInk, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun PartyKnight(member: RaidBattleMember, snapshot: RaidBattleSnapshot) {
+    val stacks = snapshot.challenge?.inspirationStacks ?: snapshot.effects?.inspirationStacks ?: 0
+    if (!member.isMe || member.down || snapshot.phase != "active" || stacks <= 0) {
+        KnightArt(if (member.isMe) Lavender else Gold, member.down)
+        return
+    }
+    val bonus = snapshot.challenge?.bonusPercent ?: snapshot.effects?.bonusPercent
+    // Keep the badge beside the helmet. Its full width participates in layout before the name.
+    Box(Modifier.clearAndSetSemantics {
+        contentDescription = "鼓舞 ${stacks} 层" + (bonus?.let { "，攻击伤害提高 $it%" } ?: "")
+    }) {
+        Box(Modifier.size(48.dp)
+            .background(Brush.radialGradient(listOf(Gold.copy(.08f), Gold.copy(.40f), Gold.copy(.02f))), CircleShape)
+            .border(1.dp, Gold.copy(.8f), CircleShape), contentAlignment = Alignment.Center) {
+            KnightArt(Lavender, false)
+        }
+        Box(Modifier.padding(start = 40.dp).defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+            .background(Gold, CircleShape).border(1.dp, Panel, CircleShape).padding(horizontal = 3.dp),
+            contentAlignment = Alignment.Center) {
+            Text(stacks.toString(), color = BattleInk, style = MaterialTheme.typography.labelSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -252,7 +277,7 @@ private fun Party(s: RaidBattleSnapshot, draft: RaidActionDraft?, model: HomeVie
                                 border = if (m.isMe) BorderStroke(1.dp, Lavender.copy(.58f)) else null) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        KnightArt(if (m.isMe) Lavender else Gold, m.down)
+                                        PartyKnight(m, s)
                                         Spacer(Modifier.width(5.dp))
                                         Text(m.displayName, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.labelLarge)

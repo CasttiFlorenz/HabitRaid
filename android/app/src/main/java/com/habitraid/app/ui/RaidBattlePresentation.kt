@@ -5,12 +5,12 @@ import java.time.OffsetDateTime
 import java.util.Locale
 
 internal fun BattleChallenge.attackSummary() =
-    "鼓舞 $inspirationStacks 层 +$bonusPercent% · 预计攻击 $expectedAttack"
+    "鼓舞 $inspirationStacks 层 +$bonusPercent%，预计攻击 $expectedAttack"
 
 internal fun RaidBattleSnapshot.nightBreakdown(): String {
     val base = challenge?.nightDamage ?: return "夜袭信息待同步"
     val risk = myRisk ?: return "基础伤害 $base 点，个人抵扣待同步"
-    return "基础 $base 点 · 护盾抵扣 ${minOf(base, risk.shield)} 点 · 盾后 ${risk.expectedDamage} 点"
+    return "基础 $base 点，护盾抵扣 ${minOf(base, risk.shield)} 点，盾后 ${risk.expectedDamage} 点"
 }
 
 fun raidInstant(raw: String?): Long? = raw?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }

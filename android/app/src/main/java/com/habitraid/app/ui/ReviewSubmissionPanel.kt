@@ -2,6 +2,18 @@ package com.habitraid.app.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
@@ -16,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.habitraid.app.data.AndroidEvidenceImages
 import kotlinx.coroutines.CancellationException
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReviewSubmissionPanel(
     state: ReviewSubmissionState, controller: ReviewSubmissionController,
@@ -25,85 +36,142 @@ internal fun ReviewSubmissionPanel(
     AppPageHeader(state.habitName.ifBlank { "图文打卡" }, back, enabled = !state.working) {
         IconButton(enabled = !state.working, onClick = settings) { AppIcon(AppSymbol.Settings, "配置方案") }
     }
+    val colors = MaterialTheme.colorScheme
     val receipt = state.receipt
     if (receipt != null) {
         HabitGroup {
-            AppSectionTitle(if (receipt.status == "Pending") "已提交，等待队友审核" else "已找回提交结果", symbol = AppSymbol.Check)
-            Text(when (receipt.status) {
-                "Approved" -> "本笔已通过审核，请返回首页刷新进度。"
-                "Rejected" -> "本笔已被拒绝，可以重新提交。"
-                "Expired" -> "本笔已跨周归档，可以重新提交。"
-                "Invalidated" -> "本笔已失效，可以重新提交。"
-                else -> "任一指定队友通过后才计入周目标；待审不增加行动点。周一零点关闭上周未决审核。"
-            })
+            AppSectionTitle(when (receipt.status) {
+                "Pending" -> "等待审核"
+                "Approved" -> "审核通过"
+                "Rejected" -> "审核未通过"
+                "Expired" -> "已归档"
+                else -> "已失效"
+            }, symbol = if (receipt.status == "Pending") AppSymbol.Clock else AppSymbol.Records)
             AppButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text("返回今日习惯") }
-            AppSecondaryButton(onClick = controller::another, modifier = Modifier.fillMaxWidth()) { Text("再提交一笔") }
+            TextButton(onClick = controller::another, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("继续打卡")
+            }
         }
         return
     }
-    Text("上传图片并指定同队其他成员审核，通过后计入本周次数。")
-    if (state.pending != null) AppBadge("提交结果未确认，请重试原提交。核对结果前暂不能修改内容。")
-    state.message?.let { AppBadge(it) }
+    val single = state.squads.singleOrNull()?.id
+    LaunchedEffect(state.owner, state.habitId, single, state.loadingSquads) {
+        if (single != null && state.squadId == null && !state.loadingSquads && !state.locked)
+            controller.selectSquad(single)
+    }
     HabitGroup {
-        AppSectionTitle("打卡图片 ${state.images.size}/5", symbol = AppSymbol.Leaf)
-        Text("1 至 5 张 JPEG/PNG，单张不超过 5 MiB。")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            state.images.forEachIndexed { index, image ->
-                key(state.owner, state.habitId, image.uri) {
-                    Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        EvidenceThumbnail(image.uri, index + 1)
-                        Text(when {
-                            state.uploadingUri == image.uri -> "上传中…"
-                            image.error != null -> image.error
-                            image.uploaded != null -> "已上传"
-                            else -> "待上传"
-                        }, style = MaterialTheme.typography.bodySmall)
-                        TextButton(enabled = !state.locked, onClick = { controller.removeImage(image.uri) }) { Text("移除第 ${index + 1} 张") }
+        BasicTextField(
+            value = state.note, onValueChange = controller::note, enabled = !state.locked,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "打卡说明" },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+            cursorBrush = SolidColor(colors.primary), minLines = 3, maxLines = 6,
+            decorationBox = { field ->
+                Box(Modifier.fillMaxWidth()) {
+                    if (state.note.isEmpty()) Text("记录今天的进展…", color = colors.onSurfaceVariant)
+                    field()
+                }
+            }
+        )
+        val slots = (state.images.size + 1).coerceAtMost(5)
+        (0 until slots).chunked(3).forEach { indices ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                indices.forEach { index ->
+                    val image = state.images.getOrNull(index)
+                    val tile = Modifier.weight(1f).aspectRatio(1f).clip(MaterialTheme.shapes.medium)
+                    if (image == null) {
+                        Box(tile.background(colors.surfaceVariant).clickable(enabled = !state.locked,
+                            role = Role.Button, onClick = pickImages), contentAlignment = Alignment.Center) {
+                            AppIcon(AppSymbol.Plus, "选择图片", tint = colors.primary, size = 30.dp)
+                        }
+                    } else key(state.owner, state.habitId, image.uri) {
+                        Box(tile.background(colors.surfaceVariant)) {
+                            EvidenceThumbnail(image.uri, index + 1)
+                            if (!state.locked) {
+                                IconButton(onClick = { controller.removeImage(image.uri) },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(40.dp)
+                                        .semantics { contentDescription = "移除第 ${index + 1} 张" }) {
+                                    Box(Modifier.size(24.dp).background(Color.Black.copy(alpha = .6f), CircleShape),
+                                        contentAlignment = Alignment.Center) {
+                                        Text("×", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                            if (state.uploadingUri == image.uri)
+                                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center).size(25.dp), strokeWidth = 3.dp)
+                        }
                     }
                 }
+                repeat(3 - indices.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        AppSecondaryButton(onClick = pickImages, enabled = !state.locked && state.images.size < 5,
-            modifier = Modifier.fillMaxWidth()) { Text(if (state.images.isEmpty()) "选择图片" else "补选图片") }
-        if (state.images.isNotEmpty()) TextButton(onClick = controller::uploadImages,
-            enabled = !state.locked && !state.loadingMembers && !state.loadingSquads) { Text("上传 / 重传失败图片") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("图片 ${state.images.size}/5", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text("${ReviewNoteRules.length(state.note)}/200", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        }
+        state.images.forEachIndexed { index, image ->
+            image.error?.let { Text("第 ${index + 1} 张：$it", style = MaterialTheme.typography.bodySmall, color = colors.error) }
+        }
     }
-    OutlinedTextField(value = state.note, onValueChange = controller::note, enabled = !state.locked,
-        modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 6,
-        label = { Text("说明（可选）") }, supportingText = { Text("${ReviewNoteRules.length(state.note)}/200 字") })
     HabitGroup {
-        AppSectionTitle("选择小队", symbol = AppSymbol.People)
+        AppSectionTitle("小队", symbol = AppSymbol.People)
         if (state.loadingSquads) LinearProgressIndicator(Modifier.fillMaxWidth())
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().selectableGroup()) {
             state.squads.forEach { squad ->
-                FilterChip(selected = state.squadId == squad.id, enabled = !state.locked,
-                    onClick = { controller.selectSquad(squad.id) }, label = { Text("${squad.name}（${squad.memberCount}人）") })
-            }
-        }
-        if (!state.loadingSquads && state.squads.isEmpty()) Text("还没有小队，请先创建或加入小队。")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = controller::reloadSquads, enabled = !state.locked && !state.loadingSquads) { Text("刷新小队") }
-            TextButton(onClick = team, enabled = !state.working && state.pending == null) { Text("前往组队") }
-        }
-        if (state.squadId != null) {
-            HorizontalDivider()
-            Text("指定审核人（可多选，不包含自己）", style = MaterialTheme.typography.titleSmall)
-            if (state.loadingMembers) LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.members.forEach { member ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                    value = member.membershipId in state.reviewers, role = Role.Checkbox, enabled = !state.locked,
-                    onValueChange = { controller.reviewer(member.membershipId, it) }), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = member.membershipId in state.reviewers, onCheckedChange = null, enabled = !state.locked)
-                    Text(member.nickname?.ifBlank { null } ?: "未设置昵称的队员", Modifier.weight(1f))
-                    if (member.role == "Leader") AppBadge("队长")
+                val selected = squad.id == state.squadId
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .selectable(selected, enabled = !state.locked && !state.loadingSquads, role = Role.RadioButton,
+                        onClick = { if (!selected || state.members.isEmpty()) controller.selectSquad(squad.id) }),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(squad.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall)
+                    Text("${squad.memberCount} 人", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    RadioButton(selected = selected, onClick = null, enabled = !state.locked, modifier = Modifier.size(32.dp))
                 }
             }
-            if (!state.loadingMembers && state.members.isEmpty()) Text("暂无其他成员，请邀请队友后重新选择小队。")
         }
+        if (state.squadId != null) {
+            HorizontalDivider(color = colors.outlineVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("审核人", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text("已选 ${state.reviewers.size} 人", style = MaterialTheme.typography.labelMedium, color = colors.primary)
+            }
+            if (state.loadingMembers) LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.members.forEach { member ->
+                val checked = member.membershipId in state.reviewers
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                    value = checked, role = Role.Checkbox, enabled = !state.locked,
+                    onValueChange = { controller.reviewer(member.membershipId, it) }),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProfileAvatar(member.avatar, member.nickname, Modifier.size(38.dp), member.frame)
+                    Text(member.nickname?.ifBlank { null } ?: "队员", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (member.role == "Leader") AppBadge("队长")
+                    Checkbox(checked = checked, onCheckedChange = null, enabled = !state.locked, modifier = Modifier.size(32.dp))
+                }
+            }
+        }
+        if (!state.loadingSquads && !state.loadingMembers && !state.locked &&
+            (state.squads.isEmpty() || (state.squadId != null && state.members.isEmpty()))) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (state.squads.isEmpty()) "暂无小队" else "暂无可选队友",
+                    Modifier.weight(1f), color = colors.onSurfaceVariant)
+                if (state.message != null) TextButton(onClick = {
+                    state.squadId?.let(controller::selectSquad) ?: controller.reloadSquads()
+                }) { Text("重试") }
+                TextButton(onClick = team) { Text("前往组队") }
+            }
+        }
+    }
+    if (state.images.none { it.error != null }) state.message?.let {
+        Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium)
     }
     if (state.working) LinearProgressIndicator(Modifier.fillMaxWidth())
     AppButton(onClick = controller::send, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
-        Text(if (state.pending != null) "重试原提交" else if (state.working) "提交中…" else "提交给队友审核")
+        Text(when {
+            state.working -> "提交中…"
+            state.pending != null -> "重试原提交"
+            state.images.any { it.error != null } -> "重试提交"
+            else -> "提交审核"
+        })
     }
 }
 
@@ -117,9 +185,10 @@ private fun EvidenceThumbnail(uri: String, number: Int) {
             null
         }
     }
-    Surface(Modifier.size(128.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
-        val current = bitmap
-        if (current != null) Image(current.asImageBitmap(), "第 $number 张图片预览", contentScale = ContentScale.Crop)
-        else Box(contentAlignment = Alignment.Center) { Text("第 $number 张图片\n预览不可用") }
+    val current = bitmap
+    if (current != null) Image(current.asImageBitmap(), "第 $number 张图片预览",
+        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AppIcon(AppSymbol.Records, "第 $number 张图片预览", tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

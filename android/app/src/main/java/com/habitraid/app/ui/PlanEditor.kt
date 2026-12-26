@@ -2,6 +2,12 @@ package com.habitraid.app.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,11 +47,12 @@ internal data class PlanFields(
     }
 
     fun matches(advice: AgentRecommendation) =
-        method == advice.method && weeklyDays == advice.weeklyTargetDays &&
+        method == advice.method && weeklyTargetCount == advice.weeklyTargetCount && weeklyDays == advice.weeklyTargetDays &&
             quantity == advice.targetCount && duration == advice.targetDurationSeconds
 
     fun fill(advice: AgentRecommendation) = copy(
-        method = advice.method, days = advice.weeklyTargetDays.toString(),
+        method = advice.method, days = advice.weeklyTargetDays?.toString() ?: days,
+        weeklyCount = advice.weeklyTargetCount?.toString() ?: weeklyCount,
         count = advice.targetCount?.toString() ?: count
     ).withTime(advice.targetDurationSeconds)
 
@@ -104,11 +111,10 @@ private fun Metric(label: String, value: String, enabled: Boolean, error: Boolea
 internal fun PlanEditor(
     busy: Boolean, preferences: String, onPreferences: (String) -> Unit,
     advice: AgentRecommendation?, adviceKey: String?,
-    request: () -> Unit, save: (PlanFields) -> Unit,
+    request: (String?) -> Unit, save: (PlanFields) -> Unit,
     plan: CheckInPlan? = null, name: String? = null,
     nameEditable: Boolean = true, onName: (String) -> Unit = {},
-    retryDecision: Boolean = false,
-    onTeam: () -> Unit = {}
+    retryDecision: Boolean = false
 ) {
     var fields by rememberSaveable(plan?.habitId, plan?.version) { mutableStateOf(PlanFields.from(plan)) }
     var applied by rememberSaveable(plan?.habitId, plan?.version) { mutableStateOf<String?>(null) }
@@ -125,13 +131,13 @@ internal fun PlanEditor(
     val enabled = !busy && !retryDecision && (advice == null || applied == adviceKey)
     val nameValid = name == null || HabitNameRules.isValid(name)
     if (name != null) HabitNameField(name, enabled && nameEditable, attempted, onName)
-    if (!fields.review) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             preferences, onPreferences, enabled = enabled, modifier = Modifier.fillMaxWidth(),
             label = { Text("偏好（可选）") }, maxLines = 3
         )
         FilledTonalButton(
-            onClick = { attempted = true; if (nameValid) request() },
+            onClick = { attempted = true; if (nameValid) request(if (fields.review) "review" else null) },
             enabled = enabled, modifier = Modifier.fillMaxWidth()
         ) {
             AppIcon(AppSymbol.Spark)
@@ -151,12 +157,11 @@ internal fun PlanEditor(
         }
     }
     if (fields.review) {
-        Metric("每周通过次数", fields.weeklyCount, enabled, fields.weeklyTargetCount == null, suffixText = "次") {
-            fields = fields.copy(weeklyCount = it)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ReviewTarget(fields.weeklyCount, enabled) { fields = fields.copy(weeklyCount = it) }
+            Text("没有队友审核，打卡将无法通过。", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("按队友审核通过的次数累计，一天可完成多次。已配置习惯涉及互审的调整从下周生效。")
-        Text("图文互审需要同队其他成员；没有队友时请先创建或加入小队。")
-        TextButton(onClick = onTeam, enabled = !busy) { Text("前往组队") }
     } else {
         Metric("每周达标天数", fields.days, enabled, fields.weeklyDays == null, suffixText = "天") {
             fields = fields.copy(days = it)
@@ -199,4 +204,37 @@ internal fun PlanEditor(
             Text(advice.rationale)
         }
     }
+}
+
+@Composable
+private fun ReviewTarget(value: String, enabled: Boolean, change: (String) -> Unit) {
+    val amount = value.toIntOrNull() ?: 0
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("每周通过次数", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Surface(shape = CircleShape, color = colors.surfaceVariant) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { change((amount - 1).toString()) },
+                    enabled = enabled && amount > 1,
+                    modifier = Modifier.semantics { contentDescription = "减少一次" }
+                ) { Text("−", style = MaterialTheme.typography.headlineSmall) }
+                BasicTextField(value, { input ->
+                    if (input.isEmpty() || (input.all { it in '0'..'9' } && input.toIntOrNull() != null))
+                        change(input.trimStart('0'))
+                }, enabled = enabled, singleLine = true,
+                    modifier = Modifier.width(54.dp).semantics { contentDescription = "每周通过次数" },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        color = colors.onSurface, textAlign = TextAlign.Center),
+                    cursorBrush = SolidColor(colors.primary))
+                IconButton(
+                    onClick = { change((amount + 1).toString()) },
+                    enabled = enabled && amount < Int.MAX_VALUE,
+                    modifier = Modifier.semantics { contentDescription = "增加一次" }
+                ) { AppIcon(AppSymbol.Plus, tint = if (enabled) colors.primary else colors.outline) }
+            }
+        }
+    }
+    if (amount < 1) Text("每周至少 1 次", color = colors.error, style = MaterialTheme.typography.bodySmall)
 }

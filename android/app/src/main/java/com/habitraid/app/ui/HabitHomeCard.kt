@@ -52,8 +52,10 @@ fun HabitHomeCardView(habit: HabitSummary, card: HabitHomeCard?, recentAward: In
                 }
             }
             if (progress != null) TodayBar(progress)
-            else AppBadge(if (card?.plan?.method == "review") "图文互审 · 按周累计次数" else if (action == HabitHomeAction.Configure) "待配置打卡方案" else "今日进度待同步",
-                tone = AppTone.Muted)
+            else if (card?.plan?.method != "review") {
+                AppBadge(if (action == HabitHomeAction.Configure) "待配置打卡方案" else "今日进度待同步",
+                    tone = AppTone.Muted)
+            }
             card?.progress?.let { WeekSegments(it) }
             if (complete && recentAward != null && recentAward > 0) {
                 AppBadge("本次获得 +$recentAward 行动点", tone = AppTone.Success, symbol = AppSymbol.Coin)
