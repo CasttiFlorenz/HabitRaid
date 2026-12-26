@@ -361,14 +361,32 @@
       ]
     }
   ],
-  "originalPoc": {
-    "status": "unavailable",
-    "comparable": false,
-    "reason": "Original PoC request and fixed sample were not found; no synthetic baseline is claimed."
-  },
   "model": "deepseek-flash",
   "protocol": "responses",
   "cleanupExitCode": 0,
   "modelCalls": 3,
-  "finishedAtUtc": "2026-12-26T02:30:16.659417+00:00"
+  "finishedAtUtc": "2026-12-26T02:30:16.659417+00:00",
+  "historicalReference": {
+    "completionSeconds": 25,
+    "approximate": true,
+    "basis": "Previously recorded single generation time",
+    "comparisonType": "historical reference, not a controlled same-condition experiment"
+  },
+  "historicalComparison": [
+    {
+      "sample": 1,
+      "completionSeconds": 3.29236,
+      "lessThanReferenceSeconds": 21.70764
+    },
+    {
+      "sample": 2,
+      "completionSeconds": 3.33203,
+      "lessThanReferenceSeconds": 21.66797
+    },
+    {
+      "sample": 3,
+      "completionSeconds": 3.56634,
+      "lessThanReferenceSeconds": 21.43366
+    }
+  ]
 }

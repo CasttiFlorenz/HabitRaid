@@ -248,7 +248,8 @@ def main():
     threading.Thread(target=model.serve_forever,daemon=True).start()
     report=dict(issue=329,status="failed",real=args.real,startedAtUtc=datetime.now(timezone.utc).isoformat(),
         cases=CASES,measurements=MEASUREMENTS,samples=SAMPLES,modelMetrics=model.metrics,
-        originalPoc=dict(status="unavailable",comparable=False,reason="Original PoC request and fixed sample were not found; no synthetic baseline is claimed."))
+        historicalReference=dict(completionSeconds=25,approximate=True,basis="Previously recorded single generation time",
+            comparisonType="historical reference, not a controlled same-condition experiment"))
     if args.real:report.update(model=cfg["AGENT_MODEL"],protocol=cfg["AGENT_PROTOCOL"] or "responses")
     with TemporaryDirectory() as root:
         override=Path(root)/"compose.json"
