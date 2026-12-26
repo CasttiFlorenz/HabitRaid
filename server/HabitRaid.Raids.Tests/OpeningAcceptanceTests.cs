@@ -80,17 +80,17 @@ internal static class OpeningAcceptanceTests
         var old=await db.RaidCharacters.AsNoTracking().Where(c=>c.RaidRunId==normal.Receipt.RunId).OrderBy(c=>c.AccountId).ToArrayAsync();
         Check(JsonSerializer.Serialize(old)==frozen,"Old opening snapshot changed");
         var rounds=new List<object>();
-        for(var turn=0;turn<4;turn++)
+        for(var turn=0;turn<3;turn++)
         {
             await using var actor=new HabitRaidDbContext(options);
             var input=new SubmitRaidAction(Guid.NewGuid(),"attack",turn);
             var result=await new RaidActionService(actor,clock,new CheckInService(actor,clock)).SubmitAsync(normalPrep.Squad.Id,normal.Receipt.RunId,owners[turn%2].Id,input,default);
             var hit=result.Value ?? throw new Exception(result.Error);
-            Check(hit.Damage==(turn==3?1:5) && hit.BossHp==new[]{11,6,1,0}[turn],"Minimum affordable route failed");
+            Check(hit.Damage==(turn==2?4:6) && hit.BossHp==new[]{10,4,0}[turn],"Minimum affordable route failed");
             rounds.Add(hit);
         }
-        Check(await db.ActionPointAccounts.SumAsync(a=>a.Balance)==0 && await db.RaidActions.CountAsync()==4,"Route overspent or duplicated an action");
-        Console.WriteLine("PASS minimum-route: two real check-ins each, four paid hits 5/5/5/1, victory");
+        Check(await db.ActionPointAccounts.SumAsync(a=>a.Balance)==1 && await db.RaidActions.CountAsync()==3,"Route overspent or duplicated an action");
+        Console.WriteLine("PASS minimum-route: two real check-ins each, three paid hits 6/6/4, victory");
         var nightBuilder=new NpgsqlConnectionStringBuilder(connection) {Database="opening_night"};
         var nightOptions=new DbContextOptionsBuilder<HabitRaidDbContext>().UseNpgsql(nightBuilder.ConnectionString).Options;
         await RaidRiskTests.RunAsync(nightOptions); // Existing real three-player Sunday/Monday, shield and wipe integration.
@@ -98,6 +98,6 @@ internal static class OpeningAcceptanceTests
         var nights=await nightDb.RaidNights.AsNoTracking().Include(n=>n.Results).OrderBy(n=>n.BusinessDate).Select(n=>new {n.BusinessDate,n.StateVersion,Players=n.Results.Select(r=>new {r.AccountId,r.WeeklyExempt,r.Missed,r.HpBefore,r.HpAfter,r.Mitigated})}).ToArrayAsync();
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
         await File.WriteAllTextAsync(report,JsonSerializer.Serialize(new {status="passed",minimumPreparation=new {players=2,habitsEach=2,earned=4,attackCost=1},normal,hard,rounds,nights},new JsonSerializerOptions{WriteIndented=true,IncludeFields=true}));
-        Console.WriteLine("PASS opening-preview-start-database; new level/difficulty, old snapshot frozen; three-player midnight/week waiver");
+        Console.WriteLine("PASS opening-preview-start-database; new level/difficulty, old snapshot frozen; three-player fixed night damage");
     }
 }

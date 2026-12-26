@@ -7,7 +7,7 @@ runner=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 def validate(report):
-    assert report['status']=='passed' and len(report['rounds'])==4 and len(report['nights'])==2
+    assert report['status']=='passed' and len(report['rounds'])==3 and len(report['nights'])==2
 
 if __name__=='__main__':
     runner.main('--opening-acceptance','opening-acceptance','habitraid-opening-','opening_acceptance',validate)

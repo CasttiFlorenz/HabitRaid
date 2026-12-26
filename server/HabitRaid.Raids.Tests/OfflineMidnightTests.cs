@@ -61,11 +61,16 @@ internal static class OfflineMidnightTests
                 return (await new RaidPreparationService(context,new RaidCatalog(context),clock).BattleAsync(squad.Id,actors[actor].Id,run.Id,default)).Value ?? throw new Exception("Read failed");
             }
             var beforeA=await Read(0);var beforeB=await Read(1);
-            Check(beforeA.MyRisk?.ExpectedDamage==2 && beforeB.MyRisk?.ExpectedDamage==0 && beforeB.MyRiskSummary?.WeeklyExempt==1,"Wrong initial risk or weekly exemption");
+            Check(beforeA.MyRisk?.ExpectedDamage==3 && beforeB.MyRisk?.ExpectedDamage==3 && beforeB.MyRiskSummary==null,"Normal damage must be independent of weekly progress");
             if(checkInBeforeMidnight)
             {
                 clock.Now=midnight.AddSeconds(-1);await Submit(0);
-                Check((await Read(0)).MyRisk?.ExpectedDamage==0,"Pre-midnight check-in did not clear risk");
+                Check((await Read(0)).Effects is { InspirationStacks: 1, BonusPercent: 10, Attack: 6 },
+                    "Pre-midnight check-in did not grant inspiration");
+                var defense=await new RaidActionService(db,clock,new CheckInService(db,clock))
+                    .SubmitAsync(squad.Id,run.Id,actors[0].Id,new(Guid.NewGuid(),"defense",0,roster[0].Id),default);
+                Check(defense.Value?.Shield==4 && (await Read(0)).MyRisk?.ExpectedDamage==0,"Defense failed");
+                db.ChangeTracker.Clear();
             }
             // No A reads or actions occur while the background midnight service runs.
             clock.Now=midnight;
@@ -77,8 +82,8 @@ internal static class OfflineMidnightTests
             Check(await Resolve()==1 && await Resolve()==0,"Midnight should apply once");
             var rows=await db.RaidNightResults.AsNoTracking().Where(n=>n.RaidRunId==run.Id).ToArrayAsync();
             var ar=rows.Single(n=>n.AccountId==actors[0].Id);var br=rows.Single(n=>n.AccountId==actors[1].Id);
-            Check(ar.HpBefore==2 && ar.HpAfter==(checkInBeforeMidnight?2:0) && ar.RawDamage==(checkInBeforeMidnight?0:2),"Wrong A midnight result");
-            Check(br.HpBefore==16 && br.HpAfter==16 && br.RawDamage==0 && br.WeeklyExempt==1,"Weekly-exempt B was damaged");
+            Check(ar.HpBefore==2 && ar.HpAfter==(checkInBeforeMidnight?2:0) && ar.RawDamage==3 && ar.Mitigated==(checkInBeforeMidnight?3:0),"Wrong A midnight result");
+            Check(br.HpBefore==16 && br.HpAfter==13 && br.RawDamage==3 && br.WeeklyExempt==0,"Wrong fixed damage on B");
             var observedB=await Read(1);var reenteredA=await Read(0);
             string Shared(RaidBattle view)=>JsonSerializer.Serialize(new {view.Version,view.TeamContribution,members=view.Members.Select(m=>new {m.MembershipId,m.CurrentHp,m.MaxHp,m.Down,m.Contribution,m.Shield,m.RescuesRemaining})});
             Check(Shared(observedB)==Shared(reenteredA),"Fresh-context reentry disagrees with observer");
@@ -97,14 +102,14 @@ internal static class OfflineMidnightTests
             }
             var finalA=await Read(0);var finalB=await Read(1);
             var aState=finalA.Members.Single(m=>m.IsMe);var bState=finalB.Members.Single(m=>m.IsMe);
-            Check(aState.CurrentHp==(checkInBeforeMidnight?2:4) && !aState.Down && bState.CurrentHp==16,"Final HP mismatch");
+            Check(aState.CurrentHp==(checkInBeforeMidnight?2:4) && !aState.Down && bState.CurrentHp==13,"Final HP mismatch");
             Check(Shared(finalA)==Shared(finalB),"Final clients disagree");
             var debitCount=await db.ActionPointLedgerEntries.CountAsync(l=>l.RaidRunId==run.Id);
-            Check(debitCount==(checkInBeforeMidnight?0:1) && await db.RaidNights.CountAsync()==1,"Extra debit or duplicated night");
-            cases.Add(new {scenario,runId=run.Id,midnightUtc=midnight,night=new {aHpBefore=ar.HpBefore,aHpAfter=ar.HpAfter,aDamage=ar.RawDamage,bHpAfter=br.HpAfter,bWeeklyExempt=br.WeeklyExempt},freshContextReentryMatches=true,final=new {version=finalA.Version,aHp=aState.CurrentHp,bHp=bState.CurrentHp,aBalance=finalA.MyBalance,bBalance=finalB.MyBalance,contribution=finalA.TeamContribution,debitCount},rescue=receipt});
+            Check(debitCount==1 && await db.RaidNights.CountAsync()==1,"Extra debit or duplicated night");
+            cases.Add(new {scenario,runId=run.Id,midnightUtc=midnight,night=new {aHpBefore=ar.HpBefore,aHpAfter=ar.HpAfter,aDamage=ar.RawDamage-ar.Mitigated,bHpAfter=br.HpAfter,bWeeklyExempt=br.WeeklyExempt},freshContextReentryMatches=true,final=new {version=finalA.Version,aHp=aState.CurrentHp,bHp=bState.CurrentHp,aBalance=finalA.MyBalance,bBalance=finalB.MyBalance,contribution=finalA.TeamContribution,debitCount},rescue=receipt});
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
         await File.WriteAllTextAsync(report,JsonSerializer.Serialize(new {status="passed",scope="Controlled-clock PostgreSQL service integration; physical device disconnect/relogin and recordings are separate",cases},new JsonSerializerOptions {WriteIndented=true}));
-        Console.WriteLine("PASS #224 low-HP offline midnight, weekly-exempt observer, fresh-context reentry, once-only paid rescue and pre-midnight prevention");
+        Console.WriteLine("PASS #224 low-HP offline midnight, fixed damage for observer, fresh-context reentry, once-only paid rescue and pre-midnight shield");
     }
 }
