@@ -67,6 +67,8 @@ def request(path, actor="A", expected=200, payload=None, method=None):
     except HTTPError as error:
         response = error
     with response:
+        if path.startswith("check-ins/records"):
+            check(response.headers.get("Cache-Control") == "private, no-store", "Private history must not be cached")
         raw = response.read()
         content_type = response.headers.get("Content-Type", "").split(";")[0]
         image = content_type.startswith("image/")
