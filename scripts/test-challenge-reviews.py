@@ -194,7 +194,8 @@ def exercise():
     assert request(f"review-submissions/mine?weekStart={current_week}", owner) == archive
     request("review-submissions/mine?weekStart=2026-12-22", owner, 400)
     stale_image = upload(owner)
-    stale = request(path, owner, 201, payload | dict(requestId=str(uuid4()), imageIds=[stale_image]))
+    stale_payload = payload | dict(requestId=str(uuid4()), imageIds=[stale_image])
+    stale = request(path, owner, 201, stale_payload)
     before = read_image(stale_image, c)
     earlier = db.sql(f"""UPDATE "ReviewSubmissions" SET "WeekStart"="WeekStart"-7,
                             "EndExclusive"="EndExclusive"-7, "SubmittedAt"="SubmittedAt"-interval '7 days'
@@ -208,6 +209,8 @@ def exercise():
     assert current["id"] == native_new["id"] and current["canDecide"]
     detail = request(stale_path, owner)
     assert detail["status"] == "Expired" and not detail["canDecide"]
+    replay = request(path, owner, 200, stale_payload)
+    assert replay == dict(id=stale["id"], status="Expired", pointsAwarded=0)
     assert request(f"review-submissions/mine?weekStart={earlier}", owner) == [detail]
     assert db.sql(f"""SELECT "Status" FROM "ReviewSubmissions" WHERE "Id"='{stale["id"]}'""").strip() == "Pending"
     print("PASS pending inbox, private archive and expiration on read")

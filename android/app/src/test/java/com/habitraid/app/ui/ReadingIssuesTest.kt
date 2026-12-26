@@ -53,6 +53,29 @@ class ReadingIssuesTest {
   c.open(ReadingPage.Inbox);c.select("r");c.visible(false);assertTrue(c.state.value.images.isEmpty())
   lost=true;c.visible(true);assertNull(c.state.value.detail);scope.cancel()
  }
+ @Test fun offlineInboxRefreshClearsPrivateContentAndPreventsVote() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var offline=false;var votes=0
+  val c=controller(scope,list={if(offline)throw IOException() else listOf(row())},decide={_,_->votes++})
+  c.open(ReadingPage.Inbox);c.select("r");assertEquals("说明",c.state.value.detail?.note)
+  c.visible(false);offline=true;c.visible(true)
+  assertTrue(c.state.value.rows.isEmpty());assertNull(c.state.value.detail);assertTrue(c.state.value.images.isEmpty())
+  offline=false;c.refresh(vote=true);assertEquals(0,votes);assertEquals(1,c.state.value.rows.size);scope.cancel()
+ }
+ @Test fun inboxRefreshReauthorizesBeforeReusingOnlyUnchangedImages() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+  val downloads=mutableListOf<String>();var checks=0;var ids=listOf("a","b");var offline=false
+  val c=controller(scope,detail={
+   checks++;if(offline)throw IOException()
+   row(it).copy(images=ids)
+  },image={downloads.add(it);byteArrayOf(1)})
+  c.open(ReadingPage.Inbox);c.select("r");c.refresh()
+  assertEquals(2,checks);assertEquals(listOf("a","b"),downloads)
+  ids=listOf("b","c");c.refresh()
+  assertEquals(listOf("a","b","c"),downloads);assertEquals(setOf("b","c"),c.state.value.images.keys)
+  offline=true;c.refresh()
+  assertNull(c.state.value.detail);assertTrue(c.state.value.rows.isEmpty());assertTrue(c.state.value.images.isEmpty())
+  scope.cancel()
+ }
  @Test fun lateImageCannotLeakAcrossAccounts() {
   val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);val gate=CompletableDeferred<Unit>()
   val c=controller(scope,image={withContext(NonCancellable){gate.await()};byteArrayOf(1)})
