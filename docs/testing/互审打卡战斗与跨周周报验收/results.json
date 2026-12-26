@@ -1,0 +1,269 @@
+{
+  "issue": 359,
+  "status": "passed",
+  "screenshots": [
+    {
+      "path": "screenshots/01-initial-home-A.png",
+      "source": "user-upload",
+      "caption": "甲初始首页：互审周目标3次，本周0/3，行动点0",
+      "sha256": "c71583ad5ac05c172d0b0534db812144c4490771fec7bc5974af76cabf7cecb0"
+    },
+    {
+      "path": "screenshots/02-initial-battle-A.png",
+      "source": "user-upload",
+      "caption": "甲初始战斗：0鼓舞、攻击5、夜袭3、双方生命16、行动点0",
+      "sha256": "f7f4862a32b3f913dc79c54c313fbbd67fb7e94b210c8469babe79cbcd1503a6"
+    },
+    {
+      "path": "screenshots/03-review-submission-A.png",
+      "source": "user-upload",
+      "caption": "人工图片TEST1、说明验收留言01，小队及审核人人物乙",
+      "sha256": "e2168ca576a1e791e621e3da842f68cf803f816378439bb4ca95f079f397b8ad"
+    },
+    {
+      "path": "screenshots/04-first-approved-home-A.png",
+      "source": "user-upload",
+      "caption": "第一笔通过后甲首页1/3，行动点1",
+      "sha256": "16518d530eeb8a406190fda71d52a59887581878b3be9206b1342e160503a4e7"
+    },
+    {
+      "path": "screenshots/05-second-approved-home-A.png",
+      "source": "user-upload",
+      "caption": "第二笔通过后甲首页2/3，行动点仍1",
+      "sha256": "172389d2b1ff408009d92c918eead6fefe71ef6f2ac9fb30d922df9e65d2b30b"
+    },
+    {
+      "path": "screenshots/06-one-stack-battle-A.png",
+      "source": "user-upload",
+      "caption": "两笔同日通过后仅1层鼓舞、10%加成、预计攻击6、夜袭3、行动点1",
+      "sha256": "fcc54f1f81f8998e7d8f1e8810693d53af2cd22f2a02d660b5043c489256b134"
+    },
+    {
+      "path": "screenshots/07-attack-posted-A.png",
+      "source": "user-upload",
+      "caption": "甲攻击后贡献6、行动点0，鼓舞仍1层、10%",
+      "sha256": "b754cbbd383be3654c270989fe842d4cbee36a060429b8eed1b322090f499d61"
+    },
+    {
+      "path": "screenshots/08-review-archive-A.png",
+      "source": "user-upload",
+      "caption": "本周2027-01-04至01-10，两笔通过、一笔待审",
+      "sha256": "644a45e6b8a259a334c83cb76a71a52519c641707806f4c50d24eb9e0b05c41d"
+    },
+    {
+      "path": "screenshots/09-count-completed-B.png",
+      "source": "user-upload",
+      "caption": "乙计数方式回归：1/1次，今日进度100%，今日已完成",
+      "sha256": "e42da831bfd9caca113f0e86506013139db6930c589ab50063f6726b473f9e96"
+    },
+    {
+      "path": "screenshots/10-timer-started-B.png",
+      "source": "user-upload",
+      "caption": "乙计时方式回归：目标1分钟，专注中，倒计时00:59",
+      "sha256": "78f1352bbd3f024bf86a9ea890239e1db57f8c6935b81822209c30f20564727e"
+    },
+    {
+      "path": "screenshots/11-timer-completed-B.png",
+      "source": "user-upload",
+      "caption": "乙计时目标1分钟，倒计时00:00，今日已打卡",
+      "sha256": "482f4b4a999188a9ef257ff3c7dafc1e99ed5ce78ba0bc148fd25dd920868faa"
+    },
+    {
+      "path": "screenshots/12-count-timed-home-B.png",
+      "source": "user-upload",
+      "caption": "乙首页计数、计时均为今日进度100%、本周1/3天，行动点合计2",
+      "sha256": "0baf84b9b83c299e8acbc93676bb5c6fdfae9c9a5d66f72ff3515e024092fc6b"
+    },
+    {
+      "path": "screenshots/13-expired-archive-A.png",
+      "source": "user-upload",
+      "caption": "2027-01-04至01-10归档：两笔通过、一笔过期",
+      "sha256": "83d07f72e5d9479041481d6d1f4675dd8209a7f720ee232d52f938822721ef5e"
+    },
+    {
+      "path": "screenshots/14-expired-inbox-B.png",
+      "source": "user-upload",
+      "caption": "跨周后乙待我审核为空，暂无图文记录",
+      "sha256": "4aeacf83d74ee3333219095add17f2457705ba4fdf8530ed54010208cdd251d1"
+    },
+    {
+      "path": "screenshots/15-weekly-report-A.png",
+      "source": "user-upload",
+      "caption": "2027-01-04至01-10个人周报：互审周目标3次，完成2/目标3次及本地模型建议",
+      "sha256": "4bc81b5dc7781edb0df3f5328ded9114068d7947878bf161f3afb692c5251d17"
+    }
+  ],
+  "revision": "eed886f7506ed4ff83824ba616887b45edb8a161",
+  "branch": "test/359-review-battle-report-acceptance",
+  "scope": "图文互审同日计次与每日奖励、鼓舞和战斗、计数计时回归、跨周过期与上周周报统计和匿名请求",
+  "manualCases": [
+    {
+      "id": "TC-01",
+      "name": "互审与战斗初始状态",
+      "actual": "甲0/3次、行动点0；战斗0鼓舞、预计攻击5、夜袭3点，双方生命16。",
+      "evidence": [
+        "screenshots/01-initial-home-A.png",
+        "screenshots/02-initial-battle-A.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-02",
+      "name": "人工图文与指定审核人",
+      "actual": "提交页包含人工TEST1图片、验收留言01，选择359互审周报验收小队，勾选人物乙审核。",
+      "evidence": [
+        "screenshots/03-review-submission-A.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-03",
+      "name": "同日两笔通过与单次每日奖励",
+      "actual": "第一笔通过后1/3且行动点1，第二笔通过后2/3且行动点仍1；后台两笔打卡奖励分别1、0，仅一条奖励流水。",
+      "evidence": [
+        "screenshots/04-first-approved-home-A.png",
+        "screenshots/05-second-approved-home-A.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-04",
+      "name": "互审次数与鼓舞口径",
+      "actual": "同一习惯两笔通过仅产生1层鼓舞、10%攻击加成，预估攻击6，夜袭基础伤害仍3，行动点1。",
+      "evidence": [
+        "screenshots/05-second-approved-home-A.png",
+        "screenshots/06-one-stack-battle-A.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-05",
+      "name": "鼓舞攻击与消费",
+      "actual": "甲攻击后贡献6、行动点0，鼓舞仍1层、10%，夜袭仍3点。",
+      "evidence": [
+        "screenshots/06-one-stack-battle-A.png",
+        "screenshots/07-attack-posted-A.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-06",
+      "name": "第三笔待审归档",
+      "actual": "2027-01-04至01-10的图文归档共三笔，两笔通过、一笔待审，与后台状态一致。",
+      "evidence": [
+        "screenshots/08-review-archive-A.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-07",
+      "name": "计数方式回归",
+      "actual": "乙计数方式回归显示1/1次、今日进度100%、今日已完成。",
+      "evidence": [
+        "screenshots/09-count-completed-B.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-08",
+      "name": "计时方式达标与奖励",
+      "actual": "乙1分钟计时从专注中到00:00、今日已打卡；首页计数、计时均100%、本周各1/3天，行动点合计2。",
+      "evidence": [
+        "screenshots/10-timer-started-B.png",
+        "screenshots/11-timer-completed-B.png",
+        "screenshots/12-count-timed-home-B.png"
+      ],
+      "status": "passed"
+    },
+    {
+      "id": "TC-09",
+      "name": "跨周第三笔过期且不增加统计奖励",
+      "status": "passed",
+      "actual": "上周归档保持两笔通过，第三笔变为过期；历史进度仍2/3、有效打卡2条、每日奖励合计1点且仅1条奖励流水。",
+      "evidence": [
+        "screenshots/08-review-archive-A.png",
+        "screenshots/13-expired-archive-A.png",
+        "checkpoints/final-verification.json"
+      ]
+    },
+    {
+      "id": "TC-10",
+      "name": "跨周审核人待审列表清空",
+      "status": "passed",
+      "actual": "乙待我审核刷新后显示暂无图文记录，后台待审列表为空。",
+      "evidence": [
+        "screenshots/14-expired-inbox-B.png",
+        "checkpoints/after-week-rollover.json"
+      ]
+    },
+    {
+      "id": "TC-11",
+      "name": "上周周报统计同日互审次数",
+      "status": "passed",
+      "actual": "2027-01-04至01-10周报显示互审周目标3次，完成2/目标3次，与有效互审记录和历史进度一致。",
+      "evidence": [
+        "screenshots/15-weekly-report-A.png",
+        "checkpoints/final-verification.json"
+      ]
+    },
+    {
+      "id": "TC-12",
+      "name": "周报匿名请求与缓存复用",
+      "status": "passed",
+      "actual": "本地测试模型只收到habits数组，唯一条目为code h1、target3、completed2，不含原图或留言；单次调用，周报一行，连续三轮GET/POST复用同一结果。",
+      "evidence": [
+        "checkpoints/model-input.json",
+        "checkpoints/final-verification.json"
+      ]
+    }
+  ],
+  "summary": {
+    "cases": 12,
+    "passed": 12,
+    "screenshots": 15
+  },
+  "checkpoints": [
+    {
+      "path": "checkpoints/before-timer.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/timer-advanced.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/before-week-rollover.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/after-week-rollover.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/final-verification.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/model-input.json",
+      "status": "passed"
+    }
+  ],
+  "modelMode": "Local deterministic mock; no external or paid model calls",
+  "final": {
+    "weekStart": "2027-01-04",
+    "weekEnd": "2027-01-10",
+    "approved": 2,
+    "expired": 1,
+    "target": 3,
+    "completed": 2,
+    "pointsAwarded": 1,
+    "creditRows": 1,
+    "inspirationStacksSameDay": 1,
+    "bonusPercent": 10,
+    "attackDamage": 6,
+    "nightDamage": 3,
+    "modelCalls": 1,
+    "reportRows": 1,
+    "repeatReadsStable": true
+  }
+}

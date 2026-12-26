@@ -53,27 +53,38 @@ def settlement(record, reason, multiplier, amounts, items):
           reason + ": one experience entry per player")
 
 
-def main():
-    result = load("results.json")
+def audit_evidence(directory, case_count, image_count):
+    """Shared audit for manual acceptance reports and their original evidence."""
+    directory = Path(directory)
+    result = json.loads((directory / "results.json").read_text(encoding="utf-8"))
     cases, images = result["manualCases"], result["screenshots"]
-    check(result["summary"] == dict(cases=15, passed=15, screenshots=29), "Evidence totals")
-    check(len(cases) == 15 and len({c["id"] for c in cases}) == 15, "Unique case IDs")
-    check(len(images) == 29 and len({i["path"] for i in images}) == 29, "Unique screenshot paths")
-    paths = {i["path"] for i in images}
+    image_paths = {image["path"] for image in images}
+    check(result["summary"] == dict(cases=case_count, passed=case_count, screenshots=image_count), "Evidence totals")
+    check(len(cases) == case_count and len({c["id"] for c in cases}) == case_count, "Unique case IDs")
+    check(len(images) == image_count and len({i["path"] for i in images}) == image_count, "Unique screenshot paths")
     for item in images:
-        path = (EVIDENCE / item["path"]).resolve()
-        check(path.is_relative_to(EVIDENCE.resolve()), "Screenshot outside evidence directory")
+        path = (directory / item["path"]).resolve()
+        check(path.is_relative_to(directory.resolve()), "Screenshot outside evidence directory")
         raw = path.read_bytes()
         check(raw.startswith(b"\x89PNG\r\n\x1a\n"), "Not a PNG: " + item["path"])
         check(hashlib.sha256(raw).hexdigest() == item["sha256"], "Screenshot hash: " + item["path"])
     for case in cases:
-        check(case["status"] == "passed" and case["evidence"] and set(case["evidence"]) <= paths,
-              "Case evidence: " + case["id"])
-    report = (EVIDENCE / "report.md").read_text(encoding="utf-8")
+        check(case["status"] == "passed" and case["evidence"], "Case evidence: " + case["id"])
+        for item in case["evidence"]:
+            path = (directory / item).resolve()
+            check(path.is_relative_to(directory.resolve()) and path.is_file(), "Broken case evidence: " + item)
+            check(item in image_paths or path.suffix == ".json", "Undeclared case evidence: " + item)
+            if path.suffix == ".json":
+                json.loads(path.read_text(encoding="utf-8"))
+    report = (directory / "report.md").read_text(encoding="utf-8")
     for target in re.findall(r"\]\(([^)]+)\)", report):
         if not target.startswith("https://"):
-            check((EVIDENCE / target.split("#", 1)[0]).is_file(), "Broken report link: " + target)
-    print("PASS 15 cases, 29 original screenshot hashes and report references")
+            check((directory / target.split("#", 1)[0]).is_file(), "Broken report link: " + target)
+    print(f"PASS {case_count} cases, {image_count} original screenshot hashes and report references")
+
+
+def main():
+    audit_evidence(EVIDENCE, 15, 29)
 
     normal = stage("normal-first-night", {"人物甲": (16, 6), "人物乙": (16, 5)},
                    {"人物甲": (16, 9), "人物乙": (13, 5)})
