@@ -11,6 +11,20 @@ permissions:
   contents: read
 
 jobs:
+  challenge-balance:
+    name: Challenge survival and inspiration comparisons (342)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-challenge-balance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: challenge-balance-results
+          path: artifacts/challenge-balance/
+          if-no-files-found: error
+
   review-privacy:
     name: Review old links, memberships and week-boundary privacy (358)
     runs-on: ubuntu-latest
