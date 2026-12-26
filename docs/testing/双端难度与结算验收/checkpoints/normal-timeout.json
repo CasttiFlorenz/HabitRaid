@@ -1,0 +1,222 @@
+{
+  "issue": 343,
+  "difficulty": "normal",
+  "checkpoint": "timeout",
+  "status": "passed",
+  "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+  "clockAfterUtc": "2027-01-03T15:50:00+00:00",
+  "before": {
+    "players": [
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物甲",
+        "hp": 16,
+        "maxHp": 16,
+        "contribution": 12
+      },
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物乙",
+        "hp": 16,
+        "maxHp": 16,
+        "contribution": 5
+      }
+    ],
+    "balances": [
+      {
+        "actor": "人物甲",
+        "balance": 7
+      },
+      {
+        "actor": "人物乙",
+        "balance": 7
+      }
+    ]
+  },
+  "after": {
+    "players": [
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物甲",
+        "hp": 16,
+        "maxHp": 16,
+        "contribution": 12
+      },
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物乙",
+        "hp": 16,
+        "maxHp": 16,
+        "contribution": 5
+      }
+    ],
+    "actions": [
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物甲",
+        "requestId": "b2430fe0-0181-4161-af26-16aadfc2774b",
+        "kind": "attack",
+        "effect": 6,
+        "cost": 1,
+        "contributionBefore": 0,
+        "contributionAfter": 6,
+        "stacks": 2
+      },
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物甲",
+        "requestId": "05a26f5f-390e-43ac-a9d3-cecdbcbaa4e4",
+        "kind": "defense",
+        "effect": 4,
+        "cost": 1,
+        "contributionBefore": 6,
+        "contributionAfter": 6,
+        "stacks": null
+      },
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物乙",
+        "requestId": "df003826-32a9-42fd-9407-4759ff9c0279",
+        "kind": "attack",
+        "effect": 5,
+        "cost": 1,
+        "contributionBefore": 0,
+        "contributionAfter": 5,
+        "stacks": 0
+      },
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物甲",
+        "requestId": "817f10e0-07b5-472e-be39-1867ae6cef08",
+        "kind": "support",
+        "effect": 3,
+        "cost": 1,
+        "contributionBefore": 9,
+        "contributionAfter": 12,
+        "stacks": null
+      }
+    ],
+    "settlements": [
+      {
+        "Phase": "Completed",
+        "Reason": "Timeout",
+        "RaidRunId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "EndedAtUtc": "2027-01-03T15:50:00+00:00",
+        "FinalBossHp": 0,
+        "CompletedAtUtc": "2027-01-03T15:50:00+00:00",
+        "ExperiencePercent": 100
+      }
+    ],
+    "experience": [
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物乙",
+        "amount": 5
+      },
+      {
+        "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+        "actor": "人物甲",
+        "amount": 12
+      }
+    ],
+    "balances": [
+      {
+        "actor": "人物甲",
+        "balance": 7
+      },
+      {
+        "actor": "人物乙",
+        "balance": 7
+      }
+    ]
+  },
+  "reports": [
+    {
+      "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+      "phase": "completed",
+      "reason": "Timeout",
+      "endedAtUtc": "2027-01-03T15:50:00+00:00",
+      "finalBossHp": 0,
+      "teamContribution": 17,
+      "myContribution": 12,
+      "myFinalHp": 16,
+      "reward": {
+        "experience": {
+          "amount": 12,
+          "experienceBefore": 0,
+          "experienceAfter": 12,
+          "levelBefore": 1,
+          "levelAfter": 2
+        },
+        "items": [
+          {
+            "id": "leaf",
+            "category": "avatarFrame",
+            "name": "新叶",
+            "resource": "frame_leaf"
+          }
+        ],
+        "noRewardReason": null
+      },
+      "ranking": [
+        {
+          "name": "人物甲",
+          "contribution": 12,
+          "isMe": true
+        },
+        {
+          "name": "人物乙",
+          "contribution": 5,
+          "isMe": false
+        }
+      ],
+      "experiencePercent": 100
+    },
+    {
+      "runId": "fe25d968-3e6c-466e-8b90-3e0b4c06cbec",
+      "phase": "completed",
+      "reason": "Timeout",
+      "endedAtUtc": "2027-01-03T15:50:00+00:00",
+      "finalBossHp": 0,
+      "teamContribution": 17,
+      "myContribution": 5,
+      "myFinalHp": 16,
+      "reward": {
+        "experience": {
+          "amount": 5,
+          "experienceBefore": 0,
+          "experienceAfter": 5,
+          "levelBefore": 1,
+          "levelAfter": 1
+        },
+        "items": [
+          {
+            "id": "leaf",
+            "category": "avatarFrame",
+            "name": "新叶",
+            "resource": "frame_leaf"
+          }
+        ],
+        "noRewardReason": null
+      },
+      "ranking": [
+        {
+          "name": "人物甲",
+          "contribution": 12,
+          "isMe": false
+        },
+        {
+          "name": "人物乙",
+          "contribution": 5,
+          "isMe": true
+        }
+      ],
+      "experiencePercent": 100
+    }
+  ],
+  "checks": [
+    "terminal reason",
+    "contribution experience multiplier",
+    "Both user settlement screenshots match contributions, 100% experience and leaf rewards"
+  ]
+}

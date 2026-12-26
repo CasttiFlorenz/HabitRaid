@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  dual-device-acceptance:
+    name: Dual-device acceptance evidence consistency (343)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/test-dual-device-acceptance.py
+
   challenge-balance:
     name: Challenge survival and inspiration comparisons (342)
     runs-on: ubuntu-latest

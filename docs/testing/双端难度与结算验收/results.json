@@ -1,0 +1,464 @@
+{
+  "issue": 343,
+  "scope": "普通双端到期结算、困难双端全灭结算，以及截图记录的鼓舞、断线重连、夜袭、防御、支援、倒地贡献和经验成长",
+  "status": "passed",
+  "revision": "eed886f7506ed4ff83824ba616887b45edb8a161",
+  "branch": "test/343-dual-device-acceptance",
+  "environment": {
+    "baseline": "eed886f7506ed4ff83824ba616887b45edb8a161",
+    "platform": "Windows / Python 3.12 / Docker Compose / .NET 10 / PostgreSQL 17",
+    "apiImage": "habitraid-dual343:eed886f",
+    "scenes": [
+      {
+        "difficulty": "normal",
+        "apiPort": 19086,
+        "applicationId": "com.habitraid.app.dual343.normal",
+        "squadName": "343普通双端验收",
+        "durationMinutes": 1440,
+        "nightDamage": 3,
+        "experiencePercent": 100,
+        "settlementTimeBeijing": "2027-01-03 23:50"
+      },
+      {
+        "difficulty": "hard",
+        "apiPort": 19087,
+        "applicationId": "com.habitraid.app.dual343.hard",
+        "squadName": "343困难双端验收",
+        "durationMinutes": 4320,
+        "nightDamage": 8,
+        "experiencePercent": 200,
+        "settlementTimeBeijing": "2027-01-05 00:00"
+      }
+    ]
+  },
+  "summary": {
+    "cases": 15,
+    "passed": 15,
+    "screenshots": 29
+  },
+  "manualCases": [
+    {
+      "id": "TC-01",
+      "name": "双端初始战斗状态一致",
+      "status": "passed",
+      "actual": "双方生命16/16，行动点8，贡献0，鼓舞0层，预计攻击5。",
+      "evidence": [
+        "screenshots/normal-01-initial-A.png",
+        "screenshots/normal-02-initial-B.png"
+      ]
+    },
+    {
+      "id": "TC-02",
+      "name": "打卡后的鼓舞与攻击预估",
+      "status": "passed",
+      "actual": "甲完成两项打卡后行动点8→10，鼓舞2层、加成20%、预计攻击5→6；贡献仍为0。",
+      "evidence": [
+        "screenshots/normal-01-initial-A.png",
+        "screenshots/normal-03-inspiration-A.png"
+      ]
+    },
+    {
+      "id": "TC-03",
+      "name": "攻击与自身防御",
+      "status": "passed",
+      "actual": "甲攻击及防御自己各一次，行动点10→8，贡献6，自身护盾4，双方生命16。",
+      "evidence": [
+        "screenshots/normal-03-inspiration-A.png",
+        "screenshots/normal-05-attack-defense-A.png"
+      ]
+    },
+    {
+      "id": "TC-04",
+      "name": "乙断线重连与双方状态同步",
+      "status": "passed",
+      "actual": "乙断网显示旧数据提示、重新连接入口和禁用技能；重连攻击后乙余额7、贡献5，双方团队贡献11、甲护盾4。",
+      "evidence": [
+        "screenshots/normal-04-offline-B.png",
+        "screenshots/normal-06-reconnected-B.png",
+        "screenshots/normal-07-synced-A.png"
+      ]
+    },
+    {
+      "id": "TC-05",
+      "name": "普通夜袭、有效护盾与跨日鼓舞重置",
+      "status": "passed",
+      "actual": "夜袭后甲生命16、贡献6→9，乙生命16→13、贡献5；甲护盾4→0，鼓舞2→0，团队贡献11→14。",
+      "evidence": [
+        "screenshots/normal-05-attack-defense-A.png",
+        "screenshots/normal-07-synced-A.png",
+        "screenshots/normal-08-night1-A.png",
+        "screenshots/normal-09-night1-B.png"
+      ]
+    },
+    {
+      "id": "TC-06",
+      "name": "支援按有效治疗计算贡献",
+      "status": "passed",
+      "actual": "甲支援乙后余额8→7，乙生命13→16，甲贡献9→12，团队贡献14→17；双方显示一致。",
+      "evidence": [
+        "screenshots/normal-08-night1-A.png",
+        "screenshots/normal-09-night1-B.png",
+        "screenshots/normal-10-support-A.png",
+        "screenshots/normal-11-support-B.png"
+      ]
+    },
+    {
+      "id": "TC-07",
+      "name": "普通到期结算与个人经验奖励",
+      "status": "passed",
+      "actual": "双方显示2027-01-03 23:50挑战到期；甲12贡献×100%=12经验，乙5贡献×100%=5经验；双方均获得新叶，贡献榜为甲12/乙5。",
+      "evidence": [
+        "screenshots/normal-12-timeout-report-A.png",
+        "screenshots/normal-13-timeout-report-B.png"
+      ]
+    },
+    {
+      "id": "TC-08",
+      "name": "困难轮初始人物资料",
+      "status": "passed",
+      "actual": "双方均为等级1，本级经验0/10、累计经验0。",
+      "evidence": [
+        "screenshots/hard-01-profile-A.png",
+        "screenshots/hard-02-profile-B.png"
+      ]
+    },
+    {
+      "id": "TC-09",
+      "name": "困难备战配置与规则展示",
+      "status": "passed",
+      "actual": "备战页显示困难、3天、每日夜袭8点、经验200%；列出甲乙两人，0/2准备时启动按钮禁用。",
+      "evidence": [
+        "screenshots/hard-03-preparation.png"
+      ]
+    },
+    {
+      "id": "TC-10",
+      "name": "困难鼓舞、攻击及队友防御",
+      "status": "passed",
+      "actual": "甲2层鼓舞、20%加成、预计攻击5；实际攻击后甲贡献5/余额9、乙贡献4/余额6；乙防御甲后甲护盾4，两端团队贡献9、双方生命16。",
+      "evidence": [
+        "screenshots/hard-04-inspiration-A.png",
+        "screenshots/hard-05-actions-A.png",
+        "screenshots/hard-06-actions-B.png"
+      ]
+    },
+    {
+      "id": "TC-11",
+      "name": "困难首次夜袭与防御贡献归属",
+      "status": "passed",
+      "actual": "甲生命16→12、贡献5，乙生命16→8、贡献4→8；双方护盾0，鼓舞清零，团队贡献13，防御实际吸收4点计给施放者乙。",
+      "evidence": [
+        "screenshots/hard-05-actions-A.png",
+        "screenshots/hard-06-actions-B.png",
+        "screenshots/hard-07-night1-A.png",
+        "screenshots/hard-08-night1-B.png"
+      ]
+    },
+    {
+      "id": "TC-12",
+      "name": "困难支援按有效治疗计算贡献",
+      "status": "passed",
+      "actual": "乙支援后甲生命12→16，乙仍为8；乙行动点6→5、贡献8→12，团队贡献13→17；双方同步显示一致。",
+      "evidence": [
+        "screenshots/hard-07-night1-A.png",
+        "screenshots/hard-08-night1-B.png",
+        "screenshots/hard-09-support-A.png",
+        "screenshots/hard-10-support-B.png"
+      ]
+    },
+    {
+      "id": "TC-13",
+      "name": "困难第二次夜袭与倒地贡献保留",
+      "status": "passed",
+      "actual": "甲生命8、贡献5；乙0生命并显示倒地，仍保留12贡献；两端团队贡献17，乙端提示倒地不能行动但仍同步队友战况。",
+      "evidence": [
+        "screenshots/hard-11-member-down-A.png",
+        "screenshots/hard-12-member-down-B.png"
+      ]
+    },
+    {
+      "id": "TC-14",
+      "name": "困难提前全灭与倒地贡献经验结算",
+      "status": "passed",
+      "actual": "双方2027-01-05 00:00全员倒下；甲5贡献×200%=10经验，乙12贡献×200%=24经验，均无物品，双方贡献榜乙12/甲5。",
+      "evidence": [
+        "screenshots/hard-13-wipe-report-A.png",
+        "screenshots/hard-14-wipe-report-B.png"
+      ]
+    },
+    {
+      "id": "TC-15",
+      "name": "困难结算经验入账与等级变化",
+      "status": "passed",
+      "actual": "两名角色由等级1/累计经验0变为等级2；甲累计10、本级0/20，乙累计24、本级14/20，与各自战报经验一致。",
+      "evidence": [
+        "screenshots/hard-01-profile-A.png",
+        "screenshots/hard-02-profile-B.png",
+        "screenshots/hard-15-profile-after-A.png",
+        "screenshots/hard-16-profile-after-B.png"
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "screenshots/normal-01-initial-A.png",
+      "source": "user-upload",
+      "caption": "甲初始：16生命、8行动点、0贡献、0鼓舞",
+      "sha256": "5e4d2b3e184f178a7243199cc750633ef1fdf2462adc15e595e119ac015eb7ca"
+    },
+    {
+      "path": "screenshots/normal-02-initial-B.png",
+      "source": "user-upload",
+      "caption": "乙初始：16生命、8行动点、0贡献、0鼓舞",
+      "sha256": "4acc24506b079b9c55dfc2f61f2549f8a65e8f3bae537975f9580f9307da9320"
+    },
+    {
+      "path": "screenshots/normal-03-inspiration-A.png",
+      "source": "user-upload",
+      "caption": "甲完成两项打卡：2层鼓舞、20%加成、预计攻击6、10行动点",
+      "sha256": "84bd6d960de15d587f788527e830fdef93bb9c9161ae24ee1b5253a984fa780a"
+    },
+    {
+      "path": "screenshots/normal-04-offline-B.png",
+      "source": "user-upload",
+      "caption": "乙断网：提示展示上次读取的数据，技能禁用",
+      "sha256": "2f07aa1895a70b2327571ea19660f903fc11d44fb0fb0272be0fb5148d29c6f3"
+    },
+    {
+      "path": "screenshots/normal-05-attack-defense-A.png",
+      "source": "user-upload",
+      "caption": "甲攻击一次并防御自己：贡献6、护盾4、余额8",
+      "sha256": "ade87dd357ff28385df071ab9e244d45c85a83cc1bc4c3e585077a1eff3b598e"
+    },
+    {
+      "path": "screenshots/normal-06-reconnected-B.png",
+      "source": "user-upload",
+      "caption": "乙重连并攻击：本人贡献5、余额7、团队贡献11，甲护盾4",
+      "sha256": "5bafbfad7128e733f8949b0ef7b6bd97964ce4e3011350cb3854fcbb4a45a5f9"
+    },
+    {
+      "path": "screenshots/normal-07-synced-A.png",
+      "source": "user-upload",
+      "caption": "甲同步显示团队贡献11，双方贡献6/5、血量16/16",
+      "sha256": "828421ba5772d0e7ba60c82c1efee8127fb6930d93d081ad30462f93116f1d7f"
+    },
+    {
+      "path": "screenshots/normal-08-night1-A.png",
+      "source": "user-upload",
+      "caption": "夜袭后甲16生命、乙13生命，甲贡献9、乙5，鼓舞清零",
+      "sha256": "92832e2242a9a49e6d3e51231daec9c245469c7b483785cf5a1d7479b075b485"
+    },
+    {
+      "path": "screenshots/normal-09-night1-B.png",
+      "source": "user-upload",
+      "caption": "乙端夜袭后13生命，双方团队贡献14",
+      "sha256": "531bab4798ee1e0fed5487e1c8800aa13628fc1b23c4c9d5a7f8c0d5fb030160"
+    },
+    {
+      "path": "screenshots/normal-10-support-A.png",
+      "source": "user-upload",
+      "caption": "甲支援后贡献12、余额7，双方16生命，团队贡献17",
+      "sha256": "4685940aec2067c509920837dcd4d87d0bfbd233a531762a5edeb1316946cec3"
+    },
+    {
+      "path": "screenshots/normal-11-support-B.png",
+      "source": "user-upload",
+      "caption": "乙端同步支援后双方16生命、贡献12/5，团队贡献17",
+      "sha256": "632b77fed6e2202a9f8a25989e9d4867edfb3622a0b665a0abde48223ab83180"
+    },
+    {
+      "path": "screenshots/normal-12-timeout-report-A.png",
+      "source": "user-upload",
+      "caption": "甲端挑战到期：贡献12×100%=12经验，获得新叶，贡献榜12/5",
+      "sha256": "026408187ce77754b91c2718b62fbd8f786e1ef728573ec1ab8ef026b42c63ab"
+    },
+    {
+      "path": "screenshots/normal-13-timeout-report-B.png",
+      "source": "user-upload",
+      "caption": "乙端挑战到期：贡献5×100%=5经验，获得新叶，贡献榜12/5",
+      "sha256": "1042415d3735b97ba8a0a2bd3a1b286919748ad79e1e1cd87b0d50d91c5c81d0"
+    },
+    {
+      "path": "screenshots/hard-01-profile-A.png",
+      "source": "user-upload",
+      "caption": "困难甲初始资料：等级1、累计经验0",
+      "sha256": "3e5ae9b68f1612d610f750ed81802bf30074cdb943f4576026fb2de32db0a827"
+    },
+    {
+      "path": "screenshots/hard-02-profile-B.png",
+      "source": "user-upload",
+      "caption": "困难乙初始资料：等级1、累计经验0",
+      "sha256": "e4386f4a49048f18f55355ece368c23c49c969f241a8fdbb7e85927f227659fb"
+    },
+    {
+      "path": "screenshots/hard-03-preparation.png",
+      "source": "user-upload",
+      "caption": "困难备战：3天、每日夜袭8点、经验200%，双方名单",
+      "sha256": "712a9a0927327c50bb8d4ba66619f83662cf55e26f4d48e4c4cceaa760cfa196"
+    },
+    {
+      "path": "screenshots/hard-04-inspiration-A.png",
+      "source": "user-upload",
+      "caption": "甲鼓舞2层、20%加成、预计攻击5，行动点10",
+      "sha256": "02667400ebe9f2c43d58cbf59e5231a60bc8dd0ab912c5b530adb80f781847e1"
+    },
+    {
+      "path": "screenshots/hard-05-actions-A.png",
+      "source": "user-upload",
+      "caption": "甲端：贡献5、行动点9、自身护盾4，团队贡献9",
+      "sha256": "908e67f762d802ecc4486b75ffa913556211e07897f84da3a9c7d4bc6836afb8"
+    },
+    {
+      "path": "screenshots/hard-06-actions-B.png",
+      "source": "user-upload",
+      "caption": "乙端：贡献4、行动点6，甲护盾4，团队贡献9",
+      "sha256": "d25224aadf9a21cee4b70b771ff4728d03b5ad450d6c438558d149a7b7b7cda0"
+    },
+    {
+      "path": "screenshots/hard-07-night1-A.png",
+      "source": "user-upload",
+      "caption": "困难首次夜袭后甲生命12、乙8，贡献甲5/乙8，鼓舞清零、护盾0",
+      "sha256": "680186ff89db2dd03082a7dcfff7c8a1833e10c09a1ded38543e7428c33ad9b1"
+    },
+    {
+      "path": "screenshots/hard-08-night1-B.png",
+      "source": "user-upload",
+      "caption": "乙端首次夜袭后双方生命12/8、贡献5/8，团队贡献13",
+      "sha256": "be93690d9a8f78801dc4a886c63dffa214952991c558fa73ae17419f30c4e87a"
+    },
+    {
+      "path": "screenshots/hard-09-support-A.png",
+      "source": "user-upload",
+      "caption": "乙支援甲后甲生命恢复16，乙生命8，贡献甲5/乙12，团队贡献17",
+      "sha256": "b1ddcd488f1fc3c62b16e4eb2fc4331fd76ba7517353d8fa7bc81627e8dfb958"
+    },
+    {
+      "path": "screenshots/hard-10-support-B.png",
+      "source": "user-upload",
+      "caption": "乙支援后行动点5、贡献12，双方生命甲16/乙8，团队贡献17",
+      "sha256": "e35e10d110179a1c1291ec71d132bfadc431f55bce0d685d85aff4beb8e9dd8d"
+    },
+    {
+      "path": "screenshots/hard-11-member-down-A.png",
+      "source": "user-upload",
+      "caption": "甲端第二次夜袭后：甲8生命、乙0生命倒地，乙保留12贡献，团队贡献17",
+      "sha256": "97c2e795d44e8c1181d2d25dc3db77f2de3de3295a171802a7b9ff5f19aec323"
+    },
+    {
+      "path": "screenshots/hard-12-member-down-B.png",
+      "source": "user-upload",
+      "caption": "乙端倒地状态：0生命、12贡献，提示倒地期间不能行动，仍同步队友战况",
+      "sha256": "375bbb213288e10028cca986d15c1ff52a20a8dffb587d0c8bc4851f2a55b470"
+    },
+    {
+      "path": "screenshots/hard-13-wipe-report-A.png",
+      "source": "user-upload",
+      "caption": "甲端全员倒下结算：5贡献×200%=10经验，无物品，贡献榜乙12/甲5",
+      "sha256": "083cd42adf9139684939f25dd13e5eba92d71eff4cd17b097b503f9630201e63"
+    },
+    {
+      "path": "screenshots/hard-14-wipe-report-B.png",
+      "source": "user-upload",
+      "caption": "乙端全员倒下结算：12贡献×200%=24经验，无物品，倒地贡献正常结算",
+      "sha256": "8ff866f82a61ec69870930c5657de41c9a7b18aa43667fb445d2ff61c10249ac"
+    },
+    {
+      "path": "screenshots/hard-15-profile-after-A.png",
+      "source": "user-upload",
+      "caption": "甲结算后资料：等级2，本级经验0/20，累计经验10",
+      "sha256": "45da00c5fd07b93b3515b9191d9368df451165afda51f8808f649c7df1c21916"
+    },
+    {
+      "path": "screenshots/hard-16-profile-after-B.png",
+      "source": "user-upload",
+      "caption": "乙结算后资料：等级2，本级经验14/20，累计经验24",
+      "sha256": "6a3d6b219f41e40f8791996e0aa76db82a933a6f4a797f38bb2d50d63dd17d64"
+    }
+  ],
+  "checkpoints": [
+    {
+      "path": "checkpoints/normal-first-night.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/normal-timeout.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/hard-first-night.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/hard-second-night.json",
+      "status": "passed"
+    },
+    {
+      "path": "checkpoints/hard-wipe.json",
+      "status": "passed"
+    }
+  ],
+  "rounds": {
+    "normal": {
+      "status": "passed",
+      "cases": 7,
+      "backend": "verified",
+      "reason": "Timeout"
+    },
+    "hard": {
+      "status": "passed",
+      "cases": 8,
+      "backend": "verified",
+      "reason": "Wipe"
+    }
+  },
+  "settlements": [
+    {
+      "difficulty": "normal",
+      "reason": "Timeout",
+      "teamContribution": 17,
+      "experiencePercent": 100,
+      "players": [
+        {
+          "actor": "人物甲",
+          "contribution": 12,
+          "experience": 12,
+          "items": [
+            "新叶"
+          ]
+        },
+        {
+          "actor": "人物乙",
+          "contribution": 5,
+          "experience": 5,
+          "items": [
+            "新叶"
+          ]
+        }
+      ]
+    },
+    {
+      "difficulty": "hard",
+      "reason": "Wipe",
+      "teamContribution": 17,
+      "experiencePercent": 200,
+      "players": [
+        {
+          "actor": "人物甲",
+          "contribution": 5,
+          "experience": 10,
+          "levelBefore": 1,
+          "levelAfter": 2,
+          "items": []
+        },
+        {
+          "actor": "人物乙",
+          "contribution": 12,
+          "experience": 24,
+          "levelBefore": 1,
+          "levelAfter": 2,
+          "items": []
+        }
+      ]
+    }
+  ]
+}
