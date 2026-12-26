@@ -111,7 +111,7 @@ internal static class RaidRiskTests
         var run = await new RaidSnapshotStore(db, clock).StartAsync(squad.Id, preparation.Id, 1, default)
             ?? throw new Exception("Risk fixture did not start");
         var pending = await new RaidRiskService(db, clock).MineAsync(run.Id, accounts[0].Id, 3, default);
-        Require(pending?.Damage is { MissedHabits: 4, ExpectedDamage: 5 }, "Risk before today's check-in");
+        Require(pending?.Damage is { MissedHabits: 0, BaseDamage: 8, ExpectedDamage: 5 }, "Risk before today's check-in");
         var checkedToday = new Guid[counts.Length];
         for (var i = 0; i < counts.Length; i++) checkedToday[i] = await Submit(i, 1);
         db.ChangeTracker.Clear();
@@ -154,11 +154,8 @@ internal static class RaidRiskTests
         {
             var risk = await service.MineAsync(run.Id, accounts[i].Id, 3, default);
             Require(risk != null && risk.BusinessDate == date && risk.NextMidnight == midnight &&
-                risk.Damage.MissedHabits == counts[i] && risk.Damage.BaseDamage == counts[i] * 2 &&
-                risk.Damage.ExpectedDamage == counts[i] * 2 - 3, "Wrong individual risk");
-            Require(risk!.Habits.Select(h => h.Target.HabitId).ToHashSet().SetEquals(habits[i]) &&
-                risk.Habits.Single(h => h.Target.HabitId == habits[i][0]).Exempt &&
-                risk.Habits.Single(h => h.Target.HabitId == habits[i][1]).CheckedToday, "Privacy, weekly goal or daily check-in exclusion failed");
+                risk.Damage is { MissedHabits: 0, BaseDamage: 8, ExpectedDamage: 5 } &&
+                risk.Habits.Length == 0, "Hard night must be fixed and expose no habits");
         }
         Require(await service.MineAsync(run.Id, accounts[3].Id, 0, default) == null, "Outsider received risk");
         Require(Enumerable.SequenceEqual(before, await Observe()), "Personal risk preview wrote to persistent raid data");
@@ -174,17 +171,20 @@ internal static class RaidRiskTests
         Require((await checkIns.AchievedHabitIdsAsync(accounts[0].Id, launch, default)).Length == 0 &&
             priorAttack.ExpectedDamage == 6, "Withdrawal changed prior damage or retained inspiration");
         var historical = await service.EvaluateDateAsync(run.Id, accounts[0].Id, date, 0, default);
-        Require(historical?.Damage.ExpectedDamage == 6, "Cutoff allowed a later withdrawal into previous night");
+        Require(historical?.Damage.ExpectedDamage == 8, "Cutoff allowed a later withdrawal into previous night");
         var mondayBefore = await Observe();
         var monday = await service.MineAsync(run.Id, accounts[0].Id, 0, default);
         Require(monday?.BusinessDate == date.AddDays(1) && monday.NextMidnight == midnight.AddDays(1) &&
-            monday.Damage.MissedHabits == counts[0] + 2, "Midnight did not reset weekly targets");
+            monday.Damage is { MissedHabits: 0, ExpectedDamage: 8 }, "Monday changed fixed night damage");
         Require(Enumerable.SequenceEqual(mondayBefore, await Observe()), "New day preview materialized raid data");
         clock.Now = run.EndsAt.AddTicks(-1);
         Require(await service.MineAsync(run.Id, accounts[0].Id, 0, default) == null,
             "Preview included a night after raid deadline");
         clock.Now = run.EndsAt;
         Require(await service.MineAsync(run.Id, accounts[0].Id, 0, default) == null, "Risk survived deadline");
+        // With 12 HP and 4 shield, the third player falls on the same night as the other two.
+        await db.RaidCharacters.Where(c => c.RaidRunId == run.Id && c.AccountId == accounts[2].Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(c => c.CurrentHp, 12));
         // Extend only this fixture so there are two more due midnights after the expected wipe.
         await db.RaidRuns.Where(r => r.Id == run.Id).ExecuteUpdateAsync(u => u.SetProperty(r => r.EndsAt, launch.AddDays(4)));
         clock.Now = midnight.AddMinutes(-1);
@@ -223,9 +223,9 @@ internal static class RaidRiskTests
         var reports = await db.RaidNights.AsNoTracking().Include(n => n.Results).OrderBy(n => n.BusinessDate).ToArrayAsync();
         Require(reports.Length == 2 && reports[0].BusinessDate == date && reports[0].StateVersion == 2 &&
             reports[1].BusinessDate == date.AddDays(1) && reports[1].StateVersion == 3 &&
-            reports[0].Results.All(x => x.WeeklyExempt == 1) &&
-            reports[0].Results.Single(x => x.AccountId == accounts[0].Id).HpAfter == 10 &&
-            reports[0].Results.Single(x => x.AccountId == accounts[2].Id) is { Mitigated: 4, HpAfter: 6 } &&
+            reports.All(n => n.Results.All(x => x.WeeklyExempt == 0 && x.Missed == 0 && x.RawDamage == 8)) &&
+            reports[0].Results.Single(x => x.AccountId == accounts[0].Id).HpAfter == 8 &&
+            reports[0].Results.Single(x => x.AccountId == accounts[2].Id) is { Mitigated: 4, HpAfter: 8 } &&
             reports[1].Results.All(x => x.HpAfter == 0 && x.Mitigated == 0 && x.WeeklyExempt == 0),
             "Wrong weekly cutoff, shield expiry or damage");
         var wipe = await new RaidSettlementStore(db).FindAsync(run.Id, default);
@@ -235,7 +235,7 @@ internal static class RaidRiskTests
             !await db.RaidCharacters.AnyAsync(c => c.Alive) && await db.ActionPointLedgerEntries.CountAsync() == initial[4],
             "Wrong wipe, contribution or point balance");
         Console.WriteLine("Night recovery: two concurrent jobs applied 2/0, rollback, shield, Sunday cutoff and wipe verified");
-        Console.WriteLine("Risk: independent 3/5/7 misses, shield, weekly and daily exclusions, midnight cutoff, privacy and read-only preview passed");
+        Console.WriteLine("Risk: fixed damage across 3/5/7 misses, shield, daily inspiration, midnight cutoff, privacy and read-only preview passed");
     }
 
     private static void Require(bool condition, string message)

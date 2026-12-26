@@ -34,7 +34,7 @@ POST /habits 可传 name、requestId 和正整数 weeklyReviewTarget，直接建
 
 - GET /reviews/inbox 返回当前上海自然周仍需本人投票的提交。作者和审核人须保留提交时的小队成员身份。个人拒绝立即移出本人的待审列表，其他受邀队友仍可处理。
 - GET /review-submissions/mine?weekStart=YYYY-MM-DD 返回本人指定周的提交，省略时读取本周。weekStart 必须为周一。跨周未决项在读取时显示 Expired，已通过与已拒绝结果可继续查阅。
-- GET /review-submissions/{id} 返回作者本人的提交或本人待审项。其余访问和未知 ID 均返回 404。记录带有 status、canDecide 和按上传顺序排列的 imageIds。
+- GET /review-submissions/{id} 返回作者本人的提交、本人待审项或本人通过且仍在授权期内的只读提交。其余访问和未知 ID 均返回 404。记录带有 status、canDecide 和按上传顺序排列的 imageIds。
 
 ## #331 个人贡献与结算依据
 
@@ -44,7 +44,7 @@ POST /habits 可传 name、requestId 和正整数 weeklyReviewTarget，直接建
 
 ## #351 私有图片读取
 
-GET /evidence-images/{id} 每次请求随登录令牌校验权限。未绑定且未到期的图仅上传者可读。绑定后，作者可继续回看，待审的指定队友可在当前周读取。审核关闭、个人投票或退出原小队后，原链接立即对该审核人失效。未知或无权读取的 ID 均返回 404。图片以原存储媒体类型返回，响应包含 `Cache-Control: private, no-store`。图片存储在 PostgreSQL，沿用 API 入口。
+GET /evidence-images/{id} 每次请求随登录令牌校验权限。未绑定且未到期的图仅上传者可读。绑定后，作者可继续回看，待审的指定队友可在当前周读取。实际投通过票的审核人可在本周内只读回看。个人拒绝、其他人通过、双方任一原成员身份结束或到达下周一零点后，原链接对该审核人失效。未知或无权读取的 ID 均返回 404。图片以原存储媒体类型返回，响应包含 `Cache-Control: private, no-store`。图片存储在 PostgreSQL，沿用 API 入口。
 
 ## #336 个人挑战奖励
 

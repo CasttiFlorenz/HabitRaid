@@ -33,7 +33,7 @@ internal sealed partial class RaidPreparationService
                 (r.EndsAt <= now || (r.StartedAt < midnight &&
                     !db.RaidNights.Any(n => n.RaidRunId == r.Id && n.BusinessDate == yesterday))))
             .ToListAsync(ct);
-        foreach (var run in due.Where(r => r.Rules.ChallengeVersion != null))
+        foreach (var run in due)
             await new RaidNightService(db, clock, publisher).ResolveThroughAsync(run.Id, DateOnly.MaxValue, ct);
     }
 

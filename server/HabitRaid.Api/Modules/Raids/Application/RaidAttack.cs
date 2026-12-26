@@ -9,11 +9,12 @@ internal static class RaidAttack
         DateTimeOffset now, CheckInService checkIns, CancellationToken ct)
     {
         var rules = run.Rules;
-        if (rules.ChallengeVersion == null)
-            return (RaidBalance.CalculateAttackDamage(attack, rules.BossDefense, run.BossHp), null);
         var habits = await checkIns.AchievedHabitIdsAsync(accountId, now, ct);
         var inspiration = RaidBalance.Inspiration(attack, rules.BossDefense, habits,
-            rules.MaxStacks!.Value, rules.InspirationPercent!.Value);
-        return (inspiration.ExpectedDamage, inspiration.Stacks);
+            rules.StackLimit, rules.BonusPerStack);
+        var damage = rules.ChallengeVersion == null
+            ? Math.Min(run.BossHp, inspiration.ExpectedDamage)
+            : inspiration.ExpectedDamage;
+        return (damage, inspiration.Stacks);
     }
 }

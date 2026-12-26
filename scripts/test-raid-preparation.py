@@ -219,7 +219,7 @@ def exercise():
           "Combat preview does not match confirmed members")
     check(all(set(c) == {"membershipId", "level", "maxHp", "attack", "defense"}
               for c in preview["characters"]), "Unexpected character detail exposed")
-    check(preview["myRisk"] == {"missedHabits": 0, "nightDamage": 0, "shield": 0}, "Unexpected private risk details")
+    check(preview["myRisk"] == {"missedHabits": 0, "nightDamage": 3, "shield": 0}, "Unexpected private risk details")
     check(set(ready["canAfford"]) == {"attack", "defense", "support", "rescue"}
           and ready["canAfford"]["attack"], "Missing opening action affordability")
     check(owner_account not in json.dumps(ready) and '"balance"' not in json.dumps(ready),
@@ -576,8 +576,8 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previo
     check(first == second and first == dict(actionId=first["actionId"], runId=run, **attack_receipt(attack)),
           f"Unexpected attack receipt {first}")
     state, counts = snapshot()
-    check(counts == "1|1|1|0|0" and state["boss"]["currentHp"] == 11 and state["version"] == 1
-          and state["teamContribution"] == 5 and state["myBalance"] == 0
+    check(counts == "1|1|1|0|0" and state["boss"]["currentHp"] == 10 and state["version"] == 1
+          and state["teamContribution"] == 6 and state["myBalance"] == 0
           and all(m["currentHp"] == m["maxHp"] for m in state["members"]), f"Attack effects {counts}")
     rejected(peer, attack | dict(expectedVersion=1), "raid_request_conflict")
     rejected(peer, attack | dict(requestId=str(uuid4())), "raid_version_stale")
@@ -599,7 +599,7 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previo
     db.sql(f"""ALTER TABLE "SettlementNotifications" ADD CONSTRAINT "HoldReport"
                CHECK ("RaidRunId" <> '{run}') NOT VALID;""")
     win = request(path, peer, 200, last)
-    check(win["damage"] == 2 and win["bossHp"] == 0 and win["contribution"] == 7 and win["version"] == 2
+    check(win["damage"] == 2 and win["bossHp"] == 0 and win["contribution"] == 8 and win["version"] == 2
           and request(path, peer, 200, last) == win, "Lethal hit or replay failed")
     reconnected.call(run)
     check(not reconnected.events, "Unsubscribed client notified")
@@ -622,7 +622,7 @@ def exercise_attack(runs, run, peer, peer_account, owner, outsider, item, previo
     mine = request(report, peer)
     other = request(report + "?accountId=" + peer_account, owner)
     check(mine["reason"] == "Victory" and mine["phase"] == "completed" and mine["finalBossHp"] == 0
-          and mine["myFinalHp"] > 0 and mine["teamContribution"] == mine["myContribution"] == 7
+          and mine["myFinalHp"] > 0 and mine["teamContribution"] == mine["myContribution"] == 8
           and mine["reward"]["experience"]["amount"] > 0 and mine["reward"]["items"]
           and other["myContribution"] == 0 and other["reward"]["noRewardReason"] == "no_contribution"
           and other["reward"]["experience"]["amount"] == 0 and not other["reward"]["items"],
@@ -743,11 +743,11 @@ def exercise_team_actions(foreign_id):
     caught = request(battle, leader)
     report = next(e for e in caught["recentEvents"] if e["kind"] == "night")
     check(report["version"] == caught["version"] == 4 and len(report["team"]) == 2 and
-          all(m["hpBefore"] == m["hpAfter"] for m in report["team"]) and
+          all(m["hpBefore"] - m["hpAfter"] == 3 for m in report["team"]) and
           caught["myBalance"] == 1, "Due night not published before version rejection")
     inv.passed("night-before-action-version-and-no-debit")
-    check(caught["actions"]["defense"] and caught.get("myRisk") is None and caught["nextMidnight"]
-          and caught["effects"]["defense"] == 4 and caught["shieldCap"] == 20, "Missing final-day defense")
+    check(caught["actions"]["defense"] and caught.get("myRisk") is None and caught.get("nextMidnight") is None
+          and caught["effects"]["defense"] == 4 and caught["shieldCap"] == 3, "Missing final-day defense")
     last = guarded | dict(requestId=str(uuid4()), expectedVersion=4)
     shield = request(path, leader, 200, last)
     check(shield["shield"] == 4 and request(path, leader, 200, last) == shield, "Final defense replay")
@@ -816,14 +816,10 @@ def exercise_rescue(foreign_id):
 
     reject(leader, rescue(0), "raid_target_alive")
     reject(leader, rescue(0, me), "raid_target_invalid")
-    # Eight frozen misses on the previous Beijing date trigger a real lethal night.
+    # Only the wounded character should fall to the fixed three-point night attack.
     db.sql(f'''
+        UPDATE "RaidCharacters" SET "CurrentHp"=2 WHERE "RaidRunId"='{run}' AND "AccountId"='{fallen_id}';
         UPDATE "RaidRuns" SET "StartedAt"=now()-interval '1 day' WHERE "Id"='{run}';
-        INSERT INTO "RaidDayTargets" ("AccountId","StartedAtUtc","BusinessDate","Targets")
-        SELECT '{fallen_id}', "StartedAt", ("StartedAt" AT TIME ZONE 'Asia/Shanghai')::date,
-          (SELECT jsonb_agg(jsonb_build_object('HabitId', gen_random_uuid(), 'PlanVersion',1,'WeeklyTargetDays',7))
-           FROM generate_series(1,8))
-        FROM "RaidRuns" WHERE "Id"='{run}';
     ''')
     reject(leader, rescue(0), "raid_version_stale")
     check(ally(leader)["rescueBlockedReason"] == "insufficient_action_points", "Missing balance feedback")
@@ -874,7 +870,7 @@ def exercise_rescue(foreign_id):
 
 def attack_receipt(attack):
     return dict(requestId=attack["requestId"], kind="attack", charged=1, balance=0,
-                damage=5, bossHp=11, contribution=5, version=1)
+                damage=6, bossHp=10, contribution=6, version=1)
 
 
 if __name__ == "__main__":

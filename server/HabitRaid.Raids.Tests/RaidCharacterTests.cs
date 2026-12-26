@@ -20,8 +20,8 @@ internal static class RaidCharacterTests
                 Attack: 6, Defense: 4, Alive: true, GrowthVersion: 1, RescueLimit: 1, RescuesUsed: 0 }) ||
             (await store.TeamAsync(run.Id, viewer, default)).Length != 0 ||
             await store.MineAsync(run.Id, viewer, default) != null ||
-            !await db.RaidDayTargets.AnyAsync(t => t.AccountId == account && t.StartedAtUtc == run.StartedAt.UtcDateTime))
-            throw new Exception("Roster, launch targets, level snapshot or viewer isolation failed");
+            await db.RaidDayTargets.AnyAsync(t => t.AccountId == account && t.StartedAtUtc == run.StartedAt.UtcDateTime))
+            throw new Exception("Roster, unexpected frozen attendance, level snapshot or viewer isolation failed");
         var growth = await db.PlayerGrowthProfiles.SingleAsync();
         if (growth != RaidBalance.InitialGrowth || growth.Stats(4, 1) != (22, 9, 5))
             throw new Exception("Persisted growth differs from balance input");

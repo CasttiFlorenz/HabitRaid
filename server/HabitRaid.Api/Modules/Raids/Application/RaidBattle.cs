@@ -16,7 +16,8 @@ internal sealed record NightMember(Guid MembershipId, int HpBefore, int HpAfter)
 internal sealed record BattleNightCause(int Missed, int WeeklyExempt, int RawDamage, int Mitigated, int HpBefore, int HpAfter);
 internal sealed record BattleRiskSummary(DateOnly BusinessDate, int TotalHabits, int CheckedToday, int WeeklyExempt, int Missed, int WeeklyTargetMet);
 internal sealed record BattleActions(bool Attack, bool Defense, bool Support, bool Rescue);
-internal sealed record BattleEffects(int Attack, int Defense, int Support, int Rescue);
+internal sealed record BattleEffects(int Attack, int Defense, int Support, int Rescue,
+    int InspirationStacks = 0, int BonusPercent = 0);
 internal sealed record RaidBattle(Guid RunId, int Version, string Phase, DateTimeOffset EndsAt, string? EndReason,
     BattleBoss Boss, BattleMember[] Members, long TeamContribution, long MyBalance, RaidCosts Costs,
     BattleActions Actions, DateTimeOffset? NextMidnight, RaidNightDamage? MyRisk, BattleEvent[] RecentEvents,
@@ -92,7 +93,7 @@ internal sealed partial class RaidPreparationService
         var actions = AvailableActions(live, balance, costs, risk != null, members);
         var actor = characters[actorId];
         var definition = await new RaidCatalog(db).FindAsync(rules.RaidTemplateId, rules.RuleVersion, ct);
-        var attack = rules.ChallengeVersion != null && !live ? (Damage: 0, Stacks: (int?)0)
+        var attack = !live ? (Damage: 0, Stacks: (int?)0)
             : await run.AttackEffectAsync(actor.Attack, actorId, now, new CheckInService(db, clock), ct);
         var challenge = rules.ChallengeVersion is int version ? new ChallengeState(version,
             live ? (long)Math.Ceiling((run.EndsAt - now).TotalSeconds) : 0,
@@ -101,17 +102,15 @@ internal sealed partial class RaidPreparationService
             rules.NightDamage!.Value, rules.ExperiencePercent!.Value) : null;
         var effects = definition != null && RaidBalance.Find(definition) is { } profile
             ? new BattleEffects(attack.Damage,
-                actor.Defense, profile.HealHp, profile.RescueHp)
+                actor.Defense, profile.HealHp, profile.RescueHp, attack.Stacks ?? 0,
+                (attack.Stacks ?? 0) * rules.BonusPerStack)
             : null;
         var events = await RecentEventsAsync(run, settlement, actorId, ct);
         return new(new(run.Id, run.StateVersion, phase, run.EndsAt, settlement?.Reason.ToString(),
             new(rules.TemplateName, run.BossHp, rules.BossMaxHp, rules.BossDefense),
-            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, live && (challenge == null || night) ? RaidOpening.NextMidnight(now) : null,
+            members, members.Sum(m => (long)m.Contribution), balance, costs, actions, night ? RaidOpening.NextMidnight(now) : null,
             characters[actorId].Alive ? risk?.Damage : null, events, now,
-            challenge == null && characters[actorId].Alive && risk != null ? new BattleRiskSummary(risk.BusinessDate, risk.Habits.Length,
-                risk.Habits.Count(h => h.CheckedToday), risk.Habits.Count(h => h.Exempt), risk.Habits.Count(h => h.Missed),
-                risk.Habits.Count(h => h.AchievedDays >= h.Target.WeeklyTargetDays)) : null,
-            effects, rules.NightDamage ?? rules.NightDamageCap, challenge));
+            null, effects, rules.FixedNightDamage, challenge));
     }
 
     private async Task<BattleEvent[]> RecentEventsAsync(RaidRun run, RaidSettlement? settlement, Guid viewerId, CancellationToken ct)

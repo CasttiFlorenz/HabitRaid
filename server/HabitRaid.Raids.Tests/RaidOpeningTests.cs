@@ -86,7 +86,7 @@ internal static class RaidOpeningTests
 
         var ready = await ReadinessAsync(owners[0].Id);
         Require(ready is { CanStart: true, CanChoose: true, CanConfigure: true, RunId: null,
-                CanAfford.Attack: false, Preview.MyRisk.MissedHabits: 1, Preview.MyRisk.NightDamage: 2 }
+                CanAfford.Attack: false, Preview.MyRisk.MissedHabits: 0, Preview.MyRisk.NightDamage: 3 }
             && ready.Preview.Characters.Length == 2 && ready.Blockers.Length == 0,
             "A zero balance should warn only the caller, without blocking launch");
         Require(await ReadinessAsync(owners[1].Id) is { CanStart: false, CanConfigure: false,
@@ -105,10 +105,10 @@ internal static class RaidOpeningTests
         var balance = RaidBalance.Get(definition);
         var expected = balance.BossStats("normal", 2);
         Require(first.BossMaxHp == expected.MaxHp && first.BossDefense == expected.Defense &&
-            first.NextMidnight == now.AddHours(4) && first.MissedHabits == 1 && first.NightDamage == balance.NightDamage(1) &&
-            second.MissedHabits == 0 && second.NightDamage == 0 &&
+            first.NextMidnight == now.AddHours(4) && first.MissedHabits == 0 && first.NightDamage == 3 &&
+            second.MissedHabits == 0 && second.NightDamage == 3 &&
             second.BossMaxHp == first.BossMaxHp && second.BossDefense == first.BossDefense && second.NextMidnight == first.NextMidnight,
-            "Preview did not calculate shared boss and private attendance risk");
+            "Preview did not calculate shared boss and fixed damage independent of attendance");
         Require(first.Characters.Length == 2 && first.Characters.Single(c => c.AccountId == owners[0].Id).Level == 1 &&
             first.Characters.Single(c => c.AccountId == owners[1].Id).Level == 4 && first.Characters.All(c => c.Alive && c.CurrentHp == c.MaxHp),
             "Preview did not reflect full-health level-based characters");
@@ -151,9 +151,9 @@ internal static class RaidOpeningTests
             Require(run.BossHp == first.BossMaxHp && run.Rules.BossDefense == first.BossDefense &&
                 RaidOpening.NextMidnight(run.StartedAt) == first.NextMidnight &&
                 run.Participants.Count == 2 && run.Participants.All(p => p.Contribution == 0) &&
-                characters.Length == 2 && await reread.RaidDayTargets.CountAsync() == 2 &&
+                characters.Length == 2 && !await reread.RaidDayTargets.AnyAsync() &&
                 await reread.RaidPreparations.AnyAsync(p => p.Id == preparation && p.IsClosed),
-                "Opening retry did not persist the complete previewed state and attendance freeze");
+                "Opening must persist the previewed state without freezing attendance");
             foreach (var preview in first.Characters)
             {
                 var actual = characters.Single(c => c.AccountId == preview.AccountId);

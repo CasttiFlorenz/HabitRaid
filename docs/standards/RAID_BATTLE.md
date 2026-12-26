@@ -70,6 +70,8 @@ Content-Type: application/json
 
 ### 技能预览和护盾
 
+普通血量副本和限时挑战共用当日鼓舞。不同习惯首次达标各增加一层，默认每层攻击伤害提升 10%，最多五层，北京时间午夜重置。普通场次通过 `effects.inspirationStacks` 与 `effects.bonusPercent` 展示本人增益。漏打不再增加夜袭伤害，旧字段 `missedHabits` 保留为 0。既有战报不回算。
+
 战况 `effects` 含 attack、defense、support、rescue，依次是考虑剩余首领生命后的攻击伤害、本次护盾增量、最大治疗量和救援恢复量。未找到对应规则时返回 null。治疗与救援以目标生命上限为限，是否允许执行以 actions 和目标状态为准。`shieldCap` 为单晚伤害上限，用于展示护盾的有效抵消量。实际护盾可以超过该值。使用 serverTime 对齐倒计时，endsAt 表示场次截止，nextMidnight 表示下一次北京午夜，场次结束后为空。
 
 ### HTTP 200 战斗中
@@ -86,7 +88,7 @@ Content-Type: application/json
   "teamContribution":3,"myBalance":0,
   "costs":{"attack":1,"defense":1,"support":1,"rescue":1,"unit":"action_points"},
   "actions":{"attack":false,"defense":false,"support":false,"rescue":false},
-  "nextMidnight":"2026-12-18T16:00:00Z","myRisk":{"missedHabits":0,"baseDamage":0,"shield":0,"expectedDamage":0},
+  "nextMidnight":"2026-12-18T16:00:00Z","myRisk":{"missedHabits":0,"baseDamage":3,"shield":0,"expectedDamage":3},
   "recentEvents":[
     {"kind":"attack","at":"2026-12-18T08:05:00Z","version":1,"actorMembershipId":"20000000-0000-4000-8000-000000000002","targetMembershipId":null,"amount":3},
     {"kind":"started","at":"2026-12-18T08:00:00Z","version":0,"actorMembershipId":null,"targetMembershipId":null,"amount":null}
@@ -199,7 +201,7 @@ Content-Type: application/json
 | 防御后 | 4 | 0 | 0 |
 | 午夜结算后 | 0 | 按新一天重算 | 2 |
 
-按 D08，护盾只覆盖下一次北京时间午夜。用当日行动版本顺序分配实际减免，多次防御可叠加，未使用的部分失效。若无漏打，贡献为零。截止时刻早于或等于下次午夜时，仍可花费行动点防御，战况照常累加并显示护盾。未发生夜袭时不结算防御贡献。余额不足、本人倒地或场次结束时禁用。#211 在场次锁内按业务日读取 RaidShields.ForDay 并调用 RaidNightStore.StageAsync 保存每人的 Mitigated 和防御贡献，同一笔事务保存生命及版本。无人操作时的定时调度由 #236 接入。
+按 D08，护盾只覆盖下一次北京时间午夜。用当日行动版本顺序分配实际减免，多次防御可叠加，未使用的部分失效。没有实际抵消伤害时，防御贡献为零。截止时刻早于或等于下次午夜时，仍可花费行动点防御，战况照常累加并显示护盾。未发生夜袭时不结算防御贡献。余额不足、本人倒地或场次结束时禁用。#211 在场次锁内按业务日读取 RaidShields.ForDay 并调用 RaidNightStore.StageAsync 保存每人的 Mitigated 和防御贡献，同一笔事务保存生命及版本。无人操作时的定时调度由 #236 接入。
 
 ### 支援
 
@@ -243,7 +245,7 @@ var applied = await nights.ResolveThroughAsync(runId, new DateOnly(2026, 12, 14)
 ```
 
 - 服务从开场日按时间补齐已到期、严格早于截止时刻的午夜。先完成周日，再按周一的新目标重新计算。开场日按开场时刻、后续日按当日零点冻结目标，历史数据中截止后发生的冲销不改变上一日结果。
-- 逐人排除当日已打和本周已达标的习惯。按本场规则计算封顶伤害，应用当夜护盾。倒地者保持 0 生命。零漏打也记录当晚结果，每晚只推进一个版本。全员倒地时按实际午夜写入 Wipe 待结算快照并停止补算。
+- 按场次难度计算固定伤害，普通 3、困难 8，应用当夜护盾。倒地者保持 0 生命。每名参战者均记录当晚结果，每晚只推进一个版本。全员倒地时按实际午夜写入 Wipe 待结算快照并停止补算。
 - 玩家行动和定时任务竞争相同场次锁。首次跨日请求先提交到期夜袭，旧版本新行动返回 409 raid_version_stale，团灭后返回 raid_ended。已成功的原请求可重放。刷新战况后再决定下一步，夜袭不扣行动点。无人在线时的调度入口由 #236 负责。
 - GET 战况的 recentEvents 通过已提交的夜袭记录发布。以下是脱敏节选，at 是北京时间午夜对应的 UTC 时刻，businessDate 是刚结束的北京日期。旧记录的 version 可空。队伍只能看到生命变化，无法从战报读取队友习惯或漏打清单。实时推送为 #213。
 
@@ -262,7 +264,7 @@ var applied = await nights.ResolveThroughAsync(runId, new DateOnly(2026, 12, 14)
 
 1. `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证北京时间边界、截止优先、零漏打和封顶后护盾。
 2. `dotnet run --no-build --project server/HabitRaid.Raids.Tests -- <独立 PostgreSQL 17 端口>`。RaidRiskTests.cs 使用周日三人场次，先施放 4 点护盾。用临时约束拒绝第二晚写入，首晚战报、生命、贡献及待结算记录全部回滚。解除约束后两个连接分别新增 2 和 0 份战报，版本 2、3。第二晚团灭，后续两晚未扣血，行动点流水数不变。
-3. `python scripts/test-raid-preparation.py` 临时 Compose 项目 23 组通过。本次用本地构建镜像，模拟跨日后行动被拒，战报与战况版本同为 4，零漏打成员生命不变，余额保持 1。
+3. `python scripts/test-raid-preparation.py` 临时 Compose 项目 23 组通过。本次用本地构建镜像，模拟跨日后行动被拒，战报与战况版本同为 4，旧规则下零漏打成员生命不变，余额保持 1。
 
 ## 救援倒地队友（#212）
 
@@ -309,7 +311,7 @@ HTTP 200 三人普通场次回执示例。actorMembershipId 为施救者，targe
 ### 复测
 
 - `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 在 RaidOpeningRulesTests.cs 验证目标参数、恢复上限和再次倒地时的次数限制。使用同项目 `--no-build -- <临时 PostgreSQL 17 端口>` 回归角色约束、夜袭、团灭与升级。
-- `python scripts/test-raid-preparation.py` 中 exercise_rescue 使用三个独立登录身份和真实打卡收入。临时库设置上一日的 8 项漏打，由夜袭服务计算倒地。临时 CHECK 约束模拟救援写入失败。并发救援后用被救账号立即攻击，再模拟二次倒地和终局，检查拒绝请求不扣点。
+- `python scripts/test-raid-preparation.py` 中 exercise_rescue 使用三个独立登录身份和真实打卡收入。临时库设置低生命值，由固定夜袭伤害触发倒地。临时 CHECK 约束模拟救援写入失败。并发救援后用被救账号立即攻击，再模拟二次倒地和终局，检查拒绝请求不扣点。
 
 ## 战况订阅（#213）
 

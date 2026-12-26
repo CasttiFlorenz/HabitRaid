@@ -40,12 +40,6 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         var opening = await BuildAsync(squad, preparationId, preparation.CurrentVersion, preview: false, ct);
         if (opening is null) return null;
         var run = opening.Run;
-        var attendance = new RaidAttendance(db, clock);
-        if (run.Rules.ChallengeVersion == null)
-        {
-            foreach (var character in opening.Characters)
-                await attendance.FreezeFirstDayAsync(character.AccountId, run.StartedAt, ct);
-        }
         db.RaidCharacters.AddRange(opening.Characters);
 
         preparation.IsClosed = true;
@@ -75,10 +69,8 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
         if (opening is null) return null;
         var run = opening.Run;
         var midnight = RaidOpening.NextMidnight(run.StartedAt);
-        var missed = run.Rules.ChallengeVersion == null && midnight < run.EndsAt && opening.Characters.Any(c => c.AccountId == viewerId)
-            ? await new RaidAttendance(db, clock).PreviewMissedAsync(viewerId, run.StartedAt, ct) : 0;
         return new RaidOpeningPreview(run.Rules.BossMaxHp, run.Rules.BossDefense,
-            midnight < run.EndsAt ? midnight : null, missed, run.Rules.DamageAtMidnight(missed, 0).ExpectedDamage,
+            midnight < run.EndsAt ? midnight : null, 0, midnight < run.EndsAt ? run.Rules.FixedNightDamage : 0,
             opening.Characters, run.EndsAt);
     }
 

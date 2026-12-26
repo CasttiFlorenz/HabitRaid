@@ -55,10 +55,14 @@ internal static class RaidIncomeTests
                     earned != (day + 1) * definition.Rules.AttackCost)
                     throw new Exception("Daily check-in did not fund exactly one new attack");
                 // Only combat is simulated. Do not insert fake raid debits into the check-in ledger.
-                remaining = Math.Max(0, remaining - rules.AttackDamage(rules.PlayerStats(1).Attack, boss.Defense));
+                var ids = await service.AchievedHabitIdsAsync(habit.AccountId, new TestDay(day).GetUtcNow(), default);
+                var attack = RaidBalance.Inspiration(rules.PlayerStats(1).Attack, boss.Defense, ids);
+                if (attack.Stacks != 1 || attack.ExpectedDamage != 6)
+                    throw new Exception("One daily completion must inspire each player independently");
+                remaining = Math.Max(0, remaining - attack.ExpectedDamage);
             }
-            if (day == 0 && (remaining == 0 || rules.NightDamage(0) != 0))
-                throw new Exception("Expected a safe first midnight with the boss alive");
+            if (day == 0 && (remaining != 4 || RaidRunRules.DefaultNightDamage("normal") != 3))
+                throw new Exception("Expected a three-point first night with four boss HP");
         }
         if (remaining != 0) throw new Exception("Expected victory from four real daily credits");
         Console.WriteLine("Two days, two accounts, four PostgreSQL check-in credits: simulated victory");
