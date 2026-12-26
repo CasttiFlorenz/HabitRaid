@@ -45,7 +45,14 @@ internal sealed partial class CheckInService
                     ? prior.Reviewers.Select(i => i.MembershipId).ToHashSet().SetEquals(membershipIds)
                     : prior.Reviewers.Select(i => i.ReviewerId).ToHashSet().SetEquals(voters)))
                 return CheckInResult<ReviewReceipt>.Reject(409, "review_request_conflict");
-            return CheckInResult<ReviewReceipt>.Ok(new(prior.Id, prior.Status.ToString(), 0));
+            var status = prior.Status;
+            if (status == ReviewStatus.Pending)
+            {
+                var previousQuery = db.ReviewSubmissions.AsNoTracking().Where(s => s.Id == prior.Id);
+                var view = await ReviewViews(previousQuery, author, CheckInCalendar.DateAt(UtcNow())).SingleAsync(ct);
+                status = view.Status;
+            }
+            return CheckInResult<ReviewReceipt>.Ok(new(prior.Id, status.ToString(), 0));
         }
         var roster = await ReviewRosterAsync(input.SquadId, ct);
         if (input.ReviewerMembershipIds is { } selected)

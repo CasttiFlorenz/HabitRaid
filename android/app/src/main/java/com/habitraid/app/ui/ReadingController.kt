@@ -90,7 +90,12 @@ internal class ReadingController(private val scope: CoroutineScope,
                                 mutable.value = state.value.copy(detail = null, images = emptyMap(), message = "请求已处理或已失效")
                             } else {
                                 val bytes = linkedMapOf<String, ByteArray>()
-                                for (id in latest.images) { bytes[id] = image(id); if (generation != epoch) return@launch }
+                                // Only reuse bytes still referenced by a freshly authorized submission.
+                                val cached = if (old.detail?.id == latest.id) old.images else emptyMap()
+                                for (id in latest.images) {
+                                    bytes[id] = cached[id] ?: image(id)
+                                    if (generation != epoch) return@launch
+                                }
                                 mutable.value = state.value.copy(detail = latest, images = bytes)
                             }
                         }
@@ -104,8 +109,16 @@ internal class ReadingController(private val scope: CoroutineScope,
                 if (generation != epoch) return@launch
                 if (error is ApiFailure && error.status == 401) { attach(null); unauthorized(); return@launch }
                 val lost = error is ApiFailure && error.status in setOf(403,404,409)
-                mutable.value = state.value.copy(busy = false, rows = if (lost) emptyList() else state.value.rows, detail = if (lost) null else state.value.detail,
-                    images = emptyMap(), message = if (lost) "请求已处理或无权查看，请刷新" else "暂时无法加载，请重试；已有统计保留")
+                val inbox = state.value.page == ReadingPage.Inbox
+                val clearPrivate = lost || inbox
+                mutable.value = state.value.copy(
+                    busy = false, rows = if (clearPrivate) emptyList() else state.value.rows,
+                    detail = if (clearPrivate) null else state.value.detail, images = emptyMap(),
+                    message = when {
+                        lost -> "请求已处理或无权查看，请刷新"
+                        inbox -> "暂时无法确认审核权限，请刷新"
+                        else -> "暂时无法加载，请重试；已有统计保留"
+                    })
             }
         }
     }

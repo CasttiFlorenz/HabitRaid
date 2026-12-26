@@ -39,12 +39,17 @@ internal sealed partial class CheckInService
             : CheckInResult<ReviewView>.Ok(result);
     }
 
-    private IQueryable<ReviewView> ReviewViews(IQueryable<ReviewSubmission> submissions, Guid viewer, DateOnly today) =>
-        submissions.OrderByDescending(s => s.SubmittedAt).ThenBy(s => s.Id)
+    private IQueryable<ReviewView> ReviewViews(IQueryable<ReviewSubmission> submissions, Guid viewer, DateOnly today)
+    {
+        var awaiting = new ReviewAccess(db).AwaitingVote();
+        return submissions.OrderByDescending(s => s.SubmittedAt).ThenBy(s => s.Id)
             .Select(s => new ReviewView(s.Id, s.HabitId, s.AccountId, s.SquadId, s.WeekStart, s.SubmittedAt,
                 s.ApprovedAt, s.Note, db.EvidenceImages.Where(i => i.SubmissionId == s.Id)
                     .OrderBy(i => i.Position).Select(i => i.Id).ToArray(), s.AccountId != viewer,
-                s.Status == ReviewStatus.Pending && today >= s.EndExclusive ? ReviewStatus.Expired : s.Status,
+                s.Status != ReviewStatus.Pending ? s.Status :
+                    today >= s.EndExclusive ? ReviewStatus.Expired :
+                    awaiting.Any(a => a.Id == s.Id) ? ReviewStatus.Pending : ReviewStatus.Invalidated,
                 db.Habits.Where(h => h.Id == s.HabitId).Select(h => h.Name).FirstOrDefault() ?? "图文习惯",
                 db.Accounts.Where(a => a.Id == s.AccountId).Select(a => a.Nickname).FirstOrDefault() ?? "队友"));
+    }
 }

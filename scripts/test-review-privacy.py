@@ -184,6 +184,12 @@ def exercise(base, restart):
         request("review-submissions/" + ROWS[label]["id"], "E")
         request("evidence-images/" + ROWS[label]["imageId"], "E")
     request(f"squads/{team}/leave", "E", 204, dict(membershipId=members["E"]))
+    # The author's status must not depend on a former reviewer attempting a stale vote.
+    archived = {x["id"]: x["status"] for x in request("review-submissions/mine")}
+    for label, status in (("pending", "Pending"), ("departed", "Invalidated")):
+        submission_id = ROWS[label]["id"]
+        check(archived[submission_id] == status, "Archive disagrees with remaining reviewer eligibility")
+        check(request("review-submissions/" + submission_id)["status"] == status, "Detail disagrees after leave")
     for label in ("pending", "departed"):
         request("review-submissions/" + ROWS[label]["id"], "E", 404)
         request("evidence-images/" + ROWS[label]["imageId"], "E", 404)
