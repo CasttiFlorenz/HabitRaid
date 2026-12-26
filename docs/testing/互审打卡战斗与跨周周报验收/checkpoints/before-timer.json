@@ -1,0 +1,122 @@
+{
+  "atClockUtc": "2027-01-10T08:00:00+00:00",
+  "week": "2027-01-04",
+  "progress": {
+    "habitId": "5844babe-e64d-aade-945a-918d09c88bd8",
+    "start": "2027-01-04",
+    "endExclusive": "2027-01-11",
+    "timeZone": "Asia/Shanghai",
+    "planVersion": 2,
+    "targetDays": null,
+    "achievedDays": 0,
+    "targetMet": false,
+    "today": "2027-01-10",
+    "todayAchieved": true,
+    "targetCount": 3,
+    "achievedCount": 2,
+    "unit": "次"
+  },
+  "submissions": [
+    {
+      "id": "4834b2ca-90fd-48f5-b2b3-d76cb88c769c",
+      "status": "Approved",
+      "submittedAt": "2027-01-10T08:00:00+00:00",
+      "canDecide": false
+    },
+    {
+      "id": "7d442ccb-5f33-4342-ae90-8a4505982219",
+      "status": "Pending",
+      "submittedAt": "2027-01-10T08:00:00+00:00",
+      "canDecide": false
+    },
+    {
+      "id": "8d2a2dbe-8b43-45b7-8b25-02c651163403",
+      "status": "Approved",
+      "submittedAt": "2027-01-10T08:00:00+00:00",
+      "canDecide": false
+    }
+  ],
+  "battle": {
+    "runId": "3cdadad5-b796-41dc-8880-bade1d4efc33",
+    "phase": "active",
+    "challenge": {
+      "version": 2,
+      "remainingSeconds": 259200,
+      "myContribution": 6,
+      "inspirationStacks": 1,
+      "bonusPercent": 10,
+      "expectedAttack": 6,
+      "nightDamage": 3,
+      "experiencePercent": 100
+    },
+    "myRisk": {
+      "missedHabits": 0,
+      "baseDamage": 3,
+      "shield": 0,
+      "expectedDamage": 3
+    },
+    "balance": 0,
+    "members": [
+      {
+        "displayName": "人物乙",
+        "currentHp": 16,
+        "maxHp": 16,
+        "contribution": 0,
+        "isMe": false
+      },
+      {
+        "displayName": "人物甲",
+        "currentHp": 16,
+        "maxHp": 16,
+        "contribution": 6,
+        "isMe": true
+      }
+    ]
+  },
+  "financial": {
+    "checkIns": 2,
+    "pointsAwarded": 1,
+    "creditRows": 1,
+    "postedReviews": [
+      {
+        "id": "4834b2ca-90fd-48f5-b2b3-d76cb88c769c",
+        "date": "2027-01-10",
+        "points": 1
+      },
+      {
+        "id": "8d2a2dbe-8b43-45b7-8b25-02c651163403",
+        "date": "2027-01-10",
+        "points": 0
+      }
+    ]
+  },
+  "regression": {
+    "progress": {
+      "count": {
+        "habitId": "947f0823-1a41-da95-2fbe-a2dc3792299c",
+        "start": "2027-01-04",
+        "endExclusive": "2027-01-11",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 1,
+        "targetMet": false,
+        "today": "2027-01-10",
+        "todayAchieved": true
+      },
+      "timed": {
+        "habitId": "21af94cf-d756-8afb-95bb-05e8939b982b",
+        "start": "2027-01-04",
+        "endExclusive": "2027-01-11",
+        "timeZone": "Asia/Shanghai",
+        "planVersion": 2,
+        "targetDays": 3,
+        "achievedDays": 0,
+        "targetMet": false,
+        "today": "2027-01-10",
+        "todayAchieved": false
+      }
+    },
+    "balance": 1
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "issue": 359,
+  "status": "ready-for-manual-execution",
+  "revision": "eed886f7506ed4ff83824ba616887b45edb8a161",
+  "branch": "test/359-review-battle-report-acceptance",
+  "application": "HabitRaid 359互审周报",
+  "applicationId": "com.habitraid.app.review359",
+  "apiPort": 19088,
+  "modelMode": "Local deterministic test model; no paid or external model calls",
+  "testWeek": "2027-01-04",
+  "nextWeek": "2027-01-11",
+  "initialState": {
+    "reviewTarget": 3,
+    "approved": 0,
+    "actionPointsA": 0,
+    "inspirationStacksA": 0,
+    "nightDamage": 3
+  },
+  "samplePictures": [
+    "359-01.png",
+    "359-02.png",
+    "359-03.png"
+  ],
+  "reusedScripts": [
+    "test-review-privacy.py",
+    "test-squad-invitations.py",
+    "test-weekly-report-acceptance.py"
+  ],
+  "clockHandling": "API FileClock and both emulator clocks aligned; original emulator automatic-time setting saved locally for restoration"
+}
