@@ -1,0 +1,392 @@
+{
+  "issue": 329,
+  "status": "passed",
+  "real": true,
+  "startedAtUtc": "2026-12-26T02:29:36.607032+00:00",
+  "cases": [],
+  "measurements": [
+    {
+      "sample": 1,
+      "firstAcceptanceMs": 208.19,
+      "completedMs": 3292.36,
+      "status": "Completed",
+      "modelCalls": 1,
+      "statisticsDeviations": 0
+    },
+    {
+      "sample": 2,
+      "firstAcceptanceMs": 20.35,
+      "completedMs": 3332.03,
+      "status": "Completed",
+      "modelCalls": 1,
+      "statisticsDeviations": 0
+    },
+    {
+      "sample": 3,
+      "firstAcceptanceMs": 36.36,
+      "completedMs": 3566.34,
+      "status": "Completed",
+      "modelCalls": 1,
+      "statisticsDeviations": 0
+    }
+  ],
+  "samples": [
+    {
+      "expected": [
+        {
+          "habitId": "87eff670-084e-fd51-480b-ecfab1d5faa3",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "17042d11-ae4e-f1b4-b0d9-e9928b32f666",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "416a28b4-083a-0bcf-22b6-ad73daeedcb7",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "a93e2216-0981-2f94-98c7-489fa008c494",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "actual": [
+        {
+          "habitId": "17042d11-ae4e-f1b4-b0d9-e9928b32f666",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "416a28b4-083a-0bcf-22b6-ad73daeedcb7",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "87eff670-084e-fd51-480b-ecfab1d5faa3",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "a93e2216-0981-2f94-98c7-489fa008c494",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "sourceCheckIns": 4,
+      "databaseCompleted": {
+        "87eff670-084e-fd51-480b-ecfab1d5faa3": 1,
+        "17042d11-ae4e-f1b4-b0d9-e9928b32f666": 1,
+        "416a28b4-083a-0bcf-22b6-ad73daeedcb7": 2,
+        "a93e2216-0981-2f94-98c7-489fa008c494": 0
+      }
+    },
+    {
+      "expected": [
+        {
+          "habitId": "87eff670-084e-fd51-480b-ecfab1d5faa3",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "17042d11-ae4e-f1b4-b0d9-e9928b32f666",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "416a28b4-083a-0bcf-22b6-ad73daeedcb7",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "a93e2216-0981-2f94-98c7-489fa008c494",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "actual": [
+        {
+          "habitId": "17042d11-ae4e-f1b4-b0d9-e9928b32f666",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "416a28b4-083a-0bcf-22b6-ad73daeedcb7",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "87eff670-084e-fd51-480b-ecfab1d5faa3",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "a93e2216-0981-2f94-98c7-489fa008c494",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "sourceCheckIns": 4,
+      "databaseCompleted": {
+        "87eff670-084e-fd51-480b-ecfab1d5faa3": 1,
+        "17042d11-ae4e-f1b4-b0d9-e9928b32f666": 1,
+        "416a28b4-083a-0bcf-22b6-ad73daeedcb7": 2,
+        "a93e2216-0981-2f94-98c7-489fa008c494": 0
+      }
+    },
+    {
+      "expected": [
+        {
+          "habitId": "87eff670-084e-fd51-480b-ecfab1d5faa3",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "17042d11-ae4e-f1b4-b0d9-e9928b32f666",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "416a28b4-083a-0bcf-22b6-ad73daeedcb7",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "a93e2216-0981-2f94-98c7-489fa008c494",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "actual": [
+        {
+          "habitId": "17042d11-ae4e-f1b4-b0d9-e9928b32f666",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "416a28b4-083a-0bcf-22b6-ad73daeedcb7",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "87eff670-084e-fd51-480b-ecfab1d5faa3",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "a93e2216-0981-2f94-98c7-489fa008c494",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "sourceCheckIns": 4,
+      "databaseCompleted": {
+        "87eff670-084e-fd51-480b-ecfab1d5faa3": 1,
+        "17042d11-ae4e-f1b4-b0d9-e9928b32f666": 1,
+        "416a28b4-083a-0bcf-22b6-ad73daeedcb7": 2,
+        "a93e2216-0981-2f94-98c7-489fa008c494": 0
+      }
+    }
+  ],
+  "modelMetrics": [
+    {
+      "firstResponseMs": 398.16,
+      "completeMs": 1874.93,
+      "usage": {
+        "input_tokens": 289,
+        "input_tokens_details": {
+          "cached_tokens": 0
+        },
+        "output_tokens": 253,
+        "output_tokens_details": {
+          "reasoning_tokens": 148,
+          "safety_tokens": 0
+        },
+        "total_tokens": 542
+      },
+      "httpStatus": 200,
+      "inputBytes": 168,
+      "sample": [
+        {
+          "code": "h1",
+          "target": 2,
+          "completed": 1
+        },
+        {
+          "code": "h2",
+          "target": 3,
+          "completed": 2
+        },
+        {
+          "code": "h3",
+          "target": 3,
+          "completed": 1
+        },
+        {
+          "code": "h4",
+          "target": 4,
+          "completed": 0
+        }
+      ]
+    },
+    {
+      "firstResponseMs": 377.75,
+      "completeMs": 1957.48,
+      "usage": {
+        "input_tokens": 289,
+        "input_tokens_details": {
+          "cached_tokens": 128
+        },
+        "output_tokens": 237,
+        "output_tokens_details": {
+          "reasoning_tokens": 106,
+          "safety_tokens": 0
+        },
+        "total_tokens": 526
+      },
+      "httpStatus": 200,
+      "inputBytes": 168,
+      "sample": [
+        {
+          "code": "h1",
+          "target": 2,
+          "completed": 1
+        },
+        {
+          "code": "h2",
+          "target": 3,
+          "completed": 2
+        },
+        {
+          "code": "h3",
+          "target": 3,
+          "completed": 1
+        },
+        {
+          "code": "h4",
+          "target": 4,
+          "completed": 0
+        }
+      ]
+    },
+    {
+      "firstResponseMs": 418.96,
+      "completeMs": 1821.89,
+      "usage": {
+        "input_tokens": 289,
+        "input_tokens_details": {
+          "cached_tokens": 128
+        },
+        "output_tokens": 203,
+        "output_tokens_details": {
+          "reasoning_tokens": 67,
+          "safety_tokens": 0
+        },
+        "total_tokens": 492
+      },
+      "httpStatus": 200,
+      "inputBytes": 168,
+      "sample": [
+        {
+          "code": "h1",
+          "target": 2,
+          "completed": 1
+        },
+        {
+          "code": "h2",
+          "target": 3,
+          "completed": 2
+        },
+        {
+          "code": "h3",
+          "target": 3,
+          "completed": 1
+        },
+        {
+          "code": "h4",
+          "target": 4,
+          "completed": 0
+        }
+      ]
+    }
+  ],
+  "model": "deepseek-flash",
+  "protocol": "responses",
+  "cleanupExitCode": 0,
+  "modelCalls": 3,
+  "finishedAtUtc": "2026-12-26T02:30:16.659417+00:00",
+  "historicalReference": {
+    "completionSeconds": 25,
+    "approximate": true,
+    "basis": "Previously recorded single generation time",
+    "comparisonType": "historical reference, not a controlled same-condition experiment"
+  },
+  "historicalComparison": [
+    {
+      "sample": 1,
+      "completionSeconds": 3.29236,
+      "lessThanReferenceSeconds": 21.70764
+    },
+    {
+      "sample": 2,
+      "completionSeconds": 3.33203,
+      "lessThanReferenceSeconds": 21.66797
+    },
+    {
+      "sample": 3,
+      "completionSeconds": 3.56634,
+      "lessThanReferenceSeconds": 21.43366
+    }
+  ]
+}

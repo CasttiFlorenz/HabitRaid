@@ -1,0 +1,104 @@
+{
+  "issue": 329,
+  "status": "passed",
+  "real": false,
+  "startedAtUtc": "2026-12-26T02:30:11.325143+00:00",
+  "cases": [
+    "empty-week-no-model-call",
+    "lost-receipt-retry-single-report",
+    "source-statistics-count-timer-review-zero",
+    "completed-read-and-post-reuse-without-model-call",
+    "invalid-output-retry-keeps-one-frozen-report"
+  ],
+  "measurements": [
+    {
+      "sample": 1,
+      "firstAcceptanceMs": 40.11,
+      "completedMs": 1151.72,
+      "status": "Completed",
+      "modelCalls": 1,
+      "statisticsDeviations": 0
+    }
+  ],
+  "samples": [
+    {
+      "expected": [
+        {
+          "habitId": "fe566d9a-89a4-3bb3-ad6b-bf7a0e2542ed",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "0e6941d3-f469-b7c2-9a0a-f95f70251d81",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "83c3d911-c5fa-397f-62fd-2ef683d75622",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "61a222b5-5c82-27d6-86e1-35cd8d09882c",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        }
+      ],
+      "actual": [
+        {
+          "habitId": "0e6941d3-f469-b7c2-9a0a-f95f70251d81",
+          "name": "Sample 2",
+          "target": 2,
+          "unit": "天",
+          "completed": 1
+        },
+        {
+          "habitId": "61a222b5-5c82-27d6-86e1-35cd8d09882c",
+          "name": "Sample 4",
+          "target": 4,
+          "unit": "天",
+          "completed": 0
+        },
+        {
+          "habitId": "83c3d911-c5fa-397f-62fd-2ef683d75622",
+          "name": "Sample 3",
+          "target": 3,
+          "unit": "次",
+          "completed": 2
+        },
+        {
+          "habitId": "fe566d9a-89a4-3bb3-ad6b-bf7a0e2542ed",
+          "name": "Sample 1",
+          "target": 3,
+          "unit": "天",
+          "completed": 1
+        }
+      ],
+      "sourceCheckIns": 4,
+      "databaseCompleted": {
+        "fe566d9a-89a4-3bb3-ad6b-bf7a0e2542ed": 1,
+        "0e6941d3-f469-b7c2-9a0a-f95f70251d81": 1,
+        "83c3d911-c5fa-397f-62fd-2ef683d75622": 2,
+        "61a222b5-5c82-27d6-86e1-35cd8d09882c": 0
+      }
+    }
+  ],
+  "modelMetrics": [],
+  "cleanupExitCode": 0,
+  "modelCalls": 3,
+  "finishedAtUtc": "2026-12-26T02:30:41.402276+00:00",
+  "historicalReference": {
+    "completionSeconds": 25,
+    "approximate": true,
+    "basis": "Previously recorded single generation time",
+    "comparisonType": "historical reference, not a controlled same-condition experiment"
+  }
+}

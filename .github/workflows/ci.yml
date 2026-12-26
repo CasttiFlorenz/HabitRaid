@@ -25,6 +25,20 @@ jobs:
           path: artifacts/challenge-balance/
           if-no-files-found: error
 
+  weekly-report-acceptance:
+    name: Weekly report reuse, retries and source statistics (329)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test-weekly-report-acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weekly-report-acceptance-results
+          path: artifacts/weekly-report-acceptance/
+          if-no-files-found: error
+
   review-privacy:
     name: Review old links, memberships and week-boundary privacy (358)
     runs-on: ubuntu-latest
