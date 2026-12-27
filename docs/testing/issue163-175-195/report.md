@@ -72,7 +72,7 @@ python scripts/test-android-growth-ledger-readiness.py --device emulator-5554 --
 
 当前 main 尚未提供战斗行动和结算奖励的公开写入路由，联调的副本消费沿用 `test-checkin-queries.py::raid_spend` 数据库夹具及真实 FIFO 分配触发器；升级通过隔离库的 `UserProgresses` 夹具从 1 级/0 经验改为 2 级/14 经验。分页通过移动测试打卡日期实现。这些夹具只验证真实读取及 Android 状态映射，不作为结算发奖或战斗扣费业务的端到端验收。不会修改现有开发账号、应用数据或开发数据库。
 
-结果和脱敏响应见同目录的 `issue163-175-195/`；运行时原始结果写入被忽略的 `artifacts/android-growth-ledger-readiness/`，不提交凭据。
+结果和脱敏响应见[本目录](./)；运行时原始结果写入被忽略的 `artifacts/android-growth-ledger-readiness/`，不提交凭据。
 
 ## 设计依据
 

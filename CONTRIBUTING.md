@@ -1,16 +1,18 @@
-# 团队开发规范
+# 贡献指南
 
-每日派单、验收、缺陷分级、修复复测与发布流程见[两周推进规划书的开发流程与缺陷处理](../project/ASSIGNMENT_3_PLAN.md#开发流程与缺陷处理)。
+[开发环境](docs/setup/DEVELOPMENT.md) / [工程规约](docs/standards/README.md) / [测试入口](scripts/README.md) / [新建 Issue](https://github.com/CasttiFlorenz/HabitRaid/issues/new/choose)
+
+每日派单、验收、缺陷分级、修复复测与发布流程见[两周推进规划书的开发流程与缺陷处理](docs/project/ASSIGNMENT_3_PLAN.md#开发流程与缺陷处理)。
 
 ## Issue 到合并
 
-1. 按用户功能分组，每条 Issue 指定一位负责人，交付一个可以独立验收的结果。例如“创建习惯”可拆为提交迁移、实现创建接口、接入保存按钮等单项。写明依赖、输入和可观察的预期结果，涉及接口或表结构时引用[工程规约](../standards/README.md)。日常派单以 GitHub Issue 为准，临时草案留在本地。
+1. 按用户功能分组，每条 Issue 指定一位负责人，交付一个可以独立验收的结果。例如“创建习惯”可拆为提交迁移、实现创建接口、接入保存按钮等单项。写明依赖、输入和可观察的预期结果，涉及接口或表结构时引用[工程规约](docs/standards/README.md)。日常派单以 GitHub Issue 为准，临时草案留在本地。
 2. 从最新的 `main` 创建分支。可以用 Draft PR 提前讨论。将变更拆成可独立检查的提交，包含对应的验证或日志记录。
 3. 提交 PR 指向 `main`，关联 Issue。完成 Issue 时用 `Closes #42`，仅相关时用 `Refs #42`。填写验证结果、设计差异与理由，以及涉及的数据库迁移或环境变化。
 4. 数据库迁移、权限和积分入账等高影响变更建议邀请其他组员审核。解决意见后合并，优先使用 squash merge 保留清晰的主分支历史。将最终合并提交信息按下文格式填写。合并后确认 Issue 状态和日志链接。
-5. 通过 PR 合入 `main`。[CI](../../.github/workflows/ci.yml) 在分支推送、指向 `main` 的 PR 或手动触发时运行，覆盖后端构建、PostgreSQL 迁移与业务集成、Android 单测、调试 APK 和模拟器验收。检查失败时在原分支修复并复跑。涉及界面、会话或账号切换时，在 PR 另附模拟器实测结果。
+5. 通过 PR 合入 `main`。[CI](.github/workflows/ci.yml) 在分支推送、指向 `main` 的 PR 或手动触发时运行，覆盖后端构建、PostgreSQL 迁移与业务集成、Android 单测、调试 APK 和模拟器验收。检查失败时在原分支修复并复跑。涉及界面、会话或账号切换时，在 PR 另附模拟器实测结果。
 
-按[开发任务模板](../../.github/ISSUE_TEMPLATE/work-item.md)或[缺陷模板](../../.github/ISSUE_TEMPLATE/bug.md)建单，按 [PR 模板](../../.github/pull_request_template.md)交付。涉及自动化验证时提交可运行的测试代码、执行命令和结果。
+按[开发任务模板](.github/ISSUE_TEMPLATE/work-item.md)或[缺陷模板](.github/ISSUE_TEMPLATE/bug.md)建单，按 [PR 模板](.github/pull_request_template.md)交付。涉及自动化验证时提交可运行的测试代码、执行命令和结果。
 
 ## 自主补充 Issue
 
@@ -40,10 +42,10 @@
 每项任务由负责人推进，在开发日志中写清做了什么、为什么这样处理，以及其他任务会受到什么影响。遇到疑问或阻塞时，在对应 Issue 下评论并 @ 相关同学；着急时直接联系，解决后把结论补回 Issue。
 
 - 提交前按影响范围构建或测试。后端可检查 .NET 构建和相关 API，Android 可检查 APK 构建及模拟器交互，迁移可检查新库与已有开发库。PR 写明实际通过的检查和未验证项。
-- 每次有独立意义的提交建议记一笔[开发日志](../logs/DEV_LOG.md)，并随代码提交。纯排版或中间修补可并入同一 Issue 的一条记录。每个合并 PR 至少有一条记录。
+- 每次有独立意义的提交建议记一笔[开发日志](docs/logs/DEV_LOG.md)，并随代码提交。纯排版或中间修补可并入同一 Issue 的一条记录。每个合并 PR 至少有一条记录。
 - 日志写清更新内容、对原设计的修改与理由、验证结果和待办。没有设计差异时填“无”。用 Issue 或 PR 编号关联，提交发布后可补链接。
 - 检查暂存区。提交示例配置，真实凭据、本机路径、缓存、构建输出和模拟器镜像留在本地。
 
 ## Issue 依赖与状态
 
-在正文的“前置”字段列出依赖编号，独立任务填“无”。[状态同步工作流](../../.github/workflows/issue-status.yml)只读取 GitHub 的原生依赖关系，正文编号不会自动建立依赖。在后续任务的 Dependencies 中选择 **Add blocked by**，逐个添加必须先完成的 Issue。可以并行开发、只需在联调时参考的任务用正文链接。给参与自动管理的任务加上 Ready 或 Blocked 标签。任一前置任务仍开放时为 Blocked，全部关闭后为 Ready。关闭、重开 Issue 或修改标签会触发同步；只编辑依赖关系时可手动运行 Sync issue status，或等待每半小时的定时同步。已经开工的任务手动切为 In Progress，工作流会跳过它。
+在正文的“前置”字段列出依赖编号，独立任务填“无”。[状态同步工作流](.github/workflows/issue-status.yml)只读取 GitHub 的原生依赖关系，正文编号不会自动建立依赖。在后续任务的 Dependencies 中选择 **Add blocked by**，逐个添加必须先完成的 Issue。可以并行开发、只需在联调时参考的任务用正文链接。给参与自动管理的任务加上 Ready 或 Blocked 标签。任一前置任务仍开放时为 Blocked，全部关闭后为 Ready。关闭、重开 Issue 或修改标签会触发同步；只编辑依赖关系时可手动运行 Sync issue status，或等待每半小时的定时同步。已经开工的任务手动切为 In Progress，工作流会跳过它。

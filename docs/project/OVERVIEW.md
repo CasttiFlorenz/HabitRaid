@@ -1,40 +1,21 @@
 # 项目概况
 
-HabitRaid 是 Android 习惯管理与小队协作应用。目标流程为建立习惯、确认打卡方案、有效打卡获得行动点、参与七日副本并结算奖励。Agent 提供方案草稿，由用户确认后才保存为正式方案。
-
-## 仓库目录
-
-```text
-HabitRaid/
-├── android/                     Android Gradle 工程和 Wrapper
-│   └── app/src/                 Compose 界面、状态管理、网络层和调试配置
-├── server/HabitRaid.Api/
-│   ├── Modules/                 九个业务模块，Identity 已接通
-│   ├── Persistence/             EF Core、账户迁移和数据库健康检查
-│   └── Realtime/                SignalR 副本 Hub 入口
-├── deploy/                      API Dockerfile 和 Nginx 配置
-├── scripts/                     Windows 开发启动脚本
-├── docs/
-│   ├── project/                 项目概况与技术选型
-│   ├── setup/                   环境、构建和运行教程
-│   ├── contributing/            团队协作规范
-│   ├── standards/               架构、命名、API 和数据库规约
-│   └── logs/                    开发日志与设计变更
-├── .github/                     Issue 和 PR 模板
-├── compose.yaml                 API、PostgreSQL 和 Nginx 的开发编排
-├── HabitRaid.slnx                .NET 解决方案
-└── README.md                    仓库入口
-```
+HabitRaid 是 Android 习惯管理与小队协作应用。用户可以独立记录习惯，也可以通过有效打卡获得行动点，参与小队副本。组队和个人模型配置均为可选功能。
 
 ## 当前状态
 
-- Android 调试版提供邮箱注册、登录和退出界面。登录时通过 Bearer 令牌查询当前账户，界面状态保存在内存。
-- API 已接入 PostgreSQL，启动迁移创建账户表。邮箱有唯一约束，密码保存为哈希。容器验证覆盖注册、重复邮箱、错误密码和账户接口的鉴权。
-- 开发环境已验证后端就绪、APK 构建和模拟器显示登录页。模拟器内的注册和登录点测仍待记录。
-- 习惯、打卡、Agent、小队、副本、奖励、通知及管理模块目前以职责划分为主。SignalR 已有通信入口，副本事件同步待实现。
+| 场景 | 可用功能 | 相关资料 |
+| --- | --- | --- |
+| 账号与个人资料 | 邮箱注册、登录、退出、密码找回、资料及装饰管理 | [账号接口](../standards/API.md) |
+| 日常打卡 | 计数、计时、图文互审、每周目标、行动点流水 | [互审与归档](../standards/CHALLENGE_REVIEWS.md) |
+| AI 辅助 | 个人网关与模型设置、可编辑方案建议、上周报告和本周实时统计 | [模型设置](../standards/API.md#个人模型配置) |
+| 小队协作 | 创建小队、邀请码加入、选择难度、成员确认与启动 | [副本备战](../standards/RAID_PREPARATION.md) |
+| 限时挑战 | 攻击、防御、支援、鼓舞和固定夜袭，按个人贡献与难度结算 | [战况同步](../standards/RAID_BATTLE.md) / [奖励结算](../standards/RAID_SETTLEMENT_API.md) |
 
-本机 SDK、模拟器、Gradle/NuGet 缓存、密钥和构建产物由忽略规则排除。
+## 仓库目录
+
+客户端位于 `android/`，服务端业务模块位于 `server/HabitRaid.Api/Modules/`，迁移位于 `server/HabitRaid.Api/Persistence/`。构建与验收分别参阅[仓库目录](../../README.md#仓库目录)、[环境搭建](../setup/DEVELOPMENT.md)及[验收索引](../testing/README.md)。原始需求与设计、开发规约和协作流程见[文档导航](../README.md)。
 
 ## 账号模块分层
 
-Presentation 承接 HTTP 与 Bearer 响应，Application 的 IdentityService 编排注册和登录，只通过 IAccountRepository 查询或保存账号。Domain 的 Account 独立于 HTTP 与 EF Core。Infrastructure 实现数据库查询并处理邮箱唯一约束冲突。Program.cs 负责装配，共用的上下文与迁移仍在 Persistence。后续模块沿用此依赖方向，多实体写操作由用例统一控制提交边界。
+以 `Identity` 为例，`Presentation` 处理 HTTP 请求和身份响应，`Application` 中的 `IdentityService`、`LoginService` 分别编排注册和登录，`Domain` 定义账号实体，`Infrastructure` 负责存取数据。`Program.cs` 负责服务装配。跨模块依赖及事务边界见[架构规约](../standards/ARCHITECTURE.md)。
