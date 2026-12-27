@@ -15,6 +15,15 @@ internal sealed class WeeklyReportStore(HabitRaidDbContext db, TimeProvider cloc
     internal Task<WeeklyReport?> ReadAsync(Guid accountId, DateOnly start, CancellationToken ct) =>
         ForWeek(accountId, start).SingleOrDefaultAsync(ct);
 
+    internal Task<Guid[]> CandidatesAsync(DateOnly week, CancellationToken ct)
+    {
+        var cutoff = CheckInCalendar.StartUtc(week.AddDays(7));
+        return db.AgentSettings.AsNoTracking()
+            .Where(s => !db.WeeklyReports.Any(r => r.AccountId == s.AccountId && r.WeekStart == week) &&
+                db.Habits.Any(h => h.AccountId == s.AccountId && h.CreatedAtUtc < cutoff))
+            .OrderBy(s => s.AccountId).Select(s => s.AccountId).ToArrayAsync(ct);
+    }
+
     // Generating with an empty attempt ID is queued. Only a worker can assign a lease.
     internal async Task<bool> EnqueueAsync(Guid accountId, WeekStatistics statistics, Guid? failedAttempt, CancellationToken ct)
     {

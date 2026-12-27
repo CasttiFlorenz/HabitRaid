@@ -9,20 +9,6 @@ internal static class OpenAiAgentTransport
 {
     internal sealed record Endpoint(string BaseUrl, string Key, string Model, string Protocol);
 
-    internal static Endpoint ReadEndpoint(IConfiguration configuration)
-    {
-        var key = configuration["Agent:ApiKey"];
-        var model = configuration["Agent:Model"];
-        var baseUrl = configuration["Agent:BaseUrl"]?.TrimEnd('/') ?? "https://api.openai.com/v1";
-        var protocol = configuration["Agent:Protocol"] ?? "responses";
-        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(model))
-            throw new AgentModelException("model_unavailable");
-
-        if (protocol is not ("responses" or "chat_completions"))
-            throw new AgentModelException("model_unavailable");
-        return new(baseUrl, key, model, protocol);
-    }
-
     internal static async Task<T> SendAsync<T>(HttpClient client, Endpoint endpoint,
         string instructions, string input, object format, CancellationToken cancellationToken) where T : class
     {

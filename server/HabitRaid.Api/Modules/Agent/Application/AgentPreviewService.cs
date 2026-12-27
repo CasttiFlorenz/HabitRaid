@@ -5,7 +5,7 @@ public sealed record AgentPreviewResult(int Status, PlanCandidate? Recommendatio
 // New-habit suggestions are previews: no habit, plan, task or draft is persisted.
 public sealed class AgentPreviewService(IPlanCandidateProvider provider)
 {
-    public async Task<AgentPreviewResult> PreviewAsync(GenerateDraftRequest input, CancellationToken ct)
+    public async Task<AgentPreviewResult> PreviewAsync(GenerateDraftRequest input, CancellationToken ct, Guid accountId = default)
     {
         if (input.RequestId == Guid.Empty || input.Goal?.Length > 500 ||
             input.Preferences?.Length > 500 || input.Unit?.Length > 40 ||
@@ -17,11 +17,11 @@ public sealed class AgentPreviewService(IPlanCandidateProvider provider)
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(AgentGenerationTiming.Timeout);
             var result = await provider.GenerateAsync(input.Goal.Trim(), input.Preferences?.Trim(),
-                input.PreferredMethod, input.Unit?.Trim(), limit.Token);
+                input.PreferredMethod, input.Unit?.Trim(), limit.Token, accountId);
             return PlanCandidateValidator.Validate(result.Candidate) is { } error
                 ? new(503, ErrorCode: error) : new(200, result.Candidate);
         }
-        catch (AgentModelException error) { return new(503, ErrorCode: error.Code); }
+        catch (AgentModelException error) { return new(error.Code == "agent_settings_required" ? 400 : 503, ErrorCode: error.Code); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         { return new(503, ErrorCode: "model_timeout"); }
     }

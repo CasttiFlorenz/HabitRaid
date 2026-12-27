@@ -17,6 +17,7 @@ internal static class ReviewSubmissionSelection
     {
         var members = roster.Where(m => selected.Contains(m.Id) && m.EndedAtUtc == null &&
             m.AccountId.HasValue && m.AccountId != author).ToArray();
-        return members.Length == selected.Length ? members.Select(m => m.AccountId!.Value).ToArray() : null;
+        var accounts = members.Select(m => m.AccountId!.Value).Distinct().ToArray();
+        return accounts.Length == selected.Length ? accounts : null;
     }
 }

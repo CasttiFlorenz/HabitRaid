@@ -14,6 +14,7 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<CheckInPlan> CheckInPlans => Set<CheckInPlan>();
     internal DbSet<WeeklyReport> WeeklyReports => Set<WeeklyReport>();
+    internal DbSet<AccountAgentSettings> AgentSettings => Set<AccountAgentSettings>();
     public DbSet<AgentDraft> AgentDrafts => Set<AgentDraft>();
     public DbSet<AgentTask> AgentTasks => Set<AgentTask>();
 
@@ -32,6 +33,15 @@ public sealed partial class HabitRaidDbContext(DbContextOptions<HabitRaidDbConte
         ConfigureRaidNights(model);
         ConfigureCheckIns(model);
         ConfigureReviews(model);
+        model.Entity<AccountAgentSettings>(settings =>
+        {
+            settings.HasKey(x => x.AccountId);
+            settings.Property(x => x.AccountId).ValueGeneratedNever();
+            settings.Property(x => x.Model).HasMaxLength(128);
+            settings.Property(x => x.BaseUrl).HasMaxLength(512).HasDefaultValue(AccountAgentSettings.DefaultBaseUrl);
+            settings.HasOne<Account>().WithOne().HasForeignKey<AccountAgentSettings>(x => x.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         model.Entity<WeeklyReport>(report =>
         {
             report.HasKey(r => new { r.AccountId, r.WeekStart });

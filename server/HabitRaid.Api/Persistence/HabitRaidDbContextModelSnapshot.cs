@@ -23,6 +23,32 @@ namespace HabitRaid.Api.Persistence
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.AccountAgentSettings", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasDefaultValue("https://agi.tongji.edu.cn/v1");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ProtectedApiKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("AgentSettings");
+                });
+
             modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.AgentDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -569,6 +595,9 @@ namespace HabitRaid.Api.Persistence
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AuthorMembershipId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("DecidedAt")
@@ -2178,6 +2207,15 @@ namespace HabitRaid.Api.Persistence
 
                             t.HasCheckConstraint("CK_SquadMemberships_Role", " \"Role\" IN ('Leader','Member') ");
                         });
+                });
+
+            modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.AccountAgentSettings", b =>
+                {
+                    b.HasOne("HabitRaid.Api.Modules.Identity.Domain.Account", null)
+                        .WithOne()
+                        .HasForeignKey("HabitRaid.Api.Modules.Agent.Domain.AccountAgentSettings", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HabitRaid.Api.Modules.Agent.Domain.AgentDraft", b =>

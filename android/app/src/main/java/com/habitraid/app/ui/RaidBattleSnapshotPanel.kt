@@ -154,7 +154,7 @@ private fun attackIntent(s: RaidBattleSnapshot): String {
     if (s.phase != "active") return "战斗结束"
     val whenAt = beijingDateTime(s.nextMidnight) ?: return "本场无夜袭"
     val time = whenAt.format(java.time.format.DateTimeFormatter.ofPattern("MM/dd HH:mm"))
-    val damage = s.myRisk?.expectedDamage ?: return "$time  夜袭"
+    val damage = s.myRisk?.baseDamage ?: return "$time  夜袭"
     return "$time  夜袭  预计造成 ${damage} 点伤害"
 }
 
@@ -206,8 +206,8 @@ private fun BossStage(s: RaidBattleSnapshot, now: Long?, draft: RaidActionDraft?
             title = { Text("守护者的技能") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (challenge == null) s.myRisk?.let { risk ->
-                        Text("预计造成 ${risk.expectedDamage} 点伤害", color = Flame, style = MaterialTheme.typography.titleLarge)
+                    if (challenge == null) s.myRisk?.let {
+                        Text(s.nightBreakdown(), color = Flame, style = MaterialTheme.typography.titleLarge)
                         HorizontalDivider()
                     }
                     RaidNightRules()

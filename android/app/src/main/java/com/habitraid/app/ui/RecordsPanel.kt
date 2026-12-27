@@ -172,7 +172,7 @@ private fun WeeklyHistory(model: HomeViewModel, owner: String?) {
     }
     if (state.owner == owner && state.page == ReadingPage.Report) key(state.reportWeek) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            WeeklySection(state, reading)
+            WeeklySection(state)
         }
     }
 }

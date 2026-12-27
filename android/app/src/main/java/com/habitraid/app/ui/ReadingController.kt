@@ -10,14 +10,15 @@ import java.time.temporal.TemporalAdjusters
 internal enum class ReadingPage { Report, Inbox, Archive }
 internal data class ReadingState(val owner: String? = null, val page: ReadingPage? = null,
     val week: LocalDate = monday(), val reportWeek: LocalDate = week,
-    val report: WeeklyReading? = null, val rows: List<ReviewReading> = emptyList(),
+    val report: WeeklyReading? = null, val previousReport: WeeklyReading? = null,
+    val rows: List<ReviewReading> = emptyList(),
     val detail: ReviewReading? = null, val images: Map<String, ByteArray> = emptyMap(),
     val busy: Boolean = false, val message: String? = null)
 internal fun monday(): LocalDate = LocalDate.now(ZoneId.of("Asia/Shanghai"))
     .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 internal class ReadingController(private val scope: CoroutineScope,
-    private val report: suspend (String, Boolean) -> WeeklyReading,
+    private val report: suspend (String) -> WeeklyReading,
     private val list: suspend (String?) -> List<ReviewReading>,
     private val detail: suspend (String) -> ReviewReading,
     private val image: suspend (String) -> ByteArray,
@@ -28,12 +29,19 @@ internal class ReadingController(private val scope: CoroutineScope,
     private var epoch = 0
     private var visible = false
     private var job: Job? = null
+    private suspend fun readWeek(date: LocalDate): WeeklyReading = try {
+        report(date.toString())
+    } catch (failure: ApiFailure) {
+        if (failure.status != 404) throw failure
+        WeeklyReading("Unavailable", false, emptyList(), emptyMap())
+    }
+
     fun attach(owner: String?) { epoch++; job?.cancel(); visible = false; mutable.value = ReadingState(owner) }
     fun open(page: ReadingPage) {
         epoch++; job?.cancel()
         mutable.value = state.value.copy(page = page, detail = null, images = emptyMap(),
             reportWeek = if (page == ReadingPage.Report) monday() else state.value.reportWeek,
-            report = null, rows = emptyList(), busy = false, message = null)
+            report = null, previousReport = null, rows = emptyList(), busy = false, message = null)
         visible(true)
     }
     fun visible(value: Boolean) {
@@ -58,31 +66,28 @@ internal class ReadingController(private val scope: CoroutineScope,
         epoch++; job?.cancel()
         mutable.value = old.copy(week = if (old.page == ReadingPage.Archive) date else old.week,
             reportWeek = if (old.page == ReadingPage.Report) date else old.reportWeek,
-            report = null, rows = emptyList(), detail = null, images = emptyMap(), busy = false, message = null)
+            report = null, previousReport = null, rows = emptyList(), detail = null, images = emptyMap(), busy = false, message = null)
         refresh()
     }
     fun select(id: String) { epoch++; job?.cancel(); mutable.value = state.value.copy(detail = state.value.rows.find { it.id == id }, images = emptyMap(), busy = false); refresh() }
-    fun refresh(retry: Boolean = false, vote: Boolean? = null) {
+    fun refresh(vote: Boolean? = null) {
         if (!visible || state.value.owner == null || state.value.page == null || state.value.busy) return
         val generation = ++epoch
         mutable.value = state.value.copy(busy = true, message = null)
         job = scope.launch {
-            var retryRequest = retry
             try {
                 do {
                     val old = state.value
                     if (old.page == ReadingPage.Report) {
-                        val completed = old.reportWeek < monday()
-                        val week = old.reportWeek.toString()
-                        val result = try { report(week, completed && retryRequest) }
-                            catch (error: ApiFailure) {
-                                if (generation != epoch || !visible) return@launch
-                                if (completed && error.status == 404 && !retryRequest) report(week, true) else throw error
-                            }
-                        if (generation != epoch) return@launch
-                        mutable.value = state.value.copy(report = result, busy = false)
-                        retryRequest = false
-                        if (result.status != "Generating") return@launch
+                        val week = old.reportWeek
+                        val current = week == monday()
+                        val result = readWeek(week)
+                        if (generation != epoch || !visible) return@launch
+                        mutable.value = state.value.copy(report = result, busy = current)
+                        val previous = if (current) readWeek(week.minusWeeks(1)) else null
+                        if (generation != epoch || !visible) return@launch
+                        mutable.value = state.value.copy(previousReport = previous, busy = false)
+                        if ((previous ?: result).status != "Generating") return@launch
                     } else {
                         if (vote != null && old.page == ReadingPage.Inbox && old.detail?.canDecide == true) {
                             // Revalidate before every decision; races are still resolved by the server.
@@ -128,6 +133,8 @@ internal class ReadingController(private val scope: CoroutineScope,
                     busy = false, rows = if (clearPrivate) emptyList() else state.value.rows,
                     detail = if (clearPrivate) null else state.value.detail, images = emptyMap(),
                     message = when {
+                        error is ApiFailure && error.errorCode == "agent_settings_required" -> AGENT_SETUP_HINT
+                        state.value.page == ReadingPage.Report -> "周报加载失败，请重试"
                         lost -> "请求已处理或无权查看，请刷新"
                         inbox -> "暂时无法确认审核权限，请刷新"
                         else -> "暂时无法加载，请重试；已有统计保留"

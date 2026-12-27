@@ -19,8 +19,11 @@ POST /habits 可传 name、requestId 和正整数 weeklyReviewTarget，直接建
 ## #347、#349 提交与审核
 
 1. POST /evidence-images，multipart 字段 file，保存每次返回的 imageId。
-2. POST /habits/{habitId}/review-submissions，传 requestId、squadId、reviewerIds（同队其他成员的账号 UUID 数组）、imageIds（本人未绑定的 1 至 5 张图片）和可选 note（最多 200 个文本元素）。成功 201，保存 id。相同请求重试复用记录，待审不奖励。非法内容返回 400，跨队指定返回 403。
-   #354 原生客户端可改传 `reviewerMembershipIds`（当前小队成员列表的 `membershipId` 数组），无需读取队友账号 UUID。它与 `reviewerIds` 必须二选一。服务端在授权且加锁的当前名单中转换，拒绝本人、跨队、已离队及账号已删除的成员；旧 `reviewerIds` 请求保持兼容。同一请求编号重放按已保存的成员引用核对，不将新成员重新映射到旧申请。成员列表原隐私字段不变。
+2. POST `/habits/{habitId}/review-submissions` 提交一条图文打卡。传入 `requestId`、本人未绑定的 1 至 5 张图片的 `imageIds`、`reviewerMembershipIds` 和可选的 `note`（最多 200 个文本元素）。首次成功返回 201，保存返回的提交 ID。相同请求重试复用记录，待审不奖励。
+
+   - 跨小队添加审核人时，省略 `squadId`。从本人各小队的成员列表选取 `membershipId`。同一队友出现在多个小队时，使用仅对当前访问者稳定的 `reviewerRef` 去重，提交其中一个成员身份。不同队伍共用一次打卡和一份奖励。
+   - 每个邀请单独核对提交人和审核人在所选小队的原始成员身份。本人、无共同小队、已离队或已注销的成员不可选。离队后重新加入不能恢复旧邀请权限。
+   - 兼容旧版单队请求。传入 `squadId` 时所有人均须来自该队。使用旧字段 `reviewerIds`（账号 UUID 数组）必须传入 `squadId`，不可同时传入 `reviewerMembershipIds`。
 
 3. 指定队友 POST /review-submissions/{id}/decisions，传 {"decision":"approve"} 或 {"decision":"reject"}。一票通过，全拒才拒绝。核对原成员身份，跨周待审归档。通过时写打卡和行动点，同一事务失败全部回滚。重试不会重复奖励。
 

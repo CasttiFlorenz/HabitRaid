@@ -58,9 +58,9 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ActiveLoginSessionResultHandler>();
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
 builder.Services.AddHttpClient<IPlanCandidateProvider, OpenAiPlanCandidateProvider>(client =>
-    client.Timeout = AgentGenerationTiming.Timeout);
+    client.Timeout = AgentGenerationTiming.Timeout).ConfigurePrimaryHttpMessageHandler(AgentGateway.Handler);
 builder.Services.AddHttpClient<OpenAiWeeklyAdviceProvider>(client =>
-    client.Timeout = AgentGenerationTiming.Timeout);
+    client.Timeout = AgentGenerationTiming.Timeout).ConfigurePrimaryHttpMessageHandler(AgentGateway.Handler);
 builder.Services.AddScoped<WeeklyReportAdviceService>();
 builder.Services.AddScoped<AgentDraftService>();
 builder.Services.AddScoped<AgentPreviewService>();
@@ -143,7 +143,12 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddScoped<HabitManagementService>();
     builder.Services.AddScoped<CheckInService>();
     builder.Services.AddScoped<WeeklyReportStore>();
+    builder.Services.AddScoped<AgentSettingsService>();
+    builder.Services.AddScoped<IAgentEndpointSource>(sp => sp.GetRequiredService<AgentSettingsService>());
     builder.Services.AddScoped<WeeklyReportService>();
+    if (!(builder.Environment.IsEnvironment("Testing") &&
+          builder.Configuration.GetValue<bool>("Testing:DisableWeeklyReportSchedule")))
+        builder.Services.AddHostedService<WeeklyReportScheduler>();
     builder.Services.AddHostedService<WeeklyReportWorker>();
     builder.Services.AddScoped<EvidenceImageStore>();
     if (!(builder.Environment.IsEnvironment("Testing") &&

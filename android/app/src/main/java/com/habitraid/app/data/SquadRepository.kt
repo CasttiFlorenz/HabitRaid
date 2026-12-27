@@ -17,7 +17,7 @@ data class SquadInfo(
 
 data class SquadPage(val items: List<SquadInfo> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
 data class SquadMember(val membershipId: String, val role: String, val nickname: String?, val avatar: String?, val isMe: Boolean,
-    val frame: String = "frame_default")
+    val frame: String = "frame_default", val reviewerRef: String? = null)
 data class SquadMembersPage(val items: List<SquadMember> = emptyList(), val page: Int = 1, val hasMore: Boolean = false)
 data class SquadInvitation(val id: String, val code: String?, val status: String, val expiresAtUtc: String?)
 data class SquadInvitationPreview(val squadId: String, val name: String, val description: String,

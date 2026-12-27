@@ -4,9 +4,13 @@
 
 ## 配置
 
-设置 `Agent__ApiKey` 与 `Agent__Model`。Compose 使用 `.env` 或当前终端中的 `AGENT_API_KEY`、`AGENT_MODEL`。可选 `Agent__BaseUrl` 与 `Agent__Protocol`（`responses` 或 `chat_completions`）用于兼容服务。没有基于 Token 数量或价格的调用门槛；缺少模型或密钥时返回可手动配置的错误。密钥只由服务端读取，不写入仓库。
+在 Android「我的」打开「AI 模型设置」，输入公网 HTTPS 网关、模型名和个人 API 密钥。网关需兼容 Chat Completions。默认填入同济网关地址，服务端不提供共享密钥。
 
-默认提供者调用 OpenAI Responses API。预览与正式草稿各自的主题提取、公开资料检索和方案生成共用 55 秒等待上限，用户取消时提前结束。生成中的同一请求在任务创建后 70 秒内重放返回 202，给模型返回后的校验与写入留出 15 秒。超过 70 秒仍在生成的任务重放返回 503 和 `generation_interrupted`。提供者不传历史记录、证据、其他用户资料，也没有模型工具调用。返回的候选方案必须通过服务器结构与业务规则校验，之后才能成为待确认草稿。
+登录后通过 `GET /api/v1/agent-settings` 读取配置状态，通过 `PUT` 提交 `baseUrl`、`model` 和 `apiKey`。同一网关留空密钥可保留已存凭据，更换网关须提供不同的新密钥。`DELETE` 清除本账号配置。密钥由服务端使用 Data Protection 加密保存，接口不回传密钥。请使用 HTTPS 部署，并持久化数据保护密钥卷。
+
+需要模型的操作在未配置时返回 `400 agent_settings_required`。读取已生成的周报和本周统计无需密钥。
+
+预览与正式草稿各自的主题提取、公开资料检索和方案生成共用 55 秒等待上限，用户取消时提前结束。生成中的同一请求在任务创建后 70 秒内重放返回 202，给模型返回后的校验与写入留出 15 秒。超过 70 秒仍在生成的任务重放返回 503 和 `generation_interrupted`。提供者不传历史记录、证据、其他用户资料，也没有模型工具调用。返回的候选方案必须通过服务器结构与业务规则校验，之后才能成为待确认草稿。
 
 ## 建议依据
 
@@ -21,21 +25,25 @@
 
 ## 周报建议（#326）
 
-周报提供器复用 Agent 的远程配置，每次非空周只发送临时代号、目标和完成量。统计卡使用服务端的原始名称、单位与数值。返回内容只允许以有效代号引用简短的定性建议，服务端再映射到原习惯。无习惯时直接返回空周。超时、无效输出或未知代号会保留整份统计并标记可重试。
+周报提供器复用 Agent 的远程配置，每项习惯只发送临时代号、单位、目标和完成量。统计卡使用服务端的原始名称、单位与数值。返回内容按代号提供建议频率和简短的执行建议，服务端再映射到原习惯。无习惯时直接返回空周。超时、无效输出或未知代号会保留整份统计并标记可重试。
 
 ## 周报接口（#327）
 
-登录后调用 `POST /api/v1/weekly-reports/{weekStart}` 生成或重试本人周报，调用同路径 GET 查进度。周起日使用 `yyyy-MM-dd`，须为上海自然周的周一。GET 本周返回实时统计，状态 `Live`，不存档、不调用模型。已结束周沿用正式周报流程，GET 尚未生成的周报返回 404。未来周、非法日期或 POST 本周均返回 400 和 `invalid_report_week`。
+每周一北京时间 00:00 进入新一周，后台为已配置个人模型、上周有习惯的账号安排周报生成。服务恢复后补查最近结束的一周。同一账号同一周只保存一份正式报告，打开页面不会触发模型调用。
+
+客户端通过 `GET /api/v1/weekly-reports/{weekStart}` 读取周报，日期须为北京时间的周一，格式为 `yyyy-MM-dd`。本周返回实时统计 `Live`，页面上的本周建议来自上周报告。历史页面展示所选周的统计及下周建议。未生成的报告返回 404。未来周、非法日期或对本周发起生成请求返回 400 和 `invalid_report_week`。
 
 周报响应使用 `Cache-Control: private, no-store`，每次读取均按当前登录账号查询。
 
-POST 初次生成返回 202 和同一路径的 `Location`，重复点击共用一份报告。后台从 PostgreSQL 认领，服务重启后接管超过 70 秒的中断任务，旧尝试不能写入后来认领的任务。失败时重新 POST，成功或空周时重复 POST 返回 200 和原结果。
+每条新建议包含 `habitId`、`text` 和 `suggestedTarget`。已达标或建议频率未变时显示“建议保持”，其余显示“建议调整为”。旧报告若缺少频率且正文明确建议维持原目标，则沿用原目标。其余按该周完成量换算，最低为一，最高为原目标。正文只使用报告中的模型回复。
+
+已结束周 POST 初次生成返回 202 和同一路径的 `Location`，重复请求共用一份报告。后台从 PostgreSQL 认领，服务重启后接管超过 70 秒的中断任务，旧尝试不能写入后来认领的任务。失败时重新 POST，成功或空周时重复 POST 返回 200 和原结果。
 
 以下四行均为完整响应体。示例中的 `Generating` 对应 POST 202，四种状态均可由 GET 200 读到。
 
 ```jsonl
 {"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[],"status":"Generating","canRetry":false}
-{"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","text":"把打卡安排在下班后。"}],"status":"Completed","canRetry":false}
+{"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","text":"在周初预留时间，另选一个备用时段。","suggestedTarget":1}],"status":"Completed","canRetry":false}
 {"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[{"habitId":"b38d1311-d21c-43b8-a8ee-cf8558110adb","name":"阅读","target":3,"unit":"天","completed":1}]},"advice":[],"status":"Failed","canRetry":true}
 {"statistics":{"start":"2026-12-14","endExclusive":"2026-12-21","habits":[]},"advice":[],"status":"Empty","canRetry":false}
 ```

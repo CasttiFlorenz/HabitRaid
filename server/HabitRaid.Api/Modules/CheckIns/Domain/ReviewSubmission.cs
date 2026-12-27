@@ -24,6 +24,8 @@ internal sealed class ReviewInvitation
 {
     public Guid SubmissionId { get; init; }
     public Guid ReviewerId { get; init; }
+    // Legacy single-squad invitations use the submission's original membership.
+    public Guid? AuthorMembershipId { get; init; }
     public Guid MembershipId { get; init; }
     public ReviewVote? Vote { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }

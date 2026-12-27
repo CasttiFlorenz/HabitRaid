@@ -6,22 +6,30 @@ using HabitRaid.Api.Modules.CheckIns.Application;
 
 namespace HabitRaid.Api.Modules.Agent.Application;
 
-internal sealed class WeeklyReportService(WeeklyReportStore store, CheckInService checkIns, TimeProvider clock)
+internal sealed class WeeklyReportConfigurationException(string code, WeekStatistics statistics) : Exception(code)
+{
+    public string Code { get; } = code;
+    public WeekStatistics Statistics { get; } = statistics;
+}
+
+internal sealed class WeeklyReportService(WeeklyReportStore store, CheckInService checkIns, TimeProvider clock,
+    IAgentEndpointSource settings)
 {
     private DateOnly CurrentWeek =>
         CheckInRules.WeekOf(CheckInCalendar.DateAt(clock.GetUtcNow().UtcDateTime)).Start;
 
-    internal bool TryWeek(string value, out DateOnly start, bool includeCurrent = false) =>
+    internal bool TryWeek(string value, out DateOnly start, bool generate) =>
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out start)
         && start > DateOnly.MinValue && start.DayOfWeek == DayOfWeek.Monday
-        && (includeCurrent ? start <= CurrentWeek : start < CurrentWeek);
+        && (generate ? start < CurrentWeek : start <= CurrentWeek);
 
-    internal async Task<WeeklyReportAdvice?> ReadAsync(Guid account, DateOnly start, CancellationToken ct)
+    internal async Task<WeeklyReportAdvice> ReadAsync(Guid account, DateOnly start, CancellationToken ct)
     {
         // An open week has no immutable snapshot. Reading it never queues a model call.
         if (start == CurrentWeek)
             return new(await checkIns.WeekStatisticsAsync(account, start, ct), [], "Live", false);
-        return await store.ReadAsync(account, start, ct) is { } report ? Project(report) : null;
+        return await store.ReadAsync(account, start, ct) is { } report ? Project(report)
+            : new(await checkIns.WeekStatisticsAsync(account, start, ct), [], "NotGenerated", false);
     }
 
     internal async Task<WeeklyReportAdvice> RequestAsync(Guid account, DateOnly start, CancellationToken ct)
@@ -30,6 +38,14 @@ internal sealed class WeeklyReportService(WeeklyReportStore store, CheckInServic
         if (existing != null && existing.Status != "Failed") return Project(existing);
 
         var statistics = existing == null ? await checkIns.WeekStatisticsAsync(account, start, ct) : ReadStatistics(existing);
+        try
+        {
+            if (statistics.Habits.Length > 0) await settings.ResolveAsync(account, ct);
+        }
+        catch (AgentModelException ex)
+        {
+            throw new WeeklyReportConfigurationException(ex.Code, statistics);
+        }
         if (await store.EnqueueAsync(account, statistics, existing?.AttemptId, ct))
             return new(statistics, [], statistics.Habits.Length == 0 ? "Empty" : "Generating", false);
         var report = await store.ReadAsync(account, start, ct)

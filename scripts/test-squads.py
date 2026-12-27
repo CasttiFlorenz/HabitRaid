@@ -78,7 +78,7 @@ def verify(base, sql):
     second = request(base, path + "/members?pageSize=1&page=2", 200, member)[1]
     assert first["hasMore"] and not second["hasMore"] and second["items"][0]["isMe"]
     person = first["items"][0]
-    assert set(person) == {"membershipId", "role", "nickname", "avatar", "avatarFrame", "isMe"}
+    assert set(person) == {"membershipId", "role", "nickname", "avatar", "avatarFrame", "isMe", "reviewerRef"}
     assert person["role"] == "Leader" and person["nickname"] == name and person["avatar"] == "avatar_river"
     assert person["avatarFrame"]["id"] == "default"
     sql(f"""INSERT INTO "UserItems" ("AccountId","ItemId") VALUES ('{alice}','tide');""")

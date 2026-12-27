@@ -4,28 +4,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
-    $required = @('AGENT_API_KEY', 'AGENT_MODEL')
-    foreach ($name in $required) {
-        $value = [Environment]::GetEnvironmentVariable($name, 'Process')
-        if ([string]::IsNullOrWhiteSpace($value) -and (Test-Path .env)) {
-            $line = @(Get-Content .env | Where-Object { $_ -match "^$name=" } | Select-Object -Last 1)
-            $value = if ($line.Count -gt 0) {
-                $line[0].Substring($name.Length + 1).Trim().Trim('"').Trim("'")
-            } else { '' }
-        }
-        if ([string]::IsNullOrWhiteSpace($value)) {
-            if ($name -eq 'AGENT_API_KEY') {
-                $secureKey = Read-Host 'Agent API key' -AsSecureString
-                $value = [System.Net.NetworkCredential]::new('', $secureKey).Password
-                Remove-Variable secureKey -ErrorAction SilentlyContinue
-            } else {
-                $value = Read-Host 'Agent model name'
-            }
-            if ([string]::IsNullOrWhiteSpace($value)) { throw "$name cannot be empty." }
-        }
-        [Environment]::SetEnvironmentVariable($name, $value, 'Process')
-    }
-
     docker compose up -d --build
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose failed. Check that Docker Desktop is running.' }
 
@@ -72,6 +50,11 @@ try {
         Remove-Variable password, securePassword, loginBody, registerBody -ErrorAction SilentlyContinue
     }
     $auth = @{ Authorization = "Bearer $($login.accessToken)" }
+    $settings = Invoke-RestMethod "$api/agent-settings" -Headers $auth
+    if (-not $settings.hasPersonalKey) {
+        throw 'Configure your gateway, model and personal API key in the app before using this account.'
+    }
+
 
     $habitsResponse = Invoke-RestMethod "$api/habits" -Headers $auth
     $habits = @($habitsResponse | ForEach-Object { $_ })

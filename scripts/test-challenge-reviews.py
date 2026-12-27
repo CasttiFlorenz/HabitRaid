@@ -238,6 +238,51 @@ def exercise():
     assert not former.get("submitterName") and former["habitName"] == "图文审核"
     print("PASS private image bytes and immediate revocation of previously shared links")
 
+    # B belongs to both squads. The second leader is a valid reviewer only after the author joins.
+    second_team = inv.team(other)
+    second_path = f"squads/{second_team}"
+    def membership(route, token):
+        return next(x["membershipId"] for x in request(route + "/members", token)["items"] if x["isMe"])
+    def reviewer_ref(route, token, member):
+        return next(x["reviewerRef"] for x in request(route + "/members", token)["items"]
+                    if x["membershipId"] == member)
+    leader_id = membership(second_path, other)
+    cross_habit = request("habits", owner, 201, dict(name="Teamwork", requestId=str(uuid4())))["id"]
+    request(f"habits/{cross_habit}/check-in-plan", owner, 200, cfg | dict(requestId=str(uuid4())), "PUT")
+    cross_path = f"habits/{cross_habit}/review-submissions"
+    cross = dict(requestId=str(uuid4()), imageIds=[upload(owner)], reviewerMembershipIds=[member_b, leader_id])
+    request(cross_path, owner, 403, cross)
+    for token in (owner, b):
+        request("squad-invitations/join", token, 201,
+                dict(code=inv.create(second_team, other)["code"], requestId=str(uuid4())))
+    shared_b = membership(second_path, b)
+    owner_in_second = membership(second_path, owner)
+    identity = reviewer_ref(squad, owner, member_b)
+    assert identity and identity == reviewer_ref(second_path, owner, shared_b)
+    assert identity != reviewer_ref(second_path, other, shared_b)
+    request(cross_path, owner, 403, cross | dict(reviewerMembershipIds=[member_b, shared_b]))
+    request(cross_path, owner, 403, cross | dict(squadId=team))
+    submitted = request(cross_path, owner, 201, cross)
+    assert request(cross_path, owner, 200, cross | dict(reviewerMembershipIds=[leader_id, member_b])) == submitted
+    request(cross_path, owner, 409, cross | dict(reviewerMembershipIds=[member_b]))
+    for token, expected_team in [(b, team), (other, second_team)]:
+        inbox = request("reviews/inbox", token)
+        match, = [x for x in inbox if x["id"] == submitted["id"]]
+        assert match["squadId"] == expected_team and match["canDecide"]
+        read_image(cross["imageIds"][0], token)
+    results = raid.race(lambda: decide(submitted, b), lambda: decide(submitted, other))
+    assert sorted(r["pointsAwarded"] for r in results) == [0, 1]
+    assert db.sql(f"""SELECT count(*) FROM "DailyCheckIns" WHERE "Id"='{submitted["id"]}'""").strip() == "1"
+    followup = cross | dict(requestId=str(uuid4()), imageIds=[upload(owner)])
+    pending = request(cross_path, owner, 201, followup)
+    request(second_path + "/leave", owner, 204, dict(membershipId=owner_in_second))
+    read_image(followup["imageIds"][0], other, 404)
+    decide(pending, other, status=404)
+    # Ending only one original author membership must not affect invitations in the other squad.
+    read_image(followup["imageIds"][0], b)
+    assert decide(pending, b)["status"] == "Approved"
+    print("PASS cross-squad selection, scoped identity, shared vote, one award and per-invitation revocation")
+
 
 if __name__ == "__main__":
     raid.exercise = exercise

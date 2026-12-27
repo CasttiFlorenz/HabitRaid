@@ -47,7 +47,7 @@ internal fun parseCheckInHistory(raw: String): RecordsPage {
 }
 
 interface RecordsRepository {
-    suspend fun weeklyReport(token: String, week: String, request: Boolean): WeeklyReading = throw UnsupportedOperationException()
+    suspend fun weeklyReport(token: String, week: String): WeeklyReading = throw UnsupportedOperationException()
     suspend fun reviewList(token: String, week: String?): List<ReviewReading> = throw UnsupportedOperationException()
     suspend fun reviewDetail(token: String, id: String): ReviewReading = throw UnsupportedOperationException()
     suspend fun reviewDecision(token: String, id: String, approve: Boolean) { throw UnsupportedOperationException() }
@@ -78,16 +78,23 @@ internal fun parseRecords(raw: String, category: RecordCategory): RecordsPage {
 }
 
 data class WeeklyMetric(val id: String, val name: String, val target: Int, val completed: Int, val unit: String)
-data class WeeklyReading(val status: String, val canRetry: Boolean, val metrics: List<WeeklyMetric>, val advice: Map<String, String>)
+data class WeeklyReading(val status: String, val canRetry: Boolean, val metrics: List<WeeklyMetric>, val advice: Map<String, String>,
+    val suggestedTargets: Map<String, Int> = emptyMap())
 data class ReviewReading(val id: String, val habitName: String, val authorName: String, val status: String,
     val note: String?, val images: List<String>, val canDecide: Boolean, val week: String, val submittedAt: String)
 internal fun parseWeeklyReading(raw: String): WeeklyReading {
     val json = JSONObject(raw); val rows = json.getJSONObject("statistics").getJSONArray("habits")
-    val advice = json.getJSONArray("advice")
-    return WeeklyReading(json.getString("status"), json.getBoolean("canRetry"), List(rows.length()) {
+    val unavailable = json.optString("errorCode") == "weekly_report_not_found"
+    val advice = if (unavailable) org.json.JSONArray() else json.getJSONArray("advice")
+    return WeeklyReading(if (unavailable) "Unavailable" else json.getString("status"),
+        !unavailable && json.optBoolean("canRetry", false), List(rows.length()) {
         val row = rows.getJSONObject(it)
         WeeklyMetric(row.getString("habitId"), row.getString("name"), row.getInt("target"), row.getInt("completed"), row.getString("unit"))
-    }, (0 until advice.length()).associate { val row = advice.getJSONObject(it); row.getString("habitId") to row.getString("text") })
+    }, (0 until advice.length()).associate { val row = advice.getJSONObject(it); row.getString("habitId") to row.getString("text") },
+        (0 until advice.length()).mapNotNull {
+            val row = advice.getJSONObject(it)
+            row.optInt("suggestedTarget", 0).takeIf { n -> n > 0 }?.let { n -> row.getString("habitId") to n }
+        }.toMap())
 }
 internal fun parseReviewReading(json: JSONObject) = ReviewReading(json.getString("id"), json.optString("habitName", "图文习惯"),
     json.optString("authorName", "队友"), json.getString("status"), if (json.isNull("note")) null else json.getString("note"),

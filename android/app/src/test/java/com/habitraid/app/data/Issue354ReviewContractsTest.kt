@@ -40,14 +40,14 @@ class Issue354ReviewContractsTest {
                 .build().create(HabitRaidApi::class.java))
             val image = repository.uploadEvidence("test-token", EvidenceImage(byteArrayOf(1, 2, 3), "image/png"))
             assertTrue(uploaded); assertEquals("image-id", image.imageId)
-            val input = ReviewSubmissionInput(UUID.randomUUID(), "squad", listOf("membership-1", "membership-2"),
+            val input = ReviewSubmissionInput(UUID.randomUUID(), listOf("membership-1", "membership-2"),
                 listOf(image.imageId), "今天完成了练习")
             repeat(2) {
                 val result = repository.submitReview("test-token", "h", input)
                 assertEquals("Pending", result.status); assertEquals(0, result.pointsAwarded)
             }
             for (post in posts) {
-                assertEquals(setOf("requestId", "squadId", "reviewerMembershipIds", "imageIds", "note"), post.keys().asSequence().toSet())
+                assertEquals(setOf("requestId", "reviewerMembershipIds", "imageIds", "note"), post.keys().asSequence().toSet())
                 assertEquals(input.requestId.toString(), post.getString("requestId"))
                 assertEquals("membership-2", post.getJSONArray("reviewerMembershipIds").getString(1))
                 assertEquals("image-id", post.getJSONArray("imageIds").getString(0))

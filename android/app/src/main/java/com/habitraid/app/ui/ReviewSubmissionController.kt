@@ -19,17 +19,19 @@ internal data class ReviewDraftTicket(val owner: String, val habitId: String, va
 internal data class ReviewSubmissionState(
     val owner: String? = null, val habitId: String? = null, val habitName: String = "",
     val images: List<ReviewImageDraft> = emptyList(), val note: String = "",
-    val squads: List<SquadInfo> = emptyList(), val squadId: String? = null,
-    val members: List<SquadMember> = emptyList(), val reviewers: Set<String> = emptySet(),
-    val loadingSquads: Boolean = false, val loadingMembers: Boolean = false,
+    val squads: List<SquadInfo> = emptyList(),
+    val rosters: Map<String, List<SquadMember>> = emptyMap(), val reviewers: Set<String> = emptySet(),
+    val loadingSquads: Boolean = false, val rosterFailed: Boolean = false,
     val working: Boolean = false, val uploadingUri: String? = null,
     val pending: ReviewSubmissionInput? = null, val receipt: ReviewSubmissionReceipt? = null,
     val message: String? = null
 ) {
+    val selectedMembers get() = rosters.values.flatten().filter { it.membershipId in reviewers }
+    fun selected(member: SquadMember) = member.membershipId in reviewers ||
+        (member.reviewerRef != null && selectedMembers.any { it.reviewerRef == member.reviewerRef })
     val locked get() = working || pending != null || receipt != null
     val valid get() = habitId != null && images.size in 1..5 && ReviewNoteRules.valid(note) &&
-        squadId != null && !loadingSquads && !loadingMembers && reviewers.isNotEmpty() &&
-        reviewers.all { id -> members.any { !it.isMe && it.membershipId == id } }
+        !loadingSquads && !rosterFailed && reviewers.isNotEmpty() && selectedMembers.size == reviewers.size
     val canSubmit get() = !working && receipt == null && (pending != null || valid)
 }
 
@@ -40,24 +42,23 @@ internal class ReviewSubmissionController(
     private val upload: suspend (String) -> UploadedEvidence,
     private val submit: suspend (String, ReviewSubmissionInput) -> ReviewSubmissionReceipt,
     private val unauthorized: () -> Unit,
+    private val onSubmitted: (String, String) -> Unit,
     private val nowMillis: () -> Long = System::currentTimeMillis
 ) {
     private val mutable = MutableStateFlow(ReviewSubmissionState())
     val state = mutable.asStateFlow()
     private var generation = 0
-    private var rosterGeneration = 0
     private var teamsJob: Job? = null
-    private var rosterJob: Job? = null
     private var workJob: Job? = null
 
     fun clear() {
-        generation++; rosterGeneration++
-        teamsJob?.cancel(); rosterJob?.cancel(); workJob?.cancel()
+        generation++
+        teamsJob?.cancel(); workJob?.cancel()
         mutable.value = ReviewSubmissionState()
     }
 
     fun open(owner: String, habitId: String, name: String) {
-        if (state.value.owner == owner && state.value.habitId == habitId) return
+        if (state.value.owner == owner && state.value.habitId == habitId && state.value.receipt == null) return
         clear()
         mutable.value = ReviewSubmissionState(owner, habitId, name)
         reloadSquads()
@@ -90,7 +91,7 @@ internal class ReviewSubmissionController(
         val current = state.value
         if (current.owner == null || current.locked || current.loadingSquads) return
         val epoch = generation
-        mutable.value = current.copy(loadingSquads = true, message = null)
+        mutable.value = current.copy(loadingSquads = true, rosterFailed = false, message = null)
         teamsJob = scope.launch {
             try {
                 val all = mutableListOf<SquadInfo>(); var page = 1
@@ -101,44 +102,40 @@ internal class ReviewSubmissionController(
                     all += response.items
                 } while (response.hasMore)
                 if (epoch != generation) return@launch
-                mutable.value = state.value.copy(squads = all.distinctBy { it.id }, loadingSquads = false)
-                if (state.value.squadId !in all.map { it.id }) {
-                    rosterGeneration++; rosterJob?.cancel()
-                    mutable.value = state.value.copy(squadId = null, members = emptyList(), reviewers = emptySet(), loadingMembers = false)
+                val teams = all.distinctBy { it.id }
+                val rosters = linkedMapOf<String, List<SquadMember>>()
+                for (team in teams) {
+                    val peers = mutableListOf<SquadMember>()
+                    var next = 1
+                    do {
+                        val response = members(team.id, next++)
+                        if (epoch != generation) return@launch
+                        require(!response.hasMore || response.items.isNotEmpty())
+                        peers += response.items.filterNot { it.isMe }
+                    } while (response.hasMore)
+                    rosters[team.id] = peers.distinctBy { it.membershipId }
                 }
-            } catch (error: Exception) { fail(epoch, error, "小队加载失败，请重试") }
-        }
-    }
-
-    fun selectSquad(id: String) {
-        val current = state.value
-        if (current.locked || current.squads.none { it.id == id }) return
-        rosterJob?.cancel()
-        val epoch = generation; val request = ++rosterGeneration
-        mutable.value = current.copy(squadId = id, members = emptyList(), reviewers = emptySet(),
-            loadingMembers = true, message = null)
-        rosterJob = scope.launch {
-            try {
-                val all = mutableListOf<SquadMember>(); var page = 1
-                do {
-                    val response = members(id, page++)
-                    if (epoch != generation || request != rosterGeneration) return@launch
-                    require(!response.hasMore || response.items.isNotEmpty())
-                    all += response.items
-                } while (response.hasMore)
-                if (epoch != generation || request != rosterGeneration) return@launch
-                mutable.value = state.value.copy(members = all.filterNot { it.isMe }.distinctBy { it.membershipId }, loadingMembers = false)
+                val eligible = rosters.values.flatten().map { it.membershipId }.toSet()
+                mutable.value = state.value.copy(squads = teams, rosters = rosters, loadingSquads = false,
+                    reviewers = state.value.reviewers.intersect(eligible))
             } catch (error: Exception) {
-                if (request == rosterGeneration) fail(epoch, error, "成员加载失败，请重新选择小队重试")
-                else if (error is CancellationException) throw error
+                if (epoch == generation) mutable.value = state.value.copy(rosterFailed = true)
+                fail(epoch, error, "审核人加载失败")
             }
         }
     }
 
     fun reviewer(id: String, selected: Boolean) {
         val current = state.value
-        if (current.locked || current.members.none { it.membershipId == id && !it.isMe }) return
-        mutable.value = current.copy(reviewers = if (selected) current.reviewers + id else current.reviewers - id, message = null)
+        if (current.locked) return
+        val member = current.rosters.values.flatten().find { it.membershipId == id && !it.isMe } ?: return
+        val updated = if (selected) {
+            if (current.selected(member)) return
+            current.reviewers + id
+        } else current.selectedMembers.filterNot {
+            it.membershipId == id || (member.reviewerRef != null && it.reviewerRef == member.reviewerRef)
+        }.map { it.membershipId }.toSet()
+        mutable.value = current.copy(reviewers = updated, message = null)
     }
 
     fun uploadImages() = work(send = false)
@@ -146,7 +143,7 @@ internal class ReviewSubmissionController(
 
     private fun work(send: Boolean) {
         val current = state.value
-        if (current.owner == null || current.working || current.loadingSquads || current.loadingMembers || current.receipt != null ||
+        if (current.owner == null || current.working || current.loadingSquads || current.receipt != null ||
             (send && !current.canSubmit) || (!send && (current.pending != null || current.images.isEmpty()))) return
         val epoch = generation
         mutable.value = current.copy(working = true, message = null)
@@ -182,7 +179,7 @@ internal class ReviewSubmissionController(
                     }
                     if (!send) { mutable.value = state.value.copy(working = false, message = "图片已上传，确认审核人后提交"); return@launch }
                     val draft = state.value
-                    mutable.value = draft.copy(pending = ReviewSubmissionInput(UUID.randomUUID(), draft.squadId!!,
+                    mutable.value = draft.copy(pending = ReviewSubmissionInput(UUID.randomUUID(),
                         draft.reviewers.sorted(), draft.images.map { it.uploaded!!.imageId }, draft.note.ifBlank { null }))
                 }
                 val receipt = submit(state.value.habitId!!, state.value.pending!!)
@@ -195,15 +192,10 @@ internal class ReviewSubmissionController(
                 if (error is ApiFailure && error.status in setOf(400, 403, 404, 409, 413, 415, 422) && epoch == generation)
                     mutable.value = state.value.copy(pending = null)
                 fail(epoch, error, if (state.value.pending != null) "提交结果未确认，输入已保留，请重试原提交" else "提交失败，输入已保留，请检查小队、审核人和图片后重试")
+                return@launch
             }
+            onSubmitted(current.owner, requireNotNull(current.habitId))
         }
-    }
-
-    fun another() {
-        val current = state.value
-        if (current.receipt == null || current.owner == null || current.habitId == null) return
-        val owner = current.owner; val habit = current.habitId; val name = current.habitName
-        clear(); open(owner, habit, name)
     }
 
     private fun fail(epoch: Int, error: Exception, message: String) {
@@ -211,7 +203,7 @@ internal class ReviewSubmissionController(
         if (epoch != generation) return
         if (error is ApiFailure && error.status == 401) { clear(); unauthorized(); return }
         mutable.value = state.value.copy(working = false, uploadingUri = null,
-            loadingSquads = false, loadingMembers = false, message = message)
+            loadingSquads = false, message = message)
     }
 
     private fun imageError(error: Exception) = when {

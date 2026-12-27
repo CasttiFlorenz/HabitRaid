@@ -30,7 +30,9 @@ class Issue339RaidSelectionTest {
         assertEquals("hard", state.saved?.difficulty)
         assertEquals(60, state.saved?.durationMinutes)
         assertEquals(200, state.saved?.challenge?.experiencePercent)
-        assertEquals("困难，每日夜袭 8 点，经验 200%", raidChallengeSummary(state.saved!!.challenge!!))
+        assertEquals("夜袭伤害 8 点，经验倍率 ×2", raidChallengeSummary(state.saved!!.challenge!!))
+        assertEquals("×2.5", raidExperienceMultiplier(250))
+        assertEquals("×1", raidExperienceMultiplier(100))
         val started = state.copy(readiness = RaidReadiness(state.saved!!, false, listOf("already_started"),
             true, false, "run", null, null))
         assertFalse(started.canEdit("Leader"))

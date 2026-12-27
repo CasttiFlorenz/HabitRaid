@@ -141,7 +141,7 @@ def configuration(owner, member, guest):
         roster = request(path + "/members", actor)["items"]
         check(len(roster) == 2 and sorted(row["role"] for row in roster) == ["Leader", "Member"], "Roster roles/count")
         check(sum(row["isMe"] for row in roster) == 1, "Roster current user flag")
-        check(all(set(row) == {"membershipId", "role", "nickname", "avatar", "avatarFrame", "isMe"} for row in roster), "Private account fields leaked")
+        check(all(set(row) == {"membershipId", "role", "nickname", "avatar", "avatarFrame", "isMe", "reviewerRef"} for row in roster), "Private account fields leaked")
     request(path, outsider, 404)
     request(path + "/members", outsider, 404)
     check(request("squads", outsider)["items"] == [], "Outsider own list leaked a private squad")

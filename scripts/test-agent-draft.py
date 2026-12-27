@@ -27,6 +27,16 @@ seed_code = run_path(str(Path(__file__).with_name("test-account.py")))["seed_cod
 RATIONALE = "晚间时间较集中，每次读一小段，每周安排三晚，给临时加班留出调整空间。"
 
 
+def gateway(model):
+    return f"http://host.docker.internal:{model.server_port}/v1"
+
+
+def configure(base, token, model):
+    settings = {"baseUrl": gateway(model), "apiKey": "fake-test-key", "model": "fake-model"}
+    saved = call(base, "agent-settings", 200, settings, token, "PUT")
+    assert settings["apiKey"] not in json.dumps(saved)
+
+
 class FakeModel(BaseHTTPRequestHandler):
     def reply(self, output):
         body = json.dumps({"status": "completed", "output": [{"type": "message",
@@ -42,13 +52,17 @@ class FakeModel(BaseHTTPRequestHandler):
         if self.path != "/v1/responses":
             self.send_error(404)
             return
+        assert self.headers.get("Authorization") == "Bearer fake-test-key"
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert payload["model"] == "fake-model"
         assert "tools" not in payload and payload["text"]["format"]["strict"] is True
         instructions = payload["instructions"]
         model_input = json.loads(payload["input"])
         schema = payload["text"]["format"]["name"]
         if schema == "habitraid_weekly_advice":
-            assert model_input == {"habits": [{"code": "h1", "target": 3, "completed": 0}]}
+            assert model_input == {"habits": [{"code": "h1", "target": 3, "completed": 0, "unit": "天"}]}
+            items = payload["text"]["format"]["schema"]["properties"]["advice"]["items"]
+            assert "suggestedTarget" in items["required"]
             weekly = self.server.weekly
             with weekly["lock"]:
                 weekly["calls"] += 1
@@ -58,7 +72,8 @@ class FakeModel(BaseHTTPRequestHandler):
             if call == 3:
                 assert weekly["release_interrupted"].wait(40)
             try:
-                self.reply({"advice": [{"code": "unknown" if call == 1 else "h1", "text": "安排固定提醒。"}]})
+                self.reply({"advice": [{"code": "unknown" if call == 1 else "h1",
+                                         "text": "安排固定提醒。", "suggestedTarget": 2}]})
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 if call != 3:
                     raise
@@ -157,10 +172,10 @@ def run(override, model):
     wait_for_api(base)
     query = lambda statement: sql(override, statement)
     if "--preview-only" in sys.argv:
-        verify_preview(base, query)
+        verify_preview(base, query, model)
     elif "--weekly-only" not in sys.argv:
-        verify(base, query)
-        verify_preview(base, query)
+        verify(base, query, model)
+        verify_preview(base, query, model)
 
     if "--preview-only" not in sys.argv:
         def restart():
@@ -193,7 +208,8 @@ def verify_weekly(base, query, model, restart):
     assert call(base, report, 200, token=other, method="POST")["status"] == "Empty"
     assert call(base, report, 200, token=other)["statistics"]["habits"] == [] and model.weekly["calls"] == 0
     call(base, report, 404, token=owner)
-    for invalid in (str(current), str(ended + timedelta(days=1)), "bad-date"):
+    live = f"weekly-reports/{current}"
+    for invalid in (str(current), str(current + timedelta(days=7)), str(ended + timedelta(days=1)), "bad-date"):
         assert call(base, f"weekly-reports/{invalid}", 400, token=owner, method="POST") == {
             "errorCode": "invalid_report_week"}
 
@@ -204,6 +220,12 @@ def verify_weekly(base, query, model, restart):
           "weeklyTargetDays": 3}, owner, "PUT")
     query(f"""UPDATE "Habits" SET "CreatedAtUtc" = '{previous}T00:00:00Z' WHERE "Id" = '{habit}';
               UPDATE "CheckInPlans" SET "CreatedAtUtc" = '{previous}T00:00:00Z' WHERE "HabitId" = '{habit}';""")
+
+    missing = call(base, report, 400, token=owner, method="POST")
+    assert missing["errorCode"] == "agent_settings_required" and model.weekly["calls"] == 0
+    unread = call(base, report, 404, token=owner)
+    assert unread["errorCode"] == "weekly_report_not_found" and unread["statistics"] == missing["statistics"]
+    configure(base, owner, model)
 
     def wait_until(predicate):
         deadline = time.monotonic() + 40
@@ -233,7 +255,7 @@ def verify_weekly(base, query, model, restart):
         assert failed["canRetry"] and failed["statistics"] == posts[0]["statistics"] and failed["advice"] == []
         call(base, report, 202, token=owner, method="POST")
         complete = wait_status(report, "Completed")
-        assert complete["advice"] == [dict(habitId=habit, text="安排固定提醒。")] and not complete["canRetry"]
+        assert complete["advice"] == [dict(habitId=habit, text="安排固定提醒。", suggestedTarget=2)] and not complete["canRetry"]
         assert call(base, report, 200, token=owner, method="POST") == complete and model.weekly["calls"] == 2
 
         call(base, recovered, 202, token=owner, method="POST")
@@ -245,13 +267,16 @@ def verify_weekly(base, query, model, restart):
                   WHERE "AccountId" = '{account}' AND "WeekStart" = '{previous}' AND "Status" = 'Generating';""")
         assert wait_status(recovered, "Completed")["advice"] == complete["advice"] and model.weekly["calls"] == 4
         call(base, recovered, 404, token=other)
+        assert call(base, live, 400, token=owner, method="POST")["errorCode"] == "invalid_report_week"
+        latest = call(base, live, 200, token=owner)
+        assert latest["status"] == "Live" and not latest["advice"] and model.weekly["calls"] == 4
         print("PASS weekly report authorization, empty and completed reuse, concurrent POST, retry and restart recovery")
     finally:
         model.weekly["release_first"].set()
         model.weekly["release_interrupted"].set()
 
 
-def verify_preview(base, query):
+def verify_preview(base, query, model):
     account = {"email": f"preview-{uuid4().hex}@example.test", "password": "ValidPass123", "code": "042731"}
     seed_code(account["email"], account["code"], write_sql=query, key=ENV["RESEND_API_KEY"])
     call(base, "auth/register", 201, account)
@@ -262,6 +287,9 @@ def verify_preview(base, query):
         (SELECT count(*) FROM "AgentDrafts"));''')
     before = snapshot()
     call(base, "agent-drafts/preview", 401, payload)
+    missing = call(base, "agent-drafts/preview", 400, payload, token)
+    assert missing["errorCode"] == "agent_settings_required"
+    configure(base, token, model)
     preview = call(base, "agent-drafts/preview", 200, {**payload, "preferences": "slow"}, token)
     assert preview["recommendation"]["method"] == "count"
     assert preview["recommendation"]["targetCount"] == 20
@@ -299,7 +327,7 @@ def verify_preview(base, query):
     print("Preview HTTP auth, validation, success, failure and zero persistence passed.", flush=True)
 
 
-def verify(base, query):
+def verify(base, query, model):
     def register():
         account = {"email": f"agent-{uuid4().hex}@example.test",
             "password": "ValidPass123", "code": "042731"}
@@ -309,6 +337,7 @@ def verify(base, query):
         return call(base, "auth/login", 200, account)["accessToken"]
 
     owner, other = register(), register()
+    configure(base, owner, model)
     habit = call(base, "habits", 201,
         {"name": "每天读书", "requestId": str(uuid4())}, owner)["id"]
     versions = f"""SELECT count(*) FROM "CheckInPlans" WHERE "HabitId" = '{habit}';"""
@@ -414,6 +443,9 @@ def verify(base, query):
     legacy = call(base, "habits", 201, {"name": "旧版习惯", "requestId": str(uuid4())}, other)["id"]
     generate = f"habits/{legacy}/agent-drafts"
     payload = {"requestId": str(uuid4())}
+    missing = call(base, generate, 400, {"requestId": str(uuid4())}, other)
+    assert missing["errorCode"] == "agent_settings_required", "Owner credentials leaked to a second account"
+    configure(base, other, model)
     old = call(base, generate, 201, payload, other)
     old_path = f"agent-drafts/{old['id']}"
     legacy_request = str(uuid4())
@@ -460,10 +492,10 @@ services:
       - target: 8080
         host_ip: 127.0.0.1
     environment:
-      Agent__BaseUrl: http://host.docker.internal:{model.server_port}/v1
-      Agent__Protocol: responses
-      Agent__ApiKey: fake-test-key
-      Agent__Model: fake-model
+      ASPNETCORE_ENVIRONMENT: Testing
+      Testing__DisableWeeklyReportSchedule: "true"
+      Testing__AgentGateway: {gateway(model)}
+      Testing__AgentProtocol: responses
 """, encoding="utf-8")
     try:
         run(override, model)

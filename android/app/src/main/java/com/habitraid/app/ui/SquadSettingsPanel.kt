@@ -82,7 +82,7 @@ fun SquadSettingsPanel(state: SquadPanelState, model: HomeViewModel) {
             ) {
                 AppIcon(AppSymbol.Records, size = 17.dp)
                 Spacer(Modifier.width(5.dp))
-                Text("待我审核", style = MaterialTheme.typography.labelLarge)
+                Text("待审核", style = MaterialTheme.typography.labelLarge)
             }
             AppRefreshButton("刷新", !state.busy, { model.loadSquads(state.page.page) }, state.busy)
         }
@@ -357,8 +357,6 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
             RaidSelectionCard(index + 1, option.name, raid.canEdit(team.myRole)) {
                 model.openRaidConfiguration(option.templateId)
             }
-            RaidChallengeComparison(option.challenges)
-            if (option.challenges.isNotEmpty()) Text("时长 ${raidDurationLabel(option.duration.minimum)} 至 ${raidDurationLabel(option.duration.maximum)}")
         }
         if (!raid.busy) {
             if (raid.options.isEmpty()) Text("暂无可用副本，请刷新")
@@ -376,8 +374,10 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
             Text(option.name, style = MaterialTheme.typography.titleLarge)
         }
     }
-    AppSectionTitle("副本等级", symbol = AppSymbol.Trophy)
-    HabitGroup {
+    AppSectionTitle("副本难度", symbol = AppSymbol.Trophy)
+    if (raid.objective == "timed-contribution" && option.challenges.isNotEmpty()) {
+        RaidChallengeComparison(option.challenges, raid.difficulty, editable) { model.setRaidDifficulty(it) }
+    } else HabitGroup {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             option.difficulties.forEach { difficulty ->
                 FilterChip(selected = raid.difficulty == difficulty,
@@ -385,8 +385,7 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
                     label = { Text(raidDifficultyLabel(difficulty)) })
             }
         }
-        if (raid.objective == "timed-contribution") RaidChallengeComparison(option.challenges, raid.difficulty)
-        else option.stats[raid.difficulty.orEmpty()]?.let { stats ->
+        if (raid.objective != "timed-contribution") option.stats[raid.difficulty.orEmpty()]?.let { stats ->
             val hp = stats.bossMaxHp + stats.hpPerExtraPlayer *
                 (raid.participantIds.size - option.minimumPlayers).coerceAtLeast(0)
             RaidStatGrid("首领生命" to hp, "防御" to stats.bossDefense, "总经验" to stats.victoryExperience)
