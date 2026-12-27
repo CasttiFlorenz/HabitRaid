@@ -19,12 +19,13 @@ class Issue354SubmissionTest {
         var uploadWait: CompletableDeferred<Unit>? = null
         var submitWait: CompletableDeferred<Unit>? = null
         var sharedReviewer = false
+        var hasSquads = true
         var staleRoster: CompletableDeferred<Unit>? = null
         var expired = 0
         var unauthorized = 0
         val submitted = mutableListOf<Pair<String, String>>()
         val controller = ReviewSubmissionController(scope,
-            squads = { page -> if (page == 1) SquadPage(listOf(team("a")), 1, true) else SquadPage(listOf(team("b")), 2) },
+            squads = { page -> if (!hasSquads) SquadPage() else if (page == 1) SquadPage(listOf(team("a")), 1, true) else SquadPage(listOf(team("b")), 2) },
             members = { squad, page ->
                 if (squad == "a") staleRoster?.let { withContext(NonCancellable) { it.await() } }
                 if (page == 1) SquadMembersPage(listOf(SquadMember("self", "Leader", "本人", null, true)), 1, true)
@@ -80,6 +81,26 @@ class Issue354SubmissionTest {
         assertEquals(listOf("a-mate","b-mate"), f.controller.state.value.rosters.values.flatten().map { it.membershipId })
         f.controller.reviewer("self", true)
         assertEquals(setOf("a-mate"), f.controller.state.value.reviewers)
+    }
+
+    @Test fun reopeningAfterJoiningATeamRefreshesReviewersWithoutDiscardingEvidence() {
+        val f = Fixture()
+        f.hasSquads = false
+        f.open()
+        f.add("one")
+        f.controller.note("练习记录")
+        assertTrue(f.controller.state.value.rosters.isEmpty())
+        f.hasSquads = true
+        f.open()
+        f.controller.reviewer("a-mate", true)
+        val draft = f.controller.state.value
+        assertTrue(draft.canSubmit)
+        assertEquals("练习记录", draft.note)
+        assertEquals("content://one", draft.images.single().uri)
+        f.hasSquads = false
+        f.open()
+        assertTrue(f.controller.state.value.reviewers.isEmpty())
+        assertFalse(f.controller.state.value.canSubmit)
     }
 
     @Test fun selectionsAcrossSquadsSurviveReloadAndSubmitOnce() {

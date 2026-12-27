@@ -111,7 +111,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
             task.ErrorCode = failure;
             task.CompletedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
-            return AgentServiceResult.Error(failure == "agent_settings_required" ? 400 : 503, failure);
+            return GenerationError(failure);
         }
 
         // Serialize draft creation with future plan updates for this habit.
@@ -185,6 +185,13 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
         return draft is null ? null : ToResponse(new DraftSnapshot(draft));
     }
 
+    private static AgentServiceResult GenerationError(string code) => AgentServiceResult.Error(code switch
+    {
+        "agent_settings_required" => 400,
+        "plan_version_conflict" or "habit_inactive" => 409,
+        _ => 503
+    }, code);
+
     private static async Task<AgentServiceResult> ReplayedAsync(HabitRaidDbContext db,
         AgentTask task, string hash, CancellationToken ct)
     {
@@ -193,9 +200,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
             return DateTime.UtcNow - task.CreatedAtUtc > AgentGenerationTiming.InterruptedAfter
                 ? AgentServiceResult.Error(503, "generation_interrupted")
                 : AgentServiceResult.Error(202, "generation_in_progress");
-        if (task.Status == "Failed") return AgentServiceResult.Error(
-            task.ErrorCode is "plan_version_conflict" or "habit_inactive" ? 409 : 503,
-            task.ErrorCode ?? "generation_failed");
+        if (task.Status == "Failed") return GenerationError(task.ErrorCode ?? "generation_failed");
         if (task.Status == "Cancelled")
             return AgentServiceResult.Error(503, task.ErrorCode ?? "generation_cancelled");
         var draft = await ReadAsync(db, task.AccountId, task.DraftId, ct);

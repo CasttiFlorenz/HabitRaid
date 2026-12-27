@@ -8,7 +8,9 @@
 2. 从最新的 `main` 创建分支。可以用 Draft PR 提前讨论。将变更拆成可独立检查的提交，包含对应的验证或日志记录。
 3. 提交 PR 指向 `main`，关联 Issue。完成 Issue 时用 `Closes #42`，仅相关时用 `Refs #42`。填写验证结果、设计差异与理由，以及涉及的数据库迁移或环境变化。
 4. 数据库迁移、权限和积分入账等高影响变更建议邀请其他组员审核。解决意见后合并，优先使用 squash merge 保留清晰的主分支历史。将最终合并提交信息按下文格式填写。合并后确认 Issue 状态和日志链接。
-5. 所有变更通过 PR 合入 `main`，强制批准数为 0，作者可在满足验收条件后合并。仓库的 Actions 工作流配置为在分支 push 和目标为 main 的 PR 上运行账号 API 集成测试、Android 单元测试任务和调试 APK 构建。检查失败时在原分支修复并复跑；涉及界面、会话或账号切换时，在 PR 另附模拟器实测结果。
+5. 通过 PR 合入 `main`。[CI](../../.github/workflows/ci.yml) 在分支推送、指向 `main` 的 PR 或手动触发时运行，覆盖后端构建、PostgreSQL 迁移与业务集成、Android 单测、调试 APK 和模拟器验收。检查失败时在原分支修复并复跑。涉及界面、会话或账号切换时，在 PR 另附模拟器实测结果。
+
+按[开发任务模板](../../.github/ISSUE_TEMPLATE/work-item.md)或[缺陷模板](../../.github/ISSUE_TEMPLATE/bug.md)建单，按 [PR 模板](../../.github/pull_request_template.md)交付。涉及自动化验证时提交可运行的测试代码、执行命令和结果。
 
 ## 自主补充 Issue
 
@@ -44,4 +46,4 @@
 
 ## Issue 依赖与状态
 
-在后续任务的 Dependencies 中选择 **Add blocked by**，逐个添加必须先完成的 Issue。可以并行开发、只需在联调时参考的任务用正文链接。给参与自动管理的任务加上 Ready 或 Blocked 标签。任一前置任务仍开放时为 Blocked，全部关闭后为 Ready。关闭、重开 Issue 或修改标签会触发同步；只编辑依赖关系时可手动运行 Sync issue status，或等待每半小时的定时同步。已经开工的任务手动切为 In Progress，工作流会跳过它。
+在正文的“前置”字段列出依赖编号，独立任务填“无”。[状态同步工作流](../../.github/workflows/issue-status.yml)只读取 GitHub 的原生依赖关系，正文编号不会自动建立依赖。在后续任务的 Dependencies 中选择 **Add blocked by**，逐个添加必须先完成的 Issue。可以并行开发、只需在联调时参考的任务用正文链接。给参与自动管理的任务加上 Ready 或 Blocked 标签。任一前置任务仍开放时为 Blocked，全部关闭后为 Ready。关闭、重开 Issue 或修改标签会触发同步；只编辑依赖关系时可手动运行 Sync issue status，或等待每半小时的定时同步。已经开工的任务手动切为 In Progress，工作流会跳过它。

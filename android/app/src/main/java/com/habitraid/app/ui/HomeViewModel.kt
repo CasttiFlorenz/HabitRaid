@@ -1034,7 +1034,7 @@ class HomeViewModel(
         val detail = mutableHabitDetail.value
         val habit = detail.habit ?: return
         val owner = activeSession?.email ?: return
-        if (detail.plan?.method == "review" && !logoutInProgress) reviews.open(owner, habit.id, habit.name)
+        if (detail.plan?.method == "review" && !logoutInProgress) reviews.open(owner, habit.id, habit.name, refreshRoster = false)
     }
 
     fun closeHabit() {

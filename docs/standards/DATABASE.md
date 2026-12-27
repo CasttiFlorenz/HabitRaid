@@ -2,6 +2,11 @@
 
 互审迁移与按次口径见[挑战与图文互审](CHALLENGE_REVIEWS.md)。
 
+## 个人模型配置与周报
+
+- `AgentSettings` 以 `AccountId` 为主键，按账号保存模型、网关和经 ASP.NET Core Data Protection 保护的 `ProtectedApiKey`。同一账号的首次设置、更新和清除共用账号锁。迁移数据库时一并保留[数据保护密钥卷](../setup/DEVELOPMENT.md#容器部署)。
+- `WeeklyReports` 以 `AccountId` 和 `WeekStart` 为联合主键，保存已结束周的统计与生成状态。仅完成状态保存建议。本周 `Live` 统计按请求读取，不写入正式报告。请求和状态见[周报接口](API.md#个人记录周报和图文方案381382)。
+
 ## 关系模型与命名
 
 迁移 `20261214015402_AddSquadsAndMemberships` 新增 Squads、SquadMemberships、SquadInvitations。部分唯一索引与延迟约束共同保证活动成员唯一、容量合规和活动队伍恰有一位队长。触发器由增量迁移创建，建库须应用迁移。回退删除三表和触发器函数，仅用于临时库。见[事务顺序与历史保留说明](../../server/HabitRaid.Api/Modules/Squads/README.md#数据和并发交接)。

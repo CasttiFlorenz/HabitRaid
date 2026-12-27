@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using HabitRaid.Api.Modules.Agent.Domain;
 using HabitRaid.Api.Modules.Agent.Infrastructure;
+using HabitRaid.Api.Modules.Identity.Infrastructure;
 using HabitRaid.Api.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,11 @@ internal sealed class AgentSettingsService(HabitRaidDbContext db, IDataProtectio
 
     internal async Task<string?> SaveAsync(Guid account, AgentSettingsInput? input, CancellationToken ct)
     {
+        // The settings row may not exist yet. Lock its owner before deciding whether to insert,
+        // retain an existing key, switch gateway or remove the configuration.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (db.Database.IsNpgsql() && await AccountLock.AcquireAsync(db, account, ct) == null)
+            return "invalid_agent_settings";
         var settings = await db.AgentSettings.SingleOrDefaultAsync(s => s.AccountId == account, ct);
         if (input == null)
         {
@@ -92,6 +98,7 @@ internal sealed class AgentSettingsService(HabitRaidDbContext db, IDataProtectio
             }
         }
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return null;
     }
 

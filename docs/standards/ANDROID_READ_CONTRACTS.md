@@ -1,5 +1,7 @@
 # Android 读取接口联调契约（#129）
 
+个人模型设置、周报与图文方案另见[现行 API](API.md#个人模型配置)，副本难度和审核权限见[挑战与图文互审](CHALLENGE_REVIEWS.md)。
+
 本表对应 #129 的五类页面，路由前缀为 `/api/v1`。请求均带 `Authorization: Bearer <accessToken>`；GET 无请求体，邀请码预览按下表使用 POST。账号由会话确定，不传 accountId。无效、过期或已退出会话统一返回 401，Android 按既有续期/重新登录流程处理。
 
 ## 个人资料与注销

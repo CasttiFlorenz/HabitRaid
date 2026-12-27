@@ -107,6 +107,32 @@ class ReadingIssuesTest {
   c.open(ReadingPage.Inbox);c.select("r");assertTrue(c.state.value.images.isNotEmpty())
   finished=true;c.refresh(vote=true);assertEquals(0,votes);assertNull(c.state.value.detail);assertTrue(c.state.value.images.isEmpty());scope.cancel()
  }
+ @Test fun hiddenInboxKeepsNoPrivateContentUntilFreshAuthorization() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+  var gate: CompletableDeferred<Unit>?=null
+  val c=controller(scope, list={gate?.await();listOf(row())})
+  c.open(ReadingPage.Inbox);c.select("r")
+  assertEquals("说明",c.state.value.detail?.note)
+  c.visible(false)
+  assertTrue(c.state.value.rows.isEmpty());assertNull(c.state.value.detail)
+  assertTrue(c.state.value.images.isEmpty())
+  gate=CompletableDeferred();c.visible(true)
+  assertTrue(c.state.value.rows.isEmpty());assertNull(c.state.value.detail)
+  gate.complete(Unit)
+  assertEquals("说明",c.state.value.detail?.note)
+  assertTrue(c.state.value.images.isNotEmpty())
+  scope.cancel()
+ }
+ @Test fun removedSubmissionIsNotReopenedAfterResume() {
+  val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined)
+  var rows=listOf(row());var detailCalls=0
+  val c=controller(scope,list={rows},detail={detailCalls++;row(it)})
+  c.open(ReadingPage.Inbox);c.select("r");c.visible(false)
+  rows=emptyList();c.visible(true)
+  assertEquals(1,detailCalls);assertNull(c.state.value.detail)
+  assertTrue(c.state.value.images.isEmpty())
+  scope.cancel()
+ }
  @Test fun expiredOrLostAccessOnResumeClearsImagesAndDetail() {
   val scope=CoroutineScope(SupervisorJob()+Dispatchers.Unconfined);var lost=false
   val c=controller(scope,detail={if(lost)throw ApiFailure(404) else row(it)})

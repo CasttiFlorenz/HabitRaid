@@ -57,8 +57,14 @@ internal class ReviewSubmissionController(
         mutable.value = ReviewSubmissionState()
     }
 
-    fun open(owner: String, habitId: String, name: String) {
-        if (state.value.owner == owner && state.value.habitId == habitId && state.value.receipt == null) return
+    fun open(owner: String, habitId: String, name: String, refreshRoster: Boolean = true) {
+        val current = state.value
+        if (current.owner == owner && current.habitId == habitId && current.receipt == null) {
+            mutable.value = current.copy(habitName = name)
+            // Returning from squad management must preserve evidence but refresh eligibility.
+            if (refreshRoster) reloadSquads()
+            return
+        }
         clear()
         mutable.value = ReviewSubmissionState(owner, habitId, name)
         reloadSquads()

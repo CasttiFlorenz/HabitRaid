@@ -302,6 +302,12 @@ await using (var db = await factory.CreateDbContextAsync())
             $"running task replay after {age} seconds");
     }
 }
+var missingSettings = new AgentDraftService(factory, new FailingProvider("agent_settings_required"));
+var unconfiguredInput = input with { RequestId = Guid.NewGuid() };
+var rejected = await missingSettings.GenerateAsync(owner, habit, unconfiguredInput, CancellationToken.None);
+var rejectedAgain = await service.GenerateAsync(owner, habit, unconfiguredInput, CancellationToken.None);
+Check(rejected is { Status: 400, ErrorCode: "agent_settings_required" } && rejectedAgain == rejected,
+    "replaying a request without model settings must preserve the original client error");
 await using (var db = new HabitRaidDbContext(new DbContextOptionsBuilder<HabitRaidDbContext>()
     .UseNpgsql("Host=localhost;Database=habitraid_test;Username=test;Password=test").Options))
 {
