@@ -71,7 +71,7 @@ class Model(weekly.Model):
         payload = json.loads(raw)
         inputs = json.loads(payload["input"])
         assert set(inputs) == {"habits"}
-        assert all(set(h) == {"code", "target", "completed"} and re.fullmatch(r"h\d+", h["code"])
+        assert all(set(h) == {"code", "target", "completed", "unit"} and re.fullmatch(r"h\d+", h["code"])
                    for h in inputs["habits"])
         with self.server.record_lock:
             file = OUT / "model-requests.json"
@@ -138,8 +138,7 @@ def setup(image):
             environment=dict(ASPNETCORE_URLS="http://+:8080", ASPNETCORE_ENVIRONMENT="Testing", Testing__ClockFile="/clock/clock.txt",
                 Database__Host="db", Database__Password=db.ENV["POSTGRES_PASSWORD"], Database__MigrateOnStartup="true",
                 Resend__ApiKey=db.ENV["RESEND_API_KEY"], DataProtection__KeyPath="/app/keys", Raids__ScanSeconds="1",
-                Agent__ApiKey="local-test-model", Agent__Model="local-test-model", Agent__Protocol="responses",
-                Agent__BaseUrl="http://host.docker.internal:19089/v1"),
+                Testing__AgentProtocol="responses", Testing__AgentGateway="http://host.docker.internal:19089/v1"),
             volumes=[dict(type="bind", source=str(OUT / "clock"), target="/clock", read_only=True), "keys:/app/keys"])) ,
         volumes=dict(data={}, keys={}))
     save("compose.json", config)
@@ -148,6 +147,10 @@ def setup(image):
     accounts, tokens = [], []
     for actor, nickname in (("A", "人物甲"), ("B", "人物乙")):
         aid, token = inv.account()
+        # Only A is configured so the rollover produces exactly one model request.
+        if actor == "A":
+            inv.request("agent-settings", token, 200, dict(model="local-test-model",
+                apiKey="local-model-test", baseUrl="http://host.docker.internal:19089/v1"), "PUT")
         db.sql(f'''UPDATE "Accounts" SET "Nickname"='{nickname}' WHERE "Id"='{aid}';''')
         accounts.append(dict(actor=actor, nickname=nickname, accountId=aid,
             email=inv.request("auth/me", token)["email"], password="ValidPass123"))
@@ -281,13 +284,17 @@ def main():
         assert value["financial"]["checkIns"] == 2 and value["financial"]["pointsAwarded"] == value["financial"]["creditRows"] == 1
         assert sorted(r["status"] for r in value["submissions"]) == ["Approved", "Approved", "Expired"]
         token = login(json.loads((OUT / "accounts.private.json").read_text(encoding="utf-8")))[0]
-        report = inv.request("weekly-reports/"+scene["weekStart"], token)
+        def scheduled_report():
+            result = inv.request("weekly-reports/"+scene["weekStart"], token, (200, 404))
+            return result if result.get("status") in ("Completed", "Failed") else None
+        report = weekly.wait_until(scheduled_report)
         assert report["status"] == "Completed"
         assert len(report["statistics"]["habits"]) == 1
         h, = report["statistics"]["habits"]
         assert (h["target"],h["completed"],h["unit"]) == (3,2,"次")
         calls = json.loads((OUT / "model-requests.json").read_text(encoding="utf-8"))
-        assert calls[-1]["input"] == dict(habits=[dict(code="h1",target=3,completed=2)])
+        assert calls[-1]["input"] == dict(habits=[dict(code="h1",target=3,completed=2,unit="次")])
+        assert report["advice"][0]["suggestedTarget"] == 8
         for _ in range(3):
             assert inv.request("weekly-reports/"+scene["weekStart"], token) == report
             assert inv.request("weekly-reports/"+scene["weekStart"], token, 200, method="POST") == report

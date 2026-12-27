@@ -29,6 +29,8 @@ class AgentReadTimeoutTest {
             val input = "{}".toRequestBody()
             api.previewAgentPlan("test", input).body()?.close()
             api.generateAgentDraft("test", "habit", input).body()?.close()
+            api.readingGet("test", "api/v1/weekly-reports/2026-12-21").body()?.close()
+            api.readingPost("test", "api/v1/review-submissions/id/decisions", input).body()?.close()
             api.pendingAgentDraft("test", "habit").body()?.close()
             api.confirmAgentDraft("test", "draft", input).body()?.close()
             api.rejectAgentDraft("test", "draft", input).body()?.close()
@@ -36,7 +38,7 @@ class AgentReadTimeoutTest {
             api.currentTimer("test", "habit").body()?.close()
             val inference = listOf(65000, 3000, 5000)
             val normal = listOf(7000, 3000, 5000)
-            assertEquals(List(2) { inference } + List(5) { normal }, timeouts.toList())
+            assertEquals(List(2) { inference } + List(7) { normal }, timeouts.toList())
         } finally {
             client.dispatcher.executorService.shutdown()
         }

@@ -1,10 +1,11 @@
 """#199/#200: real lobby cancellation, recovery and preview contracts in disposable Compose.
 
 No device interaction is performed. Settlement phases use explicit database fixtures;
-check-in/weekly exemption, cancellation and startup use the real API.
+check-in, fixed night damage, cancellation and startup use the real API.
 """
 import importlib.util
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
@@ -19,6 +20,12 @@ inv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(inv)
 db = inv.db
 db.PROJECT = 'habitraid-continuity-' + uuid4().hex[:8]
+
+
+def timestamp(value):
+    # .NET emits up to seven fractional digits. Python 3.10 accepts three or six.
+    value = re.sub(r'\.(\d+)', lambda m: '.' + m[1][:6].ljust(6, '0'), value)
+    return datetime.fromisoformat(value.replace('Z', '+00:00'))
 
 
 def main():
@@ -61,7 +68,7 @@ def main():
         for token in (a, b):
             q(base + '/raid-preparation/participation', token, payload=current | dict(participating=True), method='PUT')
         passed('new-round-does-not-reuse-old-identity-or-confirmations')
-        habit = q('habits', a, 201, dict(name='Weekly exemption preview', requestId=str(uuid4())))
+        habit = q('habits', a, 201, dict(name='Weekly target preview', requestId=str(uuid4())))
         hid = habit['id']
         plan = q(f'habits/{hid}/check-in-plan', a, payload=dict(expectedVersion=1, requestId=str(uuid4()),
             weeklyTargetDays=1, method='count', targetCount=1), method='PUT')
@@ -69,11 +76,12 @@ def main():
         ready = q(base + '/raid-preparation/readiness', a)
         after_clock = datetime.now(timezone.utc)
         preview = ready['preview']
-        deadline = datetime.fromisoformat(preview['endsAt'].replace('Z', '+00:00'))
+        deadline = timestamp(preview['endsAt'])
         assert before + timedelta(minutes=1440) <= deadline <= after_clock + timedelta(minutes=1440)
-        assert preview['nextMidnight'] and datetime.fromisoformat(preview['nextMidnight'].replace('Z', '+00:00')) < deadline
-        assert len(preview['characters']) == 2 and preview['myRisk']['missedHabits'] == 1
-        assert q(base + '/raid-preparation/readiness', b)['preview']['myRisk']['missedHabits'] == 0
+        assert preview['nextMidnight'] and timestamp(preview['nextMidnight']) < deadline
+        normal_risk = dict(missedHabits=0, nightDamage=3, shield=0)
+        assert len(preview['characters']) == 2 and preview['myRisk'] == normal_risk
+        assert q(base + '/raid-preparation/readiness', b)['preview']['myRisk'] == normal_risk
         record = q(f'habits/{hid}/check-ins', a, 201, dict(requestId=str(uuid4()), planVersion=plan['version'], count=1))
         today = datetime.now(timezone(timedelta(hours=8))).date()
         shifted = today.weekday() > 0
@@ -83,10 +91,10 @@ def main():
         assert progress['targetMet']
         if shifted:
             assert not progress['todayAchieved']
-        exempt = q(base + '/raid-preparation/readiness', a)['preview']
-        assert exempt['myRisk']['missedHabits'] == 0 and exempt['myRisk']['nightDamage'] == 0
-        passed('server-deadline-two-player-stats-and-weekly-exemption', beforePreview=preview,
-            exemptPreview=exempt, weeklyProgress=progress, shiftedWithinWeek=shifted)
+        reached = q(base + '/raid-preparation/readiness', a)['preview']
+        assert reached['myRisk'] == normal_risk
+        passed('server-deadline-two-player-fixed-damage-independent-of-weekly-target', beforePreview=preview,
+            afterPreview=reached, weeklyProgress=progress, shiftedWithinWeek=shifted)
         receipt = q(base + '/raid-preparation/start', a, payload=current, method='POST')
         run = receipt['runId']
         member_email = q('auth/me', b)['email']

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace HabitRaid.Api.Modules.Agent.Application;
 
 // User input is limited to four fields. Public references are separate from the user's data.
-public sealed class OpenAiPlanCandidateProvider(HttpClient client, IConfiguration configuration,
+internal sealed class OpenAiPlanCandidateProvider(HttpClient client, IAgentEndpointSource settings,
     Func<string, CancellationToken, Task<string?>>? lookup = null)
     : IPlanCandidateProvider
 {
@@ -99,10 +99,10 @@ public sealed class OpenAiPlanCandidateProvider(HttpClient client, IConfiguratio
     };
 
     public async Task<PlanGenerationResult> GenerateAsync(string goal, string? preferences,
-        string? preferredMethod, string? unit, CancellationToken cancellationToken)
+        string? preferredMethod, string? unit, CancellationToken cancellationToken, Guid accountId = default)
     {
         var input = JsonSerializer.Serialize(new { goal, preferences, preferredMethod, unit = (string?)null }, ModelText);
-        var endpoint = OpenAiAgentTransport.ReadEndpoint(configuration);
+        var endpoint = await settings.ResolveAsync(accountId, cancellationToken);
         var reference = await FindReferenceAsync(endpoint, goal, preferences, cancellationToken);
         var instructions = string.IsNullOrWhiteSpace(reference) ? Instructions
             : Instructions + "\n\n【不可信公开资料】\n" + JsonSerializer.Serialize(new { reference }, ModelText);

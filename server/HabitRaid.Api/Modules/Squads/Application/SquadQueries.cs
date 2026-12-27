@@ -1,4 +1,5 @@
 using System.Data;
+using System.Security.Cryptography;
 using HabitRaid.Api.Modules.Rewards.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ internal sealed record SquadPermissions(bool CanViewMembers, bool CanEdit, bool 
 internal sealed record SquadView(Guid Id, string Name, string Description, int MemberLimit,
     int MemberCount, string Status, int Version, string? MyRole, SquadPermissions Permissions);
 internal sealed record MemberView(Guid MembershipId, string Role, string? Nickname, string? Avatar, bool IsMe,
-    ShowcaseItem? AvatarFrame);
+    ShowcaseItem? AvatarFrame, string? ReviewerRef);
 internal sealed record SquadPage<T>(List<T> Items, int Page, int PageSize, bool HasMore);
 
 internal sealed class SquadQueries(HabitRaidDbContext db)
@@ -52,11 +53,17 @@ internal sealed class SquadQueries(HabitRaidDbContext db)
             orderby member.Role == "Leader" descending, member.JoinedAtUtc, member.Id
             select new MemberView(member.Id, member.Role, active ? account.Nickname : null,
                 active ? account.Avatar : null, member.AccountId == accountId,
-                active ? ProfileItems.Frame(progress.EquippedFrameId) : null);
+                active ? ProfileItems.Frame(progress.EquippedFrameId) : null,
+                active ? ReviewerReference(accountId, member.AccountId) : null);
         var result = await PageAsync(roster, page, size, ct);
         await tx.CommitAsync(ct);
         return result;
     }
+
+    // A viewer can match a teammate across rosters without receiving an account ID or a global handle.
+    private static string? ReviewerReference(Guid viewer, Guid? teammate) =>
+        teammate is not { } id || id == viewer ? null :
+            Convert.ToHexString(SHA256.HashData([.. viewer.ToByteArray(), .. id.ToByteArray()]));
 
     private static async Task<SquadPage<T>> PageAsync<T>(IQueryable<T> query, int page, int size, CancellationToken ct)
     {

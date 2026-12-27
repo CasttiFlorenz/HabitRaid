@@ -4,8 +4,12 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.habitraid.app.data.SquadMember
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.draw.clip
@@ -37,28 +41,8 @@ internal fun ReviewSubmissionPanel(
         IconButton(enabled = !state.working, onClick = settings) { AppIcon(AppSymbol.Settings, "配置方案") }
     }
     val colors = MaterialTheme.colorScheme
-    val receipt = state.receipt
-    if (receipt != null) {
-        HabitGroup {
-            AppSectionTitle(when (receipt.status) {
-                "Pending" -> "等待审核"
-                "Approved" -> "审核通过"
-                "Rejected" -> "审核未通过"
-                "Expired" -> "已归档"
-                else -> "已失效"
-            }, symbol = if (receipt.status == "Pending") AppSymbol.Clock else AppSymbol.Records)
-            AppButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text("返回今日习惯") }
-            TextButton(onClick = controller::another, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("继续打卡")
-            }
-        }
-        return
-    }
-    val single = state.squads.singleOrNull()?.id
-    LaunchedEffect(state.owner, state.habitId, single, state.loadingSquads) {
-        if (single != null && state.squadId == null && !state.loadingSquads && !state.locked)
-            controller.selectSquad(single)
-    }
+    var picking by remember(state.owner, state.habitId) { mutableStateOf(false) }
+    if (picking) ReviewerPicker(state, controller) { picking = false }
     HabitGroup {
         BasicTextField(
             value = state.note, onValueChange = controller::note, enabled = !state.locked,
@@ -113,53 +97,21 @@ internal fun ReviewSubmissionPanel(
         }
     }
     HabitGroup {
-        AppSectionTitle("小队", symbol = AppSymbol.People)
-        if (state.loadingSquads) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Column(Modifier.fillMaxWidth().selectableGroup()) {
-            state.squads.forEach { squad ->
-                val selected = squad.id == state.squadId
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .selectable(selected, enabled = !state.locked && !state.loadingSquads, role = Role.RadioButton,
-                        onClick = { if (!selected || state.members.isEmpty()) controller.selectSquad(squad.id) }),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(squad.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall)
-                    Text("${squad.memberCount} 人", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    RadioButton(selected = selected, onClick = null, enabled = !state.locked, modifier = Modifier.size(32.dp))
-                }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            AppSectionTitle("审核人", Modifier.weight(1f), AppSymbol.People)
+            when {
+                state.loadingSquads -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                state.rosterFailed -> TextButton(onClick = controller::reloadSquads) { Text("重试") }
+                state.rosters.values.all { it.isEmpty() } -> TextButton(onClick = team) { Text("前往组队") }
+                else -> FilledTonalIconButton(enabled = !state.locked, onClick = {
+                    picking = true
+                    controller.reloadSquads()
+                }) { AppIcon(AppSymbol.Plus, "添加审核人") }
             }
         }
-        if (state.squadId != null) {
-            HorizontalDivider(color = colors.outlineVariant)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("审核人", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("已选 ${state.reviewers.size} 人", style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            }
-            if (state.loadingMembers) LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.members.forEach { member ->
-                val checked = member.membershipId in state.reviewers
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                    value = checked, role = Role.Checkbox, enabled = !state.locked,
-                    onValueChange = { controller.reviewer(member.membershipId, it) }),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProfileAvatar(member.avatar, member.nickname, Modifier.size(38.dp), member.frame)
-                    Text(member.nickname?.ifBlank { null } ?: "队员", Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (member.role == "Leader") AppBadge("队长")
-                    Checkbox(checked = checked, onCheckedChange = null, enabled = !state.locked, modifier = Modifier.size(32.dp))
-                }
-            }
-        }
-        if (!state.loadingSquads && !state.loadingMembers && !state.locked &&
-            (state.squads.isEmpty() || (state.squadId != null && state.members.isEmpty()))) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (state.squads.isEmpty()) "暂无小队" else "暂无可选队友",
-                    Modifier.weight(1f), color = colors.onSurfaceVariant)
-                if (state.message != null) TextButton(onClick = {
-                    state.squadId?.let(controller::selectSquad) ?: controller.reloadSquads()
-                }) { Text("重试") }
-                TextButton(onClick = team) { Text("前往组队") }
-            }
-        }
+        if (state.reviewers.isNotEmpty()) SelectedReviewers(state, controller)
+        else if (!state.loadingSquads && !state.rosterFailed && state.rosters.values.all { it.isEmpty() })
+            Text("暂无可选队友", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
     if (state.images.none { it.error != null }) state.message?.let {
         Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium)
@@ -172,6 +124,71 @@ internal fun ReviewSubmissionPanel(
             state.images.any { it.error != null } -> "重试提交"
             else -> "提交审核"
         })
+    }
+}
+
+@Composable
+private fun SelectedReviewers(state: ReviewSubmissionState, controller: ReviewSubmissionController) {
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(state.selectedMembers, key = { it.membershipId }) { member ->
+            val name = member.displayName()
+            InputChip(selected = true, enabled = !state.locked, onClick = {
+                controller.reviewer(member.membershipId, false)
+            }, avatar = { ProfileAvatar(member.avatar, name, Modifier.size(26.dp), member.frame) },
+                label = { Text(name, Modifier.widthIn(max = 116.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                trailingIcon = { Text("×", Modifier.semantics { contentDescription = "移除$name" },
+                    style = MaterialTheme.typography.titleMedium) })
+        }
+    }
+}
+
+private fun SquadMember.displayName() = nickname?.takeIf { it.isNotBlank() } ?: "队员"
+
+@Composable
+private fun ReviewerPicker(state: ReviewSubmissionState, controller: ReviewSubmissionController, close: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = colors.background) {
+            Column(Modifier.systemBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppPageHeader("选择审核人", close, "返回图文打卡") {
+                    AppBadge("已选 ${state.reviewers.size} 人")
+                }
+                if (state.reviewers.isNotEmpty()) SelectedReviewers(state, controller)
+                if (state.loadingSquads) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (state.rosterFailed) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("审核人加载失败", Modifier.weight(1f), color = colors.error)
+                        TextButton(onClick = controller::reloadSquads) { Text("重试") }
+                    }
+                }
+                LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(state.squads, key = { it.id }) { squad ->
+                        val members = state.rosters[squad.id].orEmpty()
+                        HabitGroup {
+                            AppSectionTitle(squad.name, symbol = AppSymbol.People)
+                            if (members.isEmpty()) Text("暂无可选队友", color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium)
+                            members.forEach { member ->
+                                val selected = state.selected(member)
+                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .toggleable(value = selected, role = Role.Checkbox,
+                                        enabled = !state.loadingSquads && !state.rosterFailed,
+                                        onValueChange = { controller.reviewer(member.membershipId, it) }),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    ProfileAvatar(member.avatar, member.displayName(), Modifier.size(38.dp), member.frame)
+                                    Text(member.displayName(), Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    if (member.role == "Leader") AppBadge("队长")
+                                    Checkbox(checked = selected, onCheckedChange = null)
+                                }
+                            }
+                        }
+                    }
+                }
+                AppButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text("完成") }
+            }
+        }
     }
 }
 

@@ -6,7 +6,7 @@ class EvidenceImageException(message: String) : java.io.IOException(message)
 
 data class EvidenceImage(val bytes: ByteArray, val contentType: String)
 data class UploadedEvidence(val imageId: String, val expiresAt: String)
-data class ReviewSubmissionInput(val requestId: UUID, val squadId: String,
+data class ReviewSubmissionInput(val requestId: UUID,
     val reviewerMembershipIds: List<String>, val imageIds: List<String>, val note: String?)
 data class ReviewSubmissionReceipt(val id: String, val status: String, val pointsAwarded: Int)
 

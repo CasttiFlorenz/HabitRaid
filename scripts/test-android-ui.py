@@ -186,12 +186,15 @@ def verify_archive(ui, token, name, width):
     ui.record('retained-history-'+str(width),width)
     print('PASS archive/restore/cancel/delete/retained income '+str(width),flush=True)
 
+def challenge_summary(row):
+    return f"夜袭伤害 {row['nightDamage']} 点，经验倍率 ×{row['experiencePercent']/100:g}"
+
 def verify_raid_challenges(ui,option):
     challenges={row['difficulty']:row for row in option['challenges']}
     assert {'normal','hard'} <= challenges.keys(), 'Both challenge difficulties must be available'
     for code,label in (('normal','普通'),('hard','困难')):
         row=challenges[code]
-        ui.find(f"{label}，每日夜袭 {row['nightDamage']} 点，经验 {row['experiencePercent']}%")
+        ui.find(f"{label}，{challenge_summary(row)}")
     return challenges
 
 
@@ -426,17 +429,20 @@ def main():
             base='squads/'+squad
             option,=inv.request(base+'/raid-options',token)
             ui.tap('副本');ui.find('我的副本');ui.tap(squad_name);ui.find('选择副本')
-            assert '副本规则' not in ui.record('selection-'+str(width),width)
+            selection=ui.record('selection-'+str(width),width)
+            assert not any('副本规则' in t or '夜袭' in t or t.startswith('时长 ') for t in selection)
             ui.find('敬请期待后续副本');ui.tap(option['name']);ui.find('副本配置')
             ui.back();ui.find('选择副本');ui.back();ui.find('我的副本')
             ui.record('raid-hall-'+str(width),width)
-            ui.tap(squad_name);ui.tap(option['name']);ui.tap('困难')
+            ui.tap(squad_name);ui.tap(option['name'])
             challenges=verify_raid_challenges(ui,option)
+            ui.tap('困难，'+challenge_summary(challenges['hard']))
+            ui.find('鼓舞');ui.find('夜袭');ui.find('贡献结算')
             ui.tap('保存副本配置并确认');ui.find('成员准备');ui.find('已准备')
             saved=inv.request(base+'/raid-preparation',token)
             assert saved['difficulty']=='hard' and saved['readyCount']==1
             assert saved['objective']=='timed-contribution' and saved['challenge']==challenges['hard']
-            ui.find(f"困难，每日夜袭 {saved['challenge']['nightDamage']} 点，经验 {saved['challenge']['experiencePercent']}%")
+            ui.find(challenge_summary(saved['challenge']))
             ui.back();ui.find('我的副本')
             for tab in ('副本','今日'):
                 ui.tap(tab);ui.tap('刷新副本入口');ui.find(squad_name)

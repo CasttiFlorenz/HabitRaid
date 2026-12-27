@@ -12,7 +12,10 @@ class GuardianChallengeTest {
         RaidBattleRisk(0,8,8,0), emptyList(), challenge = BattleChallenge(2,60,40,1,10,6,8,200))
 
     @Test fun shieldAndInspirationFollowSnapshot() {
-        assertTrue(snapshot.nightBreakdown().contains("盾后 0 点"))
+        assertEquals("预计造成 8 点伤害", snapshot.nightBreakdown())
+        val partial = snapshot.copy(myRisk = RaidBattleRisk(0, 8, 3, 5))
+        assertEquals("预计造成 8 点伤害", partial.nightBreakdown())
+        assertEquals("预计造成 8 点伤害", partial.copy(challenge = null).nightBreakdown())
         assertTrue(snapshot.challenge!!.attackSummary().contains("预计攻击 6"))
         val changed = snapshot.challenge!!.copy(myContribution = 46, inspirationStacks = 2, bonusPercent = 20)
         assertEquals(46L, changed.myContribution)

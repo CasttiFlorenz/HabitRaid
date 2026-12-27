@@ -66,6 +66,7 @@ import com.habitraid.app.ui.ProfileGrowthCard
 import com.habitraid.app.ui.HomeProfileHeader
 import com.habitraid.app.ui.AppPageHeader
 import com.habitraid.app.ui.ProfileEditor
+import com.habitraid.app.ui.AgentSettingsEntry
 import com.habitraid.app.ui.beijingTime
 import com.habitraid.app.ui.AppRefreshButton
 import com.habitraid.app.ui.SquadSettingsPanel
@@ -460,6 +461,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 ProfileInventoryPanel(profileInventory, model::refreshProfileInventory, profile = state.showcase,
                                     onEquip = model::equipAvatarFrame)
+                                AgentSettingsEntry(model, state.email, enabled = !loading)
                                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                                     Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                                         TextButton(enabled = !state.busy, onClick = {

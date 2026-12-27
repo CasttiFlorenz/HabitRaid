@@ -103,7 +103,7 @@ static HttpResponseMessage ModelResponse(object value)
     return new HttpResponseMessage(HttpStatusCode.OK)
     { Content = new StringContent(response, Encoding.UTF8, "application/json") };
 }
-var provider = new OpenAiPlanCandidateProvider(new HttpClient(handler), config,
+var provider = new OpenAiPlanCandidateProvider(new HttpClient(handler), new TestAgentEndpoint(config),
     (_, _) => Task.FromResult<string?>(null));
 var generated = await provider.GenerateAsync("Read books", "Evening", "count", "pages",
     CancellationToken.None);
@@ -131,7 +131,7 @@ Task<string?> Lookup(string query, CancellationToken token)
     Check(query == topic, "lookup receives extracted public topic only");
     return Task.FromResult<string?>(reference);
 }
-var informed = new OpenAiPlanCandidateProvider(new HttpClient(handler), config, Lookup);
+var informed = new OpenAiPlanCandidateProvider(new HttpClient(handler), new TestAgentEndpoint(config), Lookup);
 var informedPreview = await new AgentPreviewService(informed).PreviewAsync(
     previewInput with { Goal = lookupGoal, Preferences = preferences }, CancellationToken.None);
 Check(informedPreview.Recommendation == normalized, "preview with external context");
@@ -157,7 +157,7 @@ foreach (var unsafeTopic in new[]
 }
 extracted = topic;
 using var unavailable = new HttpClient(new StubHandler(_ => throw new HttpRequestException("offline")));
-var offline = new OpenAiPlanCandidateProvider(new HttpClient(handler), config,
+var offline = new OpenAiPlanCandidateProvider(new HttpClient(handler), new TestAgentEndpoint(config),
     (goal, token) => HabitKnowledge.LookupAsync(goal, unavailable, token));
 var offlinePreview = await new AgentPreviewService(offline).PreviewAsync(
     previewInput with { Goal = lookupGoal, Preferences = preferences }, CancellationToken.None);
@@ -195,7 +195,7 @@ var chatHandler = new StubHandler(async request =>
         }), Encoding.UTF8, "application/json")
     };
 });
-var chatResult = await new OpenAiPlanCandidateProvider(new HttpClient(chatHandler), chatConfig, Lookup)
+var chatResult = await new OpenAiPlanCandidateProvider(new HttpClient(chatHandler), new TestAgentEndpoint(chatConfig), Lookup)
     .GenerateAsync(lookupGoal, preferences, "count", "pages", CancellationToken.None);
 Check(chatResult.Candidate == normalized && lookups == 2, "compatible chat topic and plan generation");
 
@@ -205,7 +205,7 @@ var badHandler = new StubHandler(_ => Task.FromResult(new HttpResponseMessage(Ht
 }));
 try
 {
-    await new OpenAiPlanCandidateProvider(new HttpClient(badHandler), config)
+    await new OpenAiPlanCandidateProvider(new HttpClient(badHandler), new TestAgentEndpoint(config))
         .GenerateAsync("Read books", null, null, null, CancellationToken.None);
     throw new Exception("Invalid model output was accepted.");
 }
@@ -227,7 +227,7 @@ foreach (var errorCase in new[]
     }));
     try
     {
-        await new OpenAiPlanCandidateProvider(new HttpClient(deniedHandler), config)
+        await new OpenAiPlanCandidateProvider(new HttpClient(deniedHandler), new TestAgentEndpoint(config))
             .GenerateAsync("Read books", null, null, null, CancellationToken.None);
         throw new Exception("Upstream authorization failure was accepted.");
     }
@@ -252,6 +252,7 @@ await using (var db = await factory.CreateDbContextAsync())
     db.CheckInPlans.Add(new CheckInPlan { Id = Guid.NewGuid(), HabitId = habit,
         Version = 1, Method = "ManualConfirmation", CreatedAtUtc = DateTime.UtcNow });
     await db.SaveChangesAsync();
+    await AgentSettingsTests.RunAsync(db, owner, other, config, valid);
 }
 var service = new AgentDraftService(factory, informed);
 var requestId = Guid.NewGuid();
@@ -427,14 +428,14 @@ sealed class StubHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> sen
 sealed class StubProvider(PlanCandidate candidate) : IPlanCandidateProvider
 {
     public Task<PlanGenerationResult> GenerateAsync(string goal, string? preferences,
-        string? preferredMethod, string? unit, CancellationToken cancellationToken) =>
+        string? preferredMethod, string? unit, CancellationToken cancellationToken, Guid accountId = default) =>
         Task.FromResult(new PlanGenerationResult(candidate));
 }
 
 sealed class FailingProvider(string code) : IPlanCandidateProvider
 {
     public Task<PlanGenerationResult> GenerateAsync(string goal, string? preferences,
-        string? preferredMethod, string? unit, CancellationToken cancellationToken) =>
+        string? preferredMethod, string? unit, CancellationToken cancellationToken, Guid accountId = default) =>
         throw new AgentModelException(code);
 }
 

@@ -8,16 +8,18 @@ using Microsoft.EntityFrameworkCore;
 namespace HabitRaid.Api.Modules.CheckIns.Application;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-internal sealed record SubmitReview(Guid RequestId, Guid SquadId, Guid[]? ImageIds, Guid[]? ReviewerIds, string? Note, Guid[]? ReviewerMembershipIds = null);
+internal sealed record SubmitReview(Guid RequestId, Guid? SquadId, Guid[]? ImageIds, Guid[]? ReviewerIds, string? Note, Guid[]? ReviewerMembershipIds = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record DecideReview(string? Decision);
 internal sealed record ReviewReceipt(Guid Id, string Status, int PointsAwarded);
 
 internal sealed partial class CheckInService
 {
-    private async Task<SquadMembership[]> ReviewRosterAsync(Guid squad, CancellationToken ct) =>
+    // Lock the selected memberships and the author's respective memberships in one stable order.
+    private async Task<SquadMembership[]> ReviewRosterAsync(Guid author, Guid[] selected, CancellationToken ct) =>
         await db.SquadMemberships.FromSqlInterpolated($"""
-            SELECT * FROM "SquadMemberships" WHERE "SquadId"={squad} AND "EndedAtUtc" IS NULL
+            SELECT * FROM "SquadMemberships" WHERE ("AccountId"={author} OR "Id" = ANY({selected}))
+            AND "EndedAtUtc" IS NULL
             ORDER BY "Id" FOR SHARE
             """).AsNoTracking().ToArrayAsync(ct);
 
@@ -25,6 +27,7 @@ internal sealed partial class CheckInService
         SubmitReview input, EvidenceImageStore images, CancellationToken ct)
     {
         if (input.RequestId == Guid.Empty || input.SquadId == Guid.Empty ||
+            (input.SquadId == null && input.ReviewerMembershipIds == null) ||
             input.ImageIds is not { Length: >= 1 and <= 5 } files || files.Distinct().Count() != files.Length ||
             !ReviewSubmissionSelection.Valid(input.ReviewerIds, input.ReviewerMembershipIds, author) ||
             (input.Note != null && (input.Note.Contains('\0') || new StringInfo(input.Note).LengthInTextElements > 200)))
@@ -40,7 +43,9 @@ internal sealed partial class CheckInService
         {
             var bound = await db.EvidenceImages.Where(i => i.SubmissionId == prior.Id)
                 .OrderBy(i => i.Position).Select(i => i.Id).ToArrayAsync(ct);
-            if (prior.HabitId != habitId || prior.SquadId != input.SquadId || prior.Note != input.Note ||
+            if (prior.HabitId != habitId || (input.SquadId.HasValue && (prior.SquadId != input.SquadId ||
+                prior.Reviewers.Any(i => (i.AuthorMembershipId ?? prior.MembershipId) != prior.MembershipId))) ||
+                prior.Note != input.Note ||
                 !bound.SequenceEqual(files) || !(input.ReviewerMembershipIds is { } membershipIds
                     ? prior.Reviewers.Select(i => i.MembershipId).ToHashSet().SetEquals(membershipIds)
                     : prior.Reviewers.Select(i => i.ReviewerId).ToHashSet().SetEquals(voters)))
@@ -54,16 +59,17 @@ internal sealed partial class CheckInService
             }
             return CheckInResult<ReviewReceipt>.Ok(new(prior.Id, status.ToString(), 0));
         }
-        var roster = await ReviewRosterAsync(input.SquadId, ct);
-        if (input.ReviewerMembershipIds is { } selected)
-        {
-            var resolved = ReviewSubmissionSelection.ResolveMemberships(author, selected, roster);
-            if (resolved == null) return CheckInResult<ReviewReceipt>.Reject(403, "invalid_review_roster");
-            voters = resolved;
-        }
-        var me = roster.SingleOrDefault(m => m.AccountId == author);
-        if (me == null || voters.Any(id => !roster.Any(m => m.AccountId == id)))
+        var selected = input.ReviewerMembershipIds ?? await db.SquadMemberships
+            .Where(m => m.SquadId == input.SquadId && m.EndedAtUtc == null && m.AccountId.HasValue &&
+                voters.Contains(m.AccountId.Value)).Select(m => m.Id).ToArrayAsync(ct);
+        var roster = await ReviewRosterAsync(author, selected, ct);
+        var mine = roster.Where(m => m.AccountId == author).ToDictionary(m => m.SquadId);
+        var invitees = roster.Where(m => selected.Contains(m.Id)).ToArray();
+        if ((input.ReviewerIds != null && selected.Length != voters.Length) ||
+            ReviewSubmissionSelection.ResolveMemberships(author, selected, roster) == null ||
+            invitees.Any(m => !mine.ContainsKey(m.SquadId) || (input.SquadId.HasValue && m.SquadId != input.SquadId)))
             return CheckInResult<ReviewReceipt>.Reject(403, "invalid_review_roster");
+        var me = mine[invitees[0].SquadId];
         var now = UtcNow();
         var plan = await CurrentPlanAsync(habitId, now, ct);
         if (habit.Status != "Active" || plan?.Method != CheckInPlan.ReviewMethod)
@@ -72,10 +78,10 @@ internal sealed partial class CheckInService
         var submission = new ReviewSubmission
         {
             Id = Guid.NewGuid(), HabitId = habitId, AccountId = author, RequestId = input.RequestId,
-            MembershipId = me.Id, SquadId = input.SquadId, PlanVersion = plan.Version,
+            MembershipId = me.Id, SquadId = me.SquadId, PlanVersion = plan.Version,
             WeekStart = week.Start, EndExclusive = week.EndExclusive, SubmittedAt = now, Note = input.Note,
-            Reviewers = voters.Select(id => new ReviewInvitation
-                { ReviewerId = id, MembershipId = roster.Single(m => m.AccountId == id).Id }).ToList()
+            Reviewers = invitees.Select(m => new ReviewInvitation
+                { ReviewerId = m.AccountId!.Value, MembershipId = m.Id, AuthorMembershipId = mine[m.SquadId].Id }).ToList()
         };
         db.ReviewSubmissions.Add(submission);
         await db.SaveChangesAsync(ct);
@@ -101,10 +107,11 @@ internal sealed partial class CheckInService
             """).SingleOrDefaultAsync(ct);
         if (row == null) return missing;
         await db.Entry(row).Collection(s => s.Reviewers).LoadAsync(ct);
-        var roster = await ReviewRosterAsync(row.SquadId, ct);
-        var eligible = row.Reviewers.Where(i => roster.Any(m => m.Id == i.MembershipId && m.AccountId == i.ReviewerId))
+        var roster = await ReviewRosterAsync(row.AccountId, row.Reviewers.Select(i => i.MembershipId).ToArray(), ct);
+        var eligible = row.Reviewers.Where(i => roster.Any(m => m.Id == i.MembershipId && m.AccountId == i.ReviewerId &&
+            roster.Any(a => a.Id == (i.AuthorMembershipId ?? row.MembershipId) &&
+                a.AccountId == row.AccountId && a.SquadId == m.SquadId)))
             .Select(i => i.ReviewerId).ToHashSet();
-        if (!roster.Any(m => m.Id == row.MembershipId && m.AccountId == row.AccountId)) eligible.Clear();
         var now = UtcNow();
         var vote = input.Decision == "approve" ? ReviewVote.Approve : ReviewVote.Reject;
         var snapshot = new ReviewSnapshot(row.AccountId, row.SubmittedAt, row.Status,

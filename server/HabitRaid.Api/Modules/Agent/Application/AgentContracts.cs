@@ -30,7 +30,7 @@ public sealed record AgentDraftResponse(Guid Id, Guid HabitId, int Version, stri
 public interface IPlanCandidateProvider
 {
     Task<PlanGenerationResult> GenerateAsync(string goal, string? preferences, string? preferredMethod,
-        string? unit, CancellationToken cancellationToken);
+        string? unit, CancellationToken cancellationToken, Guid accountId = default);
 }
 
 public static class PlanCandidateValidator

@@ -27,19 +27,28 @@ import java.util.UUID
 
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
-private annotation class GeneratesPlan
+private annotation class ModelInference
 
 // Only model inference may outlive the normal read deadline. Keep authentication,
 // draft reads, confirmation and all other calls on the caller's original timeouts.
 internal fun habitApiClient() = OkHttpClient.Builder().addInterceptor { chain ->
     val request = chain.request()
     val method = request.tag(Invocation::class.java)?.method()
-    val next = if (method?.isAnnotationPresent(GeneratesPlan::class.java) == true)
+    val next = if (method?.isAnnotationPresent(ModelInference::class.java) == true)
         chain.withReadTimeout(65, TimeUnit.SECONDS) else chain
     next.proceed(request)
 }
 
 interface HabitRaidApi {
+    @GET("api/v1/agent-settings")
+    suspend fun agentSettings(@Header("Authorization") token: String): Response<ResponseBody>
+
+    @PUT("api/v1/agent-settings")
+    suspend fun updateAgentSettings(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
+
+    @DELETE("api/v1/agent-settings")
+    suspend fun resetAgentSettings(@Header("Authorization") token: String): Response<ResponseBody>
+
     @GET suspend fun readingGet(@Header("Authorization") token: String, @retrofit2.http.Url path: String): Response<ResponseBody>
     @POST suspend fun readingPost(@Header("Authorization") token: String, @retrofit2.http.Url path: String, @Body request: RequestBody): Response<ResponseBody>
     @retrofit2.http.Streaming
@@ -250,11 +259,11 @@ interface HabitRaidApi {
     @PATCH("api/v1/habits/{id}/check-in-timers/{timerId}")
     suspend fun changeTimer(@Header("Authorization") token: String, @Path("id") id: String, @Path("timerId") timerId: String, @Body request: RequestBody): Response<ResponseBody>
 
-    @GeneratesPlan
+    @ModelInference
     @POST("api/v1/habits/{id}/agent-drafts")
     suspend fun generateAgentDraft(@Header("Authorization") token: String, @Path("id") id: String, @Body request: RequestBody): Response<ResponseBody>
 
-    @GeneratesPlan
+    @ModelInference
     @POST("api/v1/agent-drafts/preview")
     suspend fun previewAgentPlan(@Header("Authorization") token: String, @Body request: RequestBody): Response<ResponseBody>
 
@@ -428,9 +437,29 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
         read(api.equipAvatarFrame("Bearer $token", body(JSONObject().put("frameId", frameId ?: JSONObject.NULL))))
     }
 
-    override suspend fun weeklyReport(token: String, week: String, request: Boolean): WeeklyReading {
+    suspend fun agentSettings(token: String): AgentSettings =
+        parseAgentSettings(read(api.agentSettings("Bearer $token")))
+
+    suspend fun saveAgentSettings(token: String, baseUrl: String, model: String, key: String): AgentSettings {
+        val json = agentSettingsPayload(baseUrl, model, key)
+        return parseAgentSettings(read(api.updateAgentSettings("Bearer $token", body(json))))
+    }
+
+    suspend fun resetAgentSettings(token: String): AgentSettings =
+        parseAgentSettings(read(api.resetAgentSettings("Bearer $token")))
+
+    override suspend fun weeklyReport(token: String, week: String): WeeklyReading {
         val path = "api/v1/weekly-reports/$week"
-        return parseWeeklyReading(read(if (request) api.readingPost("Bearer $token", path, body(JSONObject())) else api.readingGet("Bearer $token", path)))
+        val response = api.readingGet("Bearer $token", path)
+        if (response.code() == 404) {
+            val raw = response.errorBody()?.use { it.string() }.orEmpty()
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            val code = json?.optString("errorCode")
+            if (code == "weekly_report_not_found" && json?.optJSONObject("statistics") != null)
+                return parseWeeklyReading(raw)
+            throw ApiFailure(404, code)
+        }
+        return parseWeeklyReading(read(response))
     }
     override suspend fun reviewList(token: String, week: String?): List<ReviewReading> {
         val path = if (week == null) "api/v1/reviews/inbox" else "api/v1/review-submissions/mine?weekStart=$week"
@@ -608,7 +637,7 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
     }
 
     override suspend fun submitReview(token: String, habitId: String, input: ReviewSubmissionInput): ReviewSubmissionReceipt {
-        val request = JSONObject().put("requestId", input.requestId.toString()).put("squadId", input.squadId)
+        val request = JSONObject().put("requestId", input.requestId.toString())
             .put("reviewerMembershipIds", JSONArray(input.reviewerMembershipIds))
             .put("imageIds", JSONArray(input.imageIds)).put("note", input.note ?: JSONObject.NULL)
         val result = JSONObject(read(api.submitReview("Bearer $token", habitId, body(request))))
@@ -791,7 +820,8 @@ class ServerRepository internal constructor(private val api: HabitRaidApi) : Aut
             SquadMember(member.getString("membershipId"), member.getString("role"),
                 member.optString("nickname").takeUnless { member.isNull("nickname") },
                 member.optString("avatar").takeUnless { member.isNull("avatar") },
-                member.getBoolean("isMe"), member.optJSONObject("avatarFrame")?.optString("resource") ?: "frame_default")
+                member.getBoolean("isMe"), member.optJSONObject("avatarFrame")?.optString("resource") ?: "frame_default",
+                member.optString("reviewerRef").takeUnless { member.isNull("reviewerRef") || it.isBlank() })
         }, result.getInt("page"), result.getBoolean("hasMore"))
     }
 

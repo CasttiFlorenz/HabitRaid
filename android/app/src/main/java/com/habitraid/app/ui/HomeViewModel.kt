@@ -9,6 +9,8 @@ import com.habitraid.app.data.TodayProgress
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitraid.app.data.ApiFailure
+import com.habitraid.app.data.AgentSettings
+import com.habitraid.app.data.AGENT_SETUP_HINT
 import com.habitraid.app.data.AuthRepository
 import com.habitraid.app.data.AuthSession
 import com.habitraid.app.data.ProfileShowcase
@@ -251,8 +253,23 @@ class HomeViewModel(
     private val evidenceImages: com.habitraid.app.data.EvidenceImageSource = com.habitraid.app.data.UnavailableEvidenceImages
 ) : ViewModel() {
     private val agentRepository: AgentRepository = repository as? AgentRepository ?: ServerRepository()
+    private val settingsApi by lazy { repository as? ServerRepository ?: ServerRepository() }
+
+    internal suspend fun loadAgentSettings() = settingsRequest { settingsApi.agentSettings(it) }
+    internal suspend fun saveAgentSettings(baseUrl: String, model: String, key: String) =
+        settingsRequest { settingsApi.saveAgentSettings(it, baseUrl, model, key) }
+    internal suspend fun resetAgentSettings() = settingsRequest { settingsApi.resetAgentSettings(it) }
+
+    private suspend fun settingsRequest(call: suspend (String) -> AgentSettings): AgentSettings =
+        try {
+            authenticated(operation = call)
+        } catch (failure: ApiFailure) {
+            if (failure.status == 401) clearSession("登录已失效，请重新登录")
+            throw failure
+        }
+
     internal val reading = ReadingController(testScope ?: viewModelScope,
-        report = { week, request -> authenticated { (recordsRepository ?: ServerRepository()).weeklyReport(it, week, request) } },
+        report = { week -> authenticated { (recordsRepository ?: ServerRepository()).weeklyReport(it, week) } },
         list = { week -> authenticated { (recordsRepository ?: ServerRepository()).reviewList(it, week) } },
         detail = { id -> authenticated { (recordsRepository ?: ServerRepository()).reviewDetail(it, id) } },
         image = { id -> authenticated { (recordsRepository ?: ServerRepository()).reviewImage(it, id) } },
@@ -268,6 +285,9 @@ class HomeViewModel(
             authenticated { reviewRepository.uploadEvidence(it, image) }
         },
         submit = { habit, input -> authenticated { reviewRepository.submitReview(it, habit, input) } },
+        onSubmitted = { owner, id ->
+            if (activeSession?.email == owner && mutableHabitDetail.value.habit?.id == id) closeHabit()
+        },
         unauthorized = { clearSession("登录已失效，请重新登录") }, nowMillis = nowMillis)
     private val mutableState = MutableStateFlow(AccountState())
     val state = mutableState.asStateFlow()
@@ -776,6 +796,7 @@ class HomeViewModel(
                 if (isCurrentForm())
                     mutableHabitForm.value = mutableHabitForm.value.copy(saving = false,
                         manualMode = true, agentRequestId = null, previewInput = null, message = when (error.errorCode) {
+                        "agent_settings_required" -> AGENT_SETUP_HINT
                         "model_timeout" -> "获取建议超时，请重试"
                         "model_unavailable", "model_key_invalid", "model_network_forbidden" -> "AI 建议暂不可用"
                         "model_forbidden" -> "模型平台拒绝访问（403），请检查 API Key、模型权限和所属工作空间"
@@ -955,6 +976,7 @@ class HomeViewModel(
             } catch (error: ApiFailure) {
                 publishDetail(epoch, habit.id, pending.copy(busy = false, agentRequestId = null, draftInput = null,
                     message = when (error.errorCode) {
+                        "agent_settings_required" -> AGENT_SETUP_HINT
                         "model_forbidden" -> "模型平台拒绝访问（403），请检查模型权限和工作空间"
                         "model_timeout" -> "获取建议超时，请重试"
                         "plan_version_conflict" -> "方案已变化，请重新打开习惯"

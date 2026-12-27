@@ -8,6 +8,12 @@ internal static class AgentEndpoints
     internal static void MapAgentEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/v1").RequireAuthorization();
+        group.MapGet("/agent-settings", (HttpContext http, AgentSettingsService service, CancellationToken ct) =>
+            Settings(http, service, null, ct));
+        group.MapPut("/agent-settings", (HttpContext http, AgentSettingsService service,
+            AgentSettingsInput input, CancellationToken ct) => Settings(http, service, input, ct));
+        group.MapDelete("/agent-settings", (HttpContext http, AgentSettingsService service, CancellationToken ct) =>
+            Settings(http, service, null, ct));
         group.MapPost("/agent-drafts/preview", Preview).RequireRateLimiting("agent");
         group.MapPost("/habits/{habitId:guid}/agent-drafts", Generate).RequireRateLimiting("agent");
         group.MapGet("/habits/{habitId:guid}/agent-drafts/pending", GetPending);
@@ -24,22 +30,40 @@ internal static class AgentEndpoints
             Decide(draftId, input, user, service, false, ct));
     }
 
+    private static async Task<IResult> Settings(HttpContext http, AgentSettingsService service,
+        AgentSettingsInput? input, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "private, no-store";
+        if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var account))
+            return Results.Unauthorized();
+        if (!HttpMethods.IsGet(http.Request.Method) && await service.SaveAsync(account, input, ct) is { } error)
+            return Results.BadRequest(new { errorCode = error });
+        return Results.Ok(await service.ReadAsync(account, ct));
+    }
+
     private static async Task<IResult> WeeklyReport(string weekStart, HttpContext http,
         WeeklyReportService service, bool generate, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "private, no-store";
         if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
             return Results.Unauthorized();
-        if (!service.TryWeek(weekStart, out var start, includeCurrent: !generate))
+        if (!service.TryWeek(weekStart, out var start, generate))
             return Results.BadRequest(new { errorCode = "invalid_report_week" });
 
         if (!generate)
         {
             var report = await service.ReadAsync(accountId, start, ct);
-            return report == null ? Results.NotFound(new { errorCode = "weekly_report_not_found" }) : Results.Ok(report);
+            return report.Status == "NotGenerated"
+                ? Results.NotFound(new { errorCode = "weekly_report_not_found", report.Statistics })
+                : Results.Ok(report);
         }
 
-        var result = await service.RequestAsync(accountId, start, ct);
+        WeeklyReportAdvice result;
+        try { result = await service.RequestAsync(accountId, start, ct); }
+        catch (WeeklyReportConfigurationException ex)
+        {
+            return Results.BadRequest(new { errorCode = ex.Code, message = "请先配置个人模型与有效密钥。", ex.Statistics });
+        }
         return result.Status == "Generating"
             ? Results.Accepted($"/api/v1/weekly-reports/{weekStart}", result)
             : Results.Ok(result);
@@ -75,9 +99,9 @@ internal static class AgentEndpoints
     private static async Task<IResult> Preview(GenerateDraftRequest input, ClaimsPrincipal user,
         AgentPreviewService service, CancellationToken ct)
     {
-        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out _))
+        if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var accountId))
             return Results.Unauthorized();
-        var result = await service.PreviewAsync(input, ct);
+        var result = await service.PreviewAsync(input, ct, accountId);
         return result.Recommendation is { } recommendation
             ? Results.Ok(new { recommendation })
             : GenerationFailure(result.ErrorCode, result.Status, input.RequestId);
@@ -88,6 +112,7 @@ internal static class AgentEndpoints
         var error = new { errorCode = code, message = code switch
         {
             "generation_in_progress" => "建议正在生成，请稍后读取。",
+            "agent_settings_required" => "请先配置个人模型与有效密钥。",
             "model_timeout" => "建议生成超时，请重试或手动配置方案。",
             "model_network_forbidden" => "模型平台拒绝当前网络，请检查校园网或学校 VPN。",
             "model_key_invalid" => "模型平台未接受 API Key，请检查密钥。",

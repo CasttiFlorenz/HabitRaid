@@ -27,9 +27,18 @@ internal sealed class WeeklyReportWorker(IServiceScopeFactory scopes, ILogger<We
         var report = await store.TakeNextAsync(ct);
         if (report == null) return false;
 
-        var service = scope.ServiceProvider.GetRequiredService<WeeklyReportAdviceService>();
-        var result = await service.GenerateAsync(WeeklyReportService.ReadStatistics(report), ct);
-        await store.FinishAsync(report, result.CanRetry ? null : result.Advice, ct);
+        WeeklyHabitAdvice[]? advice = null;
+        try
+        {
+            var service = scope.ServiceProvider.GetRequiredService<WeeklyReportAdviceService>();
+            var result = await service.GenerateAsync(WeeklyReportService.ReadStatistics(report), ct, report.AccountId);
+            if (!result.CanRetry) advice = result.Advice;
+        }
+        catch (Exception error) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Weekly report generation failed after {FailureType}.", error.GetType().Name);
+        }
+        await store.FinishAsync(report, advice, ct);
         return true;
     }
 }

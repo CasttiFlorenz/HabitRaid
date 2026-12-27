@@ -149,16 +149,16 @@ internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
             raidIsSpectating(s) -> Text("获救后重新计算夜袭风险")
             s.challenge != null -> Text(s.nightBreakdown())
             risk == null -> Text("本人风险暂不可用，请刷新")
-            else -> RaidStatGrid("基础伤害" to risk.baseDamage,
-                "护盾" to risk.shield, "预计伤害" to risk.expectedDamage)
+            else -> RaidStatGrid("护盾" to risk.shield, "预计伤害" to risk.baseDamage)
         }
     }
 }
 
 @Composable
-internal fun RaidNightRules() {
-    Text("每日首次达标一项习惯，获得 1 层「鼓舞」，每层使攻击伤害提高 10%，最多 5 层。每日 00:00 层数重置，守护者对存活成员发动「夜袭」，普通难度造成 3 点伤害，困难难度造成 8 点伤害，护盾可抵扣至 0 点。",
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun RaidNightRules(showDamage: Boolean = true) {
+    RaidRule(AppSymbol.Spark, "鼓舞", "每项习惯当日首次达标时获得 1 层，每层提升 10% 攻击伤害。上限 5 层，每日 00:00 重置。")
+    val damage = if (showDamage) "普通 3 点，困难 8 点。" else ""
+    RaidRule(AppSymbol.Shield, "夜袭", "每日 00:00，守护者对全体存活成员造成固定伤害，护盾优先抵扣。$damage")
 }
 
 @Composable

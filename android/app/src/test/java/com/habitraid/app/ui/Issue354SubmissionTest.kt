@@ -18,15 +18,17 @@ class Issue354SubmissionTest {
         var now = 1_000L
         var uploadWait: CompletableDeferred<Unit>? = null
         var submitWait: CompletableDeferred<Unit>? = null
+        var sharedReviewer = false
         var staleRoster: CompletableDeferred<Unit>? = null
         var expired = 0
         var unauthorized = 0
+        val submitted = mutableListOf<Pair<String, String>>()
         val controller = ReviewSubmissionController(scope,
             squads = { page -> if (page == 1) SquadPage(listOf(team("a")), 1, true) else SquadPage(listOf(team("b")), 2) },
             members = { squad, page ->
                 if (squad == "a") staleRoster?.let { withContext(NonCancellable) { it.await() } }
                 if (page == 1) SquadMembersPage(listOf(SquadMember("self", "Leader", "本人", null, true)), 1, true)
-                else SquadMembersPage(listOf(SquadMember("$squad-mate", "Member", "队友", null, false)), 2)
+                else SquadMembersPage(listOf(SquadMember("$squad-mate", "Member", "队友", null, false, reviewerRef = if (sharedReviewer) "same" else "$squad-person")), 2)
             },
             upload = { uri ->
                 uploads += uri
@@ -43,12 +45,12 @@ class Issue354SubmissionTest {
                 val receipt = committed.getOrPut(input.requestId) { ReviewSubmissionReceipt("submission-${committed.size}", "Pending", 0) }
                 if (loseReceipt) { loseReceipt = false; throw IOException("receipt lost") }
                 receipt
-            }, unauthorized = { unauthorized++ }, nowMillis = { now })
+            }, onSubmitted = { owner, id -> submitted += owner to id }, unauthorized = { unauthorized++ }, nowMillis = { now })
         fun team(id: String) = SquadInfo(id, "小队$id", "", 5, 2, 1, false, false, "Member")
         fun open() { controller.open("one@example.test", "habit", "练习") }
         fun add(vararg names: String) = controller.addImages(names.map { "content://$it" }, controller.ticket())
         fun ready(vararg images: String = arrayOf("one")) {
-            open(); add(*images); controller.selectSquad("a"); controller.reviewer("a-mate", true); controller.note("今天的练习")
+            open(); add(*images); controller.reviewer("a-mate", true); controller.note("今天的练习")
         }
     }
 
@@ -75,22 +77,39 @@ class Issue354SubmissionTest {
     @Test fun allPagesAreLoadedAndSelfCannotBeSelected() {
         val f = Fixture(); f.ready()
         assertEquals(listOf("a", "b"), f.controller.state.value.squads.map { it.id })
-        assertEquals(listOf("a-mate"), f.controller.state.value.members.map { it.membershipId })
+        assertEquals(listOf("a-mate","b-mate"), f.controller.state.value.rosters.values.flatten().map { it.membershipId })
         f.controller.reviewer("self", true)
         assertEquals(setOf("a-mate"), f.controller.state.value.reviewers)
     }
 
-    @Test fun squadSwitchClearsOldReviewersAndIgnoresLateRoster() {
+    @Test fun selectionsAcrossSquadsSurviveReloadAndSubmitOnce() {
+        val f = Fixture(); f.ready()
+        f.controller.reviewer("b-mate", true)
+        f.controller.reloadSquads()
+        assertEquals(setOf("a-mate", "b-mate"), f.controller.state.value.reviewers)
+        f.controller.send()
+        assertEquals(listOf("a-mate", "b-mate"), f.requests.single().reviewerMembershipIds)
+    }
+
+    @Test fun sameReviewerInTwoTeamsIsSelectedAndRemovedAsOnePerson() {
+        val f = Fixture(); f.sharedReviewer = true; f.ready()
+        val other = f.controller.state.value.rosters.getValue("b").single()
+        assertTrue(f.controller.state.value.selected(other))
+        f.controller.reviewer("b-mate", true)
+        assertEquals(setOf("a-mate"), f.controller.state.value.reviewers)
+        f.controller.reviewer("b-mate", false)
+        assertTrue(f.controller.state.value.reviewers.isEmpty())
+        assertFalse(f.controller.state.value.canSubmit)
+    }
+
+    @Test fun staleRosterDoesNotRestoreSelectionsAfterSignOut() {
         val f = Fixture(); f.ready()
         f.staleRoster = CompletableDeferred()
-        f.controller.selectSquad("a")
-        assertTrue(f.controller.state.value.reviewers.isEmpty())
-        f.controller.selectSquad("b")
-        f.controller.reviewer("b-mate", true)
+        f.controller.reloadSquads()
+        f.controller.clear()
         f.staleRoster!!.complete(Unit)
-        assertEquals("b", f.controller.state.value.squadId)
-        assertEquals(setOf("b-mate"), f.controller.state.value.reviewers)
-        assertEquals(listOf("b-mate"), f.controller.state.value.members.map { it.membershipId })
+        assertTrue(f.controller.state.value.rosters.isEmpty())
+        assertTrue(f.controller.state.value.reviewers.isEmpty())
     }
 
     @Test fun uploadFailurePreservesDraftAndRetriesOnlyFailedImage() {
@@ -110,8 +129,9 @@ class Issue354SubmissionTest {
         val f = Fixture(); f.ready(); f.loseReceipt = true
         f.controller.send()
         val before = f.controller.state.value
+        assertTrue(f.submitted.isEmpty())
         assertNotNull(before.pending); assertNull(before.receipt)
-        f.controller.note("changed"); f.controller.removeImage("content://one"); f.controller.selectSquad("b"); f.add("two")
+        f.controller.note("changed"); f.controller.removeImage("content://one"); f.controller.reviewer("b-mate", true); f.add("two")
         assertEquals(before, f.controller.state.value)
         f.now = Long.MAX_VALUE // Never reupload bound/uncertain images while replaying the original POST.
         f.controller.send()
@@ -119,6 +139,7 @@ class Issue354SubmissionTest {
         assertEquals(f.requests[0], f.requests[1]); assertEquals(1, f.committed.size)
         assertNotNull(f.controller.state.value.receipt)
         f.controller.send(); assertEquals(2, f.requests.size)
+        assertEquals(listOf("one@example.test" to "habit"), f.submitted)
     }
 
     @Test fun rapidSubmitDoesNotLaunchDuplicateRequest() {
@@ -130,6 +151,9 @@ class Issue354SubmissionTest {
 
     @Test fun explicitServerRejectionAllowsCorrectionAndNewRequest() {
         val f = Fixture(); f.ready(); f.rejected = true; f.controller.send()
+        assertTrue(f.submitted.isEmpty())
+        assertEquals(setOf("a-mate"), f.controller.state.value.reviewers)
+        assertEquals("content://one", f.controller.state.value.images.single().uri)
         assertNull(f.controller.state.value.pending); assertEquals("今天的练习", f.controller.state.value.note)
         f.controller.note("corrected"); f.rejected = false; f.controller.send()
         assertNotEquals(f.requests[0].requestId, f.requests[1].requestId)
@@ -164,7 +188,8 @@ class Issue354SubmissionTest {
         val f = Fixture(); f.ready(); f.controller.uploadImages()
         assertTrue(f.requests.isEmpty()); assertNull(f.controller.state.value.receipt)
         f.controller.send(); assertEquals(1, f.requests.size)
-        f.controller.another(); assertNull(f.controller.state.value.receipt)
+        assertEquals(listOf("one@example.test" to "habit"), f.submitted)
+        f.open(); assertNull(f.controller.state.value.receipt)
         assertTrue(f.controller.state.value.images.isEmpty()); assertTrue(f.controller.state.value.reviewers.isEmpty())
         assertFalse(f.controller.state.value.canSubmit)
     }

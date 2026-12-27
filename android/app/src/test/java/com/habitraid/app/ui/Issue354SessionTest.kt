@@ -48,12 +48,12 @@ class Issue354SessionTest {
             planRepository = Plans(), evidenceImages = source).also {
             it.login("one@example.test", "password123"); it.refreshHabits(); it.openHabit(HabitSummary("h", "练习"))
             it.reviews.addImages(listOf("content://one"), it.reviews.ticket())
-            it.reviews.selectSquad("s"); it.reviews.reviewer("m", true)
+            it.reviews.reviewer("m", true)
             assertTrue(it.reviews.state.value.valid)
         }
     }
 
-    @Test fun pendingReceiptDoesNotChangePointsOrProgress() {
+    @Test fun pendingReceiptReturnsHomeWithoutChangingPointsOrProgress() {
         val backend = Backend()
         val model = model(backend, object : EvidenceImageSource {
             override suspend fun read(uri: String) = EvidenceImage(byteArrayOf(1), "image/png")
@@ -62,6 +62,11 @@ class Issue354SessionTest {
         model.reviews.send()
         assertEquals("Pending", model.reviews.state.value.receipt!!.status)
         assertEquals(17L, model.habitList.value.actionPointBalance)
+        assertNull(model.habitDetail.value.habit)
+        assertEquals(2, model.habitList.value.cards.getValue("h").progress!!.achieved)
+        model.openHabit(HabitSummary("h", "练习"))
+        assertNull(model.reviews.state.value.receipt)
+        assertTrue(model.reviews.state.value.images.isEmpty())
         assertEquals(17L, model.habitDetail.value.actionPointBalance)
         assertEquals(2, model.habitDetail.value.progress!!.achieved)
         assertNull(model.habitDetail.value.successfulCheckIn)

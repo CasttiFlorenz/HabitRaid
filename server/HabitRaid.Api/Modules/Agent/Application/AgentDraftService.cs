@@ -84,7 +84,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(AgentGenerationTiming.Timeout);
-            generation = await provider.GenerateAsync(goal, preferences, input.PreferredMethod, unit, limit.Token);
+            generation = await provider.GenerateAsync(goal, preferences, input.PreferredMethod, unit, limit.Token, accountId);
             failure = PlanCandidateValidator.Validate(generation.Candidate);
         }
         catch (AgentModelException exception)
@@ -111,7 +111,7 @@ public sealed class AgentDraftService(IDbContextFactory<HabitRaidDbContext> fact
             task.ErrorCode = failure;
             task.CompletedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
-            return AgentServiceResult.Error(503, failure);
+            return AgentServiceResult.Error(failure == "agent_settings_required" ? 400 : 503, failure);
         }
 
         // Serialize draft creation with future plan updates for this habit.

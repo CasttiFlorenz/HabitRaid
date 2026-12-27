@@ -59,8 +59,8 @@ def main():
         overlay = Path(temp) / "agent.yaml"
         overlay.write_text(json.dumps({"services": {"api": {
             "extra_hosts": ["host.docker.internal:host-gateway"],
-            "environment": {"Agent__BaseUrl": f"http://host.docker.internal:{model.server_port}/v1",
-                "Agent__Protocol": "responses", "Agent__ApiKey": "fake-test-key", "Agent__Model": "fake-model"}
+            "environment": {"ASPNETCORE_ENVIRONMENT": "Testing", "Testing__AgentGateway": agent.gateway(model),
+                "Testing__AgentProtocol": "responses"}
         }}}), encoding="utf-8")
 
         def compose(*parts, **kwargs):
@@ -78,6 +78,7 @@ def main():
             report["apkSha256"] = {}
             q = queries.request
             owner_id, owner = queries.account()
+            agent.configure(db.BASE_URL, owner, model)
             _, other = queries.account()
             _, member = queries.account()
             email = q("auth/me", owner)["email"]

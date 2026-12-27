@@ -55,7 +55,7 @@
 | --- | --- | --- | --- |
 | `GET /squads`（#110、#119） | `page=1&pageSize=20` | `{items,page,pageSize,hasMore}`，item 同详情 | 400 invalid_page |
 | `GET /squads/{squadId}`（#110、#119） | UUID 路径 | `id,name,description,memberLimit,memberCount,status,version,myRole,permissions{canViewMembers,canEdit,canDisband}` | 404 squad_not_found |
-| `GET /squads/{squadId}/members`（#110、#119） | UUID 路径，`page=1&pageSize=20` | `{items,page,pageSize,hasMore}`；每项仅 membershipId、role、nickname、avatar、avatarFrame、isMe | 400 invalid_page；404 squad_not_found |
+| `GET /squads/{squadId}/members`（#110、#119） | UUID 路径，`page=1&pageSize=20` | `{items,page,pageSize,hasMore}`；每项仅 membershipId、role、nickname、avatar、avatarFrame、isMe、reviewerRef（仅供当前访问者跨队去重） | 400 invalid_page；404 squad_not_found |
 | `GET /squads/{squadId}/invitations/current`（#111） | 队长会话，UUID 路径 | `id,squadId,code,createdAtUtc,expiresAtUtc,revokedAtUtc,status` | 403 leader_required；404 squad_not_found/invitation_not_found；409 invitation_code_unavailable |
 | `POST /squad-invitations/preview`（#111） | 持码人会话，`{"code":"<邀请码>"}` | `invitationId,squadId,name,description,memberLimit,memberCount,expiresAtUtc` | 404 invitation_not_found；410 invitation_expired/invitation_revoked/invitation_unavailable；409 already_squad_member/squad_full |
 

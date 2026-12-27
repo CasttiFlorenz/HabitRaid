@@ -214,17 +214,9 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
     }
     val config = state.readiness?.preparation ?: state.saved
     if (config?.objective == "timed-contribution") {
-        HabitGroup {
-            Text("本场选择：${raidDifficultyLabel(config.difficulty)}，${raidDurationLabel(config.durationMinutes)}")
-            config.challenge?.let { Text(raidChallengeSummary(it)) }
-                ?: Text("难度收益待同步，请刷新准备状态")
-            val comparisons = state.options.find { it.templateId == config.templateId }?.challenges.orEmpty()
-            if (comparisons.isNotEmpty()) {
-                Text("难度收益对比", style = MaterialTheme.typography.titleSmall)
-                RaidChallengeComparison(comparisons, config.difficulty)
-            }
-            RaidChallengeRules()
-            if (state.readiness?.runId != null) Text("已开战，本场难度与时长已锁定")
+        config.challenge?.let {
+            Text(raidChallengeSummary(it), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     AppSectionTitle("参战成员", symbol = AppSymbol.People) {

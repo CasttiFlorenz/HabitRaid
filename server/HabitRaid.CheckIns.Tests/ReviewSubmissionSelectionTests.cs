@@ -20,6 +20,9 @@ internal static class ReviewSubmissionSelectionTests
         Check(!ReviewSubmissionSelection.Valid([author], null, author), "Legacy self review is rejected");
         Check(ReviewSubmissionSelection.ResolveMemberships(author, [other.Id], roster)!.SequenceEqual([teammate]),
             "Membership resolves to the selected teammate's account");
+        var shared = new SquadMembership { Id = Guid.NewGuid(), SquadId = Guid.NewGuid(), Role = "Member", AccountId = teammate };
+        Check(ReviewSubmissionSelection.ResolveMemberships(author, [other.Id, shared.Id], [other, shared]) == null,
+            "A teammate cannot cast a vote for each shared squad");
         Check(ReviewSubmissionSelection.ResolveMemberships(author, [me.Id], roster) == null, "Cannot select self membership");
         Check(ReviewSubmissionSelection.ResolveMemberships(author, [Guid.NewGuid()], roster) == null, "Cannot select foreign membership");
         var former = new SquadMembership { Id = Guid.NewGuid(), Role = "Member", AccountId = teammate, EndedAtUtc = DateTime.UtcNow };

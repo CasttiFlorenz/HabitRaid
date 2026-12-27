@@ -43,7 +43,9 @@ internal sealed partial class CheckInService
     {
         var awaiting = new ReviewAccess(db).AwaitingVote();
         return submissions.OrderByDescending(s => s.SubmittedAt).ThenBy(s => s.Id)
-            .Select(s => new ReviewView(s.Id, s.HabitId, s.AccountId, s.SquadId, s.WeekStart, s.SubmittedAt,
+            .Select(s => new ReviewView(s.Id, s.HabitId, s.AccountId, s.AccountId == viewer ? s.SquadId :
+                db.SquadMemberships.Where(m => s.Reviewers.Any(i => i.ReviewerId == viewer && i.MembershipId == m.Id))
+                    .Select(m => m.SquadId).FirstOrDefault(), s.WeekStart, s.SubmittedAt,
                 s.ApprovedAt, s.Note, db.EvidenceImages.Where(i => i.SubmissionId == s.Id)
                     .OrderBy(i => i.Position).Select(i => i.Id).ToArray(),
                 s.AccountId != viewer && s.Status == ReviewStatus.Pending,
