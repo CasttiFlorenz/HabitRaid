@@ -1,6 +1,6 @@
 # 副本备战 HTTP API
 
-重登、取消、开下一场及查询战况见[副本大厅与战况](RAID_BATTLE.md)。
+Android 新建副本使用 `objective=timed-contribution`，难度、倍率及冻结规则见[限时挑战](CHALLENGE_REVIEWS.md)。下文 `defeat-boss` 为兼容旧场次保留的击杀制示例。重登、取消、开下一场及查询战况见[副本大厅与战况](RAID_BATTLE.md)。
 
 以下路径相对于 `/api/v1/squads/{squadId}`。所有请求携带
 `Authorization: Bearer <access-token>`，写请求携带 `Content-Type: application/json`。
@@ -154,7 +154,7 @@ Authorization: Bearer <access-token>
 - `pending_confirmation` 表示仍有在册人选未表态，按 members 中的 null 提示。明确拒绝者不计入人数。`insufficient_players` 表示确认人数不足。退出即移除，重新加入需要重新选入并确认。
 - `insufficient_level` 提示确认者等级未达到门槛，`raid_template_unavailable` 提示队长重新选版本。`already_started` 提示改走战况入口，只有仍持原成员身份的参战者获得 runId。
 - `canAfford` 只比较本人的余额和各项费用。为 false 时提示先打卡获得行动点，不阻止开战，不返回任何人的余额。队长与已确认者可见就绪时的角色属性。未参战的队长没有 myRisk，队友不会看到其他人的漏打明细。
-- `nextMidnight` 为下一次北京时间午夜对应的绝对时间。午夜达到或超过截止时，nextMidnight 和 myRisk 均为空。备战护盾为 0，nightDamage 是本人预计伤害。新打卡后可重新查询。
+- `nextMidnight` 为下一次北京时间午夜对应的绝对时间。午夜达到或超过截止时，nextMidnight 和 myRisk 均为空。备战护盾为 0，`nightDamage` 取难度对应的固定伤害，普通 3 点、困难 8 点。打卡只增加鼓舞，`missedHabits` 固定为 0。
 
 ### 缺一人确认
 
@@ -248,8 +248,8 @@ Authorization: Bearer <access-token>
     ],
     "nextMidnight": "2026-12-18T16:00:00+00:00",
     "myRisk": {
-      "missedHabits": 1,
-      "nightDamage": 2,
+      "missedHabits": 0,
+      "nightDamage": 3,
       "shield": 0
     }
   },

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using HabitRaid.Api.Modules.Agent.Application;
 using HabitRaid.Api.Modules.Agent.Infrastructure;
 using HabitRaid.Api.Modules.CheckIns.Application;
 using HabitRaid.Api.Modules.CheckIns.Domain;
@@ -14,6 +15,8 @@ using HabitRaid.Api.Modules.Rewards.Infrastructure;
 using HabitRaid.Api.Modules.Squads.Domain;
 using HabitRaid.Api.Persistence;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -131,6 +134,7 @@ internal static class ReadyIssuePostgresTests
         }
         await db.Database.MigrateAsync();
         db.ChangeTracker.Clear();
+        await CheckConcurrentSettingsAsync(options, account.Id);
         var restored = await db.RaidRuns.AsNoTracking().SingleAsync(r => r.Id == legacy.Id);
         Check(restored.Rules.ChallengeVersion == null &&
             (restored.BossHp, restored.Rules.BossMaxHp, restored.Rules.VictoryExperience) == before && before == (36, 36, 20),
@@ -660,6 +664,33 @@ internal static class ReadyIssuePostgresTests
         await db.SaveChangesAsync();
         return await new RaidSnapshotStore(db, new Clock(now)).StartAsync(squad.Id, id, 1, default)
             ?? throw new InvalidOperationException("Expected an opening run");
+    }
+
+    private static async Task CheckConcurrentSettingsAsync(DbContextOptions<HabitRaidDbContext> options, Guid account)
+    {
+        var protection = new EphemeralDataProtectionProvider();
+        var config = new ConfigurationBuilder().Build();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writes = Enumerable.Range(0, 8).Select(async n =>
+        {
+            await using var db = new HabitRaidDbContext(options);
+            var settings = new AgentSettingsService(db, protection, config);
+            await start.Task;
+            var error = await settings.SaveAsync(account, new()
+            {
+                Model = $"model-{n}", BaseUrl = $"https://gateway-{n}.example/v1", ApiKey = $"test-only-{n}"
+            }, default);
+            Check(error == null, "Concurrent settings save failed");
+        }).ToArray();
+        start.SetResult();
+        await Task.WhenAll(writes);
+        await using var verify = new HabitRaidDbContext(options);
+        var saved = new AgentSettingsService(verify, protection, config);
+        var endpoint = await saved.ResolveAsync(account, default);
+        Check(Enumerable.Range(0, 8).Any(n => endpoint.Model == $"model-{n}" &&
+            endpoint.BaseUrl == $"https://gateway-{n}.example/v1" && endpoint.Key == $"test-only-{n}"),
+            "Concurrent writes must keep the model, gateway and credential together");
+        await saved.SaveAsync(account, null, default);
     }
 
     private static Account NewAccount(string name) =>

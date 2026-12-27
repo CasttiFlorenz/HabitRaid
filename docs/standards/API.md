@@ -183,6 +183,14 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 验证顺序为登录（`200`）→ 退出（`204`）→ 用原令牌请求 `GET /api/v1/auth/me`（`401`）→ 再登录并用新令牌请求本人资料（`200`）。原令牌访问习惯列表或创建接口也会收到 `401`。新会话仍能看到该账号原有习惯。
 
+## 个人模型配置
+
+登录后可对 `/api/v1/agent-settings` 使用 GET、PUT 和 DELETE。成功均返回 200，响应包含 `baseUrl`、`defaultBaseUrl`、`model`、`defaultModel`、`hasPersonalKey` 与 `isDefault`。未配置时返回的默认网关和模型仅供填表，没有共享密钥。响应禁止缓存，密钥不回显。
+
+- PUT 提交 `baseUrl`、`model`、`apiKey`。网关使用公网 HTTPS 基址，不附加 `/chat/completions`、查询参数、片段或凭据。模型名限 1 至 128 个字符，以英文字母或数字开头，其余可含 `._:/-`，不得填入 URL。
+- 首次保存必须提供密钥。保留同一网关时可留空沿用已有密钥。更换网关需提供新密钥。缺少密钥分别返回 `400 personal_key_required` 和 `400 new_key_required`，格式错误返回 `400 invalid_agent_settings`。
+- DELETE 清除个人设置。未配置时生成习惯建议返回 `400 agent_settings_required`，手动配置及查询历史报告不受影响。
+
 ## Agent 草稿生成与确认（#105、#106）
 
 计数建议固定使用“次”。请求可省略 `unit`。旧客户端指定的单位不传给模型，模型返回的计数单位也统一规范为“次”。现存历史记录仍返回原单位。
@@ -193,7 +201,7 @@ GET 和 PUT 成功均返回 `200`，包含 `id`、`habitId`、`version`、`metho
 
 本人可向 `POST /api/v1/agent-drafts/{draftId}/confirm` 或同路径的 `reject` 发送 `requestId` 和 `expectedPlanVersion`。确认仅生成一版，拒绝不激活。重试、24 小时有效期和错误码见 [Agent 决策契约](../../server/HabitRaid.Api/Modules/Agent/README.md#草稿时效与权限)。
 
-受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count` 或 `timed`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
+受保护接口与请求示例见 [Agent 模块说明](../../server/HabitRaid.Api/Modules/Agent/README.md)。`POST /api/v1/habits/{habitId}/agent-drafts` 只接受本人活跃习惯；必须提交非空 `requestId`，可选 `goal`、`preferences`、`preferredMethod`（`count`、`timed` 或 `review`）与 `unit`。成功返回草稿 ID、状态、习惯正式方案版本、规则版本、生成时间，以及方法、每周目标天数、每日次数或时长、单位、完成条件、证据说明、提醒建议、风险和推荐理由。草稿状态为 `PendingConfirmation`，生成接口不激活正式方案。
 
 `GET /api/v1/agent-drafts/{draftId}` 与 `GET /api/v1/habits/{habitId}/agent-drafts/pending` 按本人身份过滤。重复请求编号和相同输入返回原草稿，不同输入返回 409。预览与生成单次模型等待上限均为 55 秒，超时返回 503 和 `model_timeout`。重复提交仍在生成的请求时，任务创建后 70 秒内返回 202 和 `generation_in_progress`，超过 70 秒仍未完成则返回 503 和 `generation_interrupted`。超时、模型不可用和无效输出均带稳定 `errorCode` 和 `fallback: manual_or_template`。没有本人草稿返回 404。客户端保留输入与可编辑的目标字段。
 
@@ -496,4 +504,6 @@ Android 按读回配置调度本地通知，在关闭、归档或删除成功后
 - `GET /api/v1/check-ins/records?from=2026-12-14&to=2026-12-20` 只返回本人记录及本人通过的审核动作。日期按北京时间，两个边界均含当天，可单独省略。起日迟于终日返回 400。本人图文按提交日展示一次，审核动作按通过日排序。
 - `reviewedByMe` 区分审核动作。本人投通过票且双方原小队成员关系有效时，本周可读取 `submitterName`、习惯名、留言和图片。跨周或资格失效后只保留动作，不允许查看队友原文和图片。周一零点未决记录显示 `Expired`，不增加行动点。
 - `GET /api/v1/weekly-reports/{weekStart}` 使用周一日期。本周返回 `Live`，按实时进度展示，不调用远程模型。每周一北京时间 00:00 后由后台按账号配置生成上周报告。本周建议读取上周的正式结果。客户端只用 GET 查询进度，不提供生成按钮。新建议中的 `suggestedTarget` 是每周建议天数或次数。旧报告缺少该字段时不得把本地估算标作模型返回值。
+- 周一以 `yyyy-MM-dd` 表示。GET 历史周返回 200 和 `Generating`、`Completed`、`Failed` 或 `Empty`。尚无报告时返回 `404 weekly_report_not_found`，并附 `statistics`。无效周次返回 `400 invalid_report_week`。
+- 后台启动时补查最近结束的一周，已有报告不会重复排队。运维联调用同路径 POST 请求生成已结束周的报告，处理中返回 202，可用 GET 查询完成情况。当前周或未来周不能 POST。非空周缺少个人模型配置时返回 `400 agent_settings_required` 和统计数据。
 - AI 方案 `method=review` 使用正整数 `weeklyTargetCount`。天数、每日次数、时长及单位为 null。预览不入库，确认后保存。详细配置见 [Agent](../../server/HabitRaid.Api/Modules/Agent/README.md)。

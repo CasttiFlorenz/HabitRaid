@@ -29,6 +29,7 @@ internal class ReadingController(private val scope: CoroutineScope,
     private var epoch = 0
     private var visible = false
     private var job: Job? = null
+    private var resumeDetailId: String? = null
     private suspend fun readWeek(date: LocalDate): WeeklyReading = try {
         report(date.toString())
     } catch (failure: ApiFailure) {
@@ -36,8 +37,9 @@ internal class ReadingController(private val scope: CoroutineScope,
         WeeklyReading("Unavailable", false, emptyList(), emptyMap())
     }
 
-    fun attach(owner: String?) { epoch++; job?.cancel(); visible = false; mutable.value = ReadingState(owner) }
+    fun attach(owner: String?) { resumeDetailId = null; epoch++; job?.cancel(); visible = false; mutable.value = ReadingState(owner) }
     fun open(page: ReadingPage) {
+        resumeDetailId = null
         epoch++; job?.cancel()
         mutable.value = state.value.copy(page = page, detail = null, images = emptyMap(),
             reportWeek = if (page == ReadingPage.Report) monday() else state.value.reportWeek,
@@ -46,8 +48,13 @@ internal class ReadingController(private val scope: CoroutineScope,
     }
     fun visible(value: Boolean) {
         visible = value; epoch++; job?.cancel()
-        mutable.value = state.value.copy(busy = false, images = emptyMap())
-        if (value && state.value.page != null) refresh()
+        val old = state.value
+        if (!value && old.page == ReadingPage.Inbox) {
+            // Keep only navigation state until the server confirms access again.
+            resumeDetailId = old.detail?.id ?: resumeDetailId
+            mutable.value = old.copy(busy = false, rows = emptyList(), detail = null, images = emptyMap())
+        } else mutable.value = old.copy(busy = false, images = emptyMap())
+        if (value && old.page != null) refresh()
     }
     fun close(): Boolean {
         if (state.value.detail != null) { epoch++; job?.cancel(); mutable.value = state.value.copy(detail = null, images = emptyMap(), busy = false); refresh(); return false }
@@ -99,8 +106,12 @@ internal class ReadingController(private val scope: CoroutineScope,
                         }
                         val rows = list(if (old.page == ReadingPage.Inbox) null else old.week.toString())
                         if (generation != epoch) return@launch
-                        mutable.value = state.value.copy(rows = rows)
-                        val selected = state.value.detail
+                        val selectedId = state.value.detail?.id ?: resumeDetailId
+                        resumeDetailId = null
+                        val selected = rows.firstOrNull { it.id == selectedId }
+                        mutable.value = if (selected == null)
+                            state.value.copy(rows = rows, detail = null, images = emptyMap())
+                        else state.value.copy(rows = rows)
                         if (selected != null) {
                             val latest = detail(selected.id)
                             if (generation != epoch) return@launch
@@ -126,6 +137,7 @@ internal class ReadingController(private val scope: CoroutineScope,
                 if (error is CancellationException) throw error
                 if (generation != epoch) return@launch
                 if (error is ApiFailure && error.status == 401) { attach(null); unauthorized(); return@launch }
+                resumeDetailId = null
                 val lost = error is ApiFailure && error.status in setOf(403,404,409)
                 val inbox = state.value.page == ReadingPage.Inbox
                 val clearPrivate = lost || inbox

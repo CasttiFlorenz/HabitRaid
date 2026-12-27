@@ -2,6 +2,10 @@
 
 所有 HTTP 请求使用 Authorization: Bearer <access-token>。下文以 /api/v1/raid-runs 为前缀。示例 ID 使用替换值。报告独立于当前小队，按开战冻结名单判断资格。
 
+## 两种场次的奖励口径
+
+[限时挑战](CHALLENGE_REVIEWS.md)在到期或全员倒下时按个人贡献乘经验倍率发放，普通 100%，困难 200%。仅到期且本人贡献大于零时才有物品奖励资格。下文涉及击杀、首领剩余生命或胜利经验池的示例对应旧击杀制，历史结果不重算。
+
 ## F10-11 如何接收
 
 1. 登录、重连、回前台时 GET /notifications，返回本人所有未确认入口的数组，空时为 []。已按战况协议在 /hubs/raid 调用 Subscribe(runId) 的连接还会收到 RaidReportReady，单个参数与数组元素相同。
