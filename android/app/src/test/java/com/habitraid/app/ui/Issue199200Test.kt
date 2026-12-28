@@ -48,7 +48,7 @@ class Issue199200Test {
         var wrongOverview = false
         var latestVersion = 1
         var lastSaved: RaidPreparationInput? = null
-        fun prep(id: String) = RaidPreparation("prep-$id", latestVersion, "template", 1, "defeat-boss", 1440, "normal", 2,
+        fun prep(id: String) = RaidPreparation("prep-$id", latestVersion, "template", 1, "timed-contribution", 1440, "normal", 2,
             listOf(RaidPreparationMember("$id-a", true), RaidPreparationMember("$id-b", true)))
         override suspend fun squads(token: String, page: Int) = SquadPage(if (page == 1) listOf(team("s1", token), team("s2", token)) else emptyList())
         fun team(id: String, token: String) = SquadInfo(id, "队伍$id", "", 5, 2, 1,
@@ -79,7 +79,7 @@ class Issue199200Test {
         override suspend fun raidRunOverview(token: String, squadId: String, runId: String) = RaidRunOverview(
             if (wrongOverview) "wrong-run" else runId, phases.getValue(squadId), "2026-12-20T08:00:00Z", null, "Habits守护者", 12, 16)
         override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption("template", 1, "Habits守护者",
-            true, emptyList(), 2, listOf("defeat-boss"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard")))
+            true, emptyList(), 2, listOf("timed-contribution"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard")))
         override suspend fun raidPreparation(token: String, squadId: String) = if (phases[squadId] == "preparing") prep(squadId) else null
         override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness {
             if (phases[squadId] == "none") throw ApiFailure(404, "raid_preparation_not_found")

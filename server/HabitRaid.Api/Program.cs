@@ -126,6 +126,8 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     builder.Services.AddHostedService<SettlementDeliveryWorker>();
     builder.Services.AddScoped<RaidHistoryQueries>();
     builder.Services.AddHostedService<RaidSettlementWorker>();
+    builder.Services.AddSingleton(new RaidLaunchPolicy(builder.Environment.IsEnvironment("Testing") &&
+        builder.Configuration.GetValue<bool>("Testing:AllowLegacyRaidObjective")));
     builder.Services.AddScoped<RaidPreparationService>();
     builder.Services.AddScoped<RaidActionService>();
     builder.Services.AddScoped<RaidNightService>();

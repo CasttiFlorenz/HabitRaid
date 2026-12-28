@@ -75,7 +75,7 @@ internal sealed partial class RaidPreparationService
         OpeningView? preview = null;
         if (blockers.Length == 0 && (leader || confirmed.ContainsKey(actorId)))
         {
-            var opening = await new RaidSnapshotStore(db, clock).PreviewInSnapshotAsync(
+            var opening = await new RaidSnapshotStore(db, clock, policy).PreviewInSnapshotAsync(
                 squad, preparation.Id, version.Version, actorId, ct);
             if (opening is null) blockers = ["raid_template_unavailable"];
             else preview = new(opening.BossMaxHp, opening.BossDefense,

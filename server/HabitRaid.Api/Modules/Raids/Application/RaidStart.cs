@@ -38,7 +38,7 @@ internal sealed partial class RaidPreparationService
         }
 
         var squad = await db.Squads.AsNoTracking().SingleAsync(s => s.Id == squadId, ct);
-        var run = await new RaidSnapshotStore(db, clock).StartLockedAsync(squad, preparation, ct);
+        var run = await new RaidSnapshotStore(db, clock, policy).StartLockedAsync(squad, preparation, ct);
         if (run is null) return new(null, preparation.IsClosed ? "raid_preparation_stale" : "raid_requirements_not_met");
 
         // Replays return the opening receipt even if combat has since changed HP or contribution.

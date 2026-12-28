@@ -4,7 +4,7 @@
 
 ## #332 队长选择难度
 
-GET /squads/{id}/raid-options 返回 challenges。队长 PUT /squads/{id}/raid-preparation 时保留 templateId、templateVersion、participantMembershipIds、durationMinutes，选择 objective=timed-contribution 和 difficulty=normal 或 hard。旧 defeat-boss 仍可用。普通夜伤 3、经验 100%，困难夜伤 8、经验 200%。客户端不能指定倍率。准备页 GET 读取 challenge，开战按准备版本冻结，不随模板变更重算。
+GET /squads/{id}/raid-options 返回 challenges。队长 PUT /squads/{id}/raid-preparation 时保留 templateId、templateVersion、participantMembershipIds、durationMinutes，选择 objective=timed-contribution 和 difficulty=normal 或 hard。新建、编辑和启动仅允许限时贡献挑战。旧场次处理见[部署与兼容性](RAID_PREPARATION.md#部署与兼容性)。普通夜伤 3、经验 100%，困难夜伤 8、经验 200%。客户端不能指定倍率。准备页 GET 读取 challenge，开战按准备版本冻结，不随模板变更重算。
 
 ## #345 每周按次
 
@@ -75,7 +75,7 @@ GET /squads/{squadId}/raid-runs/current 和 /squads/{squadId}/raid-runs/{runId} 
 
 按上海时间逐个补算严格早于截止点的午夜。打卡增加攻击鼓舞，护盾抵扣固定夜伤。expectedDamage 为抵挡后的伤害，实际生命最低为零。没有下一次有效夜袭时 nextMidnight 与 myRisk 为空或省略。重连读取大厅或战斗时，参与者可触发已到期夜袭补算，与后台使用同一场次锁。全员倒下立即停止，离线期间先团灭再到期仍按团灭结算。
 
-结算完成后 GET /squads/{squadId}/raid-lobby 返回 none，队长 canCreate 为 true。旧版继续返回 completed。历史沿用场次 ID，GET /raid-runs/{runId}/report 的挑战战报节选如下。settling 时等待结算完成再展示实际入账。
+结算完成后 GET /squads/{squadId}/raid-lobby 返回 none，队长 canCreate 为 true。已结束的旧击杀制场次仍可返回 completed。历史沿用场次 ID，GET /raid-runs/{runId}/report 的挑战战报节选如下。settling 时等待结算完成再展示实际入账。
 
 ~~~json
 {"phase":"completed","reason":"Wipe","myContribution":40,"experiencePercent":200,"ranking":[{"name":"甲","contribution":40,"isMe":true},{"name":"乙","contribution":15,"isMe":false}],"reward":{"experience":{"amount":80},"items":[]}}

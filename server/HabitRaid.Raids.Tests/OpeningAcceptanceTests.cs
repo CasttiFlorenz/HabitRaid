@@ -57,8 +57,8 @@ internal static class OpeningAcceptanceTests
         }
         async Task<(RaidOpeningPreview Preview,RaidStarted Receipt,RaidCharacter[] Characters)> Launch(Squad squad,Guid prep,int hp,int level)
         {
-            var preview=await new RaidSnapshotStore(db,clock).PreviewAsync(squad.Id,prep,1,owners[0].Id,default) ?? throw new Exception("Missing preview");
-            var result=await new RaidPreparationService(db,new RaidCatalog(db),clock).StartAsync(squad.Id,owners[0].Id,new(prep,1),default);
+            var preview=await new RaidSnapshotStore(db,clock, new(true)).PreviewAsync(squad.Id,prep,1,owners[0].Id,default) ?? throw new Exception("Missing preview");
+            var result=await new RaidPreparationService(db,new RaidCatalog(db),clock, policy: new(true)).StartAsync(squad.Id,owners[0].Id,new(prep,1),default);
             var receipt=result.Value ?? throw new Exception(result.Error);
             var chars=await db.RaidCharacters.AsNoTracking().Where(c=>c.RaidRunId==receipt.RunId).OrderBy(c=>c.AccountId).ToArrayAsync();
             Check(preview.BossMaxHp==receipt.BossHp && receipt.BossHp==hp && receipt.Participants.All(p=>p.Contribution==0),"Preview/start boss or initial contribution mismatch");

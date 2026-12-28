@@ -98,7 +98,7 @@ def setup(difficulty, image):
             healthcheck=dict(test=["CMD-SHELL", "pg_isready -h 127.0.0.1 -U habitraid -d habitraid"], interval="2s", timeout="3s", retries=40)),
         api=dict(image=image, ports=[db.BASE_URL.removeprefix("http://") + ":8080"],
             depends_on=dict(db=dict(condition="service_healthy")),
-            environment=dict(ASPNETCORE_URLS="http://+:8080", ASPNETCORE_ENVIRONMENT="Testing",
+            environment=dict(ASPNETCORE_URLS="http://+:8080", ASPNETCORE_ENVIRONMENT="Testing", Testing__AllowLegacyRaidObjective="true",
                 Testing__ClockFile="/clock/clock.txt", Database__Host="db",
                 Database__Password=db.ENV["POSTGRES_PASSWORD"], Database__MigrateOnStartup="true",
                 Resend__ApiKey=db.ENV["RESEND_API_KEY"], DataProtection__KeyPath="/app/keys",

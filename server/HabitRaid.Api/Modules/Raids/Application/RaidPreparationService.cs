@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Raids.Application;
 
-internal sealed partial class RaidPreparationService(HabitRaidDbContext db, RaidCatalog catalog, TimeProvider clock, IRaidEvents? publisher = null)
+internal sealed partial class RaidPreparationService(HabitRaidDbContext db, RaidCatalog catalog, TimeProvider clock, IRaidEvents? publisher = null, RaidLaunchPolicy? policy = null)
 {
     private async Task<RaidChallenge[]> ChallengesAsync(CancellationToken ct) =>
         (await db.RaidChallenges.AsNoTracking().OrderByDescending(x => x.Version).ToArrayAsync(ct))
@@ -34,7 +34,7 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
         var definitions = await catalog.ListAvailableAsync(ct);
         var challenges = await ChallengesAsync(ct);
         return new(definitions.Where(d => RaidBalance.Find(d) is not null)
-            .Select(d => ToOption(d, levels, challenges)).ToArray());
+            .Select(d => ToOption(d, levels, challenges, policy)).ToArray());
     }
 
     public async Task<RaidPreparationResult<RaidPreparationView>> GetAsync(Guid squadId, Guid actorId, CancellationToken ct)
@@ -65,7 +65,7 @@ internal sealed partial class RaidPreparationService(HabitRaidDbContext db, Raid
 
         var definition = await FindSelectableAsync(input.TemplateId, input.TemplateVersion, ct);
         if (definition is null) return new(null, "raid_template_unavailable");
-        if (!ValidConfiguration(ToOption(definition, [], await ChallengesAsync(ct)), input)) return new(null, "invalid_raid_configuration");
+        if (!ValidConfiguration(ToOption(definition, [], await ChallengesAsync(ct), policy), input)) return new(null, "invalid_raid_configuration");
 
         var selected = input.ParticipantMembershipIds is null
             ? []

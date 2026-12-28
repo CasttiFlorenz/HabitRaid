@@ -1,6 +1,17 @@
 # 副本备战 HTTP API
 
-Android 新建副本使用 `objective=timed-contribution`，难度、倍率及冻结规则见[限时挑战](CHALLENGE_REVIEWS.md)。下文 `defeat-boss` 为兼容旧场次保留的击杀制示例。重登、取消、开下一场及查询战况见[副本大厅与战况](RAID_BATTLE.md)。
+## 部署与兼容性
+
+| 升级时的状态 | 处理方式 |
+| --- | --- |
+| 新建或编辑备战 | `GET /raid-options` 仅提供 `timed-contribution`。队长提交 `PUT /raid-preparation` 时必须明确指定该目标。提交 `defeat-boss` 返回 `400 invalid_raid_configuration`。 |
+| 旧击杀制备战尚未启动 | 就绪查询返回阻塞原因 `raid_template_unavailable`，直接启动返回 `409 raid_requirements_not_met`。队长重新选择限时挑战并保存，由成员重新确认，再用新版本启动。 |
+| 旧场次已开战或正在结算 | 保留场次标识与冻结规则，继续战斗、恢复和结算。重试已有场次的请求不能创建第二场。 |
+| 历史场次 | 保留战报与原奖励，按原 `runId` 查询，不重新计算。 |
+
+仅在隔离回归环境同时设置 `ASPNETCORE_ENVIRONMENT=Testing` 和 `Testing__AllowLegacyRaidObjective=true` 时，可创建并启动旧目标以复现历史用例。正常部署和新规则验收均不启用此开关。读取旧战报和继续既有场次无需此开关。
+
+升级验收应分别检查新挑战可启动、旧目标不能写入、旧备战不能启动，以及旧场次可继续完成。早期击杀制验收记录和测试夹具只说明旧版行为，不代表部署后可选择该目标。难度与奖励规则见[限时挑战](CHALLENGE_REVIEWS.md)，重登及取消见[副本大厅与战况](RAID_BATTLE.md)。
 
 以下路径相对于 `/api/v1/squads/{squadId}`。所有请求携带
 `Authorization: Bearer <access-token>`，写请求携带 `Content-Type: application/json`。
@@ -24,7 +35,11 @@ Android #194 可直接加载[混合状态联调样例](examples/raid-options-mix
     "costs": {"attack":1,"defense":1,"support":1,"rescue":1,"unit":"action_points"},
     "selectable": true,
     "disabledReasons": [],
-    "objectives": ["defeat-boss"],
+    "objectives": ["timed-contribution"],
+    "challenges": [
+      {"version":2,"difficulty":"normal","nightDamage":3,"experiencePercent":100,"inspirationPercent":10,"maxStacks":5},
+      {"version":2,"difficulty":"hard","nightDamage":8,"experiencePercent":200,"inspirationPercent":10,"maxStacks":5}
+    ],
     "duration": {"minimum":1440,"maximum":10080,"step":1440,"unit":"minutes"},
     "difficulties": [
       {"code":"normal","bossVersionId":"88a9cbb7-51ff-4c93-9411-ac3603d92d25","bossMaxHp":16,"bossDefense":1,"hpPerExtraPlayer":8,"victoryExperience":10},
@@ -47,12 +62,9 @@ Android #194 可直接加载[混合状态联调样例](examples/raid-options-mix
 
 等级足够的成员人数不足时，`disabledReasons` 可包含
 `insufficient_level`。界面用这些代码显示禁用原因，用 `templateId` 和
-`templateVersion` 提交选项。难度使用 `difficulties[].code`，两种首版难度共用同一
-Boss 基础规则版本。停用和缺少数值配置的模板不出现在选项列表中。
+`templateVersion` 提交选项。按 `challenges[].difficulty` 选择难度，展示对应的 `nightDamage` 与 `experiencePercent`。停用和缺少数值配置的模板不出现在选项列表中。
 
-`bossMaxHp` 为最低人数下的首领生命，每多选一名参战成员增加 `hpPerExtraPlayer`。
-`bossDefense` 为首领防御。客户端按所选难度展示 `victoryExperience`，
-仅胜利且有贡献的成员获得该经验。已开战的场次使用开场时冻结的奖励。
+`difficulties` 中的 `bossMaxHp`、`hpPerExtraPlayer` 和 `victoryExperience` 为旧数据的兼容字段。限时挑战不按首领剩余生命判断胜负，也不使用胜利经验池。以开场时冻结的挑战规则与个人贡献计算奖励。
 
 非成员用自己的有效令牌请求 `GET /api/v1/squads/10000000-0000-4000-8000-000000000001/raid-options`
 会收到 HTTP 404 和 `{"errorCode":"squad_not_found"}`。无有效会话返回 HTTP 401。
@@ -71,7 +83,7 @@ Boss 基础规则版本。停用和缺少数值配置的模板不出现在选项
     "20000000-0000-4000-8000-000000000001",
     "20000000-0000-4000-8000-000000000002"
   ],
-  "objective": "defeat-boss",
+  "objective": "timed-contribution",
   "durationMinutes": 1440,
   "difficulty": "normal"
 }
@@ -85,9 +97,10 @@ HTTP 200 响应如下。队员可用 `GET /raid-preparation` 读取相同结构�
   "version": 1,
   "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
   "templateVersion": 1,
-  "objective": "defeat-boss",
+  "objective": "timed-contribution",
   "durationMinutes": 1440,
   "difficulty": "normal",
+  "challenge": {"version":2,"difficulty":"normal","nightDamage":3,"experiencePercent":100,"inspirationPercent":10,"maxStacks":5},
   "readyCount": 0,
   "members": [
     {"membershipId":"20000000-0000-4000-8000-000000000001","participating":null},
@@ -165,9 +178,10 @@ Authorization: Bearer <access-token>
     "version": 1,
     "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
     "templateVersion": 1,
-    "objective": "defeat-boss",
+    "objective": "timed-contribution",
     "durationMinutes": 1440,
     "difficulty": "normal",
+    "challenge": {"version":2,"difficulty":"normal","nightDamage":3,"experiencePercent":100,"inspirationPercent":10,"maxStacks":5},
     "readyCount": 1,
     "members": [
       {
@@ -207,9 +221,10 @@ Authorization: Bearer <access-token>
     "version": 1,
     "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
     "templateVersion": 1,
-    "objective": "defeat-boss",
+    "objective": "timed-contribution",
     "durationMinutes": 1440,
     "difficulty": "normal",
+    "challenge": {"version":2,"difficulty":"normal","nightDamage":3,"experiencePercent":100,"inspirationPercent":10,"maxStacks":5},
     "readyCount": 2,
     "members": [
       {
@@ -271,9 +286,10 @@ Authorization: Bearer <access-token>
     "version": 1,
     "templateId": "98da0fa9-22bf-47fe-8b73-735b3165dd31",
     "templateVersion": 1,
-    "objective": "defeat-boss",
+    "objective": "timed-contribution",
     "durationMinutes": 1440,
     "difficulty": "normal",
+    "challenge": {"version":2,"difficulty":"normal","nightDamage":3,"experiencePercent":100,"inspirationPercent":10,"maxStacks":5},
     "readyCount": 2,
     "members": [
       {
@@ -313,9 +329,9 @@ Authorization: Bearer <access-token>
 
 用当前队长的身份提交最新备战标识和版本。客户端不提交战斗属性或名单。网络超时可原样重试，服务端返回首次开场时的数值。进入战斗时用 `runId` 定位场次，不能用这份回执覆盖实时血量。
 
-### HTTP 验收记录（#192）
+### 历史 HTTP 验收记录（#192）
 
-以下为隔离环境双人普通难度测试，标识已替换。第一次预览允许开战，随后一名成员退队，剩余人数不足。数据库中的场次数仍为 0。
+以下为早期隔离环境双人普通难度测试，标识已替换。涉及首领血量的回执仅用于旧版回归。第一次预览允许开战，随后一名成员退队，剩余人数不足。数据库中的场次数仍为 0。
 
 ```http
 POST /api/v1/squads/{squadId}/raid-preparation/start
@@ -364,10 +380,10 @@ Content-Type: application/json
 | 403 | leader_required | 刷新队长身份 |
 | 404 | squad_not_found | 刷新小队列表 |
 | 409 | raid_preparation_stale | 重新加载当前配置和版本 |
-| 409 | raid_requirements_not_met | 重新检查待确认成员、人数、等级和模板可用性 |
+| 409 | raid_requirements_not_met | 重新检查备战目标、待确认成员、人数、等级和模板可用性 |
 | 409 | raid_roster_locked | 战斗或结算未完成，禁止新建备战、解散、移除参战者或参战者退队。允许转让队长 |
 
-### 复测
+### 历史复测记录
 
 - `python scripts/test-raid-preparation.py` 在 Docker Compose 临时项目运行。也可通过 `--api-image` 指定本地构建的镜像。本次 12 组通过。
 - `dotnet run --project server/HabitRaid.Raids.Tests -- --unit` 验证启动参数和备战规则。

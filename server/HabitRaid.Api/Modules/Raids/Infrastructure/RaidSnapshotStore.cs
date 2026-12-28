@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HabitRaid.Api.Modules.Raids.Infrastructure;
 
-internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider clock)
+internal sealed record RaidLaunchPolicy(bool AllowLegacy);
+
+internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider clock, RaidLaunchPolicy? policy = null)
 {
     public Task<RaidRun?> FindAsync(Guid runId, CancellationToken ct) =>
         Runs.SingleOrDefaultAsync(run => run.Id == runId, ct);
@@ -81,6 +83,9 @@ internal sealed class RaidSnapshotStore(HabitRaidDbContext db, TimeProvider cloc
     {
         var configuration = await db.RaidPreparationVersions.AsNoTracking()
             .SingleAsync(row => row.RaidPreparationId == preparationId && row.Version == version, ct);
+        // Replays already returned the original receipt in StartLockedAsync.
+        if (configuration.Objective != RaidChallenge.Objective &&
+            !(policy?.AllowLegacy == true && configuration.Objective == "defeat-boss")) return null;
         var rule = await db.RaidRuleVersions.AsNoTracking()
             .SingleAsync(row => row.Id == configuration.RaidRuleVersionId, ct);
         var template = preview

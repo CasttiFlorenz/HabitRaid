@@ -1,5 +1,9 @@
 services:
   api:
+    # Disposable regression fixtures still exercise historical HP-based encounters.
+    environment:
+      ASPNETCORE_ENVIRONMENT: Testing
+      Testing__AllowLegacyRaidObjective: "true"
     ports:
       - target: 8080
         host_ip: 127.0.0.1

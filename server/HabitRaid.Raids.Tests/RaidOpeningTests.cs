@@ -41,6 +41,17 @@ internal static class RaidOpeningTests
         db.Add(new HabitTargetRevision { AccountId = owners[0].Id, HabitId = habit,
             EffectiveAtUtc = now.AddDays(-1).UtcDateTime, PlanVersion = 1, WeeklyTargetDays = 7 });
         await db.SaveChangesAsync();
+        await using (var liveDb = new HabitRaidDbContext(options))
+        {
+            var live = new RaidPreparationService(liveDb, new RaidCatalog(liveDb), clock);
+            var optionsResult = await live.OptionsAsync(squad.Id, owners[0].Id, default);
+            Require(optionsResult.Value!.Single().Objectives.SequenceEqual(["timed-contribution"]),
+                "Legacy objective advertised to a normal client");
+            var legacy = new SaveRaidPreparation(definition.Template.Id, definition.Rules.Version, null, null,
+                roster.Select(m => m.Id).ToArray(), "defeat-boss", 1440, "normal");
+            Require((await live.SaveAsync(squad.Id, owners[0].Id, legacy, default)).Error == "invalid_raid_configuration"
+                && !await liveDb.RaidPreparations.AnyAsync(), "Legacy preparation persisted on a normal server");
+        }
         await PrepareAsync(preparation);
 
         async Task PrepareAsync(Guid id)
@@ -61,29 +72,37 @@ internal static class RaidOpeningTests
         async Task<RaidOpeningPreview?> PreviewAsync(Guid viewer)
         {
             await using var context = new HabitRaidDbContext(options);
-            return await new RaidSnapshotStore(context, clock).PreviewAsync(squad.Id, preparation, 1, viewer, default);
+            return await new RaidSnapshotStore(context, clock, new(true)).PreviewAsync(squad.Id, preparation, 1, viewer, default);
         }
 
         async Task<RaidRun?> StartAsync(Guid id, DateTimeOffset startedAt)
         {
             await using var context = new HabitRaidDbContext(options);
-            return await new RaidSnapshotStore(context, new Clock(startedAt)).StartAsync(squad.Id, id, 1, default);
+            return await new RaidSnapshotStore(context, new Clock(startedAt), new(true)).StartAsync(squad.Id, id, 1, default);
         }
 
         async Task<RaidReadiness?> ReadinessAsync(Guid actor)
         {
             await using var context = new HabitRaidDbContext(options);
-            var service = new RaidPreparationService(context, new RaidCatalog(context), clock);
+            var service = new RaidPreparationService(context, new RaidCatalog(context), clock, policy: new(true));
             return (await service.ReadinessAsync(squad.Id, actor, default)).Value;
         }
 
         async Task<RaidStarted?> LaunchAsync()
         {
             await using var context = new HabitRaidDbContext(options);
-            var service = new RaidPreparationService(context, new RaidCatalog(context), clock);
+            var service = new RaidPreparationService(context, new RaidCatalog(context), clock, policy: new(true));
             return (await service.StartAsync(squad.Id, owners[0].Id, new(preparation, 1), default)).Value;
         }
 
+        await using (var liveDb = new HabitRaidDbContext(options))
+        {
+            var live = new RaidPreparationService(liveDb, new RaidCatalog(liveDb), clock);
+            Require((await live.ReadinessAsync(squad.Id, owners[0].Id, default)).Value is { CanStart: false, Preview: null },
+                "Unstarted legacy preparation must not advertise launch");
+            Require((await live.StartAsync(squad.Id, owners[0].Id, new(preparation, 1), default)).Error == "raid_requirements_not_met",
+                "Normal service started an unlaunched legacy preparation");
+        }
         var ready = await ReadinessAsync(owners[0].Id);
         Require(ready is { CanStart: true, CanChoose: true, CanConfigure: true, RunId: null,
                 CanAfford.Attack: false, Preview.MyRisk.MissedHabits: 0, Preview.MyRisk.NightDamage: 3 }
@@ -94,7 +113,7 @@ internal static class RaidOpeningTests
 
         await using (var midnightDb = new HabitRaidDbContext(options))
         {
-            var atMidnight = new RaidPreparationService(midnightDb, new RaidCatalog(midnightDb), new Clock(now.AddHours(4)));
+            var atMidnight = new RaidPreparationService(midnightDb, new RaidCatalog(midnightDb), new Clock(now.AddHours(4)), policy: new(true));
             var result = await atMidnight.ReadinessAsync(squad.Id, owners[0].Id, default);
             Require(result.Value?.Preview is { NextMidnight: null, MyRisk: null },
                 "A night at the exact deadline must not deal damage");
@@ -134,6 +153,13 @@ internal static class RaidOpeningTests
         }
 
         var receipt = await LaunchAsync() ?? throw new InvalidOperationException("Opening retry failed");
+        await using (var liveDb = new HabitRaidDbContext(options))
+        {
+            var live = new RaidPreparationService(liveDb, new RaidCatalog(liveDb), clock);
+            var oldReceipt = await live.StartAsync(squad.Id, owners[0].Id, new(preparation, 1), default);
+            Require(oldReceipt.Value?.RunId == receipt.RunId && oldReceipt.Value.BossHp == receipt.BossHp,
+                "Normal service rejected historical opening receipt");
+        }
         var run = await new RaidSnapshotStore(db, clock).FindAsync(receipt.RunId, default)
             ?? throw new InvalidOperationException("Missing opening");
         foreach (var owner in owners)
