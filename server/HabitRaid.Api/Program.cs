@@ -156,7 +156,6 @@ if (!string.IsNullOrWhiteSpace(databaseHost))
     if (!(builder.Environment.IsEnvironment("Testing") &&
           builder.Configuration.GetValue<bool>("Testing:DisableEvidenceCleanup")))
         builder.Services.AddHostedService<EvidenceCleanupWorker>();
-    builder.Services.AddScoped<RaidAttendance>();
     builder.Services.AddScoped<PlanRepository>();
     builder.Services.AddScoped<DraftDecisionService>();
     builder.Services.AddDbContextFactory<HabitRaidDbContext>(

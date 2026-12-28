@@ -1,24 +1,12 @@
 package com.habitraid.app.ui
 
-import com.habitraid.app.ui.AppSecondaryButton as OutlinedButton
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.habitraid.app.R
 import com.habitraid.app.data.*
@@ -54,128 +42,9 @@ fun raidConfirmationTarget(s: RaidBattleSnapshot, draft: RaidActionDraft): Strin
         "目标：${it.displayName}${if(it.isMe)"（我）" else ""}，生命 ${it.currentHp}/${it.maxHp}"
     } ?: "请选择实际目标"
 
-/** Keep each value with its label. Narrow devices and large text get two rows. */
-@Composable
-internal fun RaidStatGrid(vararg stats: Pair<String, Int>) {
-    val palette = MaterialTheme.colorScheme
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val minCell = maxOf(58, stats.maxOf { it.second.toString().length } * 12 + 8)
-        val capacity = (maxWidth.value / (minCell * LocalDensity.current.fontScale)).toInt()
-        val columns = when {
-            capacity >= stats.size -> stats.size
-            capacity >= 2 && stats.size == 4 -> 2
-            else -> 1
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            stats.toList().chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { (label, number) ->
-                        Surface(Modifier.weight(1f).semantics(mergeDescendants = true) {},
-                            shape = MaterialTheme.shapes.small, color = palette.surface) {
-                            Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(label, style = MaterialTheme.typography.labelSmall,
-                                    color = palette.onSurfaceVariant, textAlign = TextAlign.Center)
-                                Text(number.toString(), style = MaterialTheme.typography.titleMedium,
-                                    color = palette.onPrimaryContainer)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Moonlight() {
-    Canvas(Modifier.size(52.dp)) {
-        val u = size.minDimension / 52f
-        drawCircle(Color(0xFFACA1FE).copy(alpha = .14f))
-        drawPath(Path().apply {
-            moveTo(25f * u, 8f * u)
-            cubicTo(2f * u, 11f * u, 6f * u, 46f * u, 30f * u, 42f * u)
-            quadraticTo(39f * u, 41f * u, 43f * u, 31f * u)
-            cubicTo(28f * u, 37f * u, 16f * u, 22f * u, 25f * u, 8f * u)
-            close()
-        }, Color(0xFFFFE8A8))
-        drawPath(Path().apply {
-            moveTo(35f * u, 9f * u)
-            lineTo(37f * u, 16f * u)
-            lineTo(42f * u, 18f * u)
-            lineTo(37f * u, 20f * u)
-            lineTo(35f * u, 27f * u)
-            lineTo(33f * u, 20f * u)
-            lineTo(28f * u, 18f * u)
-            lineTo(33f * u, 16f * u)
-            close()
-        }, Color(0xFF8CF3D0))
-        drawCircle(Color.White, u * 1.5f, Offset(45f * u, 27f * u))
-    }
-}
-
-/** Both screens present a forecast. Only active battle snapshots include base damage. */
-@Composable
-internal fun RaidNightCard(time: String, countdown: String? = null, body: @Composable ColumnScope.() -> Unit) {
-    val palette = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = palette.primaryContainer) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(Brush.horizontalGradient(listOf(palette.onBackground, palette.onPrimaryContainer)))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (countdown == null) "夜袭预估" else "夜袭倒计时",
-                        style = MaterialTheme.typography.labelLarge, color = Color.White)
-                    if (countdown != null) Text(countdown, color = Color.White,
-                        fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleLarge)
-                    Text(time, color = palette.primaryContainer, style = MaterialTheme.typography.bodySmall)
-                }
-                Moonlight()
-            }
-            Column(Modifier.fillMaxWidth().padding(10.dp), content = body)
-        }
-    }
-}
-
-@Composable
-internal fun RaidNightForecast(s: RaidBattleSnapshot, now: Long?) {
-    val midnight = s.nextMidnight ?: return
-    RaidNightCard(beijingTime(midnight), raidCountdown(midnight, now)) {
-        val risk = s.myRisk
-        when {
-            raidIsSpectating(s) -> Text("获救后重新计算夜袭风险")
-            s.challenge != null -> Text(s.nightBreakdown())
-            risk == null -> Text("本人风险暂不可用，请刷新")
-            else -> RaidStatGrid("护盾" to risk.shield, "预计伤害" to risk.baseDamage)
-        }
-    }
-}
-
 @Composable
 internal fun RaidNightRules(showDamage: Boolean = true) {
     RaidRule(AppSymbol.Spark, "鼓舞", "每项习惯当日首次达标时获得 1 层，每层提升 10% 攻击伤害。上限 5 层，每日 00:00 重置。")
     val damage = if (showDamage) "普通 3 点，困难 8 点。" else ""
     RaidRule(AppSymbol.Shield, "夜袭", "每日 00:00，守护者对全体存活成员造成固定伤害，护盾优先抵扣。$damage")
-}
-
-@Composable
-fun RaidNightExplanationPanel(s: RaidBattleSnapshot, onCheckIns: () -> Unit, canLeave: Boolean = true) {
-    AppDisclosure("夜袭原因") {
-        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val atRisk = s.phase == "active" && s.nextMidnight != null && !raidIsSpectating(s)
-                if (atRisk && s.challenge == null) {
-                    OutlinedButton(enabled = canLeave, onClick = onCheckIns) { Text("打卡获得鼓舞") }
-                }
-                if (s.challenge == null) RaidNightRules() else Text(s.nightBreakdown())
-                raidYesterdayReport(s)?.myNight?.let {
-                    HorizontalDivider()
-                    Text(if (it.missed > 0 || it.weeklyExempt > 0) raidNightExplanation(it) else "基础伤害 ${it.rawDamage}，护盾抵扣 ${it.mitigated}，生命 ${it.hpBefore} → ${it.hpAfter}", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
 }

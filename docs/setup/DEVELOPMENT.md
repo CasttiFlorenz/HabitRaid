@@ -14,7 +14,7 @@
 | Docker Desktop / Compose | 以 Linux 容器运行 PostgreSQL、API 和 Nginx |
 | Python | 3.11 或更高版本，运行集成测试脚本 |
 
-Android 最低支持 API 26。Gradle Wrapper 解析 Kotlin 2.1.20、Compose、Retrofit、OkHttp、Room、DataStore 和 SignalR 等依赖。后端通过 NuGet 还原 EF Core 10.0.9、Npgsql EF Core 提供程序 10.0.0 和 SkiaSharp 4.159.0。数据库结构由 EF Core 迁移维护。
+Android 最低支持 API 26。Gradle Wrapper 解析 Kotlin 2.1.20、Compose、Retrofit、OkHttp 和 SignalR 等依赖。后端通过 NuGet 还原 EF Core 10.0.9、Npgsql EF Core 提供程序 10.0.0 和 SkiaSharp 4.159.0。数据库结构由 EF Core 迁移维护。
 
 ## 本机 API
 
