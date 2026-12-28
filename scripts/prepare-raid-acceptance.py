@@ -62,7 +62,7 @@ def main():
         services[name+'-db']={'image':'postgres:17','environment':{'POSTGRES_USER':'habitraid','POSTGRES_DB':'habitraid','POSTGRES_PASSWORD':'${POSTGRES_PASSWORD}'},
             'volumes':[name+'-data:/var/lib/postgresql/data']}
         services[name+'-api']={'image':image,'depends_on':[name+'-db'],'ports':[f'127.0.0.1:{port}:8080'],
-            'environment':{'ASPNETCORE_URLS':'http://+:8080','Database__Host':name+'-db','Database__MigrateOnStartup':'true',
+            'environment':{'ASPNETCORE_ENVIRONMENT':'Testing','Testing__AllowLegacyRaidObjective':'true','ASPNETCORE_URLS':'http://+:8080','Database__Host':name+'-db','Database__MigrateOnStartup':'true',
                 'Database__Password':'${POSTGRES_PASSWORD}','DataProtection__KeyPath':'/app/keys','Resend__ApiKey':'${RESEND_API_KEY}',
                 'Resend__From':'${RESEND_FROM}'},'volumes':[name+'-keys:/app/keys']}
         volumes[name+'-data']={};volumes[name+'-keys']={}

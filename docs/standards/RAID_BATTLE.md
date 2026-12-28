@@ -2,6 +2,8 @@
 
 以下路径相对 `/api/v1/squads/{squadId}`，需要 `Authorization: Bearer <access-token>`。写入用 JSON。示例标识、昵称均为替换值。
 
+新开场仅允许 `timed-contribution`。攻击累计贡献，首领生命不作为终局条件。含首领扣血、击杀和胜利经验池的示例仅用于旧场次回归。规则与升级步骤见[部署与兼容性](RAID_PREPARATION.md#部署与兼容性)。
+
 ## 从大厅恢复
 
 首页和副本页读取全部本人活跃小队，按小队请求 `GET /raid-lobby`，每队一张卡片。同一账号可加入多个小队，各队独立备战和开场；同队未完成战斗或结算时不能另开一场。HTTP 200 示例为现任队长持有已满足条件的配置。
@@ -22,11 +24,11 @@
 
 | phase | 入口与权限 |
 | --- | --- |
-| none | 暂无场次，队长可新建 |
+| none | 暂无场次或限时挑战已结算，队长可新建，已结算场次可在历史记录查询 |
 | preparing | 队长和配置范围内的成员可见配置标识与版本。根据 canConfigure、canChoose、canStart、canCancel 展示修改、确认、启动、取消。通过 [readiness](RAID_PREPARATION.md) 查看阻塞原因 |
 | active | 参战成员用 runId 恢复战斗 |
 | settling | 等待结算，失败待重试仍属于此阶段，不能另开或取消 |
-| completed | 参战成员可回看最终战况，队长可新建下一场 |
+| completed | 旧击杀制场次的兼容状态，参战成员可回看最终战况，队长可新建限时挑战 |
 
 小队内未参战者看到阶段，拿不到场次标识。只有 `canCreate=true` 时展示新建。准备期间成员离队即失去原确认，重新加入需按新成员身份重新配置、确认。
 
@@ -53,7 +55,7 @@ Content-Type: application/json
   "templateId":"30000000-0000-4000-8000-000000000001",
   "templateVersion":1,
   "participantMembershipIds":["20000000-0000-4000-8000-000000000001","20000000-0000-4000-8000-000000000002"],
-  "objective":"defeat-boss","durationMinutes":1440,"difficulty":"normal"
+  "objective":"timed-contribution","durationMinutes":1440,"difficulty":"normal"
 }
 ```
 
@@ -70,9 +72,11 @@ Content-Type: application/json
 
 ### 技能预览和护盾
 
-普通血量副本和限时挑战共用当日鼓舞。不同习惯首次达标各增加一层，默认每层攻击伤害提升 10%，最多五层，北京时间午夜重置。普通场次通过 `effects.inspirationStacks` 与 `effects.bonusPercent` 展示本人增益。漏打不再增加夜袭伤害，旧字段 `missedHabits` 保留为 0。既有战报不回算。
+旧击杀制场次和限时挑战共用当日鼓舞。不同习惯首次达标各增加一层，默认每层攻击伤害提升 10%，最多五层，北京时间午夜重置。旧击杀制场次通过 `effects.inspirationStacks` 与 `effects.bonusPercent` 展示本人增益。漏打不再增加夜袭伤害，旧字段 `missedHabits` 保留为 0。既有战报不回算。
 
-战况 `effects` 含 attack、defense、support、rescue，依次是考虑剩余首领生命后的攻击伤害、本次护盾增量、最大治疗量和救援恢复量。未找到对应规则时返回 null。治疗与救援以目标生命上限为限，是否允许执行以 actions 和目标状态为准。`shieldCap` 为单晚伤害上限，用于展示护盾的有效抵消量。实际护盾可以超过该值。使用 serverTime 对齐倒计时，endsAt 表示场次截止，nextMidnight 表示下一次北京午夜，场次结束后为空。
+战况 `effects` 含 attack、defense、support、rescue，依次是预计攻击伤害、本次护盾增量、最大治疗量和救援恢复量。仅旧击杀制场次按首领剩余生命限制攻击伤害。未找到对应规则时返回 null。治疗与救援以目标生命上限为限，是否允许执行以 actions 和目标状态为准。`shieldCap` 为单晚伤害上限，用于展示护盾的有效抵消量。实际护盾可以超过该值。使用 serverTime 对齐倒计时，endsAt 表示场次截止，nextMidnight 表示下一次北京午夜，场次结束后为空。
+
+限时挑战的 `challenge` 数据见[挑战战况示例](CHALLENGE_REVIEWS.md)。以下两份战况样例对应升级前已启动的击杀制场次。
 
 ### HTTP 200 战斗中
 
@@ -130,7 +134,7 @@ Content-Type: application/json
 
 ### 首次成功和同请求重放
 
-以下为脱敏示例。余额刚好 1 点，攻击 6、首领防御 1、首领剩余生命 16。两次并发提交和重启后原样重发均返回 HTTP 200，响应体相同。
+以下为旧击杀制脱敏示例。余额刚好 1 点，攻击 6、首领防御 1、首领剩余生命 16。两次并发提交和重启后原样重发均返回 HTTP 200，响应体相同。
 
 ```json
 {

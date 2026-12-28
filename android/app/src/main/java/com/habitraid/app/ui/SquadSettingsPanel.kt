@@ -375,7 +375,11 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
         }
     }
     AppSectionTitle("副本难度", symbol = AppSymbol.Trophy)
-    if (raid.objective == "timed-contribution" && option.challenges.isNotEmpty()) {
+    if (TIMED_RAID_OBJECTIVE !in option.objectives) {
+        AppBadge("当前副本不支持限时挑战", tone = AppTone.Muted)
+        return
+    }
+    if (option.challenges.isNotEmpty()) {
         RaidChallengeComparison(option.challenges, raid.difficulty, editable) { model.setRaidDifficulty(it) }
     } else HabitGroup {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,15 +389,10 @@ private fun RaidPreparationPanel(state: SquadPanelState, model: HomeViewModel, o
                     label = { Text(raidDifficultyLabel(difficulty)) })
             }
         }
-        if (raid.objective != "timed-contribution") option.stats[raid.difficulty.orEmpty()]?.let { stats ->
-            val hp = stats.bossMaxHp + stats.hpPerExtraPlayer *
-                (raid.participantIds.size - option.minimumPlayers).coerceAtLeast(0)
-            RaidStatGrid("首领生命" to hp, "防御" to stats.bossDefense, "总经验" to stats.victoryExperience)
-        }
     }
     AppSectionTitle("副本规则", symbol = AppSymbol.Shield)
     HabitGroup {
-        if (raid.objective == "timed-contribution") RaidChallengeRules() else RaidNightRules()
+        RaidChallengeRules()
     }
     if (!option.selectable) {
         AppBadge(option.disabledReasons.joinToString("，") { raidDisabledReasonLabel(it) }.ifBlank { "暂不可选" },

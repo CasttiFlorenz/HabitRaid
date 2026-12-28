@@ -56,7 +56,7 @@ internal static class NightAcceptanceTests
             db.Add(new RaidPreparationVersion { RaidPreparationId=prep,Version=1,RaidRuleVersionId=definition.Rules.Id,CreatedAt=clock.Now,Objective="defeat-boss",Difficulty="hard",DurationMinutes=10080 });
             db.AddRange(roster.Select(m=>new RaidPreparationMember { RaidPreparationId=prep,Version=1,MembershipId=m.Id,AccountId=m.AccountId!.Value,Participating=true,ConfirmedAt=clock.Now }));
             await db.SaveChangesAsync();db.ChangeTracker.Clear();
-            var run=await new RaidSnapshotStore(db,clock).StartAsync(squad.Id,prep,1,default) ?? throw new Exception("Start failed");
+            var run=await new RaidSnapshotStore(db,clock, new(true)).StartAsync(squad.Id,prep,1,default) ?? throw new Exception("Start failed");
             async Task<int[]> Hp() => await db.RaidCharacters.AsNoTracking().Where(c=>c.RaidRunId==run.Id).OrderBy(c=>c.AccountId).Select(c=>c.CurrentHp).ToArrayAsync();
             if(scenario=="baseline")
             {

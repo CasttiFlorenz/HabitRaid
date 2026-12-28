@@ -16,7 +16,7 @@
     "selectable": true,
     "disabledReasons": [],
     "objectives": [
-      "defeat-boss"
+      "timed-contribution"
     ],
     "duration": {
       "minimum": 1440,
@@ -41,6 +41,24 @@
         "victoryExperience": 20,
         "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
       }
+    ],
+    "challenges": [
+      {
+        "version": 2,
+        "difficulty": "normal",
+        "nightDamage": 3,
+        "experiencePercent": 100,
+        "inspirationPercent": 10,
+        "maxStacks": 5
+      },
+      {
+        "version": 2,
+        "difficulty": "hard",
+        "nightDamage": 8,
+        "experiencePercent": 200,
+        "inspirationPercent": 10,
+        "maxStacks": 5
+      }
     ]
   },
   {
@@ -62,7 +80,7 @@
       "insufficient_players"
     ],
     "objectives": [
-      "defeat-boss"
+      "timed-contribution"
     ],
     "duration": {
       "minimum": 1440,
@@ -86,6 +104,24 @@
         "hpPerExtraPlayer": 12,
         "victoryExperience": 20,
         "bossVersionId": "88a9cbb7-51ff-4c93-9411-ac3603d92d25"
+      }
+    ],
+    "challenges": [
+      {
+        "version": 2,
+        "difficulty": "normal",
+        "nightDamage": 3,
+        "experiencePercent": 100,
+        "inspirationPercent": 10,
+        "maxStacks": 5
+      },
+      {
+        "version": 2,
+        "difficulty": "hard",
+        "nightDamage": 8,
+        "experiencePercent": 200,
+        "inspirationPercent": 10,
+        "maxStacks": 5
       }
     ]
   }

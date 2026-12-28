@@ -63,7 +63,7 @@ internal static class RaidSnapshotPostgresTests
             var version = await reread.RaidPreparationVersions.SingleAsync(row => row.RaidPreparationId == preparation.Id
                 && row.Version == 2);
             Require(version.PreviousVersion == 1, "Missing v2 history link");
-            var store = new RaidSnapshotStore(reread, clock);
+            var store = new RaidSnapshotStore(reread, clock, new(true));
             Require(await store.StartAsync(squad.Id, preparation.Id, 1, default) is null, "Accepted stale configuration");
             Require(await store.StartAsync(squad.Id, preparation.Id, 2, default) is null, "Counted old confirmations");
         }
@@ -86,7 +86,7 @@ internal static class RaidSnapshotPostgresTests
             await using var contender = new HabitRaidDbContext(options);
             await contender.Database.OpenConnectionAsync();
             await ready.Task;
-            return await new RaidSnapshotStore(contender, clock).StartAsync(squad.Id, preparation.Id, 2, default)
+            return await new RaidSnapshotStore(contender, clock, new(true)).StartAsync(squad.Id, preparation.Id, 2, default)
                 ?? throw new InvalidOperationException("Confirmed preparation did not start");
         }
 

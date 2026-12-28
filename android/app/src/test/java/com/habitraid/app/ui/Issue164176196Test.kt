@@ -138,7 +138,7 @@ class Issue164176196Test {
     }
 
     private class Raids : RaidPreparationRepository {
-        var saved = RaidPreparation("prep", 1, "template", 1, "defeat-boss", 1440, "normal", 2,
+        var saved = RaidPreparation("prep", 1, "template", 1, "timed-contribution", 1440, "normal", 2,
             listOf(RaidPreparationMember("m1", true), RaidPreparationMember("m2", true)))
         var runId: String? = null
         var writes = 0
@@ -151,7 +151,7 @@ class Issue164176196Test {
         var pendingRead: CompletableDeferred<RaidReadiness>? = null
         var lastIdentity: Pair<String, Int>? = null
         override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption("template", 1, "Habits守护者",
-            true, emptyList(), 2, listOf("defeat-boss"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard")))
+            true, emptyList(), 2, listOf("timed-contribution"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard")))
         override suspend fun raidPreparation(token: String, squadId: String) = if (runId == null) saved else null
         override suspend fun saveRaidPreparation(token: String, squadId: String, input: RaidPreparationInput) = saved
         override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness {

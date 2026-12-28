@@ -99,6 +99,8 @@ data class SquadPanelState(
     val runOverview: RaidRunOverview? = null
 )
 
+internal const val TIMED_RAID_OBJECTIVE = "timed-contribution"
+
 data class RaidPreparationState(
     val squadId: String? = null, val open: Boolean = false, val busy: Boolean = false,
     val options: List<RaidOption> = emptyList(), val roster: List<SquadMember> = emptyList(),
@@ -125,7 +127,7 @@ data class RaidPreparationState(
         val option = options.find { it.templateId == templateId } ?: return false
         val duration = durationMinutes ?: return false
         return canEdit(role) && !conflict && option.selectable && hasChanges(option) &&
-            objective in option.objectives && difficulty in option.difficulties &&
+            objective == TIMED_RAID_OBJECTIVE && objective in option.objectives && difficulty in option.difficulties &&
             option.duration.step > 0 && duration in option.duration.minimum..option.duration.maximum &&
             (duration - option.duration.minimum) % option.duration.step == 0 &&
             participantIds.size >= option.minimumPlayers &&
@@ -2229,7 +2231,7 @@ class HomeViewModel(
             saved = saved, templateId = option?.templateId,
             participantIds = if (saved == null) roster.map { it.membershipId }.toSet()
                 else saved.members.map { it.membershipId }.toSet(),
-            objective = saved?.objective ?: option?.let { if (it.challenges.isNotEmpty()) "timed-contribution" else it.objectives.firstOrNull() },
+            objective = saved?.objective ?: option?.let { TIMED_RAID_OBJECTIVE },
             durationMinutes = saved?.durationMinutes ?: option?.duration?.minimum,
             difficulty = saved?.difficulty ?: option?.difficulties?.firstOrNull(),
             conflict = conflict,
@@ -2242,9 +2244,11 @@ class HomeViewModel(
         if (!raid.canEdit(panel.selected?.myRole)) return
         val option = raid.options.firstOrNull { it.templateId == templateId } ?: return
         val next = if (raid.templateId == templateId) raid else raid.copy(
-            templateId = templateId, objective = if (option.challenges.isNotEmpty()) "timed-contribution" else option.objectives.firstOrNull(),
+            templateId = templateId,
             durationMinutes = option.duration.minimum, difficulty = option.difficulties.firstOrNull())
-        mutableSquadPanel.value = panel.copy(raid = next.copy(configuring = true, message = null))
+        // Edit the draft only. Cancelling must restore the server's original preparation.
+        mutableSquadPanel.value = panel.copy(raid = next.copy(configuring = true,
+            objective = TIMED_RAID_OBJECTIVE, message = null))
     }
 
     fun closeRaidConfiguration() {
@@ -2262,7 +2266,7 @@ class HomeViewModel(
         if (!raid.canEdit(panel.selected?.myRole)) return
         val option = raid.options.find { it.templateId == templateId && it.selectable } ?: return
         mutableSquadPanel.value = panel.copy(raid = raid.copy(templateId = templateId,
-            objective = if (option.challenges.isNotEmpty()) "timed-contribution" else option.objectives.firstOrNull(), durationMinutes = option.duration.minimum,
+            objective = TIMED_RAID_OBJECTIVE, durationMinutes = option.duration.minimum,
             difficulty = option.difficulties.firstOrNull(), message = null))
     }
 
@@ -2278,11 +2282,6 @@ class HomeViewModel(
         if (!raid.canEdit(panel.selected?.myRole) || raid.roster.none { it.membershipId == membershipId }) return
         mutableSquadPanel.value = panel.copy(raid = raid.copy(participantIds = if (included)
             raid.participantIds + membershipId else raid.participantIds - membershipId, message = null))
-    }
-
-    fun setRaidObjective(value: String) {
-        val panel = mutableSquadPanel.value
-        if (panel.raid.canEdit(panel.selected?.myRole)) mutableSquadPanel.value = panel.copy(raid = panel.raid.copy(objective = value, message = null))
     }
 
     fun setRaidDuration(value: Int?) {
@@ -2709,7 +2708,7 @@ class HomeViewModel(
         val team = panel.selected ?: return
         val raid = panel.raid
         val saved = raid.saved ?: return
-        if (team.myRole != "Leader" || !raid.open || raid.busy || raid.startUncertain || raid.conflict ||
+        if (saved.objective != TIMED_RAID_OBJECTIVE || team.myRole != "Leader" || !raid.open || raid.busy || raid.startUncertain || raid.conflict ||
             raid.readiness?.canStart != true || sessionToken == null || logoutInProgress) return
         // A draft is not the configuration the members confirmed.
         val option = raid.options.find { it.templateId == raid.templateId }
@@ -2801,7 +2800,7 @@ class HomeViewModel(
         val raid = panel.raid
         if (!raid.open || raid.busy || sessionToken == null || logoutInProgress) return
         val saved = raid.saved ?: return
-        if (participating != null && (raid.readiness?.canChoose != true || raid.startUncertain || raid.conflict ||
+        if (participating != null && (saved.objective != TIMED_RAID_OBJECTIVE || raid.readiness?.canChoose != true || raid.startUncertain || raid.conflict ||
                 raid.hasChanges(raid.options.find { it.templateId == raid.templateId }))) return
         val epoch = sessionEpoch
         val request = ++readinessRequestVersion

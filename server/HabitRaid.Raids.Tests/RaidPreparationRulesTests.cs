@@ -23,13 +23,20 @@ internal static class RaidPreparationRulesTests
                 RaidBossRuleId = boss.Id, VictoryItemId = "leaf"
             }
         };
-        var available = RaidPreparationService.ToOption(definition, [2, 3]);
+        var available = RaidPreparationService.ToOption(definition, [2, 3], policy: new(true));
         Check(available.Selectable && available.Difficulties.All(d => d.BossVersionId == boss.Id), "available option");
-        var insufficient = RaidPreparationService.ToOption(definition, [1]);
+        var insufficient = RaidPreparationService.ToOption(definition, [1], policy: new(true));
         Check(!insufficient.Selectable &&
             insufficient.DisabledReasons.SequenceEqual(["insufficient_players", "insufficient_level"]), "disabled reasons");
 
         var input = new SaveRaidPreparation(template.Id, 1, null, null, [], "defeat-boss", 1440, "normal");
+        var currentOption = RaidPreparationService.ToOption(definition, [2, 3], [new(1, "normal", 3, 100, 10, 5)]);
+        Check(currentOption.Objectives.SequenceEqual(["timed-contribution"]) &&
+            !RaidPreparationService.ValidConfiguration(currentOption, input) &&
+            RaidPreparationService.ValidConfiguration(currentOption, input with { Objective = "timed-contribution" }),
+            "Only timed challenges may be configured in normal operation");
+        var unavailable = RaidPreparationService.ToOption(definition, [2, 3]);
+        Check(!unavailable.Selectable && unavailable.Objectives.Length == 0, "Missing challenges must not enable legacy raids");
         Check(RaidPreparationService.ValidConfiguration(available, input), "valid configuration");
         Check(!RaidPreparationService.ValidConfiguration(available, input with { DurationMinutes = 1500 }), "duration step");
         Check(!RaidPreparationService.ValidConfiguration(available, input with { DurationMinutes = 11520 }), "duration bound");

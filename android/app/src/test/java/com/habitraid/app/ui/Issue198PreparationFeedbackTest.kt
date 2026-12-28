@@ -9,9 +9,9 @@ import org.junit.Test
 
 class Issue198PreparationFeedbackTest {
     private val option = RaidOption("template", 1, "Habits守护者", true, emptyList(), 2,
-        listOf("defeat-boss"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard"))
+        listOf("timed-contribution"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard"))
     private fun preparation(a: Boolean? = true, b: Boolean? = null, version: Int = 1) =
-        RaidPreparation("prep", version, "template", 1, "defeat-boss", 1440, "normal",
+        RaidPreparation("prep", version, "template", 1, "timed-contribution", 1440, "normal",
             listOf(a, b).count { it == true }, listOf(RaidPreparationMember("a", a), RaidPreparationMember("b", b)))
     private fun roster(role: String) = listOf(SquadMember("a", "Leader", "甲", null, role == "Leader"),
         SquadMember("b", "Member", "乙", null, role == "Member"))
@@ -20,7 +20,7 @@ class Issue198PreparationFeedbackTest {
         val ready = RaidReadiness(config, role == "Leader" && blockers.isEmpty(), blockers,
             role == "Leader", true, null, null, null)
         return RaidPreparationState(squadId = "team", open = true, options = listOf(option), roster = roster(role),
-            saved = config, templateId = "template", participantIds = setOf("a", "b"), objective = "defeat-boss",
+            saved = config, templateId = "template", participantIds = setOf("a", "b"), objective = "timed-contribution",
             durationMinutes = 1440, difficulty = "normal", readiness = ready)
     }
 

@@ -193,7 +193,7 @@ class Issue163175195Test {
         override suspend fun disbandSquad(token: String, id: String, expectedVersion: Int) = Unit
     }
     private class Raids : RaidPreparationRepository {
-        var saved = RaidPreparation("prep", 1, "template", 1, "defeat-boss", 1440, "normal", 0,
+        var saved = RaidPreparation("prep", 1, "template", 1, "timed-contribution", 1440, "normal", 0,
             listOf(RaidPreparationMember("me", null)))
         var failChoice = false
         var failRead = false

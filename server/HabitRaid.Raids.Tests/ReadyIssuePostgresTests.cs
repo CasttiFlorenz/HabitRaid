@@ -662,7 +662,7 @@ internal static class ReadyIssuePostgresTests
         db.AddRange(members.Select(m => new RaidPreparationMember { RaidPreparationId = id, Version = 1,
             MembershipId = m.Id, AccountId = m.AccountId!.Value, Participating = true, ConfirmedAt = now }));
         await db.SaveChangesAsync();
-        return await new RaidSnapshotStore(db, new Clock(now)).StartAsync(squad.Id, id, 1, default)
+        return await new RaidSnapshotStore(db, new Clock(now), new(true)).StartAsync(squad.Id, id, 1, default)
             ?? throw new InvalidOperationException("Expected an opening run");
     }
 

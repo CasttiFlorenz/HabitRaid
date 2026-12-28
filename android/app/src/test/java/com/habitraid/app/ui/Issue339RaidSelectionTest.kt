@@ -48,6 +48,76 @@ class Issue339RaidSelectionTest {
         assertEquals(60, raids.saved!!.durationMinutes)
     }
 
+    @Test fun missingChallengeMetadataNeverFallsBackToBossHp() {
+        val raids = Raids().apply { saved = null; includeStats = false }
+        val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
+        model.login("leader@example.test", "password123")
+        model.openSquadRaid("s1")
+        model.openRaidConfiguration("template")
+        assertEquals("timed-contribution", model.squadPanel.value.raid.objective)
+        model.selectRaidOption("template")
+        val state = model.squadPanel.value.raid
+        assertEquals("timed-contribution", state.objective)
+        assertFalse(state.copy(objective = "defeat-boss").canSave("Leader"))
+        assertFalse(state.copy(options = listOf(state.options.single().copy(
+            objectives = listOf("defeat-boss")))).canSave("Leader"))
+    }
+
+    @Test fun legacyPreparationMustBeResavedByLeaderAndCancelKeepsOriginal() {
+        val raids = Raids().apply { saved = saved!!.copy(objective = "defeat-boss", challenge = null) }
+        val original = raids.saved
+        val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
+        model.login("leader@example.test", "password123")
+        model.openSquadRaid("s1")
+        model.refreshRaidReadiness()
+        val old = model.squadPanel.value.raid
+        assertNull(raidPreparationFeedback(old.copy(readiness = old.readiness!!.copy(canStart = true)), "Leader").start)
+        model.openRaidConfiguration("template")
+        assertEquals("timed-contribution", model.squadPanel.value.raid.objective)
+        assertEquals(original, model.squadPanel.value.raid.saved)
+        assertTrue(model.squadPanel.value.raid.canSave("Leader"))
+        model.closeRaidConfiguration()
+        assertEquals("defeat-boss", model.squadPanel.value.raid.objective)
+        model.openRaidConfiguration("template")
+        model.saveRaidPreparation()
+        assertEquals("timed-contribution", raids.saved?.objective)
+        assertEquals(original?.members?.map { it.membershipId }, raids.saved?.members?.map { it.membershipId })
+        // Saving also confirms the leader. Other members must reconfirm.
+        assertEquals(listOf(true, null), raids.saved!!.members.map { it.participating })
+        assertTrue(model.squadPanel.value.raid.requiresReconfirmation)
+    }
+
+    @Test fun memberCannotConfirmOrReplaceAnObsoletePreparation() {
+        val raids = Raids().apply { saved = saved!!.copy(objective = "defeat-boss", challenge = null) }
+        val original = raids.saved
+        val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
+        model.login("leader@example.test", "password123")
+        model.openSquadRaid("s2")
+        model.refreshRaidReadiness()
+        model.openRaidConfiguration("template")
+        model.chooseRaidParticipation(true)
+        val state = model.squadPanel.value.raid
+        assertFalse(state.configuring)
+        assertNull(raidPreparationFeedback(state, "Member").confirm)
+        assertEquals(original, raids.saved)
+    }
+
+    @Test fun legacyActiveRunStillUsesItsOriginalSnapshot() {
+        val raids = Raids().apply {
+            saved = saved!!.copy(objective = "defeat-boss", challenge = null)
+            started = true
+        }
+        val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
+        model.login("leader@example.test", "password123")
+        model.openSquadRaid("s1")
+        model.refreshRaidReadiness()
+        model.openRaidConfiguration("template")
+        val state = model.squadPanel.value.raid
+        assertFalse(state.configuring)
+        assertEquals("defeat-boss", state.saved?.objective)
+        assertEquals(RaidFeedbackStage.Started, raidPreparationFeedback(state, "Leader").stage)
+    }
+
     @Test fun memberRefreshAndConfirmationFollowLatestLeaderSelection() {
         val raids = Raids()
         val model = HomeViewModel(auth, scope, squadRepository = Squads(), raidRepository = raids)
@@ -82,6 +152,7 @@ class Issue339RaidSelectionTest {
             listOf(RaidPreparationMember("m1", true), RaidPreparationMember("m2", null)),
             RaidChallenge(1, "normal", 3, 100))
         var started = false
+        var includeStats = true
         override suspend fun raidReadiness(token: String, squadId: String): RaidReadiness =
             saved?.let { RaidReadiness(it, false, if (started) listOf("already_started") else emptyList(),
                 !started, !started, if (started) "run" else null, null, null) }
@@ -89,7 +160,7 @@ class Issue339RaidSelectionTest {
         override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption(
             "template", 1, "守护者", true, emptyList(), 2,
             listOf("defeat-boss", "timed-contribution"), RaidDuration(30, 120, 30), listOf("normal", "hard"),
-            challenges = listOf(RaidChallenge(1, "normal", 3, 100), RaidChallenge(1, "hard", 8, 200))))
+            challenges = if (!includeStats) emptyList() else listOf(RaidChallenge(1, "normal", 3, 100), RaidChallenge(1, "hard", 8, 200))))
         override suspend fun raidPreparation(token: String, squadId: String) = saved
         override suspend fun chooseRaidParticipation(token: String, squadId: String, preparationId: String,
             version: Int, participating: Boolean) {

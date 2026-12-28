@@ -36,7 +36,7 @@ fun raidSaveDisabledReason(raid: RaidPreparationState, role: String?): String? {
         raid.conflict -> "请先核对最新配置"
         option == null -> "请先选择可用副本"
         !option.selectable -> "副本暂不可选：${option.disabledReasons.joinToString { raidDisabledReasonLabel(it) }}"
-        raid.objective !in option.objectives -> "请选择有效的副本目标"
+        raid.objective != TIMED_RAID_OBJECTIVE || raid.objective !in option.objectives -> "当前副本不支持限时挑战"
         raid.difficulty !in option.difficulties -> "请选择有效的副本难度"
         raid.durationMinutes == null -> "请输入副本时长"
         option.duration.step <= 0 -> "副本时长规则无效，请刷新配置"
@@ -59,6 +59,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
     val dirty = config != null && raid.hasChanges(draftOption)
     val blockers = ready?.blockers.orEmpty()
     val started = ready?.runId != null || raid.battleTarget != null || "already_started" in blockers
+    val legacy = !started && config != null && config.objective != TIMED_RAID_OBJECTIVE
     val trusted = ready != null || raid.battleTarget != null
     val loadFailed = config == null && raid.message != null
     val me = raid.roster.firstOrNull { it.isMe }
@@ -89,7 +90,8 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
     val missing = buildList {
         if (config == null && !raid.busy) add(if (loadFailed) "尚未取得可信备战配置，请重新读取"
             else if (role == "Leader") "请先选择副本并保存配置" else "等待队长 $leader 保存配置")
-        if (!started && config != null) {
+        if (legacy) add(if (role == "Leader") "原备战配置已停用" else "待队长更新备战配置")
+        if (!started && config != null && !legacy) {
             if (dirty) add("请队长保存配置，再由参战成员确认")
             if (raid.conflict) add("配置已变更，请核对最新设置")
             if (!trusted) add("准备状态尚未核实，请先刷新；不能按上次人数启动")
@@ -117,7 +119,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         started -> RaidFeedbackStage.Started
         raid.startUncertain || loadFailed || (config != null && !trusted) -> RaidFeedbackStage.Unknown
         config == null -> RaidFeedbackStage.NoConfiguration
-        dirty || raid.conflict || (raid.requiresReconfirmation && pending.isNotEmpty()) -> RaidFeedbackStage.ConfigurationChanged
+        legacy || dirty || raid.conflict || (raid.requiresReconfirmation && pending.isNotEmpty()) -> RaidFeedbackStage.ConfigurationChanged
         allReady && blockers.isEmpty() -> RaidFeedbackStage.Ready
         else -> RaidFeedbackStage.Pending
     }
@@ -149,6 +151,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         started && ready?.runId != null -> "本人可进入战斗；队友刷新后可进入同一场次。"
         started -> "等待当前参战成员完成场次，本人暂无战斗入口。"
         raid.startUncertain -> "先查询当前场次，查清启动结果后再决定下一步。"
+        legacy -> if (role == "Leader") "重新保存限时挑战配置" else "待队长更新备战配置"
         dirty || raid.conflict -> if (role == "Leader") "由你核对并保存配置；保存后双方都需确认新配置。"
             else "等待队长 $leader 保存配置，再核对并确认。"
         loadFailed -> "请先重新读取备战配置，核实当前副本和名单。"
@@ -170,7 +173,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
         ready?.canChoose != true -> "当前状态不允许修改参战选择"
         else -> null
     }
-    val showChoice = !started && config != null && mine != null
+    val showChoice = !started && !legacy && config != null && mine != null
     val startReason = when {
         raid.busy -> "启动或提交中，请勿重复点击"
         raid.startUncertain -> "请先查询当前场次，不能直接再次启动"
@@ -186,7 +189,7 @@ fun raidPreparationFeedback(raid: RaidPreparationState, role: String?): RaidFeed
             else "准备人数待核实", next, rows, missing,
         if (showChoice && (!trusted || mine?.participating != true)) RaidFeedbackAction("确认参战", chooseReason == null, chooseReason) else null,
         if (showChoice && (!trusted || mine?.participating != false)) RaidFeedbackAction("取消参战", chooseReason == null, chooseReason) else null,
-        if (!started && role == "Leader" && config != null) RaidFeedbackAction("启动副本", startReason == null, startReason) else null,
+        if (!started && !legacy && role == "Leader" && config != null) RaidFeedbackAction("启动副本", startReason == null, startReason) else null,
         if (ready?.runId != null && raid.battleTarget == null) RaidFeedbackAction("进入战斗", !raid.busy,
             if (raid.busy) "正在核对场次，请稍候" else null) else null,
         RaidFeedbackAction(if (raid.startUncertain) "查询当前场次" else if (raid.message != null) "刷新核对并重试" else "刷新准备状态", !raid.busy))
@@ -213,7 +216,7 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
         } else Text(feedback.heading, style = MaterialTheme.typography.titleLarge)
     }
     val config = state.readiness?.preparation ?: state.saved
-    if (config?.objective == "timed-contribution") {
+    if (config?.objective == TIMED_RAID_OBJECTIVE) {
         config.challenge?.let {
             Text(raidChallengeSummary(it), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -253,6 +256,11 @@ fun RaidPreparationFeedbackPanel(state: RaidPreparationState, role: String?, mod
         RaidWaitingCard("等待队长启动副本")
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (config != null && config.objective != TIMED_RAID_OBJECTIVE && state.canEdit(role)) {
+            val option = state.options.firstOrNull { it.selectable && TIMED_RAID_OBJECTIVE in it.objectives }
+            if (option != null) Button(onClick = { model.openRaidConfiguration(option.templateId) },
+                modifier = Modifier.fillMaxWidth()) { Text("重新配置限时挑战") }
+        }
         feedback.confirm?.let { action ->
             Button(enabled = action.enabled, modifier = Modifier.fillMaxWidth(),
                     onClick = { model.chooseRaidParticipation(true) }) { Text(action.label) }

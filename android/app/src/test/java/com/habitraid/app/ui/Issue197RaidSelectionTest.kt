@@ -81,7 +81,7 @@ class Issue197RaidSelectionTest {
         var failSave = false
         override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption(
             "template", 1, "守护者", true, emptyList(), 2,
-            listOf("defeat-boss"), RaidDuration(30, 120, 30), listOf("normal", "hard"),
+            listOf("timed-contribution"), RaidDuration(30, 120, 30), listOf("normal", "hard"),
             minimumLevel = 3, costs = RaidCosts(5, 4, 3, 2)))
         override suspend fun raidPreparation(token: String, squadId: String): RaidPreparation? = null
         override suspend fun saveRaidPreparation(token: String, squadId: String, input: RaidPreparationInput): RaidPreparation {

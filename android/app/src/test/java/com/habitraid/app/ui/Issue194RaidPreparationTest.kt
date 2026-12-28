@@ -106,7 +106,7 @@ class Issue194RaidPreparationTest {
         var lastSquad: String? = null
         override suspend fun raidOptions(token: String, squadId: String) = listOf(RaidOption(
             "template-$squadId", 1, "Habits守护者", true, emptyList(), 2,
-            listOf("defeat-boss"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard")))
+            listOf("timed-contribution"), RaidDuration(1440, 10080, 1440), listOf("normal", "hard")))
         override suspend fun raidPreparation(token: String, squadId: String) = saved[squadId]
         override suspend fun saveRaidPreparation(token: String, squadId: String, input: RaidPreparationInput): RaidPreparation {
             writes++

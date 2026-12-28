@@ -29,7 +29,7 @@ internal sealed record RaidOption(Guid TemplateId, int TemplateVersion, string C
 
 internal sealed partial class RaidPreparationService
 {
-    internal static RaidOption ToOption(RaidDefinition definition, int[] levels, RaidChallenge[]? challenges = null)
+    internal static RaidOption ToOption(RaidDefinition definition, int[] levels, RaidChallenge[]? challenges = null, RaidLaunchPolicy? policy = null)
     {
         var rules = definition.Rules;
         var balance = RaidBalance.Get(definition);
@@ -37,10 +37,14 @@ internal sealed partial class RaidPreparationService
         if (levels.Length < rules.MinimumPlayers) reasons.Add("insufficient_players");
         if (levels.Count(level => level >= rules.MinimumLevel) < Math.Min(levels.Length, rules.MinimumPlayers))
             reasons.Add("insufficient_level");
+        List<string> objectives = [];
+        if (policy?.AllowLegacy == true) objectives.Add(balance.Goal);
+        if (challenges is { Length: > 0 }) objectives.Add(RaidChallenge.Objective);
+        if (objectives.Count == 0) reasons.Add("raid_template_unavailable");
         return new(definition.Template.Id, rules.Version, definition.Template.Code, definition.Template.Name,
             rules.MinimumPlayers, rules.MinimumLevel,
             new(rules.AttackCost, rules.DefenseCost, rules.SupportCost, rules.RescueCost, "action_points"),
-            reasons.Count == 0, reasons.ToArray(), challenges is { Length: > 0 } ? [balance.Goal, RaidChallenge.Objective] : [balance.Goal],
+            reasons.Count == 0, reasons.ToArray(), objectives.ToArray(),
             new(balance.MinimumDurationMinutes, balance.MaximumDurationMinutes, balance.DurationStepMinutes, "minutes"),
             balance.Difficulties.Select(code =>
             {
