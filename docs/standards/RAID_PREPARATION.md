@@ -8,7 +8,7 @@ Android 新建副本使用 `objective=timed-contribution`，难度、倍率及�
 
 ## 查询选项
 
-Android #194 可直接加载[混合状态联调样例](raid-options-mixed.example.json)。第二项为测试夹具，用来在同一列表验证人数不足时的禁用状态，不写入生产目录。实际领取选项须使用本队请求结果。
+Android #194 可直接加载[混合状态联调样例](examples/raid-options-mixed.example.json)。第二项为测试夹具，用来在同一列表验证人数不足时的禁用状态，不写入生产目录。实际领取选项须使用本队请求结果。
 
 `GET /raid-options` 返回当前小队的副本选项。以下两个示例分别对应两个具备资格的成员和只有一名成员的小队。首版每次响应只有一个副本，故通过两次请求展示两种状态。
 

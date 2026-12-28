@@ -1,5 +1,7 @@
 # 开发环境与构建
 
+[本地部署与排障](../../deploy/README.md) / [Android 开发](../../android/README.md) / [服务端开发](../../server/README.md) / [验收命令](../../scripts/README.md)
+
 ## 工具链
 
 | 工具 | 版本及用途 |

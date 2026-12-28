@@ -146,7 +146,7 @@
 ## 领域模型
 
 - [领域模型图_核心对象.png](领域模型/领域模型图_核心对象.png)
-## [SRS 原文](../SRS.docx)
+## [SRS 原文](../baseline/SRS.docx)
 
 - [Figure 2-1 System Context Diagram](系统架构/系统上下文图_系统边界_SRS2-1.png)
 - [Figure 4-1 MVP Development Gantt Chart](项目计划/甘特图_MVP开发排期_SRS4-1.png)
@@ -180,7 +180,7 @@
 - [Figure 9-6 Squad Lobby Screen](界面原型/界面图_小队大厅_SRS9-6.png)
 - [Figure 9-7 Raid Action and Settlement Screen](界面原型/界面图_副本行动与结算_SRS9-7.png)
 
-## [Design 原文](../Design.docx)
+## [Design 原文](../baseline/Design.docx)
 
 - [2.2 系统上下文图_系统边界](系统架构/系统上下文图_系统边界.png)
 - [2.3 架构图_逻辑架构](系统架构/架构图_逻辑架构.png)
