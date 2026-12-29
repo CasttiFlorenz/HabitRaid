@@ -2,7 +2,7 @@
 
 Frozen ended runs are fixtures; rewards, reads and new preparation writes use actual services.
 """
-import importlib.util,json,os,subprocess,sys,time
+import importlib.util,json,os,subprocess,sys
 from pathlib import Path
 from uuid import uuid4
 sys.dont_write_bytecode=True
@@ -33,6 +33,7 @@ def main():
         email=db.sql(f'''SELECT "Email" FROM "Accounts" WHERE "Id"='{aid}';''')
         env=dict(os.environ,HABITRAID_PAGE_ACCEPTANCE='1',HABITRAID_PAGE_BASE=db.BASE_URL+'/',HABITRAID_PAGE_LEADER=email,HABITRAID_PAGE_SQUAD=squad,HABITRAID_PAGE_RUN=run,HABITRAID_PAGE_WIPE=runs[0],HABITRAID_PAGE_TIMEOUT=runs[1],HABITRAID_PAGE_ZERO=runs[2],HABITRAID_PAGE_OLDPREP=old,HABITRAID_PAGE_EVIDENCE=str(OUT/'client.json'))
         launcher=['cmd.exe','/c',str(ROOT/'android/gradlew.bat')] if os.name=='nt' else [str(ROOT/'android/gradlew')]
+        (OUT/'client.json').unlink(missing_ok=True)
         result=subprocess.run([*launcher,':app:testDebugUnitTest','--tests','com.habitraid.app.ui.Issue242RealInterfaceTest','--rerun-tasks','--offline','--console=plain'],cwd=ROOT/'android',env=env,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=300)
         (OUT/'gradle.log').write_text(result.stdout+result.stderr,encoding='utf-8');assert result.returncode==0,'Client integration failed; inspect gradle.log'
         client=json.loads((OUT/'client.json').read_text(encoding='utf-8'));assert client['status']=='passed'

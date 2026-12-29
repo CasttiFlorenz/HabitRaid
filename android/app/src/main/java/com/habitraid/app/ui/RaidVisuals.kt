@@ -1,7 +1,5 @@
 package com.habitraid.app.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -11,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 
@@ -48,18 +45,6 @@ internal fun RaidBanner(
                 verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         }
     }
-}
-
-/** Enter at the actual value. Animate only when that same character's health changes. */
-@Composable
-internal fun RaidHealth(current: Number, maximum: Number, color: Color) {
-    val fraction = (current.toFloat() / maximum.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-    val display by animateFloatAsState(fraction, animationSpec = tween(230), label = "Health")
-    LinearProgressIndicator(
-        progress = { display },
-        modifier = Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.small),
-        color = color, trackColor = LocalContentColor.current.copy(alpha = .15f)
-    )
 }
 
 /** Reserve the action's touch target even when the heading wraps at large font scales. */
